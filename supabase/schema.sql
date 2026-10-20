@@ -53,6 +53,8 @@ create table if not exists public.signals (
   ema_order text,          -- e.g. '10,20,50,200', highest EMA first
   close numeric,
   rvol numeric,            -- volume ÷ average volume
+  listed_on date,          -- listing date for stocks listed in the last two years (IPO filter)
+  scanned_at timestamptz,  -- which scan wrote the row; older rows are cleared after each scan
   primary key (exchange, symbol, signal_type, signal_date)
 );
 create index if not exists signals_recent on public.signals (exchange, signal_date desc);
@@ -106,3 +108,7 @@ grant insert, update on public.settings to authenticated;
 -- The scanner writes with the secret (service_role) key.
 grant usage on schema public to service_role;
 grant all on public.profiles, public.settings, public.signals, public.feed_meta to service_role;
+
+-- Added later; safe to run again on an existing database.
+alter table public.signals add column if not exists listed_on date;
+alter table public.signals add column if not exists scanned_at timestamptz;

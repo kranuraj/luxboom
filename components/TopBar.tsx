@@ -1,33 +1,44 @@
+"use client";
+
 import Link from "next/link";
-import { LogOut, Settings2, UserRound } from "lucide-react";
+import { LogOut, RefreshCw, Settings2, UserRound } from "lucide-react";
+import type { ReactNode } from "react";
 import { signOut } from "@/app/actions";
 import { Wordmark } from "@/components/Marks";
 import type { Exchange } from "@/lib/types";
 
 type Props = {
   exchange?: Exchange;
+  onExchange?: (ex: Exchange) => void;
   isAdmin: boolean;
   email: string | null;
   demo: boolean;
+  /** Extra controls shown before the account menu (the update clock on the screener). */
+  children?: ReactNode;
+  /** Admin-only: reload the screener data now. */
+  onReload?: () => void;
+  reloading?: boolean;
 };
 
-export function TopBar({ exchange, isAdmin, email, demo }: Props) {
+export function TopBar({ exchange, onExchange, isAdmin, email, demo, children, onReload, reloading }: Props) {
   return (
     <header className="topbar">
       <div className="wrap topbar-inner">
-        <Link href={exchange ? `/?ex=${exchange}` : "/"} className="wordmark" aria-label="LuxBoom home">
+        <Link href="/" className="wordmark" aria-label="LuxBoom home">
           <Wordmark />
         </Link>
 
-        {exchange && (
-          <nav className="segmented" aria-label="Exchange">
+        {exchange && onExchange && (
+          <div className="segmented" role="group" aria-label="Exchange">
             {(["NSE", "BSE"] as const).map((ex) => (
-              <Link key={ex} href={`/?ex=${ex}`} aria-current={ex === exchange ? "page" : undefined} replace scroll={false}>
+              <button key={ex} type="button" aria-pressed={ex === exchange} onClick={() => onExchange(ex)}>
                 {ex}
-              </Link>
+              </button>
             ))}
-          </nav>
+          </div>
         )}
+
+        {children}
 
         <details className="menu">
           <summary aria-label="Account menu">
@@ -35,6 +46,12 @@ export function TopBar({ exchange, isAdmin, email, demo }: Props) {
           </summary>
           <div className="menu-panel">
             <div className="menu-email">{demo ? "Demo mode" : email ?? "Signed in"}</div>
+            {isAdmin && onReload && (
+              <button type="button" className="menu-item" onClick={onReload} disabled={reloading}>
+                <RefreshCw size={16} strokeWidth={1.75} className={reloading ? "spin" : undefined} />
+                {reloading ? "Reloading…" : "Reload data"}
+              </button>
+            )}
             {isAdmin && (
               <Link href="/admin" className="menu-item">
                 <Settings2 size={16} strokeWidth={1.75} />

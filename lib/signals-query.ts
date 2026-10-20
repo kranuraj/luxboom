@@ -1,0 +1,83 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { parseOrder } from "@/lib/ema";
+import type { Exchange, FeedMeta, SignalRow } from "@/lib/types";
+
+// Supabase returns at most 1,000 rows per request, so larger lists are read in parallel pages.
+const PAGE = 1000;
+const BASE_COLUMNS = "symbol, name, signal_type, signal_date, green_dot_date, dot_shade, ema_order, close, rvol";
+
+type SignalRecord = {
+  symbol: string;
+  name: string | null;
+  signal_type: "green_dot" | "breakout";
+  signal_date: string;
+  green_dot_date: string | null;
+  dot_shade: "dark" | "light" | null;
+  ema_order: string | null;
+  close: number | null;
+  rvol: number | null;
+  listed_on?: string | null;
+};
+
+function toRow(exchange: Exchange, r: SignalRecord): SignalRow {
+  const type = r.signal_type === "breakout" ? "breakout" : "dot";
+  return {
+    id: `${exchange}-${r.symbol}-${type}-${r.signal_date}`,
+    exchange,
+    symbol: r.symbol,
+    name: r.name ?? r.symbol,
+    type,
+    date: r.signal_date,
+    dotDate: r.green_dot_date,
+    shade: r.dot_shade === "dark" ? "dark" : "light",
+    emaOrder: parseOrder(r.ema_order),
+    close: Number(r.close ?? 0),
+    rvol: Number(r.rvol ?? 0),
+    listedOn: r.listed_on ?? null,
+  };
+}
+
+async function readPages(supabase: SupabaseClient, exchange: Exchange, since: string, columns: string) {
+  const base = () =>
+    supabase.from("signals").select(columns).eq("exchange", exchange).gte("signal_date", since);
+
+  const { count, error } = await supabase
+    .from("signals")
+    .select("symbol", { count: "exact", head: true })
+    .eq("exchange", exchange)
+    .gte("signal_date", since);
+  if (error) return { data: null, error };
+
+  const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
+  const results = await Promise.all(
+    Array.from({ length: pages }, (_, i) =>
+      base()
+        .order("signal_date", { ascending: false })
+        .order("symbol", { ascending: true })
+        .order("signal_type", { ascending: true })
+        .range(i * PAGE, i * PAGE + PAGE - 1),
+    ),
+  );
+  const failed = results.find((r) => r.error);
+  if (failed) return { data: null, error: failed.error };
+  return { data: results.flatMap((r) => (r.data ?? []) as unknown as SignalRecord[]), error: null };
+}
+
+/** All signals for one exchange since a date, plus its last update time. Works with the server or browser client. */
+export async function fetchExchange(
+  supabase: SupabaseClient,
+  exchange: Exchange,
+  since: string,
+): Promise<{ rows: SignalRow[]; meta: FeedMeta | null }> {
+  const metaQuery = supabase.from("feed_meta").select("updated_at, status").eq("exchange", exchange).maybeSingle();
+
+  // Older databases may not have listed_on yet; fall back without it.
+  let result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on`);
+  if (result.error) result = await readPages(supabase, exchange, since, BASE_COLUMNS);
+
+  const { data: meta } = await metaQuery;
+  return {
+    rows: (result.data ?? []).map((r) => toRow(exchange, r)),
+    meta: meta ? { updatedAt: meta.updated_at as string, status: meta.status === "confirmed" ? "confirmed" : "provisional" } : null,
+  };
+}

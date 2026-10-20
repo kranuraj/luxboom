@@ -135,6 +135,30 @@ input {
   height: 56px;
 }
 
+/* On phones the logo stands alone so the exchange switch and update clock fit. */
+@media (max-width: 519px) {
+  .topbar .wordmark span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .topbar-inner {
+    gap: 10px;
+  }
+
+  .segmented button {
+    min-width: 46px;
+    padding: 0 11px;
+  }
+
+  .clock-updated .clock-status {
+    display: none;
+  }
+}
+
 .wordmark {
   display: inline-flex;
   align-items: center;
@@ -154,13 +178,15 @@ input {
   border-radius: 999px;
 }
 
-.segmented a {
+.segmented button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 54px;
   height: 36px;
   padding: 0 14px;
+  border: 0;
+  background: transparent;
   border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
@@ -170,13 +196,13 @@ input {
   transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
 }
 
-.segmented a[aria-current="page"] {
+.segmented button[aria-pressed="true"] {
   background: #fff;
   color: var(--ink);
   box-shadow: 0 1px 2px rgba(14, 17, 22, 0.12), 0 0 0 1px var(--rule-strong);
 }
 
-.segmented a:not([aria-current="page"]):hover {
+.segmented button:not([aria-pressed="true"]):hover {
   color: var(--ink);
 }
 
@@ -247,122 +273,55 @@ input {
   background: var(--bg-sub);
 }
 
-/* ───────── Board ───────── */
+/* ───────── Update clock ───────── */
 
-.board {
-  background: var(--board);
-  color: var(--amber);
+.clock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.board-inner {
+.clock-text {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding-top: 12px;
-  padding-bottom: 14px;
-}
-
-.board-meta {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--board-rule);
-}
-
-.board-label {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--amber-soft);
+  align-items: flex-end;
+  line-height: 1.2;
+  text-align: right;
   white-space: nowrap;
 }
 
-.board-clock {
-  font-family: var(--font-mono);
+.clock-next {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
-  color: var(--amber);
 }
 
-.board-row {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.board-figure {
-  font-family: var(--font-mono);
+.clock-updated {
+  font-size: 11px;
+  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
-  font-size: 32px;
-  line-height: 1;
-  font-weight: 500;
-  letter-spacing: -0.02em;
 }
 
-.board-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.board-divider {
-  align-self: stretch;
-  width: 1px;
-  background: var(--board-rule);
-}
-
-.board-row .refresh {
-  margin-left: auto;
-}
-
-/* The board's one motion moment: figures tick into place when the exchange or data changes. */
-.board-figure {
-  animation: tick 520ms var(--ease-out) both;
-}
-
-.board-stat + .board-divider + .board-stat .board-figure {
-  animation-delay: 60ms;
-}
-
-@keyframes tick {
-  from {
-    transform: translateY(35%);
-    opacity: 0.35;
-    filter: blur(2px);
-  }
-}
-
-.refresh {
-  position: relative;
+.icon-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 40px;
-  height: 40px;
-  padding: 0 10px;
+  width: 36px;
+  height: 36px;
   border-radius: 999px;
-  border: 1px solid #3a3326;
-  background: transparent;
-  color: var(--amber);
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 13px;
-  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+  border: 1px solid var(--rule);
+  background: #fff;
+  color: var(--ink-2);
+  transition: background-color 160ms var(--ease-out);
 }
 
-.refresh:hover:not(:disabled) {
-  background: #1d1a14;
-  border-color: #5a4a2a;
+.icon-button:hover:not(:disabled) {
+  background: var(--bg-sub);
 }
 
-.refresh:disabled {
+.icon-button:disabled {
   cursor: default;
-  color: var(--amber-soft);
-}
-
-.refresh:focus-visible {
-  outline-color: var(--amber);
 }
 
 .spin {
@@ -373,6 +332,40 @@ input {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* ───────── Loading ───────── */
+
+.loading {
+  margin-top: 24px;
+}
+
+.skeleton-row {
+  height: 64px;
+  border-bottom: 1px solid var(--rule);
+  background: linear-gradient(90deg, var(--bg) 0, var(--bg-sub) 40%, var(--bg) 80%) 0 0 / 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.ipo {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  margin-left: 8px;
+  border-radius: 5px;
+  border: 1px solid var(--rule-strong);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
+  vertical-align: 2px;
 }
 
 /* ───────── Notice ───────── */
@@ -810,13 +803,6 @@ input {
     --gutter: 28px;
   }
 
-  .board-row {
-    gap: 32px;
-  }
-
-  .board-figure {
-    font-size: 40px;
-  }
 
   .search {
     flex: 0 1 320px;

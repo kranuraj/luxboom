@@ -16,6 +16,8 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 
+from urllib.parse import quote
+
 import pandas as pd
 import requests
 import yfinance as yf
@@ -24,6 +26,9 @@ from signals import ema_order, find_signals
 
 IST = timezone(timedelta(hours=5, minutes=30))
 BATCH = 100
+# The scan needs this many daily candles before the first possible green dot (26-day EMA + 9-day average).
+MIN_CANDLES = 35
+HISTORY_DAYS = 730
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
 EQUITY_LIST_URLS = [
     "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv",
@@ -79,8 +84,15 @@ def lookback_days() -> int:
 # ── Data ────────────────────────────────────────────────────────────────────
 
 
-def nse_universe() -> list[tuple[str, str]]:
-    """NSE main-board equities (series EQ and BE) as (symbol, company name)."""
+def parse_listing(value) -> str | None:
+    try:
+        return pd.to_datetime(str(value).strip(), format="%d-%b-%Y").strftime("%Y-%m-%d")
+    except (ValueError, TypeError):
+        return None
+
+
+def nse_universe() -> list[tuple[str, str, str | None]]:
+    """NSE main-board equities (series EQ and BE) as (symbol, company name, listing date)."""
     last_error = None
     for url in EQUITY_LIST_URLS:
         try:
@@ -89,15 +101,19 @@ def nse_universe() -> list[tuple[str, str]]:
             df = pd.read_csv(io.StringIO(r.text))
             df.columns = [c.strip().upper() for c in df.columns]
             df = df[df["SERIES"].astype(str).str.strip().isin(["EQ", "BE"])]
-            return [(str(s).strip(), str(n).strip()) for s, n in zip(df["SYMBOL"], df["NAME OF COMPANY"])]
+            listed = df["DATE OF LISTING"] if "DATE OF LISTING" in df.columns else [None] * len(df)
+            return [
+                (str(s).strip(), str(n).strip(), parse_listing(d))
+                for s, n, d in zip(df["SYMBOL"], df["NAME OF COMPANY"], listed)
+            ]
         except Exception as e:  # noqa: BLE001
             last_error = e
             annotate("warning", f"Equity list from {url} failed: {e}")
     raise RuntimeError(f"Could not download the NSE equity list: {last_error}")
 
 
-def bse_universe() -> list[tuple[str, str]]:
-    """Active BSE main-board equities as (symbol, company name).
+def bse_universe() -> list[tuple[str, str, str | None]]:
+    """Active BSE main-board equities as (symbol, company name, listing date unknown).
 
     Uses BSE's scrip list; falls back to the most recent daily bhavcopy file if the list is unavailable.
     """
@@ -111,7 +127,7 @@ def bse_universe() -> list[tuple[str, str]]:
             symbol = str(row.get("scrip_id", "")).strip()
             name = str(row.get("Issuer_Name") or row.get("Scrip_Name") or symbol).strip()
             if symbol and group in BSE_GROUPS:
-                out.append((symbol, name))
+                out.append((symbol, name, None))
         if out:
             return out
         annotate("warning", "BSE scrip list came back empty; trying the bhavcopy file.")
@@ -126,7 +142,7 @@ def bse_universe() -> list[tuple[str, str]]:
             if r.status_code == 200 and "TckrSymb" in r.text[:2000]:
                 df = pd.read_csv(io.StringIO(r.text))
                 df = df[df["SctySrs"].astype(str).str.strip().str.upper().isin(BSE_GROUPS)]
-                return [(str(s).strip(), str(n).strip()) for s, n in zip(df["TckrSymb"], df["FinInstrmNm"])]
+                return [(str(s).strip(), str(n).strip(), None) for s, n in zip(df["TckrSymb"], df["FinInstrmNm"])]
         except Exception as e:  # noqa: BLE001
             log(f"BSE bhavcopy {url} failed: {e}")
         day -= timedelta(days=1)
@@ -161,7 +177,7 @@ def download(symbols: list[str], suffix: str) -> dict[str, pd.DataFrame]:
         except KeyError:
             continue
         df = df[["Open", "High", "Low", "Close", "Volume"]].dropna(subset=["Open", "High", "Low", "Close"])
-        if len(df) >= 60:
+        if len(df) >= MIN_CANDLES:
             out[sym] = df
     return out
 
@@ -177,7 +193,21 @@ def to_float(x) -> float:
         return math.nan
 
 
-def scan_symbol(exchange: str, symbol: str, name: str, df: pd.DataFrame, since: str) -> list[dict]:
+def listing_date(df: pd.DataFrame, exchange_listing: str | None, today) -> str | None:
+    """Listing date for stocks listed within the downloaded history (recent IPOs), else None.
+
+    Uses the exchange's own listing date when it has one, otherwise the first trading day Yahoo has.
+    """
+    window_start = (today - timedelta(days=HISTORY_DAYS - 30)).isoformat()
+    if exchange_listing:
+        return exchange_listing if exchange_listing >= window_start else None
+    first = pd.Timestamp(df.index[0]).strftime("%Y-%m-%d")
+    return first if first >= window_start else None
+
+
+def scan_symbol(
+    exchange: str, symbol: str, name: str, listed: str | None, df: pd.DataFrame, since: str, run_at: str, today
+) -> list[dict]:
     opens = [to_float(v) for v in df["Open"]]
     highs = [to_float(v) for v in df["High"]]
     closes = [to_float(v) for v in df["Close"]]
@@ -186,6 +216,7 @@ def scan_symbol(exchange: str, symbol: str, name: str, df: pd.DataFrame, since: 
 
     order = ema_order(closes)
     last_close = closes[-1]
+    listed_on = listing_date(df, listed, today)
     rows = []
     for s in find_signals(opens, highs, closes, volumes):
         date = dates[s.index]
@@ -203,6 +234,8 @@ def scan_symbol(exchange: str, symbol: str, name: str, df: pd.DataFrame, since: 
                 "ema_order": order,
                 "close": round(last_close, 2) if math.isfinite(last_close) else None,
                 "rvol": round(s.rvol, 2) if s.rvol is not None and math.isfinite(s.rvol) else None,
+                "listed_on": listed_on,
+                "scanned_at": run_at,
             }
         )
     return rows
@@ -223,8 +256,10 @@ def main() -> int:
     log(f"Lookback {days} days (signals since {since})")
 
     universe = nse_universe() if exchange == "NSE" else bse_universe()
-    names = dict(universe)
+    names = {s: n for s, n, _ in universe}
+    listed = {s: d for s, _, d in universe}
     symbols = list(names)
+    run_at = datetime.now(timezone.utc).isoformat()
     log(f"{len(symbols)} {exchange} stocks to scan")
 
     rows: list[dict] = []
@@ -235,7 +270,7 @@ def main() -> int:
         data = download(batch, YAHOO_SUFFIX[exchange])
         for sym, df in data.items():
             try:
-                rows.extend(scan_symbol(exchange, sym, names[sym], df, since))
+                rows.extend(scan_symbol(exchange, sym, names[sym], listed[sym], df, since, run_at, now.date()))
                 scanned += 1
                 latest_bar = max(latest_bar, pd.Timestamp(df.index[-1]).strftime("%Y-%m-%d"))
             except Exception as e:  # noqa: BLE001
@@ -248,10 +283,12 @@ def main() -> int:
         annotate("error", f"Only {scanned} of {len(symbols)} stocks downloaded; keeping the previous data.")
         return 1
 
-    # Replace this exchange's signals in the lookback window, and drop anything older.
-    sb("DELETE", f"signals?exchange=eq.{exchange}")
+    # Write the new results first, then remove rows this run didn't produce (older signals, or
+    # intraday signals that disappeared by the close). If a write fails, the previous data stays.
     for start in range(0, len(rows), 500):
         sb("POST", "signals", json=rows[start : start + 500], headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+    stale = quote(f'(scanned_at.lt."{run_at}",scanned_at.is.null)', safe="(),.")
+    sb("DELETE", f"signals?exchange=eq.{exchange}&or={stale}")
 
     # Confirmed once today's candle has closed (after 15:30 IST); provisional during market hours.
     closed = latest_bar < now.date().isoformat() or now.time() >= datetime.strptime("15:35", "%H:%M").time()

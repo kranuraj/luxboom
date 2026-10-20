@@ -100,8 +100,12 @@ function isTradingDay(ymd: string) {
   return day !== 0 && day !== 6;
 }
 
+// Two sample stocks pretend to be recent listings so the IPO filter has something to show.
+const SAMPLE_LISTED: Record<string, number> = { ZENTEC: 75, NIBE: 140 };
+
 export function sampleRows(exchange: Exchange, lookbackDays: number): SignalRow[] {
   const today = todayIST();
+  const listedOn = (symbol: string) => (symbol in SAMPLE_LISTED ? addDays(today, -SAMPLE_LISTED[symbol]) : null);
   const universe = exchange === "NSE" ? NSE : [...NSE, ...BSE_ONLY];
   const rand = rng(seedFrom(`${exchange}-${today}`));
   const rows: SignalRow[] = [];
@@ -127,6 +131,7 @@ export function sampleRows(exchange: Exchange, lookbackDays: number): SignalRow[
         emaOrder,
         close,
         rvol: Math.round((0.6 + rand() * 2.2) * 10) / 10,
+        listedOn: listedOn(symbol),
       });
 
       // Some green dots break out a few sessions later.
@@ -145,6 +150,7 @@ export function sampleRows(exchange: Exchange, lookbackDays: number): SignalRow[
           emaOrder: rand() < 0.6 ? [10, 20, 50, 200] : emaOrder,
           close: Math.round(close * (1.02 + rand() * 0.05) * 10) / 10,
           rvol: Math.round((1.2 + rand() * 2.4) * 10) / 10,
+          listedOn: listedOn(symbol),
         });
       }
     }

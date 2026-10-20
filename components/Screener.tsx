@@ -12,6 +12,8 @@ type SortKey = "date" | "symbol" | "days" | "close" | "rvol";
 type Range = "all" | "session" | "week";
 
 const PAGE = 150;
+// Stocks listed within this many days count as recent IPOs.
+const IPO_DAYS = 182;
 const price = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 
 function tvUrl(row: SignalRow) {
@@ -29,6 +31,7 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
   const [tab, setTab] = useState<SignalType>("dot");
   const [query, setQuery] = useState("");
   const [stackedOnly, setStackedOnly] = useState(false);
+  const [ipoOnly, setIpoOnly] = useState(false);
   const [range, setRange] = useState<Range>("all");
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "date", dir: "desc" });
   const [limit, setLimit] = useState(PAGE);
@@ -36,9 +39,11 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
 
   const filtered = useMemo(() => {
     const weekStart = session ? addDays(session, -6) : today;
+    const ipoSince = addDays(today, -IPO_DAYS);
     const list = rows.filter((r) => {
       if (r.type !== tab) return false;
       if (stackedOnly && !isStacked(r.emaOrder)) return false;
+      if (ipoOnly && !(r.listedOn && r.listedOn >= ipoSince)) return false;
       if (range === "session" && r.date !== session) return false;
       if (range === "week" && r.date < weekStart) return false;
       if (q && !r.symbol.includes(q) && !r.name.toUpperCase().includes(q)) return false;
@@ -54,7 +59,7 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
       rvol: (a, b) => (a.rvol - b.rvol) * dir,
     };
     return list.sort(by[sort.key]);
-  }, [rows, tab, stackedOnly, range, q, sort, session, today]);
+  }, [rows, tab, stackedOnly, ipoOnly, range, q, sort, session, today]);
 
   const visible = filtered.slice(0, limit);
   const grouped = sort.key === "date" || sort.key === "days";
@@ -64,7 +69,8 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
     return m;
   }, [filtered]);
 
-  const filtersActive = stackedOnly || range !== "all" || q.length > 0;
+  const filtersActive = stackedOnly || ipoOnly || range !== "all" || q.length > 0;
+  const ipoSince = addDays(today, -IPO_DAYS);
 
   const toggleSort = (key: SortKey) => {
     setLimit(PAGE);
@@ -78,6 +84,7 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
   const clearFilters = () => {
     setQuery("");
     setStackedOnly(false);
+    setIpoOnly(false);
     setRange("all");
     setLimit(PAGE);
   };
@@ -164,6 +171,18 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
             }}
           >
             Stacked EMAs
+          </button>
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={ipoOnly}
+            title="Stocks listed on the exchange in the last 6 months"
+            onClick={() => {
+              setIpoOnly((v) => !v);
+              setLimit(PAGE);
+            }}
+          >
+            Recent IPOs
           </button>
           <span className="chip-sep" aria-hidden="true" />
           {(
@@ -260,6 +279,11 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
                         >
                           {row.symbol}
                         </a>
+                        {row.listedOn && row.listedOn >= ipoSince && (
+                          <span className="ipo" title={`Listed ${shortDate(row.listedOn)}`}>
+                            IPO
+                          </span>
+                        )}
                         <span className="company">{row.name}</span>
                       </td>
                       <td role="cell" className="c-meta">

@@ -3,9 +3,10 @@ name: Scan NSE and BSE
 on:
   workflow_dispatch:
   schedule:
-    # Times are UTC (IST − 5:30), Monday to Friday.
-    - cron: "45 4-9 * * 1-5"   # NSE hourly during market hours, 10:15 to 15:15 IST (provisional)
-    - cron: "15 11 * * 1-5"    # NSE and BSE after the close, 16:45 IST (confirmed)
+    # Times are UTC (IST − 5:30), Monday to Friday. The website tells members to expect
+    # fresh data by 13:00 and 16:45 IST (lib/schedule.ts); keep the two in step.
+    - cron: "0 7 * * 1-5"     # 12:30 IST, midday (provisional)
+    - cron: "45 10 * * 1-5"   # 16:15 IST, after the close (confirmed)
 
 concurrency:
   group: scan
@@ -29,9 +30,9 @@ jobs:
           cache: pip
           cache-dependency-path: scanner/requirements.txt
       - run: pip install -r requirements.txt
+      # Each run downloads the current NSE and BSE stock lists, so new listings are picked up automatically.
       - name: Scan NSE
         run: python scan.py NSE
-      # BSE has about twice as many stocks, so it runs once a day after the close (and on manual runs).
       - name: Scan BSE
-        if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '15 11 * * 1-5') }}
+        if: ${{ !cancelled() }}
         run: python scan.py BSE

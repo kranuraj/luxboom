@@ -17,6 +17,8 @@ export type SignalRow = {
   close: number;
   /** Volume as a multiple of its average. */
   rvol: number;
+  /** Listing date when the stock listed within the last two years (recent IPOs), else null. */
+  listedOn: string | null;
 };
 
 export type FeedMeta = {
