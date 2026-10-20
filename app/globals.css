@@ -677,7 +677,8 @@ input {
   text-decoration: underline;
 }
 
-.company {
+.company,
+.company-short {
   display: none;
 }
 
@@ -1116,9 +1117,8 @@ input {
     color: var(--ink);
   }
 
-  .company {
+  .company-short {
     display: block;
-    max-width: min(40vw, 170px);
     margin-top: 2px;
     font-size: 11.5px;
     line-height: 1.25;

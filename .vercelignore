@@ -1,4 +1,5 @@
 # The scanner runs on GitHub Actions, never on the website.
-scanner
-brand
-supabase
+# Leading slashes: only the top-level folders (lib/supabase is website code).
+/scanner
+/brand
+/supabase

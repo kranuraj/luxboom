@@ -16,6 +16,12 @@ const PAGE = 150;
 const IPO_DAYS = 182;
 const price = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 
+/** Phone label for a company: drops the trailing "Limited" and keeps at most 20 characters. */
+function shortName(name: string) {
+  const n = name.replace(/\s+(limited|ltd\.?)$/i, "").trim();
+  return n.length > 20 ? `${n.slice(0, 19).trimEnd()}…` : n;
+}
+
 function tvUrl(row: SignalRow) {
   return `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(`${row.exchange}:${row.symbol}`)}`;
 }
@@ -313,7 +319,14 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
                                 IPO
                               </span>
                             )}
-                            {row.name !== row.symbol && <span className="company">{row.name}</span>}
+                            {row.name !== row.symbol && (
+                              <>
+                                <span className="company">{row.name}</span>
+                                <span className="company-short" title={row.name}>
+                                  {shortName(row.name)}
+                                </span>
+                              </>
+                            )}
                           </td>
                           {row.type === "breakout" && (
                             <td role="cell" className="c-date">
