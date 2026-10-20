@@ -24,7 +24,7 @@ export default async function PendingPage() {
       <header className="auth-board">
         <div className="wrap">
           <span className="wordmark">
-            <Wordmark light />
+            <Wordmark />
           </span>
         </div>
       </header>

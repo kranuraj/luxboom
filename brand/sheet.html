@@ -1,0 +1,20 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;font:14px system-ui,-apple-system,sans-serif;background:#fff;color:#0e1116}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+.opt{padding:28px 20px;border-right:1px solid #e6e8ec}
+.opt:last-child{border:0}
+h2{margin:0 0 18px;font-size:15px}
+.big{width:140px;height:140px;display:block;margin-bottom:22px}
+.sizes{display:flex;align-items:end;gap:14px;margin-bottom:22px}
+.bar{display:flex;align-items:center;gap:8px;height:48px;padding:0 14px;border:1px solid #e6e8ec;border-radius:10px;font-weight:650;font-size:17px;letter-spacing:-.02em;margin-bottom:10px}
+.dark{background:#0b0b0c;color:#fff;border-color:#0b0b0c}
+.tab{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;background:#dee1e6;border-radius:8px 8px 0 0;width:max-content;font-size:12px}
+</style></head><body><div class="grid">
+<script>
+const opts=[["A · Classic","option-a-classic.svg"],["B · Ring","option-b-ring.svg"],["C · Board tile","option-c-board.svg"],["D · Breakout","option-d-breakout.svg"]];
+for(const [t,f] of opts){document.write(`<div class="opt"><h2>${t}</h2><img class="big" src="${f}">
+<div class="sizes"><img src="${f}" width="64"><img src="${f}" width="32"><img src="${f}" width="16"></div>
+<div class="bar"><img src="${f}" width="22">LuxBoom</div>
+<div class="bar dark"><img src="${f}" width="22">LuxBoom</div>
+<div class="tab"><img src="${f}" width="16">LuxBoom</div></div>`)}
+</script></div></body></html>

@@ -12,7 +12,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <header className="auth-board">
         <div className="wrap">
           <span className="wordmark">
-            <Wordmark light />
+            <Wordmark />
           </span>
         </div>
       </header>
