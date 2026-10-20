@@ -1,9 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { AdminPeople, type Person } from "@/components/AdminPeople";
-import { ProfileForm } from "@/components/ProfileForm";
 import { TopBar } from "@/components/TopBar";
-import { updateProfile } from "@/app/welcome/actions";
 import { isDemo } from "@/lib/config";
 import { getLookbackDays } from "@/lib/data";
 import { readOwnProfile } from "@/lib/own-profile";
@@ -60,17 +58,6 @@ export default async function AdminPage() {
               <LookbackForm days={days} demo={isDemo} />
             </section>
 
-            <section className="admin-panel" aria-labelledby="profile-title">
-              <h2 id="profile-title">Your profile</h2>
-              {me.canEdit ? (
-                <ProfileForm action={updateProfile} name={me.name} tradingview={me.tradingview} email={me.email} submitLabel="Save profile" />
-              ) : (
-                <p className="admin-hint">
-                  Run the profile setup SQL in Supabase (the one that adds <code>full_name</code> and <code>tradingview_username</code>) to
-                  turn this on.
-                </p>
-              )}
-            </section>
           </aside>
         </div>
       </main>
