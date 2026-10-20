@@ -1,0 +1,104 @@
+-- LuxBoom schema. Run once in Supabase → SQL Editor.
+
+-- Members ---------------------------------------------------------------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  email text not null,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'removed')),
+  is_admin boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+-- Every new sign-in gets a pending profile.
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, email) values (new.id, new.email)
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select is_admin from public.profiles where id = auth.uid()), false);
+$$;
+
+create or replace function public.is_member()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select status = 'approved' or is_admin from public.profiles where id = auth.uid()), false);
+$$;
+
+-- Settings (admin-editable) ----------------------------------------------
+create table if not exists public.settings (
+  key text primary key,
+  value jsonb not null
+);
+insert into public.settings (key, value) values ('lookback_days', '90') on conflict (key) do nothing;
+
+-- Signals (written by the scheduled job with the service key) --------------
+create table if not exists public.signals (
+  exchange text not null check (exchange in ('NSE', 'BSE')),
+  symbol text not null,
+  name text,
+  signal_type text not null check (signal_type in ('green_dot', 'breakout')),
+  signal_date date not null,
+  green_dot_date date,
+  dot_shade text check (dot_shade in ('dark', 'light')),
+  ema_order text,          -- e.g. '10,20,50,200', highest EMA first
+  close numeric,
+  rvol numeric,            -- volume ÷ average volume
+  primary key (exchange, symbol, signal_type, signal_date)
+);
+create index if not exists signals_recent on public.signals (exchange, signal_date desc);
+
+create table if not exists public.feed_meta (
+  exchange text primary key check (exchange in ('NSE', 'BSE')),
+  updated_at timestamptz not null default now(),
+  status text not null default 'provisional' check (status in ('provisional', 'confirmed'))
+);
+
+-- Row Level Security --------------------------------------------------------
+alter table public.profiles enable row level security;
+alter table public.settings enable row level security;
+alter table public.signals enable row level security;
+alter table public.feed_meta enable row level security;
+
+drop policy if exists "read own profile or admin" on public.profiles;
+create policy "read own profile or admin" on public.profiles
+  for select using (id = auth.uid() or public.is_admin());
+
+drop policy if exists "admin updates profiles" on public.profiles;
+create policy "admin updates profiles" on public.profiles
+  for update using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "members read settings" on public.settings;
+create policy "members read settings" on public.settings
+  for select using (public.is_member());
+
+drop policy if exists "admin writes settings" on public.settings;
+create policy "admin writes settings" on public.settings
+  for all using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "members read signals" on public.signals;
+create policy "members read signals" on public.signals
+  for select using (public.is_member());
+
+drop policy if exists "members read feed" on public.feed_meta;
+create policy "members read feed" on public.feed_meta
+  for select using (public.is_member());
+
+-- After your first sign-in, make yourself admin (replace the email):
+-- update public.profiles set is_admin = true, status = 'approved' where email = 'you@example.com';
+
+-- Table access for signed-in users. The policies above still decide which rows each person can see or change.
+-- (Newer Supabase projects don't grant this automatically.) Signed-out visitors get nothing.
+grant usage on schema public to authenticated;
+grant select on public.profiles, public.settings, public.signals, public.feed_meta to authenticated;
+grant update (status) on public.profiles to authenticated;
+grant insert, update on public.settings to authenticated;

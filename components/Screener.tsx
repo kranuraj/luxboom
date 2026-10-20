@@ -1,0 +1,312 @@
+"use client";
+
+import { ArrowDown, ArrowUp, ArrowUpRight, Search } from "lucide-react";
+import { Fragment, useDeferredValue, useMemo, useState } from "react";
+import { EmaOrder } from "@/components/EmaOrder";
+import { DiamondMark } from "@/components/Marks";
+import { addDays, dayLabel, daysBetween, shortDate } from "@/lib/dates";
+import { isStacked } from "@/lib/ema";
+import type { SignalRow, SignalType } from "@/lib/types";
+
+type SortKey = "date" | "symbol" | "days" | "close" | "rvol";
+type Range = "all" | "session" | "week";
+
+const PAGE = 150;
+const price = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+
+function tvUrl(row: SignalRow) {
+  return `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(`${row.exchange}:${row.symbol}`)}`;
+}
+
+type Props = {
+  rows: SignalRow[];
+  today: string;
+  session: string | null;
+  lookbackDays: number;
+};
+
+export function Screener({ rows, today, session, lookbackDays }: Props) {
+  const [tab, setTab] = useState<SignalType>("dot");
+  const [query, setQuery] = useState("");
+  const [stackedOnly, setStackedOnly] = useState(false);
+  const [range, setRange] = useState<Range>("all");
+  const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "date", dir: "desc" });
+  const [limit, setLimit] = useState(PAGE);
+  const q = useDeferredValue(query.trim().toUpperCase());
+
+  const filtered = useMemo(() => {
+    const weekStart = session ? addDays(session, -6) : today;
+    const list = rows.filter((r) => {
+      if (r.type !== tab) return false;
+      if (stackedOnly && !isStacked(r.emaOrder)) return false;
+      if (range === "session" && r.date !== session) return false;
+      if (range === "week" && r.date < weekStart) return false;
+      if (q && !r.symbol.includes(q) && !r.name.toUpperCase().includes(q)) return false;
+      return true;
+    });
+
+    const dir = sort.dir === "asc" ? 1 : -1;
+    const by: Record<SortKey, (a: SignalRow, b: SignalRow) => number> = {
+      date: (a, b) => (a.date === b.date ? a.symbol.localeCompare(b.symbol) : a.date < b.date ? -dir : dir),
+      days: (a, b) => (a.date === b.date ? a.symbol.localeCompare(b.symbol) : a.date < b.date ? dir : -dir),
+      symbol: (a, b) => a.symbol.localeCompare(b.symbol) * dir,
+      close: (a, b) => (a.close - b.close) * dir,
+      rvol: (a, b) => (a.rvol - b.rvol) * dir,
+    };
+    return list.sort(by[sort.key]);
+  }, [rows, tab, stackedOnly, range, q, sort, session, today]);
+
+  const visible = filtered.slice(0, limit);
+  const grouped = sort.key === "date" || sort.key === "days";
+  const groupSizes = useMemo(() => {
+    const m = new Map<string, number>();
+    filtered.forEach((r) => m.set(r.date, (m.get(r.date) ?? 0) + 1));
+    return m;
+  }, [filtered]);
+
+  const filtersActive = stackedOnly || range !== "all" || q.length > 0;
+
+  const toggleSort = (key: SortKey) => {
+    setLimit(PAGE);
+    setSort((s) =>
+      s.key === key
+        ? { key, dir: s.dir === "asc" ? "desc" : "asc" }
+        : { key, dir: key === "symbol" || key === "days" ? "asc" : "desc" },
+    );
+  };
+
+  const clearFilters = () => {
+    setQuery("");
+    setStackedOnly(false);
+    setRange("all");
+    setLimit(PAGE);
+  };
+
+  const sessionChip = session ? (session === today ? "Today" : shortDate(session)) : "Latest";
+
+  const SortHead = ({ k, label, right }: { k: SortKey; label: string; right?: boolean }) => {
+    const active = sort.key === k;
+    return (
+      <th
+        className={right ? "right" : undefined}
+        aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+        scope="col"
+        role="columnheader"
+      >
+        <button type="button" className="sort" data-active={active} onClick={() => toggleSort(k)}>
+          {label}
+          {active && (sort.dir === "asc" ? <ArrowUp size={13} aria-hidden="true" /> : <ArrowDown size={13} aria-hidden="true" />)}
+        </button>
+      </th>
+    );
+  };
+
+  return (
+    <>
+      <div className="tabs" role="tablist" aria-label="Signal">
+        <button
+          type="button"
+          role="tab"
+          className="tab"
+          aria-selected={tab === "dot"}
+          aria-controls="results"
+          onClick={() => {
+            setTab("dot");
+            setLimit(PAGE);
+          }}
+        >
+          <span className="mark-dot dark" aria-hidden="true" />
+          Green Dot
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className="tab"
+          aria-selected={tab === "breakout"}
+          aria-controls="results"
+          onClick={() => {
+            setTab("breakout");
+            setLimit(PAGE);
+          }}
+        >
+          <DiamondMark size={11} />
+          Purple Diamond
+        </button>
+      </div>
+
+      <div className="filters">
+        <label className="search">
+          <span className="sr-only">Search stocks</span>
+          <Search size={17} strokeWidth={1.75} aria-hidden="true" />
+          <input
+            type="search"
+            inputMode="search"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            placeholder="Search symbol or company"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setLimit(PAGE);
+            }}
+          />
+        </label>
+
+        <div className="chips" role="group" aria-label="Filters">
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={stackedOnly}
+            onClick={() => {
+              setStackedOnly((v) => !v);
+              setLimit(PAGE);
+            }}
+          >
+            Stacked EMAs
+          </button>
+          <span className="chip-sep" aria-hidden="true" />
+          {(
+            [
+              ["all", `${lookbackDays} days`],
+              ["week", "This week"],
+              ["session", sessionChip],
+            ] as [Range, string][]
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className="chip"
+              aria-pressed={range === value}
+              onClick={() => {
+                setRange(value);
+                setLimit(PAGE);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div id="results" role="tabpanel" aria-live="polite">
+        {filtered.length === 0 ? (
+          <div className="empty">
+            <p>
+              {filtersActive
+                ? "No stocks match these filters."
+                : tab === "dot"
+                  ? `No green dots in the last ${lookbackDays} days.`
+                  : `No purple diamonds in the last ${lookbackDays} days.`}
+            </p>
+            {filtersActive && (
+              <button type="button" className="button" onClick={clearFilters}>
+                Clear filters
+              </button>
+            )}
+          </div>
+        ) : (
+          <table className="list" role="table">
+            <caption className="sr-only">
+              {tab === "dot" ? "Green Dot stocks" : "Purple Diamond stocks"}, {filtered.length} results
+            </caption>
+            <thead className="results-head">
+              <tr role="row">
+                <th scope="col" role="columnheader">
+                  <span className="sr-only">Signal</span>
+                </th>
+                <SortHead k="symbol" label="Stock" />
+                <SortHead k="date" label={tab === "dot" ? "Green dot" : "Breakout"} />
+                <SortHead k="days" label="Days" right />
+                <th scope="col" role="columnheader">
+                  EMA order
+                </th>
+                <SortHead k="close" label="Close" right />
+                <SortHead k="rvol" label="Volume" right />
+                <th scope="col" role="columnheader">
+                  <span className="sr-only">Open chart</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((row, i) => {
+                const newGroup = grouped && (i === 0 || visible[i - 1].date !== row.date);
+                const days = daysBetween(row.date, today);
+                return (
+                  <Fragment key={row.id}>
+                    {newGroup && (
+                      <tr className="group-row" role="row">
+                        <th colSpan={8} scope="colgroup" role="rowheader">
+                          <span className="stamp">{dayLabel(row.date, today)}</span>
+                          <span>{groupSizes.get(row.date)}</span>
+                        </th>
+                      </tr>
+                    )}
+                    <tr className="row" role="row" onClick={() => window.open(tvUrl(row), "_blank", "noopener")}>
+                      <td role="cell" className="c-mark">
+                        {row.type === "dot" ? (
+                          <span className={`mark-dot ${row.shade}`} title={row.shade === "dark" ? "Dark green dot" : "Light green dot"} />
+                        ) : (
+                          <DiamondMark size={12} />
+                        )}
+                      </td>
+                      <td role="cell" className="c-stock">
+                        <a
+                          className="symbol"
+                          href={tvUrl(row)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {row.symbol}
+                        </a>
+                        <span className="company">{row.name}</span>
+                      </td>
+                      <td role="cell" className="c-meta">
+                        {row.type === "breakout" && row.dotDate && (
+                          <>
+                            Dot {shortDate(row.dotDate)}
+                            {row.name !== row.symbol && " · "}
+                          </>
+                        )}
+                        {row.name !== row.symbol && row.name}
+                      </td>
+                      <td role="cell" className="c-date">
+                        <span className="stamp">{dayLabel(row.date, today)}</span>
+                        {row.type === "breakout" && row.dotDate && (
+                          <small>
+                            Dot <span className="stamp">{shortDate(row.dotDate)}</span>
+                          </small>
+                        )}
+                      </td>
+                      <td role="cell" className="c-days">{days}d</td>
+                      <td role="cell" className="c-ema">
+                        <EmaOrder order={row.emaOrder} />
+                      </td>
+                      <td role="cell" className="c-price">
+                        ₹{price.format(row.close)} · <span className={row.rvol >= 1.5 ? "vol-hot" : undefined}>{row.rvol.toFixed(1)}× vol</span>
+                      </td>
+                      <td role="cell" className="c-close">₹{price.format(row.close)}</td>
+                      <td role="cell" className={row.rvol >= 1.5 ? "c-vol vol-hot" : "c-vol"}>{row.rvol.toFixed(1)}×</td>
+                      <td role="cell" className="c-open">
+                        <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" />
+                      </td>
+                    </tr>
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+
+        {filtered.length > limit && (
+          <div className="more">
+            <button type="button" className="button" onClick={() => setLimit((l) => l + PAGE)}>
+              Show more ({filtered.length - limit} left)
+            </button>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,163 @@
+import { addDays, todayIST } from "@/lib/dates";
+import type { Exchange, FeedMeta, SignalRow } from "@/lib/types";
+
+// Synthetic demo data, shown only when Supabase is not configured.
+// Real company names with made-up signals: the UI labels it "Sample data".
+
+const NSE: [string, string, number][] = [
+  ["RELIANCE", "Reliance Industries", 2945],
+  ["TCS", "Tata Consultancy Services", 4120],
+  ["HDFCBANK", "HDFC Bank", 1688],
+  ["INFY", "Infosys", 1872],
+  ["ICICIBANK", "ICICI Bank", 1294],
+  ["BHARTIARTL", "Bharti Airtel", 1715],
+  ["ITC", "ITC", 468],
+  ["LT", "Larsen & Toubro", 3640],
+  ["SBIN", "State Bank of India", 812],
+  ["AXISBANK", "Axis Bank", 1162],
+  ["MARUTI", "Maruti Suzuki India", 12480],
+  ["SUNPHARMA", "Sun Pharmaceutical", 1802],
+  ["TITAN", "Titan Company", 3488],
+  ["ULTRACEMCO", "UltraTech Cement", 11240],
+  ["ASIANPAINT", "Asian Paints", 2896],
+  ["BAJFINANCE", "Bajaj Finance", 7310],
+  ["HCLTECH", "HCL Technologies", 1784],
+  ["WIPRO", "Wipro", 552],
+  ["NTPC", "NTPC", 402],
+  ["POWERGRID", "Power Grid Corporation", 331],
+  ["TATAMOTORS", "Tata Motors", 1012],
+  ["TATASTEEL", "Tata Steel", 156],
+  ["ADANIPORTS", "Adani Ports & SEZ", 1418],
+  ["COALINDIA", "Coal India", 486],
+  ["DIXON", "Dixon Technologies", 14250],
+  ["POLYCAB", "Polycab India", 6780],
+  ["PERSISTENT", "Persistent Systems", 5420],
+  ["TRENT", "Trent", 6915],
+  ["HAL", "Hindustan Aeronautics", 4560],
+  ["BEL", "Bharat Electronics", 289],
+  ["CDSL", "Central Depository Services", 1534],
+  ["KAYNES", "Kaynes Technology", 4870],
+  ["APARINDS", "Apar Industries", 8960],
+  ["CGPOWER", "CG Power & Industrial", 712],
+  ["ZENTEC", "Zen Technologies", 1688],
+  ["SUZLON", "Suzlon Energy", 64],
+  ["IRFC", "Indian Railway Finance Corp", 168],
+  ["MAZDOCK", "Mazagon Dock Shipbuilders", 4420],
+  ["ANGELONE", "Angel One", 2730],
+  ["KPITTECH", "KPIT Technologies", 1655],
+  ["COFORGE", "Coforge", 8290],
+  ["LUPIN", "Lupin", 2088],
+  ["DIVISLAB", "Divi's Laboratories", 5870],
+  ["VOLTAS", "Voltas", 1734],
+  ["CUMMINSIND", "Cummins India", 3745],
+  ["ABB", "ABB India", 7350],
+  ["SIEMENS", "Siemens", 6920],
+  ["GODREJPROP", "Godrej Properties", 2814],
+  ["PHOENIXLTD", "Phoenix Mills", 1712],
+  ["JUBLFOOD", "Jubilant FoodWorks", 664],
+];
+
+const BSE_ONLY: [string, string, number][] = [
+  ["SHILCHAR", "Shilchar Technologies", 6420],
+  ["PRAVEG", "Praveg", 812],
+  ["ACE", "Action Construction Equipment", 1384],
+  ["KRISHIVAL", "Krishival Foods", 412],
+  ["SAKSOFT", "Saksoft", 268],
+  ["NIBE", "NIBE", 1620],
+  ["WAAREERTL", "Waaree Renewable Technologies", 1488],
+  ["SHAILY", "Shaily Engineering Plastics", 1724],
+];
+
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function seedFrom(text: string) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+const ORDERS = [
+  [10, 20, 50, 200],
+  [10, 20, 50, 200],
+  [10, 20, 50, 200],
+  [20, 10, 50, 200],
+  [20, 50, 10, 200],
+  [10, 50, 20, 200],
+  [50, 20, 10, 200],
+  [200, 50, 20, 10],
+  [10, 20, 200, 50],
+  [20, 10, 200, 50],
+];
+
+function isTradingDay(ymd: string) {
+  const day = new Date(`${ymd}T00:00:00Z`).getUTCDay();
+  return day !== 0 && day !== 6;
+}
+
+export function sampleRows(exchange: Exchange, lookbackDays: number): SignalRow[] {
+  const today = todayIST();
+  const universe = exchange === "NSE" ? NSE : [...NSE, ...BSE_ONLY];
+  const rand = rng(seedFrom(`${exchange}-${today}`));
+  const rows: SignalRow[] = [];
+
+  for (let back = 0; back <= lookbackDays; back++) {
+    const date = addDays(today, -back);
+    if (!isTradingDay(date)) continue;
+    const dots = back === 0 ? 14 : 3 + Math.floor(rand() * 7);
+    for (let i = 0; i < dots; i++) {
+      const [symbol, name, base] = universe[Math.floor(rand() * universe.length)];
+      const shade = rand() < 0.45 ? "dark" : "light";
+      const emaOrder = ORDERS[Math.floor(rand() * ORDERS.length)];
+      const close = Math.round(base * (0.9 + rand() * 0.2) * 10) / 10;
+      rows.push({
+        id: `${exchange}-${symbol}-dot-${date}`,
+        exchange,
+        symbol,
+        name,
+        type: "dot",
+        date,
+        dotDate: null,
+        shade,
+        emaOrder,
+        close,
+        rvol: Math.round((0.6 + rand() * 2.2) * 10) / 10,
+      });
+
+      // Some green dots break out a few sessions later.
+      const gap = 1 + Math.floor(rand() * 6);
+      const breakoutDate = addDays(date, gap);
+      if (rand() < 0.42 && breakoutDate <= today && isTradingDay(breakoutDate)) {
+        rows.push({
+          id: `${exchange}-${symbol}-breakout-${breakoutDate}`,
+          exchange,
+          symbol,
+          name,
+          type: "breakout",
+          date: breakoutDate,
+          dotDate: date,
+          shade,
+          emaOrder: rand() < 0.6 ? [10, 20, 50, 200] : emaOrder,
+          close: Math.round(close * (1.02 + rand() * 0.05) * 10) / 10,
+          rvol: Math.round((1.2 + rand() * 2.4) * 10) / 10,
+        });
+      }
+    }
+  }
+
+  // One signal per stock per day and type.
+  const seen = new Set<string>();
+  return rows
+    .filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)))
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.symbol.localeCompare(b.symbol)));
+}
+
+export function sampleMeta(): FeedMeta {
+  const now = new Date();
+  return { updatedAt: now.toISOString(), status: "provisional" };
+}

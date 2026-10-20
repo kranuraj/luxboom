@@ -1,0 +1,34 @@
+export type Exchange = "NSE" | "BSE";
+export type SignalType = "dot" | "breakout";
+
+export type SignalRow = {
+  id: string;
+  exchange: Exchange;
+  symbol: string;
+  name: string;
+  type: SignalType;
+  /** Signal date, YYYY-MM-DD (IST trading day). For a breakout, the breakout day. */
+  date: string;
+  /** For a breakout, the Green Dot day it broke out from. */
+  dotDate: string | null;
+  shade: "dark" | "light";
+  /** The four EMAs ordered by value, highest first, e.g. [10, 20, 50, 200]. */
+  emaOrder: number[];
+  close: number;
+  /** Volume as a multiple of its average. */
+  rvol: number;
+};
+
+export type FeedMeta = {
+  updatedAt: string;
+  status: "confirmed" | "provisional";
+};
+
+export type ScreenerData = {
+  exchange: Exchange;
+  rows: SignalRow[];
+  meta: FeedMeta | null;
+  lookbackDays: number;
+  demo: boolean;
+  isAdmin: boolean;
+};
