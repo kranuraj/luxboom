@@ -14,6 +14,17 @@ export async function getLookbackDays(): Promise<number> {
   return Number.isFinite(days) && days > 0 ? days : DEFAULT_LOOKBACK_DAYS;
 }
 
+type ProfileInfo = { is_admin: boolean; full_name?: string | null };
+
+/** The signed-in member's admin flag and name. Works before the name column exists. */
+async function readProfile(supabase: Awaited<ReturnType<typeof createClient>>, id: string | undefined): Promise<ProfileInfo | null> {
+  if (!id) return null;
+  const full = await supabase.from("profiles").select("is_admin, full_name").eq("id", id).maybeSingle();
+  if (!full.error) return full.data as ProfileInfo | null;
+  const basic = await supabase.from("profiles").select("is_admin").eq("id", id).maybeSingle();
+  return basic.data as ProfileInfo | null;
+}
+
 export async function getScreenerData(exchange: Exchange): Promise<ScreenerData & { since: string; viewer: Viewer | null }> {
   if (isDemo) {
     return {
@@ -32,12 +43,7 @@ export async function getScreenerData(exchange: Exchange): Promise<ScreenerData 
   const [lookbackDays, { data: auth }] = await Promise.all([getLookbackDays(), supabase.auth.getUser()]);
   const since = addDays(todayIST(), -lookbackDays);
 
-  const [{ rows, meta }, profile] = await Promise.all([
-    fetchExchange(supabase, exchange, since),
-    auth.user
-      ? supabase.from("profiles").select("is_admin, full_name").eq("id", auth.user.id).maybeSingle()
-      : Promise.resolve({ data: null }),
-  ]);
+  const [{ rows, meta }, profile] = await Promise.all([fetchExchange(supabase, exchange, since), readProfile(supabase, auth.user?.id)]);
 
   return {
     exchange,
@@ -46,7 +52,7 @@ export async function getScreenerData(exchange: Exchange): Promise<ScreenerData 
     lookbackDays,
     since,
     demo: false,
-    isAdmin: Boolean(profile.data?.is_admin),
-    viewer: auth.user ? { id: auth.user.id, name: profile.data?.full_name ?? null, email: auth.user.email ?? null } : null,
+    isAdmin: Boolean(profile?.is_admin),
+    viewer: auth.user ? { id: auth.user.id, name: profile?.full_name ?? null, email: auth.user.email ?? null } : null,
   };
 }

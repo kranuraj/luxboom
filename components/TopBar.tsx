@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { LogOut, RefreshCw, Settings2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { signOut } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
 import { Wordmark } from "@/components/Marks";
@@ -24,6 +24,23 @@ type Props = {
 };
 
 export function TopBar({ exchange, onExchange, isAdmin, viewer, demo, children, menuNote, onReload, reloading }: Props) {
+  const menuRef = useRef<HTMLDetailsElement>(null);
+
+  // Close the account menu on a tap or click anywhere outside it, or with Escape.
+  useEffect(() => {
+    const close = (e: Event) => {
+      const menu = menuRef.current;
+      if (!menu?.open) return;
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !menu.contains(e.target as Node)) menu.open = false;
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, []);
+
   return (
     <header className="topbar">
       <div className="wrap topbar-inner">
@@ -45,7 +62,7 @@ export function TopBar({ exchange, onExchange, isAdmin, viewer, demo, children, 
 
         <div className="topbar-end">
           {children}
-          <details className="menu">
+          <details className="menu" ref={menuRef}>
             <summary aria-label="Account menu">
               <Avatar name={viewer?.name ?? viewer?.email ?? null} id={viewer?.id ?? "guest"} />
             </summary>
@@ -56,7 +73,15 @@ export function TopBar({ exchange, onExchange, isAdmin, viewer, demo, children, 
                 {menuNote && <span className="menu-note">{menuNote}</span>}
               </div>
               {isAdmin && onReload && (
-                <button type="button" className="menu-item" onClick={onReload} disabled={reloading}>
+                <button
+                  type="button"
+                  className="menu-item"
+                  onClick={() => {
+                    onReload();
+                    if (menuRef.current) menuRef.current.open = false;
+                  }}
+                  disabled={reloading}
+                >
                   <RefreshCw size={16} strokeWidth={1.75} className={reloading ? "spin" : undefined} />
                   {reloading ? "Reloading…" : "Reload data"}
                 </button>

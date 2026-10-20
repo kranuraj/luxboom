@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { TopBar } from "@/components/TopBar";
 import { isDemo } from "@/lib/config";
@@ -98,10 +100,16 @@ export default async function AdminPage() {
 
   if (!isDemo) {
     const supabase = await createClient();
-    const [{ data: auth }, { data }] = await Promise.all([
+    const [{ data: auth }, full] = await Promise.all([
       supabase.auth.getUser(),
       supabase.from("profiles").select("id, email, full_name, tradingview_username, status, is_admin, created_at").order("created_at", { ascending: false }),
     ]);
+    // Before the name and TradingView columns are added, fall back to the basic fields.
+    const data = full.error
+      ? ((await supabase.from("profiles").select("id, email, status, is_admin, created_at").order("created_at", { ascending: false })).data ?? []).map(
+          (p) => ({ ...p, full_name: null, tradingview_username: null }),
+        )
+      : full.data;
     const me = (data ?? []).find((p) => p.id === auth.user?.id);
     viewer = auth.user ? { id: auth.user.id, name: me?.full_name ?? null, email: auth.user.email ?? null } : null;
     people = (data ?? []) as Person[];
@@ -116,6 +124,10 @@ export default async function AdminPage() {
     <>
       <TopBar isAdmin viewer={viewer} demo={isDemo} />
       <main className="wrap admin">
+        <Link href="/" className="back-link">
+          <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+          Back to screener
+        </Link>
         <h1>Admin</h1>
         <p>Approve members and choose how much history the screener shows.</p>
         {isDemo && <p className="notice">Demo mode: sample people, actions are off.</p>}
