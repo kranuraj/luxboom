@@ -5,8 +5,7 @@ import { LoginForm } from "./login-form";
 
 export const metadata = { title: "Sign in · LuxBoom" };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
+export default function LoginPage() {
   return (
     <div className="auth">
       <header className="auth-board">
@@ -19,7 +18,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <main className="auth-main">
         <div className="auth-card">
           <h1>Sign in to LuxBoom</h1>
-          <p>Access is invite-only for members of the LuxBro traders group. New sign-ins wait for approval.</p>
+          <p>Invite-only for the LuxBro traders group. Ask LuxBro for your username and password.</p>
           {isDemo ? (
             <>
               <p className="notice">Demo mode: login is off until Supabase is connected.</p>
@@ -28,7 +27,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               </Link>
             </>
           ) : (
-            <LoginForm linkError={error === "link"} />
+            <LoginForm />
           )}
         </div>
       </main>

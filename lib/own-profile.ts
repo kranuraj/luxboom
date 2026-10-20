@@ -1,5 +1,6 @@
 import "server-only";
 import { isDemo } from "@/lib/config";
+import { displayLogin } from "@/lib/members";
 import { createClient } from "@/lib/supabase/server";
 
 export type OwnProfile = {
@@ -25,13 +26,13 @@ export async function readOwnProfile(): Promise<OwnProfile> {
   const full = await supabase.from("profiles").select("is_admin, full_name, tradingview_username").eq("id", user.id).maybeSingle();
   if (full.error) {
     const basic = await supabase.from("profiles").select("is_admin").eq("id", user.id).maybeSingle();
-    return { id: user.id, name: googleName, tradingview: "", email: user.email ?? null, isAdmin: Boolean(basic.data?.is_admin), canEdit: false };
+    return { id: user.id, name: googleName, tradingview: "", email: displayLogin(user.email, meta), isAdmin: Boolean(basic.data?.is_admin), canEdit: false };
   }
   return {
     id: user.id,
     name: full.data?.full_name ?? googleName,
     tradingview: full.data?.tradingview_username ?? "",
-    email: user.email ?? null,
+    email: displayLogin(user.email, meta),
     isAdmin: Boolean(full.data?.is_admin),
     canEdit: true,
   };

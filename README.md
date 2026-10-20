@@ -49,3 +49,15 @@ The site only reads these tables. Refreshing the page never fetches market data 
 - The signal engine is stored encrypted in `scanner/engine.enc`. The scanner unlocks it with the `LUXBOOM_ENGINE_KEY` GitHub secret; keep a copy of that key in your password manager. To edit the engine: `LUXBOOM_ENGINE_KEY=... python scanner/engine_tool.py decrypt scanner/engine.enc > scanner/signals.py`, change it, then `... encrypt scanner/signals.py`. `signals.py` is git-ignored and must never be committed.
 - `supabase/hardening.sql` tightens database permissions; run it after `schema.sql`.
 - Only the publishable key is used by the website. The secret key lives only in GitHub Actions secrets.
+
+## Member logins
+
+Members sign in with a username and password created by the admin (Admin → Add member).
+Usernames map to internal addresses under `members.luxboom.app`; no email is ever sent.
+
+- Run `supabase/usernames.sql` once.
+- Add `SUPABASE_SERVICE_ROLE_KEY` (the Supabase secret key) to the Vercel project's environment
+  variables. It's used only by admin actions on the server, after the admin check.
+- In Supabase → Authentication, turn off "Allow new users to sign up" (admin-created logins still work).
+- Locked out of the admin account? In the SQL editor:
+  `update auth.users set encrypted_password = extensions.crypt('NEW-PASSWORD', extensions.gen_salt('bf')) where email = 'you@example.com';`

@@ -3,6 +3,7 @@
 import { DEFAULT_LOOKBACK_DAYS, parseExchanges } from "@/lib/config";
 import { addDays, todayIST } from "@/lib/dates";
 import { sampleMeta, sampleRows } from "@/lib/sample";
+import { displayLogin } from "@/lib/members";
 import { fetchExchange } from "@/lib/signals-query";
 import { createClient } from "@/lib/supabase/client";
 import type { Exchange, FeedMeta, SignalRow, Viewer } from "@/lib/types";
@@ -42,7 +43,7 @@ export async function loadMe(demo: boolean): Promise<Me> {
   const setting = (key: string) => settings.data?.find((s) => s.key === key)?.value;
   const days = Number(setting("lookback_days"));
   return {
-    viewer: user ? { id: user.id, name: profile?.full_name ?? null, email: user.email ?? null } : null,
+    viewer: user ? { id: user.id, name: profile?.full_name ?? null, email: displayLogin(user.email, user.user_metadata) } : null,
     isAdmin: Boolean(profile?.is_admin),
     lookbackDays: Number.isFinite(days) && days > 0 ? days : DEFAULT_LOOKBACK_DAYS,
     exchanges: parseExchanges(setting("exchanges")),

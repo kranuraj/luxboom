@@ -1580,8 +1580,13 @@ input {
 
 .admin-grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 36px;
   margin-top: 20px;
+}
+
+.admin-grid > * {
+  min-width: 0;
 }
 
 @media (min-width: 960px) {
@@ -1683,4 +1688,133 @@ input {
 .admin-panel code {
   font-family: var(--font-mono);
   font-size: 0.9em;
+}
+
+/* ───────── Member logins (admin) ───────── */
+
+.people-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.people-head h2 {
+  margin: 0;
+}
+
+.add-member {
+  height: 38px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.member-box {
+  flex-basis: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 4px 0 8px;
+  padding: 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--bg-sub);
+}
+
+.people-head .member-box {
+  margin: 0;
+}
+
+.people-head:has(.member-box) {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.people-head:has(.member-box) h2 {
+  display: none;
+}
+
+.member-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.member-box-head h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.member-form {
+  display: grid;
+  gap: 4px;
+}
+
+.member-form + .member-form,
+.login-editor .share-card {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.member-form .button.primary,
+.member-form > .button {
+  justify-self: start;
+  margin-top: 4px;
+}
+
+.member-box .field input {
+  background: #fff;
+}
+
+.input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.input-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.input-row .button {
+  flex: none;
+  height: 44px;
+}
+
+.share-card pre {
+  margin: 0 0 10px;
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.share-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.share-card .admin-hint {
+  margin: 8px 0 0;
+}
+
+.person-actions .button svg {
+  flex: none;
+}
+
+.section-title {
+  margin: 32px 0 12px;
+  font-size: 16px;
+  font-weight: 650;
 }

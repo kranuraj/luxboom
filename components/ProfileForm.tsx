@@ -46,8 +46,8 @@ export function ProfileForm({ action, name, tradingview, email, submitLabel, dis
       </div>
       {email && (
         <div className="field">
-          <label htmlFor="email">Email</label>
-          <input id="email" type="email" value={email} readOnly disabled />
+          <label htmlFor="email">{email.startsWith("@") ? "Username" : "Email"}</label>
+          <input id="email" type="text" value={email.replace(/^@/, "")} readOnly disabled />
         </div>
       )}
       <button type="submit" className="button primary" disabled={pending || disabled}>

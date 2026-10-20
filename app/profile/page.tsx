@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { ChangePassword } from "@/components/ChangePassword";
 import { ProfileForm } from "@/components/ProfileForm";
 import { TopBar } from "@/components/TopBar";
 import { updateProfile } from "@/app/welcome/actions";
@@ -27,6 +28,10 @@ export default async function ProfilePage() {
             <p className="admin-hint">Profile details aren&apos;t available yet.</p>
           )}
         </div>
+        <section className="profile-page" aria-labelledby="password-title">
+          <h2 id="password-title" className="section-title">Password</h2>
+          <ChangePassword disabled={isDemo} />
+        </section>
       </main>
     </>
   );

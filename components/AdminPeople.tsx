@@ -1,13 +1,16 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { KeyRound, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { setStatus } from "@/app/admin/actions";
 import { Avatar } from "@/components/Avatar";
+import { AddMember, LoginEditor } from "@/components/MemberLogin";
+import { isMemberEmail } from "@/lib/members";
 
 export type Person = {
   id: string;
   email: string;
+  username: string | null;
   full_name: string | null;
   tradingview_username: string | null;
   status: "pending" | "approved" | "removed";
@@ -29,6 +32,7 @@ const ACTIONS: Record<Person["status"], [string, Person["status"], string][]> = 
 };
 
 function PersonRow({ person, demo }: { person: Person; demo: boolean }) {
+  const [editing, setEditing] = useState(false);
   return (
     <li className="person">
       <Avatar name={person.full_name ?? person.email} id={person.id} size={36} />
@@ -37,7 +41,11 @@ function PersonRow({ person, demo }: { person: Person; demo: boolean }) {
           <span>{person.full_name ?? "No name yet"}</span>
           {person.is_admin && <span className="badge">Admin</span>}
         </div>
-        <div className="person-email">{person.email}</div>
+        <div className="person-email">
+          {person.username ? <>@{person.username}</> : null}
+          {person.username && !isMemberEmail(person.email) ? " · " : null}
+          {isMemberEmail(person.email) ? null : person.email}
+        </div>
         <div className="person-when">
           {person.tradingview_username ? (
             <a href={`https://www.tradingview.com/u/${encodeURIComponent(person.tradingview_username)}/`} target="_blank" rel="noopener noreferrer">
@@ -51,6 +59,12 @@ function PersonRow({ person, demo }: { person: Person; demo: boolean }) {
       </div>
       {!person.is_admin && (
         <div className="person-actions">
+          {person.status !== "removed" && (
+            <button type="button" className="button small" onClick={() => setEditing((v) => !v)} disabled={demo} aria-expanded={editing}>
+              <KeyRound size={14} strokeWidth={1.75} aria-hidden="true" />
+              Login
+            </button>
+          )}
           {ACTIONS[person.status].map(([label, status, cls]) => (
             <form key={label} action={setStatus}>
               <input type="hidden" name="id" value={person.id} />
@@ -62,6 +76,7 @@ function PersonRow({ person, demo }: { person: Person; demo: boolean }) {
           ))}
         </div>
       )}
+      {editing && <LoginEditor id={person.id} username={person.username} onClose={() => setEditing(false)} />}
     </li>
   );
 }
@@ -80,7 +95,7 @@ export function AdminPeople({ people, demo }: { people: Person[]; demo: boolean 
 
   const q = query.trim().toLowerCase();
   const list = groups[view].filter(
-    (p) => !q || [p.full_name, p.email, p.tradingview_username].some((v) => v?.toLowerCase().includes(q)),
+    (p) => !q || [p.full_name, p.username, isMemberEmail(p.email) ? null : p.email, p.tradingview_username].some((v) => v?.toLowerCase().includes(q)),
   );
 
   const labels: [View, string][] = [
@@ -96,7 +111,10 @@ export function AdminPeople({ people, demo }: { people: Person[]; demo: boolean 
 
   return (
     <section className="admin-panel" aria-labelledby="people-title">
-      <h2 id="people-title">People</h2>
+      <div className="people-head">
+        <h2 id="people-title">People</h2>
+        <AddMember demo={demo} />
+      </div>
       <div className="admin-tools">
         <div className="segmented" role="tablist" aria-label="People">
           {labels.map(([value, label]) => (
@@ -108,7 +126,7 @@ export function AdminPeople({ people, demo }: { people: Person[]; demo: boolean 
         <label className="search admin-search">
           <span className="sr-only">Search people</span>
           <Search size={16} strokeWidth={1.75} aria-hidden="true" />
-          <input type="search" placeholder="Search name, email or TradingView" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input type="search" placeholder="Search name, username or TradingView" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
       </div>
       {view === "removed" && <p className="admin-hint">Removed people can&apos;t see the screener until you restore them.</p>}
