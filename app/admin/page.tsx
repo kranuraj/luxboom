@@ -1,21 +1,31 @@
+import { Avatar } from "@/components/Avatar";
 import { TopBar } from "@/components/TopBar";
 import { isDemo } from "@/lib/config";
 import { getLookbackDays } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
+import type { Viewer } from "@/lib/types";
 import { setStatus } from "./actions";
 import { LookbackForm } from "./lookback-form";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Admin · LuxBoom" };
 
-type Person = { id: string; email: string; status: "pending" | "approved" | "removed"; is_admin: boolean; created_at: string };
+type Person = {
+  id: string;
+  email: string;
+  full_name: string | null;
+  tradingview_username: string | null;
+  status: "pending" | "approved" | "removed";
+  is_admin: boolean;
+  created_at: string;
+};
 
 const SAMPLE_PEOPLE: Person[] = [
-  { id: "1", email: "rahul.traders@gmail.com", status: "pending", is_admin: false, created_at: new Date(Date.now() - 2 * 3600e3).toISOString() },
-  { id: "2", email: "priya.k@outlook.com", status: "pending", is_admin: false, created_at: new Date(Date.now() - 26 * 3600e3).toISOString() },
-  { id: "3", email: "luxbro.admin@example.com", status: "approved", is_admin: true, created_at: new Date(Date.now() - 40 * 86400e3).toISOString() },
-  { id: "4", email: "vikram.swing@gmail.com", status: "approved", is_admin: false, created_at: new Date(Date.now() - 12 * 86400e3).toISOString() },
-  { id: "5", email: "deepa.m@yahoo.in", status: "removed", is_admin: false, created_at: new Date(Date.now() - 30 * 86400e3).toISOString() },
+  { id: "1", email: "rahul.traders@gmail.com", full_name: "Rahul S", tradingview_username: "rahul_trades", status: "pending", is_admin: false, created_at: new Date(Date.now() - 2 * 3600e3).toISOString() },
+  { id: "2", email: "priya.k@outlook.com", full_name: "Priya K", tradingview_username: "priyak", status: "pending", is_admin: false, created_at: new Date(Date.now() - 26 * 3600e3).toISOString() },
+  { id: "3", email: "luxbro.admin@example.com", full_name: "LuxBro", tradingview_username: "luxbro", status: "approved", is_admin: true, created_at: new Date(Date.now() - 40 * 86400e3).toISOString() },
+  { id: "4", email: "vikram.swing@gmail.com", full_name: "Vikram", tradingview_username: "vikramswing", status: "approved", is_admin: false, created_at: new Date(Date.now() - 12 * 86400e3).toISOString() },
+  { id: "5", email: "deepa.m@yahoo.in", full_name: "Deepa M", tradingview_username: null, status: "removed", is_admin: false, created_at: new Date(Date.now() - 30 * 86400e3).toISOString() },
 ];
 
 const joined = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
@@ -31,11 +41,25 @@ function PersonRow({ person, demo }: { person: Person; demo: boolean }) {
   return (
     <li className="person">
       <div className="person-info">
-        <div className="person-email">
-          {person.email}
+        <div className="person-name">
+          <Avatar name={person.full_name ?? person.email} id={person.id} size={28} />
+          <span>{person.full_name ?? "No name yet"}</span>
           {person.is_admin && <span className="badge">Admin</span>}
         </div>
-        <div className="person-when">Signed up {joined.format(new Date(person.created_at))}</div>
+        <div className="person-email">{person.email}</div>
+        <div className="person-when">
+          {person.tradingview_username ? (
+            <>
+              TradingView{" "}
+              <a href={`https://www.tradingview.com/u/${encodeURIComponent(person.tradingview_username)}/`} target="_blank" rel="noopener noreferrer">
+                {person.tradingview_username}
+              </a>
+            </>
+          ) : (
+            "No TradingView username yet"
+          )}
+          {" · "}Signed up {joined.format(new Date(person.created_at))}
+        </div>
       </div>
       {!person.is_admin && (
         <div className="person-actions">
@@ -70,15 +94,16 @@ function Section({ title, hint, people, demo, empty }: { title: string; hint?: s
 
 export default async function AdminPage() {
   let people: Person[] = SAMPLE_PEOPLE;
-  let email: string | null = null;
+  let viewer: Viewer | null = { id: "demo", name: "Demo", email: null };
 
   if (!isDemo) {
     const supabase = await createClient();
     const [{ data: auth }, { data }] = await Promise.all([
       supabase.auth.getUser(),
-      supabase.from("profiles").select("id, email, status, is_admin, created_at").order("created_at", { ascending: false }),
+      supabase.from("profiles").select("id, email, full_name, tradingview_username, status, is_admin, created_at").order("created_at", { ascending: false }),
     ]);
-    email = auth.user?.email ?? null;
+    const me = (data ?? []).find((p) => p.id === auth.user?.id);
+    viewer = auth.user ? { id: auth.user.id, name: me?.full_name ?? null, email: auth.user.email ?? null } : null;
     people = (data ?? []) as Person[];
   }
 
@@ -89,7 +114,7 @@ export default async function AdminPage() {
 
   return (
     <>
-      <TopBar isAdmin email={email} demo={isDemo} />
+      <TopBar isAdmin viewer={viewer} demo={isDemo} />
       <main className="wrap admin">
         <h1>Admin</h1>
         <p>Approve members and choose how much history the screener shows.</p>

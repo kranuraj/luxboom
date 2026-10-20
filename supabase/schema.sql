@@ -112,3 +112,23 @@ grant all on public.profiles, public.settings, public.signals, public.feed_meta 
 -- Added later; safe to run again on an existing database.
 alter table public.signals add column if not exists listed_on date;
 alter table public.signals add column if not exists scanned_at timestamptz;
+
+-- Member details collected after first sign-in.
+alter table public.profiles add column if not exists full_name text;
+alter table public.profiles add column if not exists tradingview_username text;
+
+-- Members fill in only their own name and TradingView username; nothing else on their profile.
+create or replace function public.complete_profile(p_name text, p_tradingview text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(trim(p_name), '') = '' or coalesce(trim(p_tradingview), '') = '' then
+    raise exception 'Name and TradingView username are required';
+  end if;
+  update public.profiles
+     set full_name = left(trim(p_name), 80),
+         tradingview_username = left(trim(p_tradingview), 40)
+   where id = auth.uid();
+end;
+$$;
+revoke all on function public.complete_profile(text, text) from public, anon;
+grant execute on function public.complete_profile(text, text) to authenticated;

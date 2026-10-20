@@ -20,7 +20,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
       today={todayIST()}
       demo={data.demo}
       isAdmin={data.isAdmin}
-      email={data.email}
+      viewer={data.viewer}
     />
   );
 }

@@ -4,11 +4,11 @@ import { Info } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Screener } from "@/components/Screener";
 import { TopBar } from "@/components/TopBar";
-import { UpdateClock } from "@/components/UpdateClock";
+import { freshnessNote, UpdateClock } from "@/components/UpdateClock";
 import { sampleMeta, sampleRows } from "@/lib/sample";
 import { fetchExchange } from "@/lib/signals-query";
 import { createClient } from "@/lib/supabase/client";
-import type { Exchange, FeedMeta, SignalRow } from "@/lib/types";
+import type { Exchange, FeedMeta, SignalRow, Viewer } from "@/lib/types";
 
 type Feed = { rows: SignalRow[]; meta: FeedMeta | null };
 
@@ -21,13 +21,13 @@ type Props = {
   today: string;
   demo: boolean;
   isAdmin: boolean;
-  email: string | null;
+  viewer: Viewer | null;
 };
 
 const other = (ex: Exchange): Exchange => (ex === "NSE" ? "BSE" : "NSE");
 
 export function ScreenerApp(props: Props) {
-  const { lookbackDays, since, today, demo, isAdmin, email } = props;
+  const { lookbackDays, since, today, demo, isAdmin, viewer } = props;
   const [exchange, setExchange] = useState<Exchange>(props.exchange);
   const [feeds, setFeeds] = useState<Partial<Record<Exchange, Feed>>>({
     [props.exchange]: { rows: props.rows, meta: props.meta },
@@ -99,7 +99,8 @@ export function ScreenerApp(props: Props) {
         exchange={exchange}
         onExchange={switchTo}
         isAdmin={isAdmin}
-        email={email}
+        viewer={viewer}
+        menuNote={freshnessNote(feed?.meta ?? null)}
         demo={demo}
         onReload={reload}
         reloading={loading === exchange}

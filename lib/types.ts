@@ -34,3 +34,9 @@ export type ScreenerData = {
   demo: boolean;
   isAdmin: boolean;
 };
+
+export type Viewer = {
+  id: string;
+  name: string | null;
+  email: string | null;
+};

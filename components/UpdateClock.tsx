@@ -5,13 +5,20 @@ import { timeIST } from "@/lib/dates";
 import { nextUpdate } from "@/lib/schedule";
 import type { FeedMeta } from "@/lib/types";
 
-function untilLabel(ms: number) {
-  const mins = Math.max(1, Math.round(ms / 60000));
-  if (mins < 60) return `${mins}m`;
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  if (h >= 24) return `${Math.floor(h / 24)}d ${h % 24}h`;
-  return m ? `${h}h ${m}m` : `${h}h`;
+/** "02:14:36"; past a day, "1d 02:14:36". */
+function countdown(ms: number) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(total / 86400);
+  const h = Math.floor((total % 86400) / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const hms = [h, m, s].map((n) => String(n).padStart(2, "0")).join(":");
+  return d ? `${d}d ${hms}` : hms;
+}
+
+export function freshnessNote(meta: FeedMeta | null) {
+  if (!meta) return "Not updated yet";
+  return `Updated ${timeIST(meta.updatedAt)} IST${meta.status === "provisional" ? " · provisional" : ""}`;
 }
 
 type Props = {
@@ -22,7 +29,6 @@ type Props = {
 
 export function UpdateClock({ meta, onDue }: Props) {
   const [now, setNow] = useState<number | null>(null);
-  const [next, setNext] = useState<Date | null>(null);
   const nextRef = useRef<Date | null>(null);
   const onDueRef = useRef(onDue);
   onDueRef.current = onDue;
@@ -31,32 +37,22 @@ export function UpdateClock({ meta, onDue }: Props) {
     const tick = () => {
       const t = Date.now();
       if (nextRef.current && t >= nextRef.current.getTime()) onDueRef.current();
-      if (!nextRef.current || t >= nextRef.current.getTime()) {
-        nextRef.current = nextUpdate(new Date(t));
-        setNext(nextRef.current);
-      }
+      if (!nextRef.current || t >= nextRef.current.getTime()) nextRef.current = nextUpdate(new Date(t));
       setNow(t);
     };
     tick();
-    const id = window.setInterval(tick, 30_000);
+    const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
   }, []);
 
-  const updated = meta ? (
-    <>
-      Updated {timeIST(meta.updatedAt)}
-      {meta.status === "provisional" && <span className="clock-status"> · provisional</span>}
-    </>
-  ) : (
-    "Not updated yet"
-  );
-
+  const next = nextRef.current;
   return (
-    <div className="clock">
-      <div className="clock-text" title={next ? `Next update by ${timeIST(next.toISOString())} IST` : undefined}>
-        <span className="clock-next">{now && next ? `Next update in ${untilLabel(next.getTime() - now)}` : "Next update"}</span>
-        <span className="clock-updated">{updated}</span>
-      </div>
+    <div className="clock" title={next ? `Next update by ${timeIST(next.toISOString())} IST` : undefined}>
+      <span className="clock-label">Next update</span>
+      <span className="clock-count" role="timer" aria-label={next && now ? `Next update by ${timeIST(next.toISOString())} IST` : "Next update"}>
+        {now && next ? countdown(next.getTime() - now) : "--:--:--"}
+      </span>
+      <span className="clock-updated">{freshnessNote(meta)}</span>
     </div>
   );
 }

@@ -42,16 +42,32 @@ export async function updateSession(request: NextRequest) {
     return isPublic ? response : redirect("/login");
   }
 
-  const { data: profile } = await supabase
+  type Profile = { status: string; is_admin: boolean; full_name?: string | null; tradingview_username?: string | null };
+  let profile: Profile | null = null;
+  let hasDetailColumns = true;
+  const full = await supabase
     .from("profiles")
-    .select("status, is_admin")
+    .select("status, is_admin, full_name, tradingview_username")
     .eq("id", user.id)
     .maybeSingle();
+  if (full.error) {
+    // The name and TradingView columns haven't been added to the database yet: skip that step.
+    hasDetailColumns = false;
+    const basic = await supabase.from("profiles").select("status, is_admin").eq("id", user.id).maybeSingle();
+    profile = basic.data as Profile | null;
+  } else {
+    profile = full.data as Profile | null;
+  }
 
   const approved = profile?.status === "approved" || Boolean(profile?.is_admin);
+  // New members first give their name and TradingView username.
+  const needsProfile = hasDetailColumns && (!profile?.full_name || !profile?.tradingview_username);
+  const onWelcome = path.startsWith("/welcome");
 
-  if (path.startsWith("/login")) return redirect(approved ? "/" : "/pending");
-  if (!approved && !path.startsWith("/pending") && !isPublic) return redirect("/pending");
+  if (path.startsWith("/login")) return redirect(needsProfile ? "/welcome" : approved ? "/" : "/pending");
+  if (needsProfile && !onWelcome && !isPublic) return redirect("/welcome");
+  if (!needsProfile && onWelcome) return redirect(approved ? "/" : "/pending");
+  if (!needsProfile && !approved && !path.startsWith("/pending") && !isPublic) return redirect("/pending");
   if (approved && path.startsWith("/pending")) return redirect("/");
   if (path.startsWith("/admin") && !profile?.is_admin) return redirect("/");
 

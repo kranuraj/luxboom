@@ -4,7 +4,7 @@ import { addDays, todayIST } from "@/lib/dates";
 import { sampleMeta, sampleRows } from "@/lib/sample";
 import { fetchExchange } from "@/lib/signals-query";
 import { createClient } from "@/lib/supabase/server";
-import type { Exchange, ScreenerData } from "@/lib/types";
+import type { Exchange, ScreenerData, Viewer } from "@/lib/types";
 
 export async function getLookbackDays(): Promise<number> {
   if (isDemo) return DEFAULT_LOOKBACK_DAYS;
@@ -14,7 +14,7 @@ export async function getLookbackDays(): Promise<number> {
   return Number.isFinite(days) && days > 0 ? days : DEFAULT_LOOKBACK_DAYS;
 }
 
-export async function getScreenerData(exchange: Exchange): Promise<ScreenerData & { since: string; email: string | null }> {
+export async function getScreenerData(exchange: Exchange): Promise<ScreenerData & { since: string; viewer: Viewer | null }> {
   if (isDemo) {
     return {
       exchange,
@@ -24,7 +24,7 @@ export async function getScreenerData(exchange: Exchange): Promise<ScreenerData 
       since: addDays(todayIST(), -DEFAULT_LOOKBACK_DAYS),
       demo: true,
       isAdmin: true,
-      email: null,
+      viewer: { id: "demo", name: "Demo", email: null },
     };
   }
 
@@ -35,7 +35,7 @@ export async function getScreenerData(exchange: Exchange): Promise<ScreenerData 
   const [{ rows, meta }, profile] = await Promise.all([
     fetchExchange(supabase, exchange, since),
     auth.user
-      ? supabase.from("profiles").select("is_admin").eq("id", auth.user.id).maybeSingle()
+      ? supabase.from("profiles").select("is_admin, full_name").eq("id", auth.user.id).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
 
@@ -47,6 +47,6 @@ export async function getScreenerData(exchange: Exchange): Promise<ScreenerData 
     since,
     demo: false,
     isAdmin: Boolean(profile.data?.is_admin),
-    email: auth.user?.email ?? null,
+    viewer: auth.user ? { id: auth.user.id, name: profile.data?.full_name ?? null, email: auth.user.email ?? null } : null,
   };
 }
