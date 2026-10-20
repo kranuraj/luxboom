@@ -5,7 +5,8 @@ import { LoginForm } from "./login-form";
 
 export const metadata = { title: "Sign in · LuxBoom" };
 
-export default function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
   return (
     <div className="auth">
       <header className="auth-board">
@@ -27,7 +28,7 @@ export default function LoginPage() {
               </Link>
             </>
           ) : (
-            <LoginForm />
+            <LoginForm linkError={error === "link"} />
           )}
         </div>
       </main>

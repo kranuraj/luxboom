@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/config";
+import { todayIST } from "@/lib/dates";
 
 const PUBLIC_PATHS = ["/login", "/auth"];
 export const ACCESS_COOKIE = "lb_access";
@@ -21,7 +22,8 @@ function readAccess(request: NextRequest, userId: string): Access | null {
 }
 
 // Refreshes the session cookie and routes members by access state:
-// signed out → /login, missing details → /welcome, waiting for approval → /pending, admin pages → admins only.
+// signed out → /login, missing details or a temporary password → /welcome,
+// waiting for approval or past the expiry date → /pending, admin pages → admins only.
 // This is navigation only; the database's security rules decide what each person can actually read or change.
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -42,6 +44,8 @@ export async function updateSession(request: NextRequest) {
   // Verifies the session token locally when possible, instead of a round trip to the auth server.
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub as string | undefined;
+  // Set by the admin when creating a login or resetting a password; cleared when the member picks their own.
+  const tempPassword = (data?.claims?.user_metadata as { temp_password?: boolean } | undefined)?.temp_password === true;
 
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path.startsWith(p));
@@ -62,14 +66,16 @@ export async function updateSession(request: NextRequest) {
   // Admin pages are always checked against the database, never the remembered state.
   let access = path.startsWith("/admin") ? null : readAccess(request, userId);
   if (!access) {
-    type Profile = { status: string; is_admin: boolean; full_name?: string | null; tradingview_username?: string | null };
+    type Profile = { status: string; is_admin: boolean; full_name?: string | null; tradingview_username?: string | null; expires_at?: string | null };
     let profile: Profile | null;
     let hasDetailColumns = true;
-    const full = await supabase
+    let full = await supabase
       .from("profiles")
-      .select("status, is_admin, full_name, tradingview_username")
+      .select("status, is_admin, full_name, tradingview_username, expires_at")
       .eq("id", userId)
       .maybeSingle();
+    // Before the usernames SQL adds the expiry column.
+    if (full.error) full = await supabase.from("profiles").select("status, is_admin, full_name, tradingview_username").eq("id", userId).maybeSingle();
     if (full.error) {
       // The name and TradingView columns haven't been added to the database yet: skip that step.
       hasDetailColumns = false;
@@ -79,7 +85,9 @@ export async function updateSession(request: NextRequest) {
     }
     access = {
       u: userId,
-      approved: profile?.status === "approved" || Boolean(profile?.is_admin),
+      approved:
+        Boolean(profile?.is_admin) ||
+        (profile?.status === "approved" && (!profile.expires_at || profile.expires_at >= todayIST())),
       admin: Boolean(profile?.is_admin),
       needsProfile: hasDetailColumns && (!profile?.full_name || !profile?.tradingview_username),
       t: Date.now(),
@@ -93,7 +101,9 @@ export async function updateSession(request: NextRequest) {
     });
   }
 
-  const { approved, admin, needsProfile } = access;
+  const { approved, admin } = access;
+  // The temporary-password flag comes from the session itself, so it's never stale.
+  const needsProfile = access.needsProfile || tempPassword;
   const onWelcome = path.startsWith("/welcome");
 
   if (path.startsWith("/login")) return redirect(needsProfile ? "/welcome" : approved ? "/" : "/pending");

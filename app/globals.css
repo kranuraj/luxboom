@@ -1752,6 +1752,7 @@ input {
 
 .member-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
 }
 
@@ -1817,4 +1818,24 @@ input {
   margin: 32px 0 12px;
   font-size: 16px;
   font-weight: 650;
+}
+
+.text-link {
+  display: block;
+  margin: 18px auto 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  color: var(--ink-3);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.text-link:hover {
+  color: var(--ink);
+}
+
+.expiry.expired {
+  color: var(--danger);
 }

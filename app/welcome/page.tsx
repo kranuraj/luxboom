@@ -19,9 +19,16 @@ export default async function WelcomePage() {
       </header>
       <main className="auth-main">
         <div className="auth-card">
-          <h1>Complete your profile</h1>
-          <p>Tell us who you are so LuxBro can approve your access.</p>
-          <ProfileForm action={completeProfile} name={me.name} tradingview={me.tradingview} email={me.email} submitLabel="Continue" />
+          <h1>{me.tempPassword ? "Welcome to LuxBoom" : "Complete your profile"}</h1>
+          <p>{me.tempPassword ? "Set up your account once: your details and your own password." : "Tell us who you are so LuxBro can approve your access."}</p>
+          <ProfileForm
+            action={completeProfile}
+            name={me.name}
+            tradingview={me.tradingview}
+            email={me.email}
+            submitLabel="Continue"
+            setPassword={me.tempPassword}
+          />
         </div>
       </main>
     </div>

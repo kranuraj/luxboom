@@ -52,7 +52,9 @@ The site only reads these tables. Refreshing the page never fetches market data 
 
 ## Member logins
 
-Members sign in with a username and password created by the admin (Admin → Add member).
+Members sign in with a username and a temporary password created by the admin (Admin → Add member,
+with an optional expiry date), and choose their own password at first sign-in. The admin can also
+sign in with an email link.
 Usernames map to internal addresses under `members.luxboom.app`; no email is ever sent.
 
 - Run `supabase/usernames.sql` once.

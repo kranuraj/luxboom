@@ -5,12 +5,15 @@ import { useMemo, useState } from "react";
 import { setStatus } from "@/app/admin/actions";
 import { Avatar } from "@/components/Avatar";
 import { AddMember, LoginEditor } from "@/components/MemberLogin";
+import { todayIST } from "@/lib/dates";
 import { isMemberEmail } from "@/lib/members";
 
 export type Person = {
   id: string;
   email: string;
   username: string | null;
+  /** Last day of access (India time), or null for no expiry. */
+  expires_at: string | null;
   full_name: string | null;
   tradingview_username: string | null;
   status: "pending" | "approved" | "removed";
@@ -38,12 +41,12 @@ function PersonRow({ person, demo }: { person: Person; demo: boolean }) {
       <Avatar name={person.full_name ?? person.email} id={person.id} size={36} />
       <div className="person-info">
         <div className="person-name">
-          <span>{person.full_name ?? "No name yet"}</span>
+          <span>{person.full_name ?? (person.username ? `@${person.username}` : "No name yet")}</span>
           {person.is_admin && <span className="badge">Admin</span>}
         </div>
         <div className="person-email">
-          {person.username ? <>@{person.username}</> : null}
-          {person.username && !isMemberEmail(person.email) ? " · " : null}
+          {person.username && person.full_name ? <>@{person.username}</> : null}
+          {person.username && person.full_name && !isMemberEmail(person.email) ? " · " : null}
           {isMemberEmail(person.email) ? null : person.email}
         </div>
         <div className="person-when">
@@ -55,6 +58,12 @@ function PersonRow({ person, demo }: { person: Person; demo: boolean }) {
             "No TradingView username"
           )}
           {" · "}Joined {joined.format(new Date(person.created_at))}
+          {person.expires_at && (
+            <span className={person.expires_at < todayIST() ? "expiry expired" : "expiry"}>
+              {" · "}
+              {person.expires_at < todayIST() ? "Expired" : "Until"} {joined.format(new Date(`${person.expires_at}T00:00:00+05:30`))}
+            </span>
+          )}
         </div>
       </div>
       {!person.is_admin && (
@@ -76,7 +85,7 @@ function PersonRow({ person, demo }: { person: Person; demo: boolean }) {
           ))}
         </div>
       )}
-      {editing && <LoginEditor id={person.id} username={person.username} onClose={() => setEditing(false)} />}
+      {editing && <LoginEditor id={person.id} username={person.username} expires={person.expires_at} onClose={() => setEditing(false)} />}
     </li>
   );
 }

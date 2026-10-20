@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { ALL_EXCHANGES, isDemo } from "@/lib/config";
 import { checkPassword, checkUsername, memberEmail, normalizeUsername } from "@/lib/members";
-import { checkProfile } from "@/lib/profile-rules";
+import { todayIST } from "@/lib/dates";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -60,7 +60,7 @@ export async function saveExchanges(_: unknown, formData: FormData): Promise<{ o
   return { ok: true, message: on.length === 2 ? "Saved. Members see NSE and BSE." : `Saved. Members see ${on[0]} only.` };
 }
 
-export type MemberState = { ok: boolean; message: string; username?: string; password?: string } | null;
+export type MemberState = { ok: boolean; message: string; username?: string; password?: string; expires?: string | null } | null;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -88,14 +88,21 @@ async function memberTarget(id: string) {
   return admin;
 }
 
+/** "" → no expiry; otherwise a YYYY-MM-DD date that isn't in the past (India time). */
+function readExpiry(formData: FormData): { value: string | null } | { error: string } {
+  const raw = String(formData.get("expires") ?? "").trim();
+  if (!raw) return { value: null };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || Number.isNaN(Date.parse(raw))) return { error: "Pick a valid expiry date." };
+  if (raw < todayIST()) return { error: "The expiry date is in the past." };
+  return { value: raw };
+}
+
 export async function createMember(_: MemberState, formData: FormData): Promise<MemberState> {
   const username = normalizeUsername(String(formData.get("username") ?? ""));
   const password = String(formData.get("password") ?? "");
-  const details = checkProfile(formData);
-  if ("error" in details) return { ok: false, message: details.error.replace("your", "their") };
-  const { name, tradingview } = details;
-  const problem = checkUsername(username) ?? checkPassword(password);
-  if (problem) return { ok: false, message: problem };
+  const expiry = readExpiry(formData);
+  const problem = checkUsername(username) ?? checkPassword(password) ?? ("error" in expiry ? expiry.error : null);
+  if (problem || "error" in expiry) return { ok: false, message: problem ?? "" };
 
   return asAdmin(async () => {
     const admin = createAdminClient();
@@ -103,20 +110,34 @@ export async function createMember(_: MemberState, formData: FormData): Promise<
       email: memberEmail(username),
       password,
       email_confirm: true,
-      user_metadata: { username },
+      // temp_password: the member chooses their own password at first sign-in.
+      user_metadata: { username, temp_password: true },
     });
     if (error || !data.user) {
       return { ok: false, message: error && taken(error.message) ? `The username “${username}” is taken.` : "Couldn't create the member. Try again." };
     }
-    // The sign-up trigger has made a pending profile; fill it in and approve it.
+    // The sign-up trigger has made a pending profile; approve it.
     const { error: profileError } = await admin
       .from("profiles")
-      .upsert({ id: data.user.id, email: memberEmail(username), username, full_name: name, tradingview_username: tradingview, status: "approved" });
+      .upsert({ id: data.user.id, email: memberEmail(username), username, status: "approved", expires_at: expiry.value });
     if (profileError) {
       await admin.auth.admin.deleteUser(data.user.id);
-      return { ok: false, message: "Couldn't save the member's details. Run the usernames SQL in Supabase, then try again." };
+      return { ok: false, message: "Couldn't save the member. Run the usernames SQL in Supabase, then try again." };
     }
-    return { ok: true, message: `${name} can sign in now.`, username, password };
+    return { ok: true, message: `${username} can sign in now.`, username, password, expires: expiry.value };
+  });
+}
+
+export async function setExpiry(_: MemberState, formData: FormData): Promise<MemberState> {
+  const id = String(formData.get("id") ?? "");
+  const expiry = readExpiry(formData);
+  if ("error" in expiry) return { ok: false, message: expiry.error };
+
+  return asAdmin(async () => {
+    const admin = await memberTarget(id);
+    const { error } = await admin.from("profiles").update({ expires_at: expiry.value }).eq("id", id);
+    if (error) return { ok: false, message: "Couldn't save the expiry. Try again." };
+    return { ok: true, message: expiry.value ? `Access ends after ${expiry.value}.` : "No expiry: access stays until you change it." };
   });
 }
 
@@ -130,7 +151,12 @@ export async function changeUsername(_: MemberState, formData: FormData): Promis
     const admin = await memberTarget(id);
     const { data: clash } = await admin.from("profiles").select("id").eq("username", username).neq("id", id).maybeSingle();
     if (clash) return { ok: false, message: `The username “${username}” is taken.` };
-    const { error } = await admin.auth.admin.updateUserById(id, { email: memberEmail(username), email_confirm: true, user_metadata: { username } });
+    const { data: current } = await admin.auth.admin.getUserById(id);
+    const { error } = await admin.auth.admin.updateUserById(id, {
+      email: memberEmail(username),
+      email_confirm: true,
+      user_metadata: { ...current.user?.user_metadata, username },
+    });
     if (error) return { ok: false, message: taken(error.message) ? `The username “${username}” is taken.` : "Couldn't change the username. Try again." };
     await admin.from("profiles").update({ username, email: memberEmail(username) }).eq("id", id);
     return { ok: true, message: `Username changed to ${username}. Their password stays the same.`, username };
@@ -145,8 +171,12 @@ export async function resetPassword(_: MemberState, formData: FormData): Promise
 
   return asAdmin(async () => {
     const admin = await memberTarget(id);
-    const { error } = await admin.auth.admin.updateUserById(id, { password });
+    const { data: current } = await admin.auth.admin.getUserById(id);
+    const { error } = await admin.auth.admin.updateUserById(id, {
+      password,
+      user_metadata: { ...current.user?.user_metadata, temp_password: true },
+    });
     if (error) return { ok: false, message: "Couldn't set the password. Try again." };
-    return { ok: true, message: "New password set.", password };
+    return { ok: true, message: "Temporary password set. They'll choose their own at next sign-in.", password };
   });
 }
