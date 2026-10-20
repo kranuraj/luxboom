@@ -44,6 +44,16 @@ export function ScreenerApp(props: Props) {
       const task = (async () => {
         try {
           const m = await getMe();
+          // The admin switched this exchange off: move to one that is on.
+          if (!m.exchanges.includes(ex)) {
+            const on = m.exchanges[0];
+            setExchange(on);
+            window.history.replaceState(null, "", `/?ex=${on}`);
+            delete inFlight.current[ex];
+            setLoading((l) => (l === ex ? null : l));
+            if (!cache.feeds[on]) await load(on, { quiet });
+            return;
+          }
           const feed = await loadFeed(demo, ex, m.lookbackDays);
           cache.feeds = { ...cache.feeds, [ex]: feed };
           setFeeds(cache.feeds);
@@ -68,8 +78,10 @@ export function ScreenerApp(props: Props) {
     const current = cache.feeds[props.exchange];
     const stale = (f?: Feed) => !f || Date.now() - f.at > FRESH_MS;
     const first = stale(current) ? load(props.exchange, { quiet: Boolean(current) }) : Promise.resolve();
-    void first.then(() => {
-      if (stale(cache.feeds[other(props.exchange)])) void load(other(props.exchange), { quiet: true });
+    void first.then(async () => {
+      const m = await getMe();
+      const next = other(props.exchange);
+      if (m.exchanges.includes(next) && stale(cache.feeds[next])) void load(next, { quiet: true });
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -108,6 +120,7 @@ export function ScreenerApp(props: Props) {
       <TopBar
         exchange={exchange}
         onExchange={switchTo}
+        exchanges={me?.exchanges}
         isAdmin={Boolean(me?.isAdmin)}
         viewer={me?.viewer ?? null}
         demo={demo}

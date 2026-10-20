@@ -1,6 +1,6 @@
 "use client";
 
-import { DEFAULT_LOOKBACK_DAYS } from "@/lib/config";
+import { DEFAULT_LOOKBACK_DAYS, parseExchanges } from "@/lib/config";
 import { addDays, todayIST } from "@/lib/dates";
 import { sampleMeta, sampleRows } from "@/lib/sample";
 import { fetchExchange } from "@/lib/signals-query";
@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { Exchange, FeedMeta, SignalRow, Viewer } from "@/lib/types";
 
 export type Feed = { rows: SignalRow[]; meta: FeedMeta | null; at: number };
-export type Me = { viewer: Viewer | null; isAdmin: boolean; lookbackDays: number };
+export type Me = { viewer: Viewer | null; isAdmin: boolean; lookbackDays: number; exchanges: Exchange[] };
 
 // Kept for the life of the browser tab, so moving between pages (admin → screener) is instant.
 export const cache: { me?: Me; feeds: Partial<Record<Exchange, Feed>> } = { feeds: {} };
@@ -17,7 +17,9 @@ export const cache: { me?: Me; feeds: Partial<Record<Exchange, Feed>> } = { feed
 export const FRESH_MS = 2 * 60 * 1000;
 
 export async function loadMe(demo: boolean): Promise<Me> {
-  if (demo) return { viewer: { id: "demo", name: "Demo", email: null }, isAdmin: true, lookbackDays: DEFAULT_LOOKBACK_DAYS };
+  if (demo) {
+    return { viewer: { id: "demo", name: "Demo", email: null }, isAdmin: true, lookbackDays: DEFAULT_LOOKBACK_DAYS, exchanges: parseExchanges(null) };
+  }
 
   const supabase = createClient();
   // The session is read from the browser; no network trip.
@@ -34,14 +36,16 @@ export async function loadMe(demo: boolean): Promise<Me> {
 
   const [profile, settings] = await Promise.all([
     profileQuery(),
-    supabase.from("settings").select("value").eq("key", "lookback_days").maybeSingle(),
+    supabase.from("settings").select("key, value").in("key", ["lookback_days", "exchanges"]),
   ]);
 
-  const days = Number(settings.data?.value);
+  const setting = (key: string) => settings.data?.find((s) => s.key === key)?.value;
+  const days = Number(setting("lookback_days"));
   return {
     viewer: user ? { id: user.id, name: profile?.full_name ?? null, email: user.email ?? null } : null,
     isAdmin: Boolean(profile?.is_admin),
     lookbackDays: Number.isFinite(days) && days > 0 ? days : DEFAULT_LOOKBACK_DAYS,
+    exchanges: parseExchanges(setting("exchanges")),
   };
 }
 

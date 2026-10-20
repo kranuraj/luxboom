@@ -23,7 +23,7 @@ alter table public.feed_meta enable row level security;
 
 -- Settings: only the history window is allowed, and only sensible values.
 alter table public.settings drop constraint if exists settings_known_keys;
-alter table public.settings add constraint settings_known_keys check (key in ('lookback_days'));
+alter table public.settings add constraint settings_known_keys check (key in ('lookback_days', 'exchanges'));
 alter table public.settings drop constraint if exists settings_lookback_range;
 alter table public.settings add constraint settings_lookback_range
   check (key <> 'lookback_days' or (jsonb_typeof(value) = 'number' and (value)::int between 7 and 365));
@@ -33,3 +33,10 @@ alter table public.profiles drop constraint if exists profiles_name_length;
 alter table public.profiles add constraint profiles_name_length check (full_name is null or char_length(full_name) <= 80);
 alter table public.profiles drop constraint if exists profiles_tv_length;
 alter table public.profiles add constraint profiles_tv_length check (tradingview_username is null or char_length(tradingview_username) <= 40);
+
+-- Exchanges shown to members (admin switch). Value is a JSON list: ["NSE","BSE"], ["NSE"] or ["BSE"].
+alter table public.settings drop constraint if exists settings_exchanges_valid;
+alter table public.settings add constraint settings_exchanges_valid
+  check (key <> 'exchanges' or (jsonb_typeof(value) = 'array' and jsonb_array_length(value) between 1 and 2
+                                and value <@ '["NSE","BSE"]'::jsonb));
+insert into public.settings (key, value) values ('exchanges', '["NSE","BSE"]') on conflict (key) do nothing;

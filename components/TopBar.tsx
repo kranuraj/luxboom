@@ -11,6 +11,8 @@ import type { Exchange, Viewer } from "@/lib/types";
 type Props = {
   exchange?: Exchange;
   onExchange?: (ex: Exchange) => void;
+  /** The exchanges the admin has switched on; the switch waits until these are known. */
+  exchanges?: Exchange[];
   isAdmin: boolean;
   viewer: Viewer | null;
   demo: boolean;
@@ -23,7 +25,7 @@ type Props = {
   reloading?: boolean;
 };
 
-export function TopBar({ exchange, onExchange, isAdmin, viewer, demo, children, menuNote, onReload, reloading }: Props) {
+export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo, children, menuNote, onReload, reloading }: Props) {
   const menuRef = useRef<HTMLDetailsElement>(null);
 
   // Close the account menu on a tap or click anywhere outside it, or with Escape.
@@ -49,9 +51,9 @@ export function TopBar({ exchange, onExchange, isAdmin, viewer, demo, children, 
         </Link>
 
         <div className="topbar-center">
-          {exchange && onExchange && (
+          {exchange && onExchange && exchanges && exchanges.length > 0 && (
             <div className="segmented" role="group" aria-label="Exchange">
-              {(["NSE", "BSE"] as const).map((ex) => (
+              {exchanges.map((ex) => (
                 <button key={ex} type="button" aria-pressed={ex === exchange} onClick={() => onExchange(ex)}>
                   {ex}
                 </button>

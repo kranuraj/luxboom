@@ -4,9 +4,10 @@ import { ArrowLeft } from "lucide-react";
 import { AdminPeople, type Person } from "@/components/AdminPeople";
 import { TopBar } from "@/components/TopBar";
 import { isDemo } from "@/lib/config";
-import { getLookbackDays } from "@/lib/data";
+import { getExchanges, getLookbackDays } from "@/lib/data";
 import { readOwnProfile } from "@/lib/own-profile";
 import { createClient } from "@/lib/supabase/server";
+import { ExchangesForm } from "./exchanges-form";
 import { LookbackForm } from "./lookback-form";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +39,7 @@ export default async function AdminPage() {
   // Checked here as well as in the middleware, so the page never renders for non-admins.
   const me = await readOwnProfile();
   if (!me.isAdmin) redirect("/");
-  const [people, days] = await Promise.all([readPeople(), getLookbackDays()]);
+  const [people, days, exchanges] = await Promise.all([readPeople(), getLookbackDays(), getExchanges()]);
   const viewer = { id: me.id, name: me.name || null, email: me.email };
 
   return (
@@ -60,6 +61,12 @@ export default async function AdminPage() {
               <h2 id="history-title">History</h2>
               <p className="admin-hint">Signals older than this drop off the screener. Default is 90 days.</p>
               <LookbackForm days={days} demo={isDemo} />
+            </section>
+
+            <section className="admin-panel" aria-labelledby="exchanges-title">
+              <h2 id="exchanges-title">Exchanges</h2>
+              <p className="admin-hint">Switch an exchange off to hide it from members. Scans keep running, so it&apos;s up to date when you switch it back on.</p>
+              <ExchangesForm exchanges={exchanges} demo={isDemo} />
             </section>
 
           </aside>

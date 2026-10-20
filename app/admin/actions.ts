@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { isDemo } from "@/lib/config";
+import { ALL_EXCHANGES, isDemo } from "@/lib/config";
 import { createClient } from "@/lib/supabase/server";
 
 type Status = "pending" | "approved" | "removed";
@@ -40,4 +40,19 @@ export async function saveLookback(_: unknown, formData: FormData): Promise<{ ok
   revalidatePath("/admin");
   revalidatePath("/");
   return { ok: true, message: `Saved. Members now see the last ${days} days.` };
+}
+
+export async function saveExchanges(_: unknown, formData: FormData): Promise<{ ok: boolean; message: string }> {
+  const on = ALL_EXCHANGES.filter((ex) => formData.get(ex) === "on");
+  if (on.length === 0) return { ok: false, message: "Keep at least one exchange on." };
+  try {
+    const supabase = await requireAdmin();
+    const { error } = await supabase.from("settings").upsert({ key: "exchanges", value: on });
+    if (error) return { ok: false, message: "Couldn't save. Run the exchanges SQL in Supabase first, then try again." };
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+  revalidatePath("/admin");
+  revalidatePath("/");
+  return { ok: true, message: on.length === 2 ? "Saved. Members see NSE and BSE." : `Saved. Members see ${on[0]} only.` };
 }
