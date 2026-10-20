@@ -1,11 +1,11 @@
-name: Scan NSE
+name: Scan NSE and BSE
 
 on:
   workflow_dispatch:
   schedule:
     # Times are UTC (IST − 5:30), Monday to Friday.
-    - cron: "45 4-9 * * 1-5"   # hourly during market hours, 10:15 to 15:15 IST (provisional)
-    - cron: "15 11 * * 1-5"    # after the close, 16:45 IST (confirmed)
+    - cron: "45 4-9 * * 1-5"   # NSE hourly during market hours, 10:15 to 15:15 IST (provisional)
+    - cron: "15 11 * * 1-5"    # NSE and BSE after the close, 16:45 IST (confirmed)
 
 concurrency:
   group: scan
@@ -14,10 +14,13 @@ concurrency:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: scanner
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -26,7 +29,9 @@ jobs:
           cache: pip
           cache-dependency-path: scanner/requirements.txt
       - run: pip install -r requirements.txt
-      - run: python scan.py
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      - name: Scan NSE
+        run: python scan.py NSE
+      # BSE has about twice as many stocks, so it runs once a day after the close (and on manual runs).
+      - name: Scan BSE
+        if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '15 11 * * 1-5') }}
+        run: python scan.py BSE

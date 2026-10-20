@@ -1,4 +1,6 @@
-"""Daily NSE scan: finds Green Dot and Purple Diamond stocks and writes them to Supabase.
+"""Daily scan: finds Green Dot and Purple Diamond stocks on NSE or BSE and writes them to Supabase.
+
+Usage: python scan.py NSE   (or BSE)
 
 Runs in GitHub Actions. Needs two secrets:
   SUPABASE_URL          e.g. https://xxxx.supabase.co
@@ -21,13 +23,20 @@ import yfinance as yf
 from signals import ema_order, find_signals
 
 IST = timezone(timedelta(hours=5, minutes=30))
-EXCHANGE = "NSE"
 BATCH = 100
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
 EQUITY_LIST_URLS = [
     "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv",
     "https://archives.nseindia.com/content/equities/EQUITY_L.csv",
 ]
+BSE_LIST_URL = (
+    "https://api.bseindia.com/BseIndiaAPI/api/ListofScripData/w"
+    "?Group=&Scripcode=&industry=&segment=Equity&status=Active"
+)
+BSE_BHAVCOPY_URL = "https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_{date}_F_0000.CSV"
+# Main-board BSE groups; SME (M, MT) and suspended or non-compliant (Z) are left out, like NSE's SME series.
+BSE_GROUPS = {"A", "B", "T", "X", "XT"}
+YAHOO_SUFFIX = {"NSE": ".NS", "BSE": ".BO"}
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/").removesuffix("/rest/v1")
 SUPABASE_KEY = os.environ.get("SUPABASE_SERVICE_KEY", "")
@@ -87,9 +96,46 @@ def nse_universe() -> list[tuple[str, str]]:
     raise RuntimeError(f"Could not download the NSE equity list: {last_error}")
 
 
-def download(symbols: list[str]) -> dict[str, pd.DataFrame]:
+def bse_universe() -> list[tuple[str, str]]:
+    """Active BSE main-board equities as (symbol, company name).
+
+    Uses BSE's scrip list; falls back to the most recent daily bhavcopy file if the list is unavailable.
+    """
+    bse_headers = {**HEADERS, "Referer": "https://www.bseindia.com/", "Origin": "https://www.bseindia.com"}
+    try:
+        r = requests.get(BSE_LIST_URL, headers=bse_headers, timeout=60)
+        r.raise_for_status()
+        out = []
+        for row in r.json():
+            group = str(row.get("GROUP", "")).strip().upper()
+            symbol = str(row.get("scrip_id", "")).strip()
+            name = str(row.get("Issuer_Name") or row.get("Scrip_Name") or symbol).strip()
+            if symbol and group in BSE_GROUPS:
+                out.append((symbol, name))
+        if out:
+            return out
+        annotate("warning", "BSE scrip list came back empty; trying the bhavcopy file.")
+    except Exception as e:  # noqa: BLE001
+        annotate("warning", f"BSE scrip list failed: {e}; trying the bhavcopy file.")
+
+    day = datetime.now(IST).date()
+    for _ in range(10):
+        url = BSE_BHAVCOPY_URL.format(date=day.strftime("%Y%m%d"))
+        try:
+            r = requests.get(url, headers=bse_headers, timeout=60)
+            if r.status_code == 200 and "TckrSymb" in r.text[:2000]:
+                df = pd.read_csv(io.StringIO(r.text))
+                df = df[df["SctySrs"].astype(str).str.strip().str.upper().isin(BSE_GROUPS)]
+                return [(str(s).strip(), str(n).strip()) for s, n in zip(df["TckrSymb"], df["FinInstrmNm"])]
+        except Exception as e:  # noqa: BLE001
+            log(f"BSE bhavcopy {url} failed: {e}")
+        day -= timedelta(days=1)
+    raise RuntimeError("Could not download the BSE stock list.")
+
+
+def download(symbols: list[str], suffix: str) -> dict[str, pd.DataFrame]:
     """Two years of daily candles per symbol from Yahoo Finance (split-adjusted, not dividend-adjusted)."""
-    tickers = [f"{s}.NS" for s in symbols]
+    tickers = [f"{s}{suffix}" for s in symbols]
     for attempt in range(3):
         try:
             data = yf.download(
@@ -131,7 +177,7 @@ def to_float(x) -> float:
         return math.nan
 
 
-def scan_symbol(symbol: str, name: str, df: pd.DataFrame, since: str) -> list[dict]:
+def scan_symbol(exchange: str, symbol: str, name: str, df: pd.DataFrame, since: str) -> list[dict]:
     opens = [to_float(v) for v in df["Open"]]
     highs = [to_float(v) for v in df["High"]]
     closes = [to_float(v) for v in df["Close"]]
@@ -147,7 +193,7 @@ def scan_symbol(symbol: str, name: str, df: pd.DataFrame, since: str) -> list[di
             continue
         rows.append(
             {
-                "exchange": EXCHANGE,
+                "exchange": exchange,
                 "symbol": symbol,
                 "name": name,
                 "signal_type": s.kind,
@@ -163,6 +209,10 @@ def scan_symbol(symbol: str, name: str, df: pd.DataFrame, since: str) -> list[di
 
 
 def main() -> int:
+    exchange = (sys.argv[1] if len(sys.argv) > 1 else "NSE").upper()
+    if exchange not in YAHOO_SUFFIX:
+        annotate("error", f"Unknown exchange {exchange}; use NSE or BSE.")
+        return 1
     if not SUPABASE_URL or not SUPABASE_KEY:
         annotate("error", "Missing SUPABASE_URL or SUPABASE_SERVICE_KEY secret.")
         return 1
@@ -172,20 +222,20 @@ def main() -> int:
     since = (now.date() - timedelta(days=days)).isoformat()
     log(f"Lookback {days} days (signals since {since})")
 
-    universe = nse_universe()
+    universe = nse_universe() if exchange == "NSE" else bse_universe()
     names = dict(universe)
     symbols = list(names)
-    log(f"{len(symbols)} NSE stocks to scan")
+    log(f"{len(symbols)} {exchange} stocks to scan")
 
     rows: list[dict] = []
     latest_bar = ""
     scanned = 0
     for start in range(0, len(symbols), BATCH):
         batch = symbols[start : start + BATCH]
-        data = download(batch)
+        data = download(batch, YAHOO_SUFFIX[exchange])
         for sym, df in data.items():
             try:
-                rows.extend(scan_symbol(sym, names[sym], df, since))
+                rows.extend(scan_symbol(exchange, sym, names[sym], df, since))
                 scanned += 1
                 latest_bar = max(latest_bar, pd.Timestamp(df.index[-1]).strftime("%Y-%m-%d"))
             except Exception as e:  # noqa: BLE001
@@ -193,12 +243,13 @@ def main() -> int:
         log(f"Scanned {min(start + BATCH, len(symbols))}/{len(symbols)} · {len(rows)} signals so far")
         time.sleep(1)
 
-    if scanned < len(symbols) * 0.5:
+    # Yahoo has no data for some thinly traded BSE scrips, so BSE needs a lower floor.
+    if scanned < len(symbols) * (0.5 if exchange == "NSE" else 0.3):
         annotate("error", f"Only {scanned} of {len(symbols)} stocks downloaded; keeping the previous data.")
         return 1
 
     # Replace this exchange's signals in the lookback window, and drop anything older.
-    sb("DELETE", f"signals?exchange=eq.{EXCHANGE}")
+    sb("DELETE", f"signals?exchange=eq.{exchange}")
     for start in range(0, len(rows), 500):
         sb("POST", "signals", json=rows[start : start + 500], headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
 
@@ -207,12 +258,12 @@ def main() -> int:
     sb(
         "POST",
         "feed_meta",
-        json={"exchange": EXCHANGE, "updated_at": datetime.now(timezone.utc).isoformat(), "status": "confirmed" if closed else "provisional"},
+        json={"exchange": exchange, "updated_at": datetime.now(timezone.utc).isoformat(), "status": "confirmed" if closed else "provisional"},
         headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
     )
 
     dots = sum(r["signal_type"] == "green_dot" for r in rows)
-    annotate("notice", f"Done: {scanned} stocks, {dots} green dots, {len(rows) - dots} breakouts, latest candle {latest_bar}")
+    annotate("notice", f"{exchange} done: {scanned} stocks, {dots} green dots, {len(rows) - dots} breakouts, latest candle {latest_bar}")
     return 0
 
 
