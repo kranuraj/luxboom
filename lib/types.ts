@@ -40,3 +40,17 @@ export type Viewer = {
   name: string | null;
   email: string | null;
 };
+
+/** A row of the admin's People list (profiles table). */
+export type Person = {
+  id: string;
+  email: string;
+  username: string | null;
+  /** Last day of access (India time), or null for no expiry. */
+  expires_at: string | null;
+  full_name: string | null;
+  tradingview_username: string | null;
+  status: "pending" | "approved" | "removed";
+  is_admin: boolean;
+  created_at: string;
+};

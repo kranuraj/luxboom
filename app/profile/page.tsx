@@ -23,7 +23,14 @@ export default async function ProfilePage() {
         <h1>Your profile</h1>
         <div className="profile-page">
           {me.canEdit ? (
-            <ProfileForm action={updateProfile} name={me.name} tradingview={me.tradingview} email={me.email} submitLabel="Save profile" />
+            <ProfileForm
+              action={updateProfile}
+              name={me.name}
+              tradingview={me.tradingview}
+              email={me.email}
+              submitLabel="Save profile"
+              lockedTradingview={Boolean(me.username)}
+            />
           ) : (
             <p className="admin-hint">Profile details aren&apos;t available yet.</p>
           )}

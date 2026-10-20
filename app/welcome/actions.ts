@@ -30,3 +30,9 @@ export async function completeProfile(_: ProfileState, formData: FormData): Prom
 export async function updateProfile(_: ProfileState, formData: FormData): Promise<ProfileState> {
   return save(formData);
 }
+
+/** After a member replaces their temporary password: re-check their access and open the screener. */
+export async function finishSetup() {
+  (await cookies()).delete("lb_access");
+  redirect("/");
+}

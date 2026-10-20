@@ -1,13 +1,31 @@
 "use client";
 
-import { Check, Copy, KeyRound, UserPlus, X } from "lucide-react";
-import { useActionState, useEffect, useState } from "react";
+import { Check, Copy, KeyRound, X } from "lucide-react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { changeUsername, createMember, resetPassword, setExpiry, type MemberState } from "@/app/admin/actions";
 import { todayIST } from "@/lib/dates";
 import { generatePassword, PASSWORD_MIN } from "@/lib/members";
 
-function PasswordField({ id, label }: { id: string; label: string }) {
-  const [value, setValue] = useState("");
+function UsernameField({ id, value }: { id: string; value?: string | null }) {
+  return (
+    <input
+      id={id}
+      name="username"
+      type="text"
+      required
+      minLength={2}
+      maxLength={40}
+      pattern="@?[A-Za-z0-9._\-]{2,40}"
+      defaultValue={value ?? ""}
+      autoComplete="off"
+      autoCapitalize="none"
+      spellCheck={false}
+    />
+  );
+}
+
+function PasswordField({ id, label, initial = "" }: { id: string; label: string; initial?: string }) {
+  const [value, setValue] = useState(initial);
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
@@ -43,8 +61,8 @@ function ExpiryField({ id, value }: { id: string; value?: string | null }) {
   );
 }
 
-/** The login details, ready to paste into WhatsApp. */
-function ShareCard({ username, password, expires, onClose }: { username?: string; password?: string; expires?: string | null; onClose: () => void }) {
+/** The login details with a one-tap copy, ready to paste into WhatsApp. */
+function ShareCard({ username, password, expires, onDone }: { username?: string; password?: string; expires?: string | null; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
   const site = typeof window === "undefined" ? "" : window.location.origin;
   const text = [
@@ -53,7 +71,7 @@ function ShareCard({ username, password, expires, onClose }: { username?: string
     username && `Username: ${username}`,
     password && `Temporary password: ${password}`,
     expires && `Access until: ${expires}`,
-    password && `You'll set your own password when you first sign in.`,
+    password && `You'll choose your own password when you first sign in.`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -73,10 +91,10 @@ function ShareCard({ username, password, expires, onClose }: { username?: string
       <pre>{text}</pre>
       <div className="share-actions">
         <button type="button" className="button primary" onClick={copy}>
-          {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+          {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
           {copied ? "Copied" : "Copy login details"}
         </button>
-        <button type="button" className="button" onClick={onClose}>
+        <button type="button" className="button" onClick={onDone}>
           Done
         </button>
       </div>
@@ -85,97 +103,101 @@ function ShareCard({ username, password, expires, onClose }: { username?: string
   );
 }
 
-function Message({ state }: { state: MemberState }) {
-  if (!state || state.ok) return null;
+function Result({ state }: { state: MemberState }) {
+  if (!state) return null;
   return (
-    <p className="form-msg error" role="alert">
+    <p className={state.ok ? "form-msg" : "form-msg error"} role={state.ok ? "status" : "alert"}>
       {state.message}
     </p>
   );
 }
 
-export function AddMember({ demo }: { demo: boolean }) {
-  const [open, setOpen] = useState(false);
+/** Add member, in a panel that slides in from the right (full screen on phones). */
+export function AddMemberDrawer({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => Promise<void> }) {
   const [state, action, pending] = useActionState(createMember, null);
   const [shown, setShown] = useState<MemberState>(null);
   const [formKey, setFormKey] = useState(0);
+  const panel = useRef<HTMLDivElement>(null);
 
-  // On success, show the details to share and clear the form for the next person.
   useEffect(() => {
     if (state?.ok) {
       setShown(state);
       setFormKey((k) => k + 1);
+      void onCreated();
     }
-  }, [state]);
+  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!open && !shown) {
-    return (
-      <button type="button" className="button primary add-member" onClick={() => setOpen(true)} disabled={demo}>
-        <UserPlus size={16} strokeWidth={1.75} aria-hidden="true" />
-        Add member
-      </button>
-    );
-  }
+  const close = () => {
+    setShown(null);
+    onClose();
+  };
+
+  // Escape closes; the page behind doesn't scroll while the drawer is open.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    panel.current?.querySelector<HTMLInputElement>("input")?.focus();
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="member-box">
-      <div className="member-box-head">
-        <h3>Add member</h3>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label="Close"
-          onClick={() => {
-            setOpen(false);
-            setShown(null);
-          }}
-        >
-          <X size={16} aria-hidden="true" />
-        </button>
-      </div>
-      {shown?.ok ? (
-        <>
-          <p className="form-msg">{shown.message}</p>
-          <ShareCard username={shown.username} password={shown.password} expires={shown.expires} onClose={() => setShown(null)} />
-        </>
-      ) : (
-        <form action={action} key={formKey} className="member-form">
-          <div className="field">
-            <label htmlFor="m-user">Username</label>
-            <input
-              id="m-user"
-              name="username"
-              type="text"
-              required
-              minLength={3}
-              maxLength={20}
-              pattern="[A-Za-z0-9._]{3,20}"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-            />
-            <p className="field-hint">3–20 characters: letters, numbers, dots or underscores. Saved in lowercase.</p>
-          </div>
-          <PasswordField id="m-pass" label="Temporary password" />
-          <ExpiryField id="m-exp" />
-          <Message state={state} />
-          <button type="submit" className="button primary" disabled={pending}>
-            {pending ? "Creating…" : "Create login"}
+    <div className="drawer" data-open={open} aria-hidden={!open}>
+      <div className="drawer-scrim" onClick={close} />
+      <div className="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="add-member-title" ref={panel}>
+        <div className="drawer-head">
+          <h2 id="add-member-title">{shown?.ok ? "Login created" : "Add member"}</h2>
+          <button type="button" className="icon-button" aria-label="Close" onClick={close}>
+            <X size={16} aria-hidden="true" />
           </button>
-        </form>
-      )}
+        </div>
+        {open &&
+          (shown?.ok ? (
+            <>
+              <p className="form-msg">{shown.message}</p>
+              <ShareCard username={shown.username} password={shown.password} expires={shown.expires} onDone={close} />
+              <button type="button" className="text-link" onClick={() => setShown(null)}>
+                Add another member
+              </button>
+            </>
+          ) : (
+            <form action={action} key={formKey} className="member-form">
+              <div className="field">
+                <label htmlFor="m-user">Username</label>
+                <UsernameField id="m-user" />
+                <p className="field-hint">Their TradingView username. It&apos;s also their login.</p>
+              </div>
+              <PasswordField id="m-pass" label="Temporary password" initial={generatePassword()} />
+              <ExpiryField id="m-exp" />
+              {state && !state.ok && <Result state={state} />}
+              <button type="submit" className="button primary" disabled={pending}>
+                {pending ? "Creating…" : "Create login"}
+              </button>
+            </form>
+          ))}
+      </div>
     </div>
   );
 }
 
-/** Change a member's username or set a new password. */
-type EditorProps = { id: string; username: string | null; expires: string | null; onClose: () => void };
+type EditorProps = { id: string; username: string | null; expires: string | null; onChanged: () => Promise<void>; onClose: () => void };
 
-export function LoginEditor({ id, username, expires, onClose }: EditorProps) {
+/** Change a member's username or expiry, or give them a new temporary password. */
+export function LoginEditor({ id, username, expires, onChanged, onClose }: EditorProps) {
   const [nameState, nameAction, namePending] = useActionState(changeUsername, null);
   const [expState, expAction, expPending] = useActionState(setExpiry, null);
   const [passState, passAction, passPending] = useActionState(resetPassword, null);
   const [shown, setShown] = useState<{ username?: string; password?: string } | null>(null);
+
+  useEffect(() => {
+    if (nameState?.ok || expState?.ok) void onChanged();
+  }, [nameState, expState]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (passState?.ok) setShown({ username: nameState?.username ?? username ?? undefined, password: passState.password });
@@ -195,31 +217,15 @@ export function LoginEditor({ id, username, expires, onClose }: EditorProps) {
       <form action={nameAction} className="member-form">
         <input type="hidden" name="id" value={id} />
         <div className="field">
-          <label htmlFor={`u-${id}`}>Username</label>
+          <label htmlFor={`u-${id}`}>Username (TradingView)</label>
           <div className="input-row">
-            <input
-              id={`u-${id}`}
-              name="username"
-              type="text"
-              required
-              minLength={3}
-              maxLength={20}
-              pattern="[A-Za-z0-9._]{3,20}"
-              defaultValue={username ?? ""}
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-            />
+            <UsernameField id={`u-${id}`} value={username} />
             <button type="submit" className="button" disabled={namePending}>
               {namePending ? "Saving…" : "Save"}
             </button>
           </div>
         </div>
-        {nameState && (
-          <p className={nameState.ok ? "form-msg" : "form-msg error"} role={nameState.ok ? "status" : "alert"}>
-            {nameState.message}
-          </p>
-        )}
+        <Result state={nameState} />
       </form>
 
       <form action={expAction} className="member-form">
@@ -228,20 +234,16 @@ export function LoginEditor({ id, username, expires, onClose }: EditorProps) {
         <button type="submit" className="button" disabled={expPending}>
           {expPending ? "Saving…" : "Save expiry"}
         </button>
-        {expState && (
-          <p className={expState.ok ? "form-msg" : "form-msg error"} role={expState.ok ? "status" : "alert"}>
-            {expState.message}
-          </p>
-        )}
+        <Result state={expState} />
       </form>
 
       {shown ? (
-        <ShareCard username={shown.username} password={shown.password} onClose={() => setShown(null)} />
+        <ShareCard username={shown.username} password={shown.password} onDone={() => setShown(null)} />
       ) : (
         <form action={passAction} className="member-form">
           <input type="hidden" name="id" value={id} />
           <PasswordField id={`p-${id}`} label="New temporary password" />
-          <Message state={passState} />
+          {passState && !passState.ok && <Result state={passState} />}
           <button type="submit" className="button" disabled={passPending}>
             {passPending ? "Saving…" : "Set temporary password"}
           </button>

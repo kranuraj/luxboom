@@ -119,7 +119,7 @@ export async function createMember(_: MemberState, formData: FormData): Promise<
     // The sign-up trigger has made a pending profile; approve it.
     const { error: profileError } = await admin
       .from("profiles")
-      .upsert({ id: data.user.id, email: memberEmail(username), username, status: "approved", expires_at: expiry.value });
+      .upsert({ id: data.user.id, email: memberEmail(username), username, tradingview_username: username, status: "approved", expires_at: expiry.value });
     if (profileError) {
       await admin.auth.admin.deleteUser(data.user.id);
       return { ok: false, message: "Couldn't save the member. Run the usernames SQL in Supabase, then try again." };
@@ -158,8 +158,8 @@ export async function changeUsername(_: MemberState, formData: FormData): Promis
       user_metadata: { ...current.user?.user_metadata, username },
     });
     if (error) return { ok: false, message: taken(error.message) ? `The username “${username}” is taken.` : "Couldn't change the username. Try again." };
-    await admin.from("profiles").update({ username, email: memberEmail(username) }).eq("id", id);
-    return { ok: true, message: `Username changed to ${username}. Their password stays the same.`, username };
+    await admin.from("profiles").update({ username, tradingview_username: username, email: memberEmail(username) }).eq("id", id);
+    return { ok: true, message: `Username changed to ${username} (also their TradingView username). Password unchanged.`, username };
   });
 }
 

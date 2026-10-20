@@ -2,17 +2,17 @@
 
 import { DEFAULT_LOOKBACK_DAYS, parseExchanges } from "@/lib/config";
 import { addDays, todayIST } from "@/lib/dates";
-import { sampleMeta, sampleRows } from "@/lib/sample";
+import { sampleMeta, samplePeople, sampleRows } from "@/lib/sample";
 import { displayLogin } from "@/lib/members";
 import { fetchExchange } from "@/lib/signals-query";
 import { createClient } from "@/lib/supabase/client";
-import type { Exchange, FeedMeta, SignalRow, Viewer } from "@/lib/types";
+import type { Exchange, FeedMeta, Person, SignalRow, Viewer } from "@/lib/types";
 
 export type Feed = { rows: SignalRow[]; meta: FeedMeta | null; at: number };
 export type Me = { viewer: Viewer | null; isAdmin: boolean; lookbackDays: number; exchanges: Exchange[] };
 
 // Kept for the life of the browser tab, so moving between pages (admin → screener) is instant.
-export const cache: { me?: Me; feeds: Partial<Record<Exchange, Feed>> } = { feeds: {} };
+export const cache: { me?: Me; feeds: Partial<Record<Exchange, Feed>>; people?: Person[] } = { feeds: {} };
 
 /** Data newer than this is shown without reloading in the background. */
 export const FRESH_MS = 2 * 60 * 1000;
@@ -55,4 +55,18 @@ export async function loadFeed(demo: boolean, exchange: Exchange, lookbackDays: 
   const since = addDays(todayIST(), -lookbackDays);
   const { rows, meta } = await fetchExchange(createClient(), exchange, since);
   return { rows, meta, at: Date.now() };
+}
+
+/** Everyone's profile, for the admin. The database only returns all rows to admins. */
+export async function loadPeople(demo: boolean): Promise<Person[]> {
+  if (demo) return samplePeople();
+  const { data, error } = await createClient().from("profiles").select("*").order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((p) => ({
+    username: null,
+    expires_at: null,
+    full_name: null,
+    tradingview_username: null,
+    ...p,
+  })) as Person[];
 }

@@ -1,25 +1,13 @@
 "use client";
 
-import { KeyRound, Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { KeyRound, Search, UserPlus } from "lucide-react";
+import { useMemo, useState, useTransition } from "react";
 import { setStatus } from "@/app/admin/actions";
 import { Avatar } from "@/components/Avatar";
-import { AddMember, LoginEditor } from "@/components/MemberLogin";
+import { AddMemberDrawer, LoginEditor } from "@/components/MemberLogin";
 import { todayIST } from "@/lib/dates";
 import { isMemberEmail } from "@/lib/members";
-
-export type Person = {
-  id: string;
-  email: string;
-  username: string | null;
-  /** Last day of access (India time), or null for no expiry. */
-  expires_at: string | null;
-  full_name: string | null;
-  tradingview_username: string | null;
-  status: "pending" | "approved" | "removed";
-  is_admin: boolean;
-  created_at: string;
-};
+import type { Person } from "@/lib/types";
 
 type View = "pending" | "members" | "removed";
 
@@ -34,34 +22,49 @@ const ACTIONS: Record<Person["status"], [string, Person["status"], string][]> = 
   removed: [["Restore", "approved", "button small"]],
 };
 
-function PersonRow({ person, demo }: { person: Person; demo: boolean }) {
+type RowProps = { person: Person; demo: boolean; onChanged: () => Promise<void> };
+
+function PersonRow({ person, demo, onChanged }: RowProps) {
   const [editing, setEditing] = useState(false);
+  const [busy, startTransition] = useTransition();
+  const today = todayIST();
+  const realEmail = isMemberEmail(person.email) ? null : person.email;
+  const title = person.full_name ?? (person.username ? person.username : realEmail ?? "No name yet");
+  const tv = person.tradingview_username;
+
+  const changeStatus = (status: Person["status"]) =>
+    startTransition(async () => {
+      const fd = new FormData();
+      fd.set("id", person.id);
+      fd.set("status", status);
+      await setStatus(fd);
+      await onChanged();
+    });
+
   return (
-    <li className="person">
-      <Avatar name={person.full_name ?? person.email} id={person.id} size={36} />
+    <li className="person" aria-busy={busy}>
+      <Avatar name={title} id={person.id} size={36} />
       <div className="person-info">
         <div className="person-name">
-          <span>{person.full_name ?? (person.username ? `@${person.username}` : "No name yet")}</span>
+          <span>{title}</span>
           {person.is_admin && <span className="badge">Admin</span>}
         </div>
-        <div className="person-email">
-          {person.username && person.full_name ? <>@{person.username}</> : null}
-          {person.username && person.full_name && !isMemberEmail(person.email) ? " · " : null}
-          {isMemberEmail(person.email) ? null : person.email}
-        </div>
+        {(person.full_name && person.username) || (realEmail && realEmail !== title) ? (
+          <div className="person-email">{person.full_name && person.username ? `@${person.username}` : realEmail}</div>
+        ) : null}
         <div className="person-when">
-          {person.tradingview_username ? (
-            <a href={`https://www.tradingview.com/u/${encodeURIComponent(person.tradingview_username)}/`} target="_blank" rel="noopener noreferrer">
-              TV: {person.tradingview_username}
+          {tv ? (
+            <a href={`https://www.tradingview.com/u/${encodeURIComponent(tv)}/`} target="_blank" rel="noopener noreferrer">
+              {tv === person.username ? "TradingView" : `TV: ${tv}`}
             </a>
           ) : (
             "No TradingView username"
           )}
           {" · "}Joined {joined.format(new Date(person.created_at))}
           {person.expires_at && (
-            <span className={person.expires_at < todayIST() ? "expiry expired" : "expiry"}>
+            <span className={person.expires_at < today ? "expiry expired" : "expiry"}>
               {" · "}
-              {person.expires_at < todayIST() ? "Expired" : "Until"} {joined.format(new Date(`${person.expires_at}T00:00:00+05:30`))}
+              {person.expires_at < today ? "Expired" : "Until"} {joined.format(new Date(`${person.expires_at}T00:00:00+05:30`))}
             </span>
           )}
         </div>
@@ -75,22 +78,26 @@ function PersonRow({ person, demo }: { person: Person; demo: boolean }) {
             </button>
           )}
           {ACTIONS[person.status].map(([label, status, cls]) => (
-            <form key={label} action={setStatus}>
-              <input type="hidden" name="id" value={person.id} />
-              <input type="hidden" name="status" value={status} />
-              <button type="submit" className={cls} disabled={demo}>
-                {label}
-              </button>
-            </form>
+            <button key={label} type="button" className={cls} disabled={demo || busy} onClick={() => changeStatus(status)}>
+              {label}
+            </button>
           ))}
         </div>
       )}
-      {editing && <LoginEditor id={person.id} username={person.username} expires={person.expires_at} onClose={() => setEditing(false)} />}
+      {editing && (
+        <LoginEditor
+          id={person.id}
+          username={person.username}
+          expires={person.expires_at}
+          onChanged={onChanged}
+          onClose={() => setEditing(false)}
+        />
+      )}
     </li>
   );
 }
 
-export function AdminPeople({ people, demo }: { people: Person[]; demo: boolean }) {
+export function AdminPeople({ people, demo, onChanged }: { people: Person[]; demo: boolean; onChanged: () => Promise<void> }) {
   const groups = useMemo(
     () => ({
       pending: people.filter((p) => p.status === "pending" && !p.is_admin),
@@ -101,6 +108,7 @@ export function AdminPeople({ people, demo }: { people: Person[]; demo: boolean 
   );
   const [view, setView] = useState<View>(groups.pending.length ? "pending" : "members");
   const [query, setQuery] = useState("");
+  const [adding, setAdding] = useState(false);
 
   const q = query.trim().toLowerCase();
   const list = groups[view].filter(
@@ -119,11 +127,7 @@ export function AdminPeople({ people, demo }: { people: Person[]; demo: boolean 
   };
 
   return (
-    <section className="admin-panel" aria-labelledby="people-title">
-      <div className="people-head">
-        <h2 id="people-title">People</h2>
-        <AddMember demo={demo} />
-      </div>
+    <section className="admin-panel" aria-label="People">
       <div className="admin-tools">
         <div className="segmented" role="tablist" aria-label="People">
           {labels.map(([value, label]) => (
@@ -132,10 +136,14 @@ export function AdminPeople({ people, demo }: { people: Person[]; demo: boolean 
             </button>
           ))}
         </div>
+        <button type="button" className="button primary add-member" onClick={() => setAdding(true)} disabled={demo}>
+          <UserPlus size={16} strokeWidth={1.75} aria-hidden="true" />
+          Add member
+        </button>
         <label className="search admin-search">
           <span className="sr-only">Search people</span>
           <Search size={16} strokeWidth={1.75} aria-hidden="true" />
-          <input type="search" placeholder="Search name, username or TradingView" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input type="search" placeholder="Search username, name or email" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
       </div>
       {view === "removed" && <p className="admin-hint">Removed people can&apos;t see the screener until you restore them.</p>}
@@ -143,9 +151,17 @@ export function AdminPeople({ people, demo }: { people: Person[]; demo: boolean 
         {list.length === 0 ? (
           <li className="quiet">{q ? "No one matches that search." : empty[view]}</li>
         ) : (
-          list.map((p) => <PersonRow key={p.id} person={p} demo={demo} />)
+          list.map((p) => <PersonRow key={p.id} person={p} demo={demo} onChanged={onChanged} />)
         )}
       </ul>
+      <AddMemberDrawer
+        open={adding}
+        onClose={() => setAdding(false)}
+        onCreated={async () => {
+          setView("members");
+          await onChanged();
+        }}
+      />
     </section>
   );
 }

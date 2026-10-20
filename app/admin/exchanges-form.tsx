@@ -1,12 +1,15 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { ALL_EXCHANGES } from "@/lib/config";
 import type { Exchange } from "@/lib/types";
 import { saveExchanges } from "./actions";
 
-export function ExchangesForm({ exchanges, demo }: { exchanges: Exchange[]; demo: boolean }) {
+export function ExchangesForm({ exchanges, demo, onSaved }: { exchanges: Exchange[]; demo: boolean; onSaved?: () => void }) {
   const [state, action, pending] = useActionState(saveExchanges, null);
+  useEffect(() => {
+    if (state?.ok) onSaved?.();
+  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <form action={action}>
       <div className="setting">

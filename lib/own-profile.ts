@@ -7,6 +7,8 @@ export type OwnProfile = {
   id: string;
   name: string;
   tradingview: string;
+  /** Set for members who sign in with a username (which is also their TradingView username). */
+  username: string | null;
   email: string | null;
   isAdmin: boolean;
   /** False until the name and TradingView columns have been added to the database. */
@@ -15,29 +17,27 @@ export type OwnProfile = {
   tempPassword: boolean;
 };
 
-/** The signed-in member's details, with the name pre-filled from Google when they haven't set one. */
-export async function readOwnProfile(): Promise<OwnProfile> {
-  if (isDemo) return { id: "demo", name: "Demo", tradingview: "", email: null, isAdmin: true, canEdit: true, tempPassword: false };
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
-  const user = data.user;
-  if (!user) return { id: "guest", name: "", tradingview: "", email: null, isAdmin: false, canEdit: false, tempPassword: false };
+const EMPTY: OwnProfile = { id: "guest", name: "", tradingview: "", username: null, email: null, isAdmin: false, canEdit: false, tempPassword: false };
 
-  const meta = user.user_metadata ?? {};
-  const googleName = (meta.full_name ?? meta.name ?? "") as string;
-  const tempPassword = meta.temp_password === true;
-  const full = await supabase.from("profiles").select("is_admin, full_name, tradingview_username").eq("id", user.id).maybeSingle();
-  if (full.error) {
-    const basic = await supabase.from("profiles").select("is_admin").eq("id", user.id).maybeSingle();
-    return { id: user.id, name: googleName, tradingview: "", email: displayLogin(user.email, meta), isAdmin: Boolean(basic.data?.is_admin), canEdit: false, tempPassword };
-  }
+/** The signed-in member's details. The session is checked locally, then one database read. */
+export async function readOwnProfile(): Promise<OwnProfile> {
+  if (isDemo) return { ...EMPTY, id: "demo", name: "Demo", isAdmin: true, canEdit: true };
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (!claims?.sub) return EMPTY;
+
+  const meta = (claims.user_metadata ?? {}) as Record<string, unknown>;
+  const { data: row } = await supabase.from("profiles").select("*").eq("id", claims.sub).maybeSingle();
+  const p = (row ?? {}) as { is_admin?: boolean; full_name?: string | null; tradingview_username?: string | null; username?: string | null };
   return {
-    id: user.id,
-    name: full.data?.full_name ?? googleName,
-    tradingview: full.data?.tradingview_username ?? "",
-    email: displayLogin(user.email, meta),
-    isAdmin: Boolean(full.data?.is_admin),
-    canEdit: true,
-    tempPassword,
+    id: claims.sub,
+    name: p.full_name ?? (typeof meta.full_name === "string" ? meta.full_name : ""),
+    tradingview: p.tradingview_username ?? "",
+    username: p.username ?? null,
+    email: displayLogin(claims.email as string | undefined, meta),
+    isAdmin: Boolean(p.is_admin),
+    canEdit: "tradingview_username" in p,
+    tempPassword: meta.temp_password === true,
   };
 }

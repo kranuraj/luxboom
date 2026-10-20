@@ -4,7 +4,7 @@ export const TV_USERNAME = /^[A-Za-z0-9_.-]{2,40}$/;
 export function checkProfile(formData: FormData): { error: string } | { name: string; tradingview: string } {
   const name = String(formData.get("name") ?? "").trim().replace(/\s+/g, " ");
   const tradingview = String(formData.get("tradingview") ?? "").trim().replace(/^@/, "");
-  if (name.length < 2) return { error: "Enter your name." };
+  if (name.length === 1) return { error: "Enter your full name, or leave it empty." };
   if (!TV_USERNAME.test(tradingview)) {
     return { error: "Enter your TradingView username: letters, numbers, dots, dashes or underscores, no spaces." };
   }

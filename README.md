@@ -52,10 +52,11 @@ The site only reads these tables. Refreshing the page never fetches market data 
 
 ## Member logins
 
-Members sign in with a username and a temporary password created by the admin (Admin → Add member,
-with an optional expiry date), and choose their own password at first sign-in. The admin can also
-sign in with an email link.
-Usernames map to internal addresses under `members.luxboom.app`; no email is ever sent.
+The admin creates logins in Admin → People → Add member: a username (the member's TradingView
+username), a temporary password and an optional expiry date, then copies the details in one tap.
+Members choose their own password at first sign-in; name is optional. The admin can also sign in
+with an email link. Usernames map to internal addresses under `members.luxboom.app`; no email is
+ever sent to members.
 
 - Run `supabase/usernames.sql` once.
 - Add `SUPABASE_SERVICE_ROLE_KEY` (the Supabase secret key) to the Vercel project's environment

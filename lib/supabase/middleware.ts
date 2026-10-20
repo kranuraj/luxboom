@@ -66,30 +66,18 @@ export async function updateSession(request: NextRequest) {
   // Admin pages are always checked against the database, never the remembered state.
   let access = path.startsWith("/admin") ? null : readAccess(request, userId);
   if (!access) {
-    type Profile = { status: string; is_admin: boolean; full_name?: string | null; tradingview_username?: string | null; expires_at?: string | null };
-    let profile: Profile | null;
-    let hasDetailColumns = true;
-    let full = await supabase
-      .from("profiles")
-      .select("status, is_admin, full_name, tradingview_username, expires_at")
-      .eq("id", userId)
-      .maybeSingle();
-    // Before the usernames SQL adds the expiry column.
-    if (full.error) full = await supabase.from("profiles").select("status, is_admin, full_name, tradingview_username").eq("id", userId).maybeSingle();
-    if (full.error) {
-      // The name and TradingView columns haven't been added to the database yet: skip that step.
-      hasDetailColumns = false;
-      profile = (await supabase.from("profiles").select("status, is_admin").eq("id", userId).maybeSingle()).data as Profile | null;
-    } else {
-      profile = full.data as Profile | null;
-    }
+    type Profile = { status: string; is_admin: boolean; tradingview_username?: string | null; expires_at?: string | null };
+    // "*" keeps this to one query whichever optional columns the database has so far.
+    const { data: row } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
+    const profile = row as Profile | null;
+    const hasDetailColumns = Boolean(profile && "tradingview_username" in profile);
     access = {
       u: userId,
       approved:
         Boolean(profile?.is_admin) ||
         (profile?.status === "approved" && (!profile.expires_at || profile.expires_at >= todayIST())),
       admin: Boolean(profile?.is_admin),
-      needsProfile: hasDetailColumns && (!profile?.full_name || !profile?.tradingview_username),
+      needsProfile: hasDetailColumns && !profile?.tradingview_username,
       t: Date.now(),
     };
     response.cookies.set(ACCESS_COOKIE, encodeURIComponent(JSON.stringify(access)), {

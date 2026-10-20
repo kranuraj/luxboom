@@ -1,10 +1,13 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { saveLookback } from "./actions";
 
-export function LookbackForm({ days, demo }: { days: number; demo: boolean }) {
+export function LookbackForm({ days, demo, onSaved }: { days: number; demo: boolean; onSaved?: () => void }) {
   const [state, action, pending] = useActionState(saveLookback, null);
+  useEffect(() => {
+    if (state?.ok) onSaved?.();
+  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <form action={action}>
       <div className="setting">

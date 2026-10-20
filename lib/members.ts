@@ -3,11 +3,11 @@
 // domain. Nothing is ever sent there. Keep the domain fixed: changing it would lock members out.
 export const MEMBER_EMAIL_DOMAIN = "members.luxboom.app";
 
-/** 3–20 characters: lowercase letters, numbers, dots and underscores. */
-export const USERNAME = /^[a-z0-9._]{3,20}$/;
+/** The member's TradingView username, which is also their login: 2–40 letters, numbers, dots, dashes or underscores. */
+export const USERNAME = /^[a-z0-9._-]{2,40}$/;
 export const PASSWORD_MIN = 8;
 
-export const normalizeUsername = (value: string) => value.trim().toLowerCase();
+export const normalizeUsername = (value: string) => value.trim().replace(/^@/, "").toLowerCase();
 
 /** What the login box accepts: a username, or a full email address (the admin's own account). */
 export function loginEmail(input: string) {
@@ -21,7 +21,7 @@ export const memberEmail = (username: string) => `${username}@${MEMBER_EMAIL_DOM
 export const isMemberEmail = (email: string | null | undefined) => Boolean(email?.endsWith(`@${MEMBER_EMAIL_DOMAIN}`));
 
 export function checkUsername(value: string): string | null {
-  return USERNAME.test(value) ? null : "Username: 3–20 characters, lowercase letters, numbers, dots or underscores.";
+  return USERNAME.test(value) ? null : "Username: their TradingView username (letters, numbers, dots, dashes or underscores).";
 }
 
 export function checkPassword(value: string): string | null {

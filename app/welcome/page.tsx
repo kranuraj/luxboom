@@ -1,5 +1,6 @@
 import { ProfileForm } from "@/components/ProfileForm";
 import { Wordmark } from "@/components/Marks";
+import { SetPasswordForm } from "@/components/SetPasswordForm";
 import { readOwnProfile } from "@/lib/own-profile";
 import { completeProfile } from "./actions";
 
@@ -19,16 +20,19 @@ export default async function WelcomePage() {
       </header>
       <main className="auth-main">
         <div className="auth-card">
-          <h1>{me.tempPassword ? "Welcome to LuxBoom" : "Complete your profile"}</h1>
-          <p>{me.tempPassword ? "Set up your account once: your details and your own password." : "Tell us who you are so LuxBro can approve your access."}</p>
-          <ProfileForm
-            action={completeProfile}
-            name={me.name}
-            tradingview={me.tradingview}
-            email={me.email}
-            submitLabel="Continue"
-            setPassword={me.tempPassword}
-          />
+          {me.tempPassword ? (
+            <>
+              <h1>Welcome to LuxBoom</h1>
+              <p>Choose your own password to replace the temporary one you were given.</p>
+              <SetPasswordForm username={me.username} />
+            </>
+          ) : (
+            <>
+              <h1>Complete your profile</h1>
+              <p>Add your TradingView username so LuxBro can give you access.</p>
+              <ProfileForm action={completeProfile} name={me.name} tradingview={me.tradingview} email={me.email} submitLabel="Continue" />
+            </>
+          )}
         </div>
       </main>
     </div>

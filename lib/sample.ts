@@ -1,5 +1,5 @@
 import { addDays, todayIST } from "@/lib/dates";
-import type { Exchange, FeedMeta, SignalRow } from "@/lib/types";
+import type { Exchange, FeedMeta, Person, SignalRow } from "@/lib/types";
 
 // Synthetic demo data, shown only when Supabase is not configured.
 // Real company names with made-up signals: the UI labels it "Sample data".
@@ -167,3 +167,11 @@ export function sampleMeta(): FeedMeta {
   const now = new Date();
   return { updatedAt: now.toISOString(), status: "provisional" };
 }
+
+export const samplePeople = (): Person[] => [
+  { id: "1", email: "rahul.traders@gmail.com", username: null, expires_at: null, full_name: "Rahul S", tradingview_username: "rahul_trades", status: "pending", is_admin: false, created_at: new Date(Date.now() - 2 * 3600e3).toISOString() },
+  { id: "2", email: "priya.k@outlook.com", username: null, expires_at: null, full_name: "Priya K", tradingview_username: "priyak", status: "pending", is_admin: false, created_at: new Date(Date.now() - 26 * 3600e3).toISOString() },
+  { id: "3", email: "luxbro.admin@example.com", username: null, expires_at: null, full_name: "LuxBro", tradingview_username: "luxbro", status: "approved", is_admin: true, created_at: new Date(Date.now() - 40 * 86400e3).toISOString() },
+  { id: "4", email: "vikramswing@members.luxboom.app", username: "vikramswing", expires_at: null, full_name: null, tradingview_username: "vikramswing", status: "approved", is_admin: false, created_at: new Date(Date.now() - 12 * 86400e3).toISOString() },
+  { id: "5", email: "deepa_m@members.luxboom.app", username: "deepa_m", expires_at: "2026-10-01", full_name: null, tradingview_username: "deepa_m", status: "removed", is_admin: false, created_at: new Date(Date.now() - 30 * 86400e3).toISOString() },
+];
