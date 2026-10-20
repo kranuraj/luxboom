@@ -172,6 +172,19 @@ input {
   .clock-updated {
     display: none;
   }
+
+  .clock-label {
+    font-size: 10px;
+  }
+
+  .clock-count {
+    font-size: 13px;
+  }
+
+  .menu > summary {
+    width: 36px;
+    height: 36px;
+  }
 }
 
 .wordmark {
@@ -589,15 +602,6 @@ input {
 
 /* ───────── Results ───────── */
 
-.results-head {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-}
-
 .list {
   width: 100%;
   border-collapse: collapse;
@@ -625,17 +629,6 @@ input {
 }
 
 .row {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto;
-  grid-template-areas:
-    "mark stock ema"
-    "mark meta price";
-  column-gap: 10px;
-  row-gap: 1px;
-  align-items: center;
-  min-height: var(--row-h);
-  padding: 7px 0;
-  border-bottom: 1px solid var(--rule);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: background-color 120ms var(--ease-out);
@@ -649,49 +642,24 @@ input {
   padding: 0;
 }
 
-.c-mark {
-  grid-area: mark;
-  align-self: start;
-  padding-top: 4px !important;
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
 }
 
-.c-stock {
-  grid-area: stock;
-  min-width: 0;
+.sort:hover,
+.sort[data-active="true"] {
+  color: var(--ink);
 }
 
-.c-meta {
-  grid-area: meta;
-  min-width: 0;
-  font-size: 12.5px;
-  line-height: 1.3;
-  color: var(--ink-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.c-ema {
-  grid-area: ema;
-  justify-self: end;
-}
-
-.c-price {
-  grid-area: price;
-  justify-self: end;
-  font-size: 12.5px;
-  line-height: 1.3;
-  color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.c-date,
-.c-days,
-.c-close,
-.c-vol,
-.c-open {
-  display: none;
+.table-frame {
+  position: relative;
 }
 
 .symbol {
@@ -905,22 +873,6 @@ input {
     text-align: right;
   }
 
-  .sort {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 0;
-    border: 0;
-    background: none;
-    font: inherit;
-    color: inherit;
-  }
-
-  .sort:hover,
-  .sort[data-active="true"] {
-    color: var(--ink);
-  }
-
   .group-row th {
     top: 100px;
     padding: 12px 12px 6px;
@@ -1020,6 +972,246 @@ input {
 
   .row:hover .c-open svg {
     opacity: 1;
+  }
+}
+
+/* ───────── Phone + tablet table: scrolls sideways, page never does ───────── */
+
+@media (max-width: 959px) {
+  .table-scroll {
+    position: relative; /* keeps hidden screen-reader labels inside the scroller */
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Sticky-to-page headers can't work inside a sideways scroller. */
+  .results-head th,
+  .group-row th {
+    position: static;
+  }
+
+  /* A soft fade on the right says there is more to swipe. */
+  .table-frame::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 28px;
+    pointer-events: none;
+    background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff 85%);
+    transition: opacity 160ms var(--ease-out);
+  }
+
+  .table-frame[data-end="true"]::after {
+    opacity: 0;
+  }
+}
+
+/* Tablets: a little less padding so the full table usually fits without scrolling. */
+@media (min-width: 760px) and (max-width: 959px) {
+  .results-head th,
+  .row td {
+    padding: 0 8px;
+  }
+}
+
+@media (max-width: 759px) {
+  .table-scroll {
+    margin: 0 calc(var(--gutter) * -1);
+    scrollbar-width: none;
+  }
+
+  .table-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .list {
+    width: auto;
+    min-width: 100%;
+  }
+
+  .results-head th {
+    height: 34px;
+    padding: 0 10px;
+    background: #fff;
+    border-bottom: 1px solid var(--rule-strong);
+    text-align: left;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+
+  .results-head th.right {
+    text-align: right;
+  }
+
+  .row td {
+    height: 50px;
+    padding: 0 10px;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--rule);
+    white-space: nowrap;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-2);
+  }
+
+  /* Signal mark and stock stay pinned on the left. */
+  .results-head th:nth-child(1),
+  .row td.c-mark {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    width: 32px;
+    min-width: 32px;
+    max-width: 32px;
+    padding: 0 6px 0 var(--gutter);
+    background: #fff;
+  }
+
+  .results-head th:nth-child(2),
+  .row td.c-stock {
+    position: sticky;
+    left: 32px;
+    z-index: 2;
+    padding-right: 14px;
+    background: #fff;
+  }
+
+  /* Edge shadow once the columns slide under the pinned stock. */
+  .results-head th:nth-child(2)::after,
+  .row td.c-stock::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: -1px;
+    right: -10px;
+    width: 10px;
+    pointer-events: none;
+    background: linear-gradient(to right, rgba(14, 17, 22, 0.1), rgba(14, 17, 22, 0));
+    opacity: 0;
+    transition: opacity 160ms var(--ease-out);
+  }
+
+  .table-frame[data-scrolled="true"] .results-head th:nth-child(2)::after,
+  .table-frame[data-scrolled="true"] .row td.c-stock::after {
+    opacity: 1;
+  }
+
+  .row:active td.c-mark,
+  .row:active td.c-stock {
+    background: var(--bg-sub);
+  }
+
+  .mark-dot {
+    width: 9px;
+    height: 9px;
+  }
+
+  .symbol {
+    font-size: 13.5px;
+    color: var(--ink);
+  }
+
+  .company {
+    display: block;
+    max-width: min(40vw, 170px);
+    margin-top: 2px;
+    font-size: 11.5px;
+    line-height: 1.25;
+    color: var(--ink-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ipo {
+    height: 16px;
+    padding: 0 4px;
+    margin-left: 6px;
+    font-size: 9.5px;
+    vertical-align: 1px;
+  }
+
+  .c-date .stamp {
+    font-size: 12px;
+    color: var(--ink);
+  }
+
+  .c-days,
+  .c-close,
+  .c-vol {
+    text-align: right;
+  }
+
+  .c-close {
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  /* The whole row opens the chart, so the arrow column goes; the last column meets the edge gutter. */
+  .results-head th:last-child,
+  .c-open {
+    display: none;
+  }
+
+  .results-head th:nth-last-child(2),
+  .row td.c-vol {
+    padding-right: var(--gutter);
+  }
+
+  .ema {
+    gap: 1px;
+  }
+
+  .ema span {
+    min-width: 21px;
+    height: 18px;
+    padding: 0 3px;
+    font-size: 11px;
+  }
+
+  .ema-sep {
+    font-size: 10px;
+  }
+
+  .group-row th {
+    padding: 14px 0 6px;
+    background: none;
+    font-size: 11.5px;
+  }
+
+  /* The date label stays in view while the table scrolls. */
+  .group-label {
+    position: sticky;
+    left: 0;
+    display: inline-block;
+    padding-left: var(--gutter);
+  }
+
+  .tabs {
+    gap: 22px;
+    margin-top: 12px;
+  }
+
+  .tab {
+    height: 44px;
+  }
+
+  .filters {
+    gap: 10px;
+    padding: 12px 0 10px;
+  }
+
+  .chip {
+    height: 36px;
+    padding: 0 13px;
+  }
+
+  .skeleton-row {
+    height: 50px;
   }
 }
 

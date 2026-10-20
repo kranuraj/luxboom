@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, ArrowUpRight, Search } from "lucide-react";
-import { Fragment, useDeferredValue, useMemo, useState } from "react";
+import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { DiamondMark } from "@/components/Marks";
 import { addDays, dayLabel, daysBetween, shortDate } from "@/lib/dates";
@@ -37,6 +37,17 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
   const [limit, setLimit] = useState(PAGE);
   const q = useDeferredValue(query.trim().toUpperCase());
 
+  // On phones the table scrolls sideways; these flags draw the edge shadow and the "more" fade.
+  const scroller = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ scrolled: false, end: true });
+  const measure = useCallback(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const scrolled = el.scrollLeft > 2;
+    const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
+    setEdges((e) => (e.scrolled === scrolled && e.end === end ? e : { scrolled, end }));
+  }, []);
+
   const filtered = useMemo(() => {
     const weekStart = session ? addDays(session, -6) : today;
     const ipoSince = addDays(today, -IPO_DAYS);
@@ -66,6 +77,15 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
   }, [rows, tab, stackedOnly, ipoOnly, range, q, sort, session, today]);
 
   const visible = filtered.slice(0, limit);
+
+  useEffect(() => {
+    measure();
+    const el = scroller.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [measure, tab, visible.length]);
   const grouped = sort.key === "date" || sort.key === "days";
   const groupSizes = useMemo(() => {
     const m = new Map<string, number>();
@@ -229,108 +249,97 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
             )}
           </div>
         ) : (
-          <table className="list" role="table">
-            <caption className="sr-only">
-              {tab === "dot" ? "Green Dot stocks" : "Purple Diamond stocks"}, {filtered.length} results
-            </caption>
-            <thead className="results-head">
-              <tr role="row">
-                <th scope="col" role="columnheader">
-                  <span className="sr-only">Signal</span>
-                </th>
-                <SortHead k="symbol" label="Stock" />
-                {tab === "breakout" && <SortHead k="dotDate" label="Green dot" />}
-                <SortHead k="date" label={tab === "dot" ? "Green dot" : "Breakout"} />
-                <SortHead k="days" label="Days" right />
-                <th scope="col" role="columnheader">
-                  EMA order
-                </th>
-                <SortHead k="close" label="Close" right />
-                <SortHead k="rvol" label="Volume" right />
-                <th scope="col" role="columnheader">
-                  <span className="sr-only">Open chart</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((row, i) => {
-                const newGroup = grouped && (i === 0 || visible[i - 1].date !== row.date);
-                const days = daysBetween(row.date, today);
-                return (
-                  <Fragment key={row.id}>
-                    {newGroup && (
-                      <tr className="group-row" role="row">
-                        <th colSpan={tab === "breakout" ? 9 : 8} scope="colgroup" role="rowheader">
-                          <span className="stamp">{dayLabel(row.date, today)}</span>
-                          <span>{groupSizes.get(row.date)}</span>
-                        </th>
-                      </tr>
-                    )}
-                    <tr className="row" role="row" onClick={() => window.open(tvUrl(row), "_blank", "noopener")}>
-                      <td role="cell" className="c-mark">
-                        {row.type === "dot" ? (
-                          <span className={`mark-dot ${row.shade}`} title={row.shade === "dark" ? "Dark green dot" : "Light green dot"} />
-                        ) : (
-                          <DiamondMark size={12} />
+          <div className="table-frame" data-scrolled={edges.scrolled} data-end={edges.end}>
+            <div className="table-scroll" ref={scroller} onScroll={measure}>
+              <table className="list" role="table">
+                <caption className="sr-only">
+                  {tab === "dot" ? "Green Dot stocks" : "Purple Diamond stocks"}, {filtered.length} results
+                </caption>
+                <thead className="results-head">
+                  <tr role="row">
+                    <th scope="col" role="columnheader">
+                      <span className="sr-only">Signal</span>
+                    </th>
+                    <SortHead k="symbol" label="Stock" />
+                    {tab === "breakout" && <SortHead k="dotDate" label="Green dot" />}
+                    <SortHead k="date" label={tab === "dot" ? "Green dot" : "Breakout"} />
+                    <SortHead k="days" label="Days" right />
+                    <th scope="col" role="columnheader">
+                      EMA order
+                    </th>
+                    <SortHead k="close" label="Close" right />
+                    <SortHead k="rvol" label="Volume" right />
+                    <th scope="col" role="columnheader">
+                      <span className="sr-only">Open chart</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((row, i) => {
+                    const newGroup = grouped && (i === 0 || visible[i - 1].date !== row.date);
+                    const days = daysBetween(row.date, today);
+                    return (
+                      <Fragment key={row.id}>
+                        {newGroup && (
+                          <tr className="group-row" role="row">
+                            <th colSpan={tab === "breakout" ? 9 : 8} scope="colgroup" role="rowheader">
+                              <span className="group-label">
+                                <span className="stamp">{dayLabel(row.date, today)}</span>
+                                <span>{groupSizes.get(row.date)}</span>
+                              </span>
+                            </th>
+                          </tr>
                         )}
-                      </td>
-                      <td role="cell" className="c-stock">
-                        <a
-                          className="symbol"
-                          href={tvUrl(row)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {row.symbol}
-                        </a>
-                        {row.listedOn && row.listedOn >= ipoSince && (
-                          <span className="ipo" title={`Listed ${shortDate(row.listedOn)}`}>
-                            IPO
-                          </span>
-                        )}
-                        {row.name !== row.symbol && <span className="company">{row.name}</span>}
-                      </td>
-                      <td role="cell" className="c-meta">
-                        {row.type === "breakout" && row.dotDate ? (
-                          <>
-                            <span className={`mini-dot ${row.shade}`} aria-hidden="true" />
-                            {shortDate(row.dotDate)}
-                            <span className="arrow" aria-label="then breakout">→</span>
-                            <DiamondMark size={8} />
-                            {shortDate(row.date)}
-                            {row.name !== row.symbol && <span className="meta-name"> · {row.name}</span>}
-                          </>
-                        ) : (
-                          row.name !== row.symbol && row.name
-                        )}
-                      </td>
-                      {row.type === "breakout" && (
-                        <td role="cell" className="c-date">
-                          <span className="stamp">{row.dotDate ? dayLabel(row.dotDate, today) : "—"}</span>
-                        </td>
-                      )}
-                      <td role="cell" className="c-date">
-                        <span className="stamp">{dayLabel(row.date, today)}</span>
-                      </td>
-                      <td role="cell" className="c-days">{days}d</td>
-                      <td role="cell" className="c-ema">
-                        <EmaOrder order={row.emaOrder} />
-                      </td>
-                      <td role="cell" className="c-price">
-                        ₹{price.format(row.close)} · <span className={row.rvol >= 1.5 ? "vol-hot" : undefined}>{row.rvol.toFixed(1)}× vol</span>
-                      </td>
-                      <td role="cell" className="c-close">₹{price.format(row.close)}</td>
-                      <td role="cell" className={row.rvol >= 1.5 ? "c-vol vol-hot" : "c-vol"}>{row.rvol.toFixed(1)}×</td>
-                      <td role="cell" className="c-open">
-                        <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" />
-                      </td>
-                    </tr>
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
+                        <tr className="row" role="row" onClick={() => window.open(tvUrl(row), "_blank", "noopener")}>
+                          <td role="cell" className="c-mark">
+                            {row.type === "dot" ? (
+                              <span className={`mark-dot ${row.shade}`} title={row.shade === "dark" ? "Dark green dot" : "Light green dot"} />
+                            ) : (
+                              <DiamondMark size={12} />
+                            )}
+                          </td>
+                          <td role="cell" className="c-stock">
+                            <a
+                              className="symbol"
+                              href={tvUrl(row)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {row.symbol}
+                            </a>
+                            {row.listedOn && row.listedOn >= ipoSince && (
+                              <span className="ipo" title={`Listed ${shortDate(row.listedOn)}`}>
+                                IPO
+                              </span>
+                            )}
+                            {row.name !== row.symbol && <span className="company">{row.name}</span>}
+                          </td>
+                          {row.type === "breakout" && (
+                            <td role="cell" className="c-date">
+                              <span className="stamp">{row.dotDate ? dayLabel(row.dotDate, today) : "—"}</span>
+                            </td>
+                          )}
+                          <td role="cell" className="c-date">
+                            <span className="stamp">{dayLabel(row.date, today)}</span>
+                          </td>
+                          <td role="cell" className="c-days">{days}d</td>
+                          <td role="cell" className="c-ema">
+                            <EmaOrder order={row.emaOrder} />
+                          </td>
+                          <td role="cell" className="c-close">₹{price.format(row.close)}</td>
+                          <td role="cell" className={row.rvol >= 1.5 ? "c-vol vol-hot" : "c-vol"}>{row.rvol.toFixed(1)}×</td>
+                          <td role="cell" className="c-open">
+                            <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" />
+                          </td>
+                        </tr>
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
         )}
 
         {filtered.length > limit && (
