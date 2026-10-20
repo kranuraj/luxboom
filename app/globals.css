@@ -698,9 +698,9 @@ input {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 650;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
   line-height: 1.25;
   text-decoration: none;
 }
