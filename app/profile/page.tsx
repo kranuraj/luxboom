@@ -1,0 +1,33 @@
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { ProfileForm } from "@/components/ProfileForm";
+import { TopBar } from "@/components/TopBar";
+import { updateProfile } from "@/app/welcome/actions";
+import { isDemo } from "@/lib/config";
+import { readOwnProfile } from "@/lib/own-profile";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Your profile · LuxBoom" };
+
+export default async function ProfilePage() {
+  const me = await readOwnProfile();
+  return (
+    <>
+      <TopBar isAdmin={me.isAdmin} viewer={{ id: me.id, name: me.name || null, email: me.email }} demo={isDemo} />
+      <main className="wrap admin">
+        <Link href="/" className="back-link">
+          <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+          Back to screener
+        </Link>
+        <h1>Your profile</h1>
+        <div className="profile-page">
+          {me.canEdit ? (
+            <ProfileForm action={updateProfile} name={me.name} tradingview={me.tradingview} email={me.email} submitLabel="Save profile" />
+          ) : (
+            <p className="admin-hint">Profile details aren&apos;t available yet.</p>
+          )}
+        </div>
+      </main>
+    </>
+  );
+}

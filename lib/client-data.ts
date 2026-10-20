@@ -1,0 +1,53 @@
+"use client";
+
+import { DEFAULT_LOOKBACK_DAYS } from "@/lib/config";
+import { addDays, todayIST } from "@/lib/dates";
+import { sampleMeta, sampleRows } from "@/lib/sample";
+import { fetchExchange } from "@/lib/signals-query";
+import { createClient } from "@/lib/supabase/client";
+import type { Exchange, FeedMeta, SignalRow, Viewer } from "@/lib/types";
+
+export type Feed = { rows: SignalRow[]; meta: FeedMeta | null; at: number };
+export type Me = { viewer: Viewer | null; isAdmin: boolean; lookbackDays: number };
+
+// Kept for the life of the browser tab, so moving between pages (admin → screener) is instant.
+export const cache: { me?: Me; feeds: Partial<Record<Exchange, Feed>> } = { feeds: {} };
+
+/** Data newer than this is shown without reloading in the background. */
+export const FRESH_MS = 2 * 60 * 1000;
+
+export async function loadMe(demo: boolean): Promise<Me> {
+  if (demo) return { viewer: { id: "demo", name: "Demo", email: null }, isAdmin: true, lookbackDays: DEFAULT_LOOKBACK_DAYS };
+
+  const supabase = createClient();
+  // The session is read from the browser; no network trip.
+  const { data: session } = await supabase.auth.getSession();
+  const user = session.session?.user;
+
+  const profileQuery = async () => {
+    if (!user) return null;
+    const full = await supabase.from("profiles").select("is_admin, full_name").eq("id", user.id).maybeSingle();
+    if (!full.error) return full.data as { is_admin: boolean; full_name: string | null } | null;
+    const basic = await supabase.from("profiles").select("is_admin").eq("id", user.id).maybeSingle();
+    return basic.data ? { is_admin: Boolean(basic.data.is_admin), full_name: null } : null;
+  };
+
+  const [profile, settings] = await Promise.all([
+    profileQuery(),
+    supabase.from("settings").select("value").eq("key", "lookback_days").maybeSingle(),
+  ]);
+
+  const days = Number(settings.data?.value);
+  return {
+    viewer: user ? { id: user.id, name: profile?.full_name ?? null, email: user.email ?? null } : null,
+    isAdmin: Boolean(profile?.is_admin),
+    lookbackDays: Number.isFinite(days) && days > 0 ? days : DEFAULT_LOOKBACK_DAYS,
+  };
+}
+
+export async function loadFeed(demo: boolean, exchange: Exchange, lookbackDays: number): Promise<Feed> {
+  if (demo) return { rows: sampleRows(exchange, lookbackDays), meta: sampleMeta(), at: Date.now() };
+  const since = addDays(todayIST(), -lookbackDays);
+  const { rows, meta } = await fetchExchange(createClient(), exchange, since);
+  return { rows, meta, at: Date.now() };
+}

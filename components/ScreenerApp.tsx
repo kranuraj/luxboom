@@ -5,36 +5,37 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Screener } from "@/components/Screener";
 import { TopBar } from "@/components/TopBar";
 import { freshnessNote, UpdateClock } from "@/components/UpdateClock";
-import { sampleMeta, sampleRows } from "@/lib/sample";
-import { fetchExchange } from "@/lib/signals-query";
-import { createClient } from "@/lib/supabase/client";
-import type { Exchange, FeedMeta, SignalRow, Viewer } from "@/lib/types";
-
-type Feed = { rows: SignalRow[]; meta: FeedMeta | null };
+import { cache, FRESH_MS, loadFeed, loadMe, type Feed, type Me } from "@/lib/client-data";
+import { DEFAULT_LOOKBACK_DAYS } from "@/lib/config";
+import type { Exchange } from "@/lib/types";
 
 type Props = {
   exchange: Exchange;
-  rows: SignalRow[];
-  meta: FeedMeta | null;
-  lookbackDays: number;
-  since: string;
   today: string;
   demo: boolean;
-  isAdmin: boolean;
-  viewer: Viewer | null;
 };
 
 const other = (ex: Exchange): Exchange => (ex === "NSE" ? "BSE" : "NSE");
 
 export function ScreenerApp(props: Props) {
-  const { lookbackDays, since, today, demo, isAdmin, viewer } = props;
+  const { today, demo } = props;
   const [exchange, setExchange] = useState<Exchange>(props.exchange);
-  const [feeds, setFeeds] = useState<Partial<Record<Exchange, Feed>>>({
-    [props.exchange]: { rows: props.rows, meta: props.meta },
-  });
+  const [me, setMe] = useState<Me | undefined>(cache.me);
+  const [feeds, setFeeds] = useState(cache.feeds);
   const [loading, setLoading] = useState<Exchange | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef<Partial<Record<Exchange, Promise<void>>>>({});
+  const meRef = useRef<Promise<Me> | null>(null);
+
+  const getMe = useCallback(() => {
+    if (cache.me) return Promise.resolve(cache.me);
+    meRef.current ??= loadMe(demo).then((m) => {
+      cache.me = m;
+      setMe(m);
+      return m;
+    });
+    return meRef.current;
+  }, [demo]);
 
   const load = useCallback(
     (ex: Exchange, { quiet = false } = {}) => {
@@ -42,10 +43,10 @@ export function ScreenerApp(props: Props) {
       if (!quiet) setLoading(ex);
       const task = (async () => {
         try {
-          const feed: Feed = demo
-            ? { rows: sampleRows(ex, lookbackDays), meta: sampleMeta() }
-            : await fetchExchange(createClient(), ex, since);
-          setFeeds((f) => ({ ...f, [ex]: feed }));
+          const m = await getMe();
+          const feed = await loadFeed(demo, ex, m.lookbackDays);
+          cache.feeds = { ...cache.feeds, [ex]: feed };
+          setFeeds(cache.feeds);
           setError(null);
         } catch {
           if (!quiet) setError(`Couldn't load ${ex}. Check your connection and try again.`);
@@ -57,15 +58,19 @@ export function ScreenerApp(props: Props) {
       inFlight.current[ex] = task;
       return task;
     },
-    [demo, lookbackDays, since],
+    [demo, getMe],
   );
 
-  // Load the other exchange in the background so switching is instant.
+  // First visit: load this exchange, then the other one in the background so switching is instant.
+  // Returning from another page: show what's in memory at once and refresh it quietly if it's old.
   useEffect(() => {
-    const id = window.setTimeout(() => {
-      if (!feeds[other(props.exchange)]) void load(other(props.exchange), { quiet: true });
-    }, 1200);
-    return () => window.clearTimeout(id);
+    void getMe();
+    const current = cache.feeds[props.exchange];
+    const stale = (f?: Feed) => !f || Date.now() - f.at > FRESH_MS;
+    const first = stale(current) ? load(props.exchange, { quiet: Boolean(current) }) : Promise.resolve();
+    void first.then(() => {
+      if (stale(cache.feeds[other(props.exchange)])) void load(other(props.exchange), { quiet: true });
+    });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const switchTo = (ex: Exchange) => {
@@ -76,14 +81,19 @@ export function ScreenerApp(props: Props) {
     if (!feeds[ex]) void load(ex);
   };
 
+  const dropOther = () => {
+    cache.feeds = { [exchange]: cache.feeds[exchange] };
+    setFeeds(cache.feeds);
+  };
+
   const reload = () => {
-    setFeeds((f) => ({ [exchange]: f[exchange] }));
+    dropOther();
     void load(exchange);
   };
 
   // At each scheduled update time, quietly pick up the new data.
   const onDue = () => {
-    setFeeds((f) => ({ [exchange]: f[exchange] }));
+    dropOther();
     void load(exchange, { quiet: true });
   };
 
@@ -98,10 +108,10 @@ export function ScreenerApp(props: Props) {
       <TopBar
         exchange={exchange}
         onExchange={switchTo}
-        isAdmin={isAdmin}
-        viewer={viewer}
-        menuNote={freshnessNote(feed?.meta ?? null)}
+        isAdmin={Boolean(me?.isAdmin)}
+        viewer={me?.viewer ?? null}
         demo={demo}
+        menuNote={freshnessNote(feed?.meta ?? null)}
         onReload={reload}
         reloading={loading === exchange}
       >
@@ -121,11 +131,11 @@ export function ScreenerApp(props: Props) {
           </p>
         )}
         {feed ? (
-          <Screener rows={feed.rows} today={today} session={session} lookbackDays={lookbackDays} />
+          <Screener rows={feed.rows} today={today} session={session} lookbackDays={me?.lookbackDays ?? DEFAULT_LOOKBACK_DAYS} />
         ) : (
           <div className="loading" aria-busy="true" aria-live="polite">
             <span className="sr-only">Loading {exchange} stocks</span>
-            {Array.from({ length: 8 }, (_, i) => (
+            {Array.from({ length: 10 }, (_, i) => (
               <div key={i} className="skeleton-row" />
             ))}
           </div>

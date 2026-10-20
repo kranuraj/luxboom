@@ -1329,3 +1329,112 @@ input {
 .back-link:hover {
   color: var(--ink);
 }
+
+/* ───────── Admin layout ───────── */
+
+.admin-grid {
+  display: grid;
+  gap: 36px;
+  margin-top: 20px;
+}
+
+@media (min-width: 960px) {
+  .admin-grid {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 48px;
+    align-items: start;
+  }
+
+  .admin-side {
+    position: sticky;
+    top: 84px;
+  }
+}
+
+.admin-side {
+  display: grid;
+  gap: 36px;
+}
+
+.admin-panel h2 {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.admin-hint {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--ink-3);
+}
+
+.admin-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.admin-tools .segmented button {
+  min-width: 0;
+}
+
+.seg-count {
+  margin-left: 4px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+.admin-search {
+  flex: 1 1 220px;
+}
+
+.admin-search input {
+  height: 40px;
+  font-size: 15px;
+}
+
+.person {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.person .avatar {
+  margin-top: 2px;
+}
+
+.person-info {
+  flex: 1 1 180px;
+}
+
+.person-when a {
+  text-decoration: none;
+}
+
+.person-when a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 559px) {
+  .person-actions {
+    flex-basis: 100%;
+    padding-left: 48px;
+  }
+}
+
+.profile-form .button,
+.profile-page .button {
+  width: auto;
+}
+
+.profile-page {
+  max-width: 420px;
+  margin-top: 20px;
+}
+
+.admin-panel code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}

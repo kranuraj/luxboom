@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LogOut, RefreshCw, Settings2 } from "lucide-react";
+import { LogOut, RefreshCw, Settings2, UserRound } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { signOut } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
@@ -85,6 +85,12 @@ export function TopBar({ exchange, onExchange, isAdmin, viewer, demo, children, 
                   <RefreshCw size={16} strokeWidth={1.75} className={reloading ? "spin" : undefined} />
                   {reloading ? "Reloading…" : "Reload data"}
                 </button>
+              )}
+              {!demo && (
+                <Link href="/profile" className="menu-item">
+                  <UserRound size={16} strokeWidth={1.75} />
+                  Your profile
+                </Link>
               )}
               {isAdmin && (
                 <Link href="/admin" className="menu-item">

@@ -1,27 +1,32 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { isDemo } from "@/lib/config";
+import { checkProfile } from "@/lib/profile-rules";
 import { createClient } from "@/lib/supabase/server";
 
-export type WelcomeState = { error: string } | null;
+export type ProfileState = { ok: boolean; message: string } | null;
 
-const TV_USERNAME = /^[A-Za-z0-9_.-]{2,40}$/;
-
-export async function completeProfile(_: WelcomeState, formData: FormData): Promise<WelcomeState> {
-  const name = String(formData.get("name") ?? "").trim().replace(/\s+/g, " ");
-  const tradingview = String(formData.get("tradingview") ?? "").trim().replace(/^@/, "");
-
-  if (name.length < 2) return { error: "Enter your name." };
-  if (!TV_USERNAME.test(tradingview)) {
-    return { error: "Enter your TradingView username: letters, numbers, dots, dashes or underscores, no spaces." };
-  }
-  if (isDemo) redirect("/");
-
+async function save(formData: FormData): Promise<ProfileState> {
+  const checked = checkProfile(formData);
+  if ("error" in checked) return { ok: false, message: checked.error };
+  if (isDemo) return { ok: true, message: "Saved." };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("complete_profile", { p_name: name, p_tradingview: tradingview });
-  if (error) return { error: "Couldn't save your details. Try again in a moment." };
+  const { error } = await supabase.rpc("complete_profile", { p_name: checked.name, p_tradingview: checked.tradingview });
+  if (error) return { ok: false, message: "Couldn't save your details. Try again in a moment." };
+  (await cookies()).delete("lb_access");
+  return { ok: true, message: "Saved." };
+}
 
-  // The middleware sends approved members to the screener and everyone else to the waiting page.
+/** First-time details after sign-in; then on to the screener (or the waiting page). */
+export async function completeProfile(_: ProfileState, formData: FormData): Promise<ProfileState> {
+  const result = await save(formData);
+  if (!result?.ok) return result;
   redirect("/");
+}
+
+/** Later edits from the profile page or admin. */
+export async function updateProfile(_: ProfileState, formData: FormData): Promise<ProfileState> {
+  return save(formData);
 }

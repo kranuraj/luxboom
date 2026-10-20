@@ -3,9 +3,26 @@ import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/config";
 
 const PUBLIC_PATHS = ["/login", "/auth"];
+export const ACCESS_COOKIE = "lb_access";
+// How long a member's approval state is remembered before it is checked again.
+const ACCESS_TTL_MS = 10 * 60 * 1000;
+
+type Access = { u: string; approved: boolean; admin: boolean; needsProfile: boolean; t: number };
+
+function readAccess(request: NextRequest, userId: string): Access | null {
+  try {
+    const raw = request.cookies.get(ACCESS_COOKIE)?.value;
+    if (!raw) return null;
+    const a = JSON.parse(decodeURIComponent(raw)) as Access;
+    return a.u === userId && Date.now() - a.t < ACCESS_TTL_MS ? a : null;
+  } catch {
+    return null;
+  }
+}
 
 // Refreshes the session cookie and routes members by access state:
-// signed out → /login, waiting for approval → /pending, admin pages → admins only.
+// signed out → /login, missing details → /welcome, waiting for approval → /pending, admin pages → admins only.
+// This is navigation only; the database's security rules decide what each person can actually read or change.
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
 
@@ -22,9 +39,9 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Verifies the session token locally when possible, instead of a round trip to the auth server.
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub as string | undefined;
 
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path.startsWith(p));
@@ -38,30 +55,44 @@ export async function updateSession(request: NextRequest) {
     return res;
   };
 
-  if (!user) {
+  if (!userId) {
     return isPublic ? response : redirect("/login");
   }
 
-  type Profile = { status: string; is_admin: boolean; full_name?: string | null; tradingview_username?: string | null };
-  let profile: Profile | null = null;
-  let hasDetailColumns = true;
-  const full = await supabase
-    .from("profiles")
-    .select("status, is_admin, full_name, tradingview_username")
-    .eq("id", user.id)
-    .maybeSingle();
-  if (full.error) {
-    // The name and TradingView columns haven't been added to the database yet: skip that step.
-    hasDetailColumns = false;
-    const basic = await supabase.from("profiles").select("status, is_admin").eq("id", user.id).maybeSingle();
-    profile = basic.data as Profile | null;
-  } else {
-    profile = full.data as Profile | null;
+  let access = readAccess(request, userId);
+  if (!access) {
+    type Profile = { status: string; is_admin: boolean; full_name?: string | null; tradingview_username?: string | null };
+    let profile: Profile | null;
+    let hasDetailColumns = true;
+    const full = await supabase
+      .from("profiles")
+      .select("status, is_admin, full_name, tradingview_username")
+      .eq("id", userId)
+      .maybeSingle();
+    if (full.error) {
+      // The name and TradingView columns haven't been added to the database yet: skip that step.
+      hasDetailColumns = false;
+      profile = (await supabase.from("profiles").select("status, is_admin").eq("id", userId).maybeSingle()).data as Profile | null;
+    } else {
+      profile = full.data as Profile | null;
+    }
+    access = {
+      u: userId,
+      approved: profile?.status === "approved" || Boolean(profile?.is_admin),
+      admin: Boolean(profile?.is_admin),
+      needsProfile: hasDetailColumns && (!profile?.full_name || !profile?.tradingview_username),
+      t: Date.now(),
+    };
+    response.cookies.set(ACCESS_COOKIE, encodeURIComponent(JSON.stringify(access)), {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: true,
+      path: "/",
+      maxAge: ACCESS_TTL_MS / 1000,
+    });
   }
 
-  const approved = profile?.status === "approved" || Boolean(profile?.is_admin);
-  // New members first give their name and TradingView username.
-  const needsProfile = hasDetailColumns && (!profile?.full_name || !profile?.tradingview_username);
+  const { approved, admin, needsProfile } = access;
   const onWelcome = path.startsWith("/welcome");
 
   if (path.startsWith("/login")) return redirect(needsProfile ? "/welcome" : approved ? "/" : "/pending");
@@ -69,7 +100,7 @@ export async function updateSession(request: NextRequest) {
   if (!needsProfile && onWelcome) return redirect(approved ? "/" : "/pending");
   if (!needsProfile && !approved && !path.startsWith("/pending") && !isPublic) return redirect("/pending");
   if (approved && path.startsWith("/pending")) return redirect("/");
-  if (path.startsWith("/admin") && !profile?.is_admin) return redirect("/");
+  if (path.startsWith("/admin") && !admin) return redirect("/");
 
   return response;
 }
