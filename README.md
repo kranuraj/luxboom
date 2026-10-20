@@ -43,3 +43,9 @@ The scheduled job (not in this repo) writes to two tables:
 - `feed_meta`: last update time per exchange and whether it is `provisional` (intraday) or `confirmed` (after the close).
 
 The site only reads these tables. Refreshing the page never fetches market data directly, and members can refresh once every 5 minutes.
+
+## Security notes
+
+- The signal engine is stored encrypted in `scanner/engine.enc`. The scanner unlocks it with the `LUXBOOM_ENGINE_KEY` GitHub secret; keep a copy of that key in your password manager. To edit the engine: `LUXBOOM_ENGINE_KEY=... python scanner/engine_tool.py decrypt scanner/engine.enc > scanner/signals.py`, change it, then `... encrypt scanner/signals.py`. `signals.py` is git-ignored and must never be committed.
+- `supabase/hardening.sql` tightens database permissions; run it after `schema.sql`.
+- Only the publishable key is used by the website. The secret key lives only in GitHub Actions secrets.

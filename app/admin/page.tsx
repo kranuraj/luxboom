@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { AdminPeople, type Person } from "@/components/AdminPeople";
 import { TopBar } from "@/components/TopBar";
@@ -34,7 +35,10 @@ async function readPeople(): Promise<Person[]> {
 }
 
 export default async function AdminPage() {
-  const [people, days, me] = await Promise.all([readPeople(), getLookbackDays(), readOwnProfile()]);
+  // Checked here as well as in the middleware, so the page never renders for non-admins.
+  const me = await readOwnProfile();
+  if (!me.isAdmin) redirect("/");
+  const [people, days] = await Promise.all([readPeople(), getLookbackDays()]);
   const viewer = { id: me.id, name: me.name || null, email: me.email };
 
   return (

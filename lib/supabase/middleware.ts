@@ -59,7 +59,8 @@ export async function updateSession(request: NextRequest) {
     return isPublic ? response : redirect("/login");
   }
 
-  let access = readAccess(request, userId);
+  // Admin pages are always checked against the database, never the remembered state.
+  let access = path.startsWith("/admin") ? null : readAccess(request, userId);
   if (!access) {
     type Profile = { status: string; is_admin: boolean; full_name?: string | null; tradingview_username?: string | null };
     let profile: Profile | null;

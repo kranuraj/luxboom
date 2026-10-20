@@ -14,7 +14,9 @@ import math
 import os
 import sys
 import time
+import types
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from urllib.parse import quote
 
@@ -22,7 +24,30 @@ import pandas as pd
 import requests
 import yfinance as yf
 
-from signals import ema_order, find_signals
+
+
+def _load_engine():
+    """The signal engine ships encrypted (engine.enc); LUXBOOM_ENGINE_KEY unlocks it at run time.
+
+    A plain signals.py beside this file (never committed) is used instead for local development.
+    """
+    key = os.environ.get("LUXBOOM_ENGINE_KEY", "").strip()
+    sealed = Path(__file__).with_name("engine.enc")
+    if key and sealed.exists():
+        from cryptography.fernet import Fernet
+
+        source = Fernet(key.encode()).decrypt(sealed.read_bytes()).decode()
+        engine = types.ModuleType("engine")
+        sys.modules["engine"] = engine  # dataclasses look the module up by name
+        exec(compile(source, "engine", "exec"), engine.__dict__)  # noqa: S102 - our own sealed code
+        return engine
+    import signals as engine  # local development only
+
+    return engine
+
+
+_engine = _load_engine()
+ema_order, find_signals = _engine.ema_order, _engine.find_signals
 
 IST = timezone(timedelta(hours=5, minutes=30))
 BATCH = 100

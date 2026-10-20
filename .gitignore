@@ -7,3 +7,4 @@ out
 next-env.d.ts
 .vercel
 __pycache__/
+scanner/signals.py

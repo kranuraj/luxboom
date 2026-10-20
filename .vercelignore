@@ -1,0 +1,4 @@
+# The scanner runs on GitHub Actions, never on the website.
+scanner
+brand
+supabase
