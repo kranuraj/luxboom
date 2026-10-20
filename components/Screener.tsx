@@ -8,7 +8,7 @@ import { addDays, dayLabel, daysBetween, shortDate } from "@/lib/dates";
 import { isStacked } from "@/lib/ema";
 import type { SignalRow, SignalType } from "@/lib/types";
 
-type SortKey = "date" | "symbol" | "days" | "close" | "rvol";
+type SortKey = "date" | "dotDate" | "symbol" | "days" | "close" | "rvol";
 type Range = "all" | "session" | "week";
 
 const PAGE = 150;
@@ -53,6 +53,10 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
     const dir = sort.dir === "asc" ? 1 : -1;
     const by: Record<SortKey, (a: SignalRow, b: SignalRow) => number> = {
       date: (a, b) => (a.date === b.date ? a.symbol.localeCompare(b.symbol) : a.date < b.date ? -dir : dir),
+      dotDate: (a, b) => {
+        const x = a.dotDate ?? "", y = b.dotDate ?? "";
+        return x === y ? a.symbol.localeCompare(b.symbol) : x < y ? -dir : dir;
+      },
       days: (a, b) => (a.date === b.date ? a.symbol.localeCompare(b.symbol) : a.date < b.date ? dir : -dir),
       symbol: (a, b) => a.symbol.localeCompare(b.symbol) * dir,
       close: (a, b) => (a.close - b.close) * dir,
@@ -235,6 +239,7 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
                   <span className="sr-only">Signal</span>
                 </th>
                 <SortHead k="symbol" label="Stock" />
+                {tab === "breakout" && <SortHead k="dotDate" label="Green dot" />}
                 <SortHead k="date" label={tab === "dot" ? "Green dot" : "Breakout"} />
                 <SortHead k="days" label="Days" right />
                 <th scope="col" role="columnheader">
@@ -255,7 +260,7 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
                   <Fragment key={row.id}>
                     {newGroup && (
                       <tr className="group-row" role="row">
-                        <th colSpan={8} scope="colgroup" role="rowheader">
+                        <th colSpan={tab === "breakout" ? 9 : 8} scope="colgroup" role="rowheader">
                           <span className="stamp">{dayLabel(row.date, today)}</span>
                           <span>{groupSizes.get(row.date)}</span>
                         </th>
@@ -284,24 +289,29 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
                             IPO
                           </span>
                         )}
-                        <span className="company">{row.name}</span>
+                        {row.name !== row.symbol && <span className="company">{row.name}</span>}
                       </td>
                       <td role="cell" className="c-meta">
-                        {row.type === "breakout" && row.dotDate && (
+                        {row.type === "breakout" && row.dotDate ? (
                           <>
-                            Dot {shortDate(row.dotDate)}
-                            {row.name !== row.symbol && " · "}
+                            <span className={`mini-dot ${row.shade}`} aria-hidden="true" />
+                            {shortDate(row.dotDate)}
+                            <span className="arrow" aria-label="then breakout">→</span>
+                            <DiamondMark size={8} />
+                            {shortDate(row.date)}
+                            {row.name !== row.symbol && <span className="meta-name"> · {row.name}</span>}
                           </>
+                        ) : (
+                          row.name !== row.symbol && row.name
                         )}
-                        {row.name !== row.symbol && row.name}
                       </td>
+                      {row.type === "breakout" && (
+                        <td role="cell" className="c-date">
+                          <span className="stamp">{row.dotDate ? dayLabel(row.dotDate, today) : "—"}</span>
+                        </td>
+                      )}
                       <td role="cell" className="c-date">
                         <span className="stamp">{dayLabel(row.date, today)}</span>
-                        {row.type === "breakout" && row.dotDate && (
-                          <small>
-                            Dot <span className="stamp">{shortDate(row.dotDate)}</span>
-                          </small>
-                        )}
                       </td>
                       <td role="cell" className="c-days">{days}d</td>
                       <td role="cell" className="c-ema">

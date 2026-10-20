@@ -23,7 +23,7 @@
 
   --radius: 10px;
   --radius-sm: 7px;
-  --row-h: 64px;
+  --row-h: 46px;
   --gutter: 16px;
   --max: 1120px;
 
@@ -607,7 +607,7 @@ input {
   position: sticky;
   top: 60px;
   z-index: 5;
-  padding: 10px 0 8px;
+  padding: 8px 0 6px;
   background: rgba(255, 255, 255, 0.96);
   text-align: left;
   font-size: 12px;
@@ -631,10 +631,10 @@ input {
     "mark stock ema"
     "mark meta price";
   column-gap: 10px;
-  row-gap: 3px;
+  row-gap: 1px;
   align-items: center;
   min-height: var(--row-h);
-  padding: 12px 0;
+  padding: 7px 0;
   border-bottom: 1px solid var(--rule);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -652,7 +652,7 @@ input {
 .c-mark {
   grid-area: mark;
   align-self: start;
-  padding-top: 5px !important;
+  padding-top: 4px !important;
 }
 
 .c-stock {
@@ -663,7 +663,8 @@ input {
 .c-meta {
   grid-area: meta;
   min-width: 0;
-  font-size: 13px;
+  font-size: 12.5px;
+  line-height: 1.3;
   color: var(--ink-3);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -678,7 +679,8 @@ input {
 .c-price {
   grid-area: price;
   justify-self: end;
-  font-size: 13px;
+  font-size: 12.5px;
+  line-height: 1.3;
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -696,9 +698,10 @@ input {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 650;
   letter-spacing: -0.01em;
+  line-height: 1.25;
   text-decoration: none;
 }
 
@@ -745,8 +748,8 @@ input {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 26px;
-  height: 22px;
+  min-width: 24px;
+  height: 19px;
   padding: 0 4px;
   border-radius: 5px;
   background: var(--bg-sub);
@@ -920,7 +923,7 @@ input {
 
   .group-row th {
     top: 100px;
-    padding: 18px 12px 8px;
+    padding: 12px 12px 6px;
   }
 
   .row {
@@ -935,7 +938,7 @@ input {
 
   .row td {
     display: table-cell;
-    height: 60px;
+    height: 44px;
     padding: 0 12px;
     vertical-align: middle;
     border-bottom: 1px solid var(--rule);
@@ -947,12 +950,13 @@ input {
   }
 
   .c-stock {
-    width: 34%;
+    width: 28%;
   }
 
   .company {
     display: block;
-    margin-top: 2px;
+    margin-top: 0;
+    line-height: 1.25;
     font-size: 13px;
     color: var(--ink-3);
     overflow: hidden;
@@ -1283,4 +1287,29 @@ input {
 .field input:disabled {
   background: var(--bg-sub);
   color: var(--ink-3);
+}
+
+/* Breakout rows on mobile: green dot date → breakout date. */
+.mini-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border-radius: 999px;
+  background: var(--green);
+  vertical-align: 1px;
+}
+
+.c-meta .arrow {
+  margin: 0 5px;
+  color: var(--ink-3);
+}
+
+.c-meta svg {
+  margin-right: 4px;
+  vertical-align: 0;
+}
+
+.mini-dot.light {
+  background: var(--green-light);
 }
