@@ -37,6 +37,11 @@ def log(msg: str) -> None:
     print(f"[{datetime.now(IST):%H:%M:%S}] {msg}", flush=True)
 
 
+def annotate(level: str, msg: str) -> None:
+    """Shows the message on the run's summary page (and in the GitHub API) as well as in the log."""
+    print(f"::{level}::{msg.replace(chr(10), ' ')}", flush=True)
+
+
 # ── Supabase ────────────────────────────────────────────────────────────────
 
 
@@ -78,7 +83,7 @@ def nse_universe() -> list[tuple[str, str]]:
             return [(str(s).strip(), str(n).strip()) for s, n in zip(df["SYMBOL"], df["NAME OF COMPANY"])]
         except Exception as e:  # noqa: BLE001
             last_error = e
-            log(f"Equity list from {url} failed: {e}")
+            annotate("warning", f"Equity list from {url} failed: {e}")
     raise RuntimeError(f"Could not download the NSE equity list: {last_error}")
 
 
@@ -159,7 +164,7 @@ def scan_symbol(symbol: str, name: str, df: pd.DataFrame, since: str) -> list[di
 
 def main() -> int:
     if not SUPABASE_URL or not SUPABASE_KEY:
-        log("Missing SUPABASE_URL or SUPABASE_SERVICE_KEY.")
+        annotate("error", "Missing SUPABASE_URL or SUPABASE_SERVICE_KEY secret.")
         return 1
 
     now = datetime.now(IST)
@@ -189,7 +194,7 @@ def main() -> int:
         time.sleep(1)
 
     if scanned < len(symbols) * 0.5:
-        log(f"Only {scanned} of {len(symbols)} stocks downloaded; keeping the previous data.")
+        annotate("error", f"Only {scanned} of {len(symbols)} stocks downloaded; keeping the previous data.")
         return 1
 
     # Replace this exchange's signals in the lookback window, and drop anything older.
@@ -207,9 +212,13 @@ def main() -> int:
     )
 
     dots = sum(r["signal_type"] == "green_dot" for r in rows)
-    log(f"Done: {scanned} stocks, {dots} green dots, {len(rows) - dots} breakouts, latest candle {latest_bar}")
+    annotate("notice", f"Done: {scanned} stocks, {dots} green dots, {len(rows) - dots} breakouts, latest candle {latest_bar}")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception as e:  # noqa: BLE001
+        annotate("error", f"{type(e).__name__}: {e}")
+        raise
