@@ -18,7 +18,6 @@ const C = {
   green: "#227728",
   greenLight: "#81c784",
   purple: "#9c27b0",
-  tint: "#f2f8f3",
   ipoInk: "#7f5400",
   ipoTint: "#fff6d6",
 };
@@ -59,135 +58,152 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 /** A share-ready PNG: the day's stocks for one signal, with a note about LuxBro's indicators. */
 export async function renderShareImage({ type, date, exchange, stocks }: Input): Promise<Blob> {
   await document.fonts.ready;
-  const family = getComputedStyle(document.body).fontFamily || "system-ui, sans-serif";
-  const font = (size: number, weight = 500) => `${weight} ${size}px ${family}`;
+  const style = getComputedStyle(document.body);
+  const sans = style.fontFamily || "system-ui, sans-serif";
+  // Canvas can't read CSS variables, so resolve the site's mono face through a throwaway element.
+  const probe = document.createElement("span");
+  probe.style.fontFamily = "var(--font-mono)";
+  document.body.appendChild(probe);
+  const mono = getComputedStyle(probe).fontFamily || "ui-monospace, monospace";
+  probe.remove();
+  const font = (size: number, weight = 500, family = sans) => `${weight} ${size}px ${family}`;
 
   const shown = stocks.length > MAX_ITEMS ? stocks.slice(0, MAX_ITEMS - 1) : stocks;
   const more = stocks.length - shown.length;
   const cells = shown.length + (more ? 1 : 0);
   const cols = cells <= 10 ? 1 : cells <= 36 ? 2 : 3;
   const rows = Math.ceil(cells / cols);
-  const rowH = cols === 3 ? 52 : 58;
+  const rowH = cols === 1 ? 66 : cols === 2 ? 60 : 54;
   const itemSize = cols === 3 ? 27 : 30;
 
-  const listTop = 352;
+  // Vertical rhythm, top to bottom.
+  const headerY = 72; // brand row
+  const rule1 = 156;
+  const titleY = 252; // title baseline
+  const dateY = 304;
+  const rule2 = 352;
+  const listTop = rule2 + 28;
   const listBottom = listTop + rows * rowH;
-  const footTop = listBottom + 40;
-  const footH = 168;
-  const H = footTop + footH + 96;
+  const rule3 = listBottom + 32;
+  const footY = rule3 + 64;
+  const H = footY + 150;
 
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
   ctx.textBaseline = "alphabetic";
-
-  // Background with a soft brand band across the top.
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, W, H);
-  const band = ctx.createLinearGradient(0, 0, W, 0);
-  band.addColorStop(0, "#a9dbb5");
-  band.addColorStop(0.55, "#5fae7c");
-  band.addColorStop(1, "#c7aee0");
-  ctx.fillStyle = band;
-  ctx.fillRect(0, 0, W, 10);
-  const glow = ctx.createRadialGradient(W - 120, 40, 0, W - 120, 40, 420);
-  glow.addColorStop(0, "rgba(199, 174, 224, 0.28)");
-  glow.addColorStop(1, "rgba(199, 174, 224, 0)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 10, W, 420);
+
+  const rule = (y: number, color = C.rule) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(PAD, y, W - PAD * 2, 2);
+  };
 
   // Brand and exchange.
-  logo(ctx, PAD, 64, 52);
+  logo(ctx, PAD, headerY, 48);
   ctx.fillStyle = C.ink;
-  ctx.font = font(34, 700);
-  ctx.fillText("LuxBoom", PAD + 68, 102);
-  ctx.font = font(24, 700);
-  const exW = ctx.measureText(exchange).width + 40;
-  roundRect(ctx, W - PAD - exW, 66, exW, 48, 24);
-  ctx.fillStyle = C.ink;
-  ctx.fill();
-  ctx.fillStyle = "#fff";
-  ctx.fillText(exchange, W - PAD - exW + 20, 99);
+  ctx.font = font(32, 700);
+  ctx.fillText("LuxBoom", PAD + 64, headerY + 35);
+  ctx.font = font(22, 700);
+  const exText = exchange;
+  const exW = ctx.measureText(exText).width + 36;
+  roundRect(ctx, W - PAD - exW, headerY + 4, exW, 42, 21);
+  ctx.strokeStyle = "#d3d7de";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = C.ink2;
+  ctx.fillText(exText, W - PAD - exW + 18, headerY + 33);
+  rule(rule1);
 
-  // Title and date.
+  // Title on the left, the count as a figure on the right.
   const isDot = type === "dot";
   if (isDot) {
     ctx.fillStyle = C.green;
     ctx.beginPath();
-    ctx.arc(PAD + 16, 205, 16, 0, Math.PI * 2);
+    ctx.arc(PAD + 15, titleY - 22, 15, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    diamond(ctx, PAD + 16, 205, 19, C.purple);
+    diamond(ctx, PAD + 15, titleY - 22, 18, C.purple);
   }
   ctx.fillStyle = C.ink;
-  ctx.font = font(58, 700);
-  ctx.fillText(isDot ? "Green Dot" : "Purple Diamond", PAD + 52, 226);
+  ctx.font = font(62, 700);
+  ctx.fillText(isDot ? "Green Dot" : "Purple Diamond", PAD + 50, titleY);
   ctx.fillStyle = C.ink3;
-  ctx.font = font(30, 500);
-  ctx.fillText(`${longDate(date)}  ·  ${stocks.length} ${stocks.length === 1 ? "stock" : "stocks"}`, PAD, 282);
+  ctx.font = font(28, 500);
+  ctx.fillText(longDate(date), PAD, dateY);
 
-  ctx.fillStyle = C.rule;
-  ctx.fillRect(PAD, 318, W - PAD * 2, 2);
+  ctx.textAlign = "right";
+  ctx.fillStyle = C.ink;
+  ctx.font = font(76, 600, mono);
+  ctx.fillText(String(stocks.length), W - PAD, titleY + 4);
+  ctx.fillStyle = C.ink3;
+  ctx.font = font(24, 500);
+  ctx.fillText(stocks.length === 1 ? "stock" : "stocks", W - PAD, dateY);
+  ctx.textAlign = "left";
+  rule(rule2);
 
-  // The list, top to bottom then across.
+  // The list, top to bottom then across. A single column gets hairlines between rows.
   const colW = (W - PAD * 2) / cols;
   shown.forEach((s, i) => {
     const col = Math.floor(i / rows);
     const row = i % rows;
     const x = PAD + col * colW;
-    const y = listTop + row * rowH + itemSize;
+    const y = listTop + row * rowH + rowH / 2 + itemSize * 0.36;
+    const markY = y - itemSize * 0.36;
     if (isDot) {
       ctx.fillStyle = s.shade === "dark" ? C.green : C.greenLight;
       ctx.beginPath();
-      ctx.arc(x + 8, y - itemSize * 0.34, 7, 0, Math.PI * 2);
+      ctx.arc(x + 8, markY, 7, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      diamond(ctx, x + 8, y - itemSize * 0.34, 9, C.purple);
+      diamond(ctx, x + 8, markY, 9, C.purple);
     }
     ctx.fillStyle = C.ink;
     ctx.font = font(itemSize, 650);
-    ctx.fillText(s.symbol, x + 30, y);
+    ctx.fillText(s.symbol, x + 32, y);
     if (s.ipo) {
-      const tx = x + 30 + ctx.measureText(s.symbol).width + 10;
-      ctx.font = font(itemSize * 0.62, 700);
-      const label = "(IPO)";
-      const lw = ctx.measureText(label).width + 14;
-      roundRect(ctx, tx, y - itemSize * 0.78, lw, itemSize * 0.92, 7);
+      const tx = x + 32 + ctx.measureText(s.symbol).width + 12;
+      ctx.font = font(itemSize * 0.6, 700);
+      const label = "IPO";
+      const lw = ctx.measureText(label).width + 16;
+      const lh = itemSize * 0.86;
+      roundRect(ctx, tx, markY - lh / 2, lw, lh, 7);
       ctx.fillStyle = C.ipoTint;
       ctx.fill();
       ctx.fillStyle = C.ipoInk;
-      ctx.fillText(label, tx + 7, y - itemSize * 0.12);
+      ctx.fillText(label, tx + 8, markY + itemSize * 0.21);
+    }
+    if (cols === 1 && row < rows - 1) {
+      ctx.fillStyle = "#f0f1f4";
+      ctx.fillRect(x, listTop + (row + 1) * rowH, W - PAD * 2, 1.5);
     }
   });
   if (more) {
     const i = shown.length;
     ctx.fillStyle = C.ink3;
     ctx.font = font(itemSize, 600);
-    ctx.fillText(`+${more} more`, PAD + Math.floor(i / rows) * colW + 30, listTop + (i % rows) * rowH + itemSize);
+    ctx.fillText(`+${more} more`, PAD + Math.floor(i / rows) * colW + 32, listTop + (i % rows) * rowH + rowH / 2 + itemSize * 0.36);
   }
 
-  // The indicators note.
-  roundRect(ctx, PAD, footTop, W - PAD * 2, footH, 28);
-  ctx.fillStyle = C.tint;
-  ctx.fill();
-  ctx.strokeStyle = "#d7ead9";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  logo(ctx, PAD + 36, footTop + 40, 44);
+  // The indicators note, then the disclaimer.
+  rule(rule3);
   ctx.fillStyle = C.ink;
-  ctx.font = font(30, 700);
-  ctx.fillText("See these setups on your own chart", PAD + 100, footTop + 72);
+  ctx.font = font(28, 650);
+  ctx.fillText("See these setups on your own chart", PAD, footY);
   ctx.fillStyle = C.ink2;
-  ctx.font = font(25, 500);
-  ctx.fillText("LuxBro's 3 TradingView indicators", PAD + 100, footTop + 112);
+  ctx.font = font(24, 500);
+  const lead = "LuxBro's 3 TradingView indicators  ·  ";
+  ctx.fillText(lead, PAD, footY + 42);
+  const leadW = ctx.measureText(lead).width;
   ctx.fillStyle = C.purple;
-  ctx.font = font(25, 700);
-  ctx.fillText("tradingview.com/u/luxbro", PAD + 100, footTop + 146);
+  ctx.font = font(24, 650);
+  ctx.fillText("tradingview.com/u/luxbro", PAD + leadW, footY + 42);
 
   ctx.fillStyle = C.ink3;
-  ctx.font = font(21, 500);
-  ctx.fillText("Signals at the daily close. For education, not investment advice.", PAD, H - 44);
+  ctx.font = font(19, 500);
+  ctx.fillText("Signals at the daily close. For education, not investment advice.", PAD, H - 48);
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn't make the image."))), "image/png"));
 }
