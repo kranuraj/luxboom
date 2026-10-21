@@ -611,7 +611,7 @@ input {
   position: sticky;
   top: 60px;
   z-index: 5;
-  padding: 8px 0 6px;
+  padding: 10px 0;
   background: rgba(255, 255, 255, 0.96);
   text-align: left;
   font-size: 12px;
@@ -885,7 +885,7 @@ input {
 
   .group-row th {
     top: 100px;
-    padding: 12px 12px 6px;
+    padding: 10px 12px;
   }
 
   .row {
@@ -1198,7 +1198,7 @@ input {
   }
 
   .group-row th {
-    padding: 14px 0 6px;
+    padding: 10px 0;
     background: none;
     font-size: 11px;
   }
