@@ -484,7 +484,7 @@ def main() -> int:
     # Market holiday: a scheduled weekday run finds no candle for today and nothing has changed since
     # the last confirmed close, so leave the data and its "updated" time alone.
     if (
-        os.environ.get("GITHUB_EVENT_NAME") == "schedule"
+        (os.environ.get("GITHUB_EVENT_NAME") == "schedule" or os.environ.get("SCHEDULED_RUN") == "true")
         and now.weekday() < 5
         and latest_bar
         and latest_bar < now.date().isoformat()

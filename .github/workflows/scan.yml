@@ -1,7 +1,19 @@
 name: Scan NSE and BSE
 
 on:
+  # Started on time by Supabase (supabase/scan-trigger.sql) with the slot as an input; by hand it scans
+  # every exchange that is on. GitHub's own schedule below is a backup: it often runs late or not at all.
   workflow_dispatch:
+    inputs:
+      slot:
+        description: "Which run this is: single, both or always (after the close / by hand)"
+        type: choice
+        options: [always, single, both]
+        default: always
+      automatic:
+        description: "Started by the schedule (skips market holidays)"
+        type: boolean
+        default: false
   schedule:
     # Times are UTC (IST − 5:30), Monday to Friday. Each run starts ~25 minutes before members are
     # told to expect fresh data (lib/schedule.ts); scanner/plan.py decides what a run scans.
@@ -43,7 +55,7 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-          SLOT: ${{ github.event.schedule == '3 4 * * 1-5' && 'single' || github.event.schedule == '3 6 * * 1-5' && 'single' || github.event.schedule == '3 8 * * 1-5' && 'single' || github.event.schedule == '2 7 * * 1-5' && 'both' || 'always' }}
+          SLOT: ${{ inputs.slot || github.event.schedule == '3 4 * * 1-5' && 'single' || github.event.schedule == '3 6 * * 1-5' && 'single' || github.event.schedule == '3 8 * * 1-5' && 'single' || github.event.schedule == '2 7 * * 1-5' && 'both' || 'always' }}
         run: python plan.py
       - if: ${{ steps.plan.outputs.exchanges != '' }}
         run: pip install -r requirements.txt
@@ -59,6 +71,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           LUXBOOM_ENGINE_KEY: ${{ secrets.LUXBOOM_ENGINE_KEY }}
+          SCHEDULED_RUN: ${{ github.event_name == 'schedule' || inputs.automatic == true }}
         run: python scan.py NSE
       - name: Scan BSE
         if: ${{ !cancelled() && contains(steps.plan.outputs.exchanges, 'BSE') }}
@@ -66,4 +79,5 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           LUXBOOM_ENGINE_KEY: ${{ secrets.LUXBOOM_ENGINE_KEY }}
+          SCHEDULED_RUN: ${{ github.event_name == 'schedule' || inputs.automatic == true }}
         run: python scan.py BSE
