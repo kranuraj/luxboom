@@ -1,4 +1,4 @@
-"""Daily scan: finds Green Dot and Purple Diamond stocks on NSE or BSE and writes them to Supabase.
+"""Daily scan: finds Green Dot and GD Breakout (Purple Diamond) stocks on NSE or BSE and writes them to Supabase.
 
 Usage: python scan.py NSE   (or BSE)
 
@@ -370,6 +370,66 @@ def scan_symbol(
 
 
 NEWER_COLUMNS = ("dot_close", "adr_pct", "rsi", "channel_dev", "from_high52")
+# Below this share of stocks downloaded, the run says so on its summary page. Yahoo has no data for
+# some thinly traded BSE scrips, so BSE's normal coverage is lower.
+COVERAGE_WARN = {"NSE": 0.95, "BSE": 0.85}
+
+
+def in_list(symbols) -> str:
+    """A PostgREST in.(...) list, each symbol quoted (symbols can hold & - . and other characters)."""
+    items = ",".join('"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"' for s in symbols)
+    return quote(f"({items})", safe="(),")
+
+
+def stored_symbols(exchange: str) -> set[str]:
+    """Every symbol that has rows for this exchange now."""
+    found: set[str] = set()
+    for start in range(0, 1_000_000, 1000):
+        page = sb(
+            "GET",
+            f"signals?exchange=eq.{exchange}&select=symbol&order=symbol",
+            headers={"Range": f"{start}-{start + 999}"},
+        ).json()
+        found.update(r["symbol"] for r in page)
+        if len(page) < 1000:
+            break
+    return found
+
+
+def save_rows(rows: list[dict]) -> list[dict]:
+    """Upserts the rows. If the database lacks some of the newer columns, saves without them and says so.
+
+    Returns the rows as saved (without any missing columns).
+    """
+    missing: set[str] = set()
+    for start in range(0, len(rows), 500):
+        for _ in range(len(NEWER_COLUMNS) + 1):
+            chunk = [{k: v for k, v in r.items() if k not in missing} for r in rows[start : start + 500]]
+            try:
+                sb("POST", "signals", json=chunk, headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+                break
+            except RuntimeError as e:
+                # PostgREST names one missing column per error; drop it and try again.
+                found = {col for col in NEWER_COLUMNS if col in str(e) and col not in missing}
+                if not found:
+                    raise
+                missing |= found
+        else:
+            raise RuntimeError("Couldn't save signals after dropping the missing columns.")
+    if missing:
+        annotate("warning", f"Run supabase/signal-metrics.sql: column {', '.join(sorted(missing))} is missing; saved without it.")
+    return [{k: v for k, v in r.items() if k not in missing} for r in rows]
+
+
+def already_confirmed(exchange: str, latest_bar: str) -> bool:
+    """True when the feed was already confirmed after the close of the latest candle's day."""
+    try:
+        rows = sb("GET", f"feed_meta?exchange=eq.{exchange}&select=updated_at,status").json()
+        meta = rows[0]
+        updated = datetime.fromisoformat(meta["updated_at"].replace("Z", "+00:00")).astimezone(IST)
+    except (IndexError, KeyError, TypeError, ValueError, RuntimeError):
+        return False
+    return meta.get("status") == "confirmed" and updated.strftime("%Y-%m-%d %H:%M") >= f"{latest_bar} 15:35"
 
 
 def main() -> int:
@@ -395,14 +455,14 @@ def main() -> int:
 
     rows: list[dict] = []
     latest_bar = ""
-    scanned = 0
+    scanned: set[str] = set()
     for start in range(0, len(symbols), BATCH):
         batch = symbols[start : start + BATCH]
         data = download(batch, YAHOO_SUFFIX[exchange])
         for sym, df in data.items():
             try:
                 rows.extend(scan_symbol(exchange, sym, names[sym], listed[sym], df, since, run_at, now.date()))
-                scanned += 1
+                scanned.add(sym)
                 latest_bar = max(latest_bar, pd.Timestamp(df.index[-1]).strftime("%Y-%m-%d"))
             except Exception as e:  # noqa: BLE001
                 log(f"{sym}: {e}")
@@ -410,27 +470,43 @@ def main() -> int:
         time.sleep(1)
 
     # Yahoo has no data for some thinly traded BSE scrips, so BSE needs a lower floor.
-    if scanned < len(symbols) * (0.5 if exchange == "NSE" else 0.3):
-        annotate("error", f"Only {scanned} of {len(symbols)} stocks downloaded; keeping the previous data.")
+    if len(scanned) < len(symbols) * (0.5 if exchange == "NSE" else 0.3):
+        annotate("error", f"Only {len(scanned)} of {len(symbols)} stocks downloaded; keeping the previous data.")
         return 1
+    coverage = len(scanned) / max(len(symbols), 1)
+    if coverage < COVERAGE_WARN[exchange]:
+        annotate(
+            "warning",
+            f"{exchange}: only {coverage:.0%} of stocks downloaded ({len(scanned)} of {len(symbols)}); "
+            "the rest keep their previous signals until the next run.",
+        )
+
+    # Market holiday: a scheduled weekday run finds no candle for today and nothing has changed since
+    # the last confirmed close, so leave the data and its "updated" time alone.
+    if (
+        os.environ.get("GITHUB_EVENT_NAME") == "schedule"
+        and now.weekday() < 5
+        and latest_bar
+        and latest_bar < now.date().isoformat()
+        and already_confirmed(exchange, latest_bar)
+    ):
+        annotate("notice", f"{exchange}: no trading today (latest candle {latest_bar}); data already final, nothing written.")
+        return 0
 
     # Write the new results first, then remove rows this run didn't produce (older signals, or
     # intraday signals that disappeared by the close). If a write fails, the previous data stays.
-    for start in range(0, len(rows), 500):
-        chunk = rows[start : start + 500]
-        try:
-            sb("POST", "signals", json=chunk, headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
-        except RuntimeError as e:
-            # The database is missing one of the newer columns: save without just that one and say so.
-            missing = {col for col in NEWER_COLUMNS if col in str(e)}
-            if not missing:
-                raise
-            annotate("warning", f"Run supabase/signal-metrics.sql: column {', '.join(sorted(missing))} is missing; saved without it.")
-            chunk = [{k: v for k, v in r.items() if k not in missing} for r in chunk]
-            rows = [{k: v for k, v in r.items() if k not in missing} for r in rows]
-            sb("POST", "signals", json=chunk, headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+    rows = save_rows(rows)
+
+    # Old rows go only for stocks this run actually scanned, plus stocks no longer listed. A stock
+    # whose download failed keeps its previous signals rather than vanishing from the screener.
+    gone = stored_symbols(exchange) - set(symbols)
     stale = quote(f'(scanned_at.lt."{run_at}",scanned_at.is.null)', safe="(),.")
-    sb("DELETE", f"signals?exchange=eq.{exchange}&or={stale}")
+    targets = sorted(scanned | gone)
+    for start in range(0, len(targets), 150):
+        batch = targets[start : start + 150]
+        sb("DELETE", f"signals?exchange=eq.{exchange}&symbol=in.{in_list(batch)}&or={stale}")
+    # Signals past the History window go for every stock, scanned or not.
+    sb("DELETE", f"signals?exchange=eq.{exchange}&signal_date=lt.{since}")
 
     # Confirmed once today's candle has closed (after 15:30 IST); provisional during market hours.
     closed = latest_bar < now.date().isoformat() or now.time() >= datetime.strptime("15:35", "%H:%M").time()
@@ -461,7 +537,7 @@ def main() -> int:
     )
 
     dots = sum(r["signal_type"] == "green_dot" for r in rows)
-    annotate("notice", f"{exchange} done: {scanned} stocks, {dots} green dots, {len(rows) - dots} breakouts, latest candle {latest_bar}")
+    annotate("notice", f"{exchange} done: {len(scanned)} stocks, {dots} green dots, {len(rows) - dots} breakouts, latest candle {latest_bar}")
     return 0
 
 

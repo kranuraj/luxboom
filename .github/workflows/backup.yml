@@ -1,0 +1,51 @@
+name: Back up members and terms
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 2 * * 0"   # Sundays 07:47 IST
+
+# Reads the database with the server key and keeps an encrypted copy as a run artifact (90 days).
+# Standard library only, nothing installed, so no third-party code sees the key.
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: scanner
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Check the backup passphrase is set
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: test -n "$BACKUP_PASSPHRASE" || { echo "::error::Add the BACKUP_PASSPHRASE secret in GitHub (keep a copy in your password manager)."; exit 1; }
+      - name: Export
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          umask 077
+          python3 backup.py "$RUNNER_TEMP/luxboom-backup.json"
+      - name: Encrypt
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          name="luxboom-backup-$(date -u +%Y-%m-%d).json.gpg"
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 -o "$RUNNER_TEMP/$name" "$RUNNER_TEMP/luxboom-backup.json"
+          shred -u "$RUNNER_TEMP/luxboom-backup.json" 2>/dev/null || rm -f "$RUNNER_TEMP/luxboom-backup.json"
+          sha=$(sha256sum "$RUNNER_TEMP/$name" | cut -d' ' -f1)
+          echo "::notice::Backup $name sha256 $sha"
+          echo "BACKUP_FILE=$RUNNER_TEMP/$name" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: luxboom-backup
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 90
+          if-no-files-found: error

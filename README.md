@@ -37,7 +37,7 @@ Import the repo in Vercel, add the two `NEXT_PUBLIC_SUPABASE_*` variables and `S
 
 ## Data
 
-The scheduled job (not in this repo) writes to two tables:
+The scheduled job (`scanner/`, run by `.github/workflows/scan.yml`) writes to two tables:
 
 - `signals`: one row per stock, signal type (`green_dot` or `breakout`) and date, with dot shade, EMA order (`'10,20,50,200'`, highest first), close and volume ÷ average.
 - `feed_meta`: last update time per exchange and whether it is `provisional` (intraday) or `confirmed` (after the close).
@@ -52,6 +52,25 @@ The site only reads these tables. Refreshing the page never fetches market data 
 - Scripts run only with a per-request nonce (Content Security Policy set in the middleware, `lib/csp.ts`); no inline or third-party scripts.
 - Changing a password needs the current one (except on a temporary password or right after an email-link sign-in) and signs out other devices. Admin password resets and username changes sign the member out everywhere. Run `supabase/security-2.sql` for this.
 - The cached access state (`lb_access`) is signed, and only an approved state is cached.
+
+## Backups
+
+`.github/workflows/backup.yml` runs every Sunday (and on demand from the Actions tab). It exports `profiles`, `settings`, `terms_documents`, `terms_acceptances` and `feed_meta` to JSON, encrypts the file with the `BACKUP_PASSPHRASE` secret (AES-256, gpg) and keeps only the encrypted file as a run artifact for 90 days. The run summary shows its SHA-256.
+
+- Add a long random `BACKUP_PASSPHRASE` secret in GitHub, and keep a copy in your password manager: without it the backups can't be opened.
+- To restore or inspect: download the artifact, unzip it, then `gpg -d luxboom-backup-YYYY-MM-DD.json.gpg > backup.json`.
+- Artifacts expire after 90 days. For a longer record (the terms log is evidence), download one every few months and keep it somewhere safe.
+- Do a test decrypt once after the first run.
+
+## Ops runbook
+
+- **Scan or backup failed:** GitHub normally emails the person who last edited a workflow's schedule when a scheduled run fails (check Settings → Notifications → Actions on GitHub). Open the run in the Actions tab; the summary page shows warnings and errors. Re-run it with "Run workflow".
+- **Partial download:** a stock whose Yahoo download fails keeps its previous signals until a later run picks it up; the run shows a coverage warning when too few stocks came through, and refuses to write anything below 50% (NSE) or 30% (BSE).
+- **Market holiday:** a scheduled run that finds no new candle, after the last close was already confirmed, writes nothing, so the site keeps showing the real last update time.
+- **Bad data:** switch the exchange off in Admin → Exchanges, fix or delete the rows in Supabase, then switch it back on and run the scan.
+- **Bad deploy:** roll back to the previous deployment in Vercel (Deployments → Promote / Instant Rollback).
+- **Leaked key:** create a new secret key in Supabase, update `SUPABASE_SERVICE_KEY` in GitHub and `SUPABASE_SERVICE_ROLE_KEY` in Vercel, redeploy, then delete the old key.
+- **Yahoo or yfinance broken:** try the latest `yfinance` in `scanner/requirements.in` and regenerate `requirements.txt`.
 
 ## Testing
 
