@@ -930,7 +930,7 @@ input {
     display: block;
     margin-top: 0;
     line-height: 1.25;
-    font-size: 12px;
+    font-size: 10px;
     color: var(--ink-3);
     overflow: hidden;
     text-overflow: ellipsis;
