@@ -57,7 +57,13 @@ export async function saveExchanges(_: unknown, formData: FormData): Promise<{ o
   }
   revalidatePath("/admin");
   revalidatePath("/");
-  return { ok: true, message: on.length === 2 ? "Saved. Members see NSE and BSE." : `Saved. Members see ${on[0]} only.` };
+  return {
+    ok: true,
+    message:
+      on.length === 2
+        ? "Saved. Members see NSE and BSE; updates by 13:00 and 16:45."
+        : `Saved. Members see ${on[0]} only; updates by 10:00, 12:00, 14:00 and 16:45.`,
+  };
 }
 
 export type MemberState = { ok: boolean; message: string; username?: string; password?: string; expires?: string | null } | null;

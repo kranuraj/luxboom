@@ -25,19 +25,28 @@ type Props = {
   meta: FeedMeta | null;
   /** Called when a scheduled update time arrives, to quietly reload the data. */
   onDue: () => void;
+  /** How many exchanges are switched on; one exchange updates more often. */
+  exchangesOn: number;
 };
 
-export function UpdateClock({ meta, onDue }: Props) {
+export function UpdateClock({ meta, onDue, exchangesOn }: Props) {
   const [now, setNow] = useState<number | null>(null);
   const nextRef = useRef<Date | null>(null);
   const onDueRef = useRef(onDue);
   onDueRef.current = onDue;
+  const modeRef = useRef(exchangesOn);
+
+  // The admin switched an exchange on or off: the schedule changes.
+  if (modeRef.current !== exchangesOn) {
+    modeRef.current = exchangesOn;
+    nextRef.current = nextUpdate(new Date(), exchangesOn);
+  }
 
   useEffect(() => {
     const tick = () => {
       const t = Date.now();
       if (nextRef.current && t >= nextRef.current.getTime()) onDueRef.current();
-      if (!nextRef.current || t >= nextRef.current.getTime()) nextRef.current = nextUpdate(new Date(t));
+      if (!nextRef.current || t >= nextRef.current.getTime()) nextRef.current = nextUpdate(new Date(t), modeRef.current);
       setNow(t);
     };
     tick();

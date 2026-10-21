@@ -103,10 +103,13 @@ export function ScreenerApp(props: Props) {
     void load(exchange);
   };
 
-  // At each scheduled update time, quietly pick up the new data.
+  // At each scheduled update time, quietly pick up the new data. Each browser waits a random
+  // 0–2 minutes so members don't all hit the database in the same second.
   const onDue = () => {
-    dropOther();
-    void load(exchange, { quiet: true });
+    window.setTimeout(() => {
+      dropOther();
+      void load(exchange, { quiet: true });
+    }, Math.random() * 120_000);
   };
 
   const feed = feeds[exchange];
@@ -128,7 +131,7 @@ export function ScreenerApp(props: Props) {
         onReload={reload}
         reloading={loading === exchange}
       >
-        <UpdateClock meta={feed?.meta ?? null} onDue={onDue} />
+        <UpdateClock meta={feed?.meta ?? null} onDue={onDue} exchangesOn={me?.exchanges.length ?? 2} />
       </TopBar>
       <main className="wrap">
         {demo && (

@@ -3,10 +3,14 @@ name: Scan NSE and BSE
 on:
   workflow_dispatch:
   schedule:
-    # Times are UTC (IST − 5:30), Monday to Friday. The website tells members to expect
-    # fresh data by 13:00 and 16:45 IST (lib/schedule.ts); keep the two in step.
-    - cron: "0 7 * * 1-5"     # 12:30 IST, midday (provisional)
-    - cron: "45 10 * * 1-5"   # 16:15 IST, after the close (confirmed)
+    # Times are UTC (IST − 5:30), Monday to Friday. Each run starts ~25 minutes before members are
+    # told to expect fresh data (lib/schedule.ts); scanner/plan.py decides what a run scans.
+    # Keep all three in step.
+    - cron: "3 4 * * 1-5"     # 09:33 IST → by 10:00, one exchange on (single)
+    - cron: "3 6 * * 1-5"     # 11:33 IST → by 12:00, one exchange on (single)
+    - cron: "2 7 * * 1-5"     # 12:32 IST → by 13:00, both exchanges on (both)
+    - cron: "3 8 * * 1-5"     # 13:33 IST → by 14:00, one exchange on (single)
+    - cron: "45 10 * * 1-5"   # 16:15 IST → by 16:45, after the close, always (confirmed)
 
 # The scan only needs to read this repository.
 permissions:
@@ -36,12 +40,21 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: scanner/requirements.txt
-      - run: pip install -r requirements.txt
+      # Which exchanges this run scans: switched-off exchanges never; intraday runs only in single-exchange mode.
+      - name: Plan this run
+        id: plan
+        env:
+          SLOT: ${{ github.event.schedule == '3 4 * * 1-5' && 'single' || github.event.schedule == '3 6 * * 1-5' && 'single' || github.event.schedule == '3 8 * * 1-5' && 'single' || github.event.schedule == '2 7 * * 1-5' && 'both' || 'always' }}
+        run: python plan.py
+      - if: ${{ steps.plan.outputs.exchanges != '' }}
+        run: pip install -r requirements.txt
       - name: Check the engine key is set
+        if: ${{ steps.plan.outputs.exchanges != '' }}
         run: test -n "$LUXBOOM_ENGINE_KEY" || { echo "::error::Add the LUXBOOM_ENGINE_KEY secret in GitHub."; exit 1; }
-      # Each run downloads the current NSE and BSE stock lists, so new listings are picked up automatically.
+      # Each run downloads the current stock lists, so new listings are picked up automatically.
       - name: Scan NSE
+        if: ${{ contains(steps.plan.outputs.exchanges, 'NSE') }}
         run: python scan.py NSE
       - name: Scan BSE
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && contains(steps.plan.outputs.exchanges, 'BSE') }}
         run: python scan.py BSE

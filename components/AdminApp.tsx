@@ -115,7 +115,11 @@ export function AdminApp({ demo }: { demo: boolean }) {
           {tab === "exchanges" && (
             <section id="admin-exchanges" role="tabpanel" className="admin-panel admin-setting" aria-labelledby="exchanges-title">
               <h2 id="exchanges-title">Exchanges</h2>
-              <p className="admin-hint">Switch an exchange off to hide it from members. Scans keep running, so it&apos;s up to date when you switch it back on.</p>
+              <p className="admin-hint">
+                A switched-off exchange is hidden from members and not scanned. With one exchange on, data updates by 10:00, 12:00
+                and 14:00 during market hours and by 16:45 after the close. With both on, by 13:00 and 16:45. An exchange you switch
+                back on catches up at its next update.
+              </p>
               {me ? <ExchangesForm exchanges={me.exchanges} demo={demo} onSaved={settingsSaved} /> : <div className="skeleton-row" />}
             </section>
           )}
