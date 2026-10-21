@@ -66,7 +66,11 @@ function toCsv(rows: LogEntry[]) {
     "terms_sha256",
     "id",
   ];
-  const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  // A leading = + - @ or tab makes spreadsheets run the cell as a formula; a quote in front keeps it text.
+  const cell = (v: unknown) => {
+    const s = String(v ?? "");
+    return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
+  };
   return [cols.join(","), ...rows.map((r) => cols.map((c) => cell(r[c])).join(","))].join("\n");
 }
 
