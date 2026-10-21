@@ -68,6 +68,14 @@ def main() -> int:
             f"{t['rank']:>3} {t['rankW'] or '-':>4} {t['name']:<26}{t['score']:>6}{t['scoreW'] or '-':>7} {t['state']:<9}"
             f"{t['ret']['w'] or 0:>7.2f}{t['ret']['m'] or 0:>7.2f}{t['breadth50']:>7}%  {t['count']}/{t['size']}"
         )
+    latest = sorted({d.dates[-1] for d in data.values()})[-3:]
+    table = [f"Nifty {feed['nifty']['ret']} last {nifty.index[-1]}; stock last dates {latest}"]
+    for t in feed["themes"]:
+        table.append(
+            f"{t['rank']}. {t['name']} score {t['score']} (1w ago {t['scoreW']}, rank was {t['rankW']}) {t['state']} "
+            f"1W {t['ret']['w']}% 1M {t['ret']['m']}% rs1M {t['rs']['m']} >50EMA {t['breadth50']}% stacked {t['stacked']}% highs {t['newHighs']}%"
+        )
+    print("::notice title=Theme table::" + "%0A".join(table))
     missing = sorted({s for t in feed["themes"] for s in t["missing"]} | {s for t in themes for s in t["symbols"] if s not in data})
     print(f"::notice::Theme preview: {len(feed['themes'])} themes, as of {as_of}. Not found: {', '.join(missing) or 'none'}")
     return 0
