@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LogOut, RefreshCw, Settings2, UserRound } from "lucide-react";
+import { CircleHelp, LogOut, RefreshCw, Settings2, UserRound } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { signOut } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
@@ -33,7 +33,14 @@ export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo,
     const close = (e: Event) => {
       const menu = menuRef.current;
       if (!menu?.open) return;
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !menu.contains(e.target as Node)) menu.open = false;
+      if (e instanceof KeyboardEvent) {
+        if (e.key !== "Escape") return;
+        menu.open = false;
+        // Focus would otherwise stay on a now-hidden menu item.
+        menu.querySelector("summary")?.focus();
+      } else if (!menu.contains(e.target as Node)) {
+        menu.open = false;
+      }
     };
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", close);
@@ -94,6 +101,10 @@ export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo,
                   Your profile
                 </Link>
               )}
+              <Link href="/help" className="menu-item">
+                <CircleHelp size={16} strokeWidth={1.75} />
+                How to read LuxBoom
+              </Link>
               {isAdmin && (
                 <Link href="/admin" className="menu-item">
                   <Settings2 size={16} strokeWidth={1.75} />

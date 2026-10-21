@@ -1,15 +1,30 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Fragment } from "react";
 import { DISCLAIMER } from "@/lib/terms";
 
-/** The footer on every page: the short disclaimer and a link to the Terms of use. */
+const LINKS: [string, string][] = [
+  ["/terms", "Terms of use"],
+  ["/privacy", "Privacy"],
+  ["/help", "Help"],
+];
+
+/** The footer on every page: the short disclaimer and links to the terms, privacy notice and help (not to the page you're on). */
 export function SiteFooter({ className }: { className?: string }) {
+  const path = usePathname();
   return (
     <footer className={className ? `footer ${className}` : "footer"}>
       <span>{DISCLAIMER}</span>
       <span className="footer-links">
-        <Link href="/terms">Terms of use</Link>
-        <span aria-hidden="true">·</span>
-        <span>© LuxBro</span>
+        {LINKS.filter(([href]) => href !== path).map(([href, label]) => (
+          <Fragment key={href}>
+            <Link href={href}>{label}</Link>
+            <span aria-hidden="true">·</span>
+          </Fragment>
+        ))}
+        <span>© 2026 LuxBro</span>
       </span>
     </footer>
   );

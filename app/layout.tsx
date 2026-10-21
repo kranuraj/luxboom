@@ -6,16 +6,20 @@ import "./globals.css";
 // Every page is rendered per request so it can carry that request's script nonce (see lib/csp.ts).
 export const dynamic = "force-dynamic";
 
+const description = "A rule-based screener for Green Dot and GD Breakout setups across NSE and BSE. Invite-only; for education, not investment advice.";
+
 export const metadata: Metadata = {
   title: "LuxBoom",
-  description: "Green Dot and GD Breakout stocks on NSE and BSE, updated through the day.",
+  description,
   robots: { index: false, follow: false },
+  openGraph: { title: "LuxBoom", description, siteName: "LuxBoom", type: "website", locale: "en_IN" },
+  twitter: { card: "summary", title: "LuxBoom", description },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0b0b0c",
+  themeColor: "#ffffff",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

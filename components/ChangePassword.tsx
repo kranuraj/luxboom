@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { changeOwnPassword } from "@/app/profile/actions";
 import { checkPassword, PASSWORD_MIN } from "@/lib/members";
+import { createClient } from "@/lib/supabase/client";
 
 export function ChangePassword({ disabled }: { disabled?: boolean }) {
   const [current, setCurrent] = useState("");
@@ -16,14 +17,19 @@ export function ChangePassword({ disabled }: { disabled?: boolean }) {
     const problem = checkPassword(password) ?? (password === confirm ? null : "The two passwords don't match.");
     if (problem) return setState({ ok: false, message: problem });
     setPending(true);
-    const result = await changeOwnPassword(password, current);
-    setPending(false);
-    setState(result);
-    if (result.ok) {
-      setCurrent("");
-      setPassword("");
-      setConfirm("");
+    try {
+      const result = await changeOwnPassword(password, current);
+      setState(result);
+      if (result.ok) {
+        setCurrent("");
+        setPassword("");
+        setConfirm("");
+        await createClient().auth.refreshSession();
+      }
+    } catch {
+      setState({ ok: false, message: "Something went wrong. Check your connection and try again." });
     }
+    setPending(false);
   };
 
   return (

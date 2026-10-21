@@ -87,6 +87,8 @@ export async function fetchExchange(
   if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi`);
   if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on`);
   if (result.error) result = await readPages(supabase, exchange, since, BASE_COLUMNS);
+  // Still failing (offline, or the read was refused): say so, rather than showing an empty list.
+  if (result.error) throw result.error;
 
   const { data: meta } = await metaQuery;
   return {

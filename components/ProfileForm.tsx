@@ -28,8 +28,8 @@ export function ProfileForm({ action, name, tradingview, email, submitLabel, dis
       {lockedTradingview ? (
         <div className="field">
           <label htmlFor="tradingview">Username</label>
-          <input id="tradingview" name="tradingview" type="text" value={tradingview} readOnly />
-          <span className="field-hint">Your login and your TradingView username. Ask LuxBro to change it.</span>
+          <input id="tradingview" name="tradingview" type="text" value={tradingview} readOnly aria-describedby="tradingview-hint" />
+          <span className="field-hint" id="tradingview-hint">Your login and your TradingView username. Ask LuxBro to change it.</span>
         </div>
       ) : (
         <div className="field">
@@ -46,8 +46,11 @@ export function ProfileForm({ action, name, tradingview, email, submitLabel, dis
             placeholder="e.g. luxbro"
             maxLength={40}
             disabled={disabled}
+            aria-describedby="tradingview-hint"
           />
-          <span className="field-hint">Used to give you access to the LuxBoom indicator on TradingView.</span>
+          <span className="field-hint" id="tradingview-hint">
+            LuxBro uses this to share the invite-only indicators with you on TradingView.
+          </span>
         </div>
       )}
       <div className="field">

@@ -56,7 +56,7 @@ export async function readOwnProfile(): Promise<OwnProfile> {
     email: displayLogin(claims.email as string | undefined),
     isAdmin: Boolean(p.is_admin),
     canEdit: "tradingview_username" in p,
-    tempPassword: isTempPassword(claims.app_metadata, meta),
+    tempPassword: isTempPassword(claims.app_metadata),
     termsVersion: "terms_version" in p ? (p.terms_version ?? 0) : null,
   };
 }

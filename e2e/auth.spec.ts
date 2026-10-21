@@ -85,12 +85,12 @@ test.describe("sign in", () => {
     await expect(page.locator("form").getByRole("alert")).toContainText("No password set yet? Use the email link below");
   });
 
-  test("other sign-in failures say what went wrong", async ({ page }) => {
+  test("other sign-in failures get a plain message, not the raw error", async ({ page }) => {
     await stubSupabase(page, authError("email_provider_disabled", "Email logins are disabled"));
     await page.getByLabel("Username or email").fill("someone");
     await page.getByLabel("Password").fill("whatever-123");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.locator("form").getByRole("alert")).toHaveText("Couldn't sign in: Email logins are disabled");
+    await expect(page.locator("form").getByRole("alert")).toHaveText("Sign-in with a password is switched off right now. Message LuxBro in the group.");
   });
 
   test("remember me keeps the sign-in for months", async ({ page, context }) => {

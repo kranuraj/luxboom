@@ -11,7 +11,7 @@ export const normalizeUsername = (value: string) => value.trim().replace(/^@/, "
 
 /** What the login box accepts: a username, or a full email address (the admin's own account). */
 export function loginEmail(input: string) {
-  const v = input.trim().toLowerCase();
+  const v = input.trim().replace(/^@/, "").toLowerCase();
   return v.includes("@") ? v : `${v}@${MEMBER_EMAIL_DOMAIN}`;
 }
 
@@ -46,11 +46,8 @@ type Meta = Record<string, unknown> | null | undefined;
 
 /**
  * Whether the member is still on a temporary password from the admin. The flag lives in
- * app_metadata, which only the server can write; logins made before that move kept it in
- * user_metadata, which is honoured only when app_metadata doesn't say.
+ * app_metadata, which only the server can write (supabase/launch.sql copies over older logins' flags).
  */
-export function isTempPassword(appMeta: unknown, userMeta: unknown) {
-  const app = appMeta as Meta;
-  if (app && typeof app.temp_password === "boolean") return app.temp_password;
-  return (userMeta as Meta)?.temp_password === true;
+export function isTempPassword(appMeta: unknown) {
+  return (appMeta as Meta)?.temp_password === true;
 }

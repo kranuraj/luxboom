@@ -18,7 +18,7 @@ export default async function TermsPage() {
       <main className="wrap terms">
         <Link href="/" className="back-link">
           <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
-          Back
+          Back to LuxBoom
         </Link>
         <h1>Terms of use</h1>
         <TermsContent terms={terms} />

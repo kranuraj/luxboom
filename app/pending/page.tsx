@@ -1,4 +1,5 @@
 import { signOut } from "@/app/actions";
+import { CheckAgain } from "./check-again";
 import { Wordmark } from "@/components/Marks";
 import { SiteFooter } from "@/components/SiteFooter";
 import { createClient } from "@/lib/supabase/server";
@@ -36,12 +37,13 @@ export default async function PendingPage() {
           <h1>{removed ? "Access removed" : expired ? "Access ended" : "You're on the list"}</h1>
           <p className="login-sub">
             {expired
-              ? "Your LuxBoom access period has ended. Message LuxBro in the group to extend it."
+              ? "Your LuxBoom access period has ended. Message LuxBro to extend it."
               : removed
-                ? "Your access to LuxBoom has been removed. Message LuxBro in the group if you think this is a mistake."
-                : `LuxBro will approve ${email ?? "your account"} soon. Refresh this page after you get the go-ahead in the group.`}
+                ? "Your access to LuxBoom has been removed. Message LuxBro if you think this is a mistake."
+                : `LuxBro will approve ${email ?? "your account"} soon. Message LuxBro if you're waiting, then check again.`}
           </p>
-          <form action={signOut}>
+          <form action={signOut} className="pending-actions">
+            {!removed && !expired && <CheckAgain />}
             <button type="submit" className="button">
               Sign out
             </button>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { loginEmail } from "@/lib/members";
+import { isMemberEmail, loginEmail } from "@/lib/members";
 import { REMEMBER_COOKIE } from "@/lib/remember";
 import { createClient } from "@/lib/supabase/client";
 
@@ -23,6 +23,8 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
   // Email links are for the admin's own account; they never create new accounts.
   const sendLink = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Usernames sit on internal addresses that have no inbox; they sign in with their password.
+    if (isMemberEmail(email.trim().toLowerCase())) return setError("Use your username and password to sign in.");
     setPending(true);
     setError("");
     const { error } = await createClient().auth.signInWithOtp({
@@ -108,12 +110,14 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
         error.status === 429
           ? "Too many attempts. Wait a few minutes and try again."
           : error.code === "invalid_credentials"
-            ? username.includes("@")
+            ? !isMemberEmail(loginEmail(username))
               ? "Wrong email or password. No password set yet? Use the email link below, then set one in Your profile."
               : "Wrong username or password."
             : error.code === "email_not_confirmed"
               ? "This account isn't confirmed yet. Ask LuxBro to check it."
-              : `Couldn't sign in: ${error.message}`,
+              : error.code === "email_provider_disabled"
+                ? "Sign-in with a password is switched off right now. Message LuxBro in the group."
+                : "Couldn't sign in right now. Check your connection and try again.",
       );
       return;
     }

@@ -1,2 +1,3 @@
-/** The short disclaimer shown in the footer and on share images. */
-export const DISCLAIMER = "For education only, not investment advice. LuxBoom is not a SEBI-registered adviser; you trade at your own risk.";
+/** The short disclaimer shown in the footer. "SEBI‑registered" uses a non-breaking hyphen so it never splits. */
+export const DISCLAIMER =
+  "Educational tool only, not investment advice or a recommendation. LuxBro and LuxBoom are not SEBI‑registered. Data may be delayed or wrong; trading involves risk of loss.";

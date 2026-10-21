@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient as createPlainClient } from "@supabase/supabase-js";
+import { cookies } from "next/headers";
 import { isDemo, supabaseAnonKey, supabaseUrl } from "@/lib/config";
 import { checkPassword, isTempPassword } from "@/lib/members";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -35,7 +36,7 @@ export async function changeOwnPassword(password: string, currentPassword = ""):
   const claims = claimData?.claims;
   if (!user || !user.email || !claims) return { ok: false, message: "Your session ended. Sign in again, then change your password." };
 
-  const temp = isTempPassword(user.app_metadata, user.user_metadata);
+  const temp = isTempPassword(user.app_metadata);
   if (!temp && !signedInByLinkJustNow(claims.amr)) {
     if (!currentPassword) return { ok: false, message: "Enter your current password." };
     // Checked with a throwaway client that keeps no session.
@@ -44,20 +45,33 @@ export async function changeOwnPassword(password: string, currentPassword = ""):
     if (error) return { ok: false, message: "Your current password isn't right." };
   }
 
+  // Set as the member themselves: Supabase then signs out every other session but keeps this one.
+  // (Setting it with the admin key signs out this device too.)
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    console.error("changeOwnPassword:", error.message);
+    if (/reauthenticat/i.test(error.code ?? error.message)) {
+      return { ok: false, message: "For your security, sign out and sign in again, then change your password." };
+    }
+    if (/same_password|different from the old/i.test(error.code ?? error.message)) {
+      return { ok: false, message: "Choose a password you haven't used here before." };
+    }
+    if (/weak|short|characters|pwned/i.test(error.message)) return { ok: false, message: "Choose a longer or less common password." };
+    return { ok: false, message: "Couldn't save the password. Try again in a moment." };
+  }
+
   try {
     const admin = createAdminClient();
-    const { error } = await admin.auth.admin.updateUserById(user.id, {
-      password,
-      app_metadata: { ...user.app_metadata, temp_password: false },
-      user_metadata: { ...user.user_metadata, temp_password: false },
-    });
-    if (error) {
-      return { ok: false, message: /weak|short|characters/i.test(error.message) ? `Supabase says: ${error.message}` : "Couldn't save the password. Try again." };
+    if (temp) {
+      // The flag lives in app_metadata, which only the server key can change.
+      const { error: flagError } = await admin.auth.admin.updateUserById(user.id, { app_metadata: { ...user.app_metadata, temp_password: false } });
+      if (flagError) console.error("changeOwnPassword flag:", flagError.message);
     }
-    // Sign out every other device; this one stays signed in.
+    // Belt and braces: sign out every other device; this one stays signed in.
     await admin.rpc("end_sessions", { p_user: user.id, p_keep: (claims.session_id as string | undefined) ?? null });
   } catch (e) {
-    return { ok: false, message: (e as Error).message };
+    console.error("changeOwnPassword:", (e as Error).message);
   }
+  (await cookies()).delete("lb_access");
   return { ok: true, message: "Password saved. Other devices have been signed out." };
 }

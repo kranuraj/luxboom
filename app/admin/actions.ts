@@ -5,18 +5,27 @@ import { ALL_EXCHANGES, isDemo } from "@/lib/config";
 import { checkPassword, checkUsername, memberEmail, normalizeUsername } from "@/lib/members";
 import { todayIST } from "@/lib/dates";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { DEFAULT_TERMS_BODY, DEFAULT_TERMS_VERSION } from "@/lib/terms-default";
+import { seedBuiltInTerms } from "@/lib/terms-store";
 import { createClient } from "@/lib/supabase/server";
 
 type Status = "pending" | "approved" | "removed";
 
+/** A failure whose message is written for the admin; anything else is logged and kept generic. */
+class ActionError extends Error {}
+
+function failure(e: unknown) {
+  if (e instanceof ActionError) return e.message;
+  console.error("admin action:", e);
+  return "Something went wrong. Try again in a moment.";
+}
+
 async function requireAdmin() {
-  if (isDemo) throw new Error("Admin actions are off in demo mode.");
+  if (isDemo) throw new ActionError("Admin actions are off in demo mode.");
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
-  if (!data.user) throw new Error("Not signed in.");
+  if (!data.user) throw new ActionError("Your session ended. Sign in again.");
   const { data: me } = await supabase.from("profiles").select("is_admin").eq("id", data.user.id).maybeSingle();
-  if (!me?.is_admin) throw new Error("Admins only.");
+  if (!me?.is_admin) throw new ActionError("Admins only.");
   return supabase;
 }
 
@@ -28,8 +37,10 @@ export async function setStatus(formData: FormData): Promise<{ ok: boolean; mess
     const supabase = await requireAdmin();
     const { data, error } = await supabase.from("profiles").update({ status }).eq("id", id).eq("is_admin", false).select("id");
     if (error || !data?.length) return { ok: false, message: "Couldn't update this member. Refresh and try again." };
+    // Removed or sent back to waiting: sign them out everywhere now, not when their access is next checked.
+    if (status !== "approved") await endSessions(createAdminClient(), id);
   } catch (e) {
-    return { ok: false, message: (e as Error).message };
+    return { ok: false, message: failure(e) };
   }
   revalidatePath("/admin");
   return { ok: true, message: "Saved." };
@@ -40,16 +51,23 @@ export async function saveLookback(_: unknown, formData: FormData): Promise<{ ok
   if (!Number.isFinite(days) || days < 7 || days > 365) {
     return { ok: false, message: "Enter a number of days between 7 and 365." };
   }
+  let before = days;
   try {
     const supabase = await requireAdmin();
+    const { data: old } = await supabase.from("settings").select("value").eq("key", "lookback_days").maybeSingle();
+    if (Number.isFinite(Number(old?.value))) before = Number(old?.value);
     const { error } = await supabase.from("settings").upsert({ key: "lookback_days", value: days });
     if (error) return { ok: false, message: "Couldn't save. Try again." };
   } catch (e) {
-    return { ok: false, message: (e as Error).message };
+    return { ok: false, message: failure(e) };
   }
   revalidatePath("/admin");
   revalidatePath("/");
-  return { ok: true, message: `Saved. Members now see the last ${days} days.` };
+  // Older signals were already cleared by the scanner, so a longer range fills in from the next update.
+  return {
+    ok: true,
+    message: days > before ? `Saved. Members see up to the last ${days} days from the next update.` : `Saved. Members now see the last ${days} days.`,
+  };
 }
 
 export async function saveExchanges(_: unknown, formData: FormData): Promise<{ ok: boolean; message: string }> {
@@ -60,7 +78,7 @@ export async function saveExchanges(_: unknown, formData: FormData): Promise<{ o
     const { error } = await supabase.from("settings").upsert({ key: "exchanges", value: on });
     if (error) return { ok: false, message: "Couldn't save. Run the exchanges SQL in Supabase first, then try again." };
   } catch (e) {
-    return { ok: false, message: (e as Error).message };
+    return { ok: false, message: failure(e) };
   }
   revalidatePath("/admin");
   revalidatePath("/");
@@ -68,8 +86,8 @@ export async function saveExchanges(_: unknown, formData: FormData): Promise<{ o
     ok: true,
     message:
       on.length === 2
-        ? "Saved. Members see NSE and BSE; updates by 13:00 and 16:45."
-        : `Saved. Members see ${on[0]} only; updates by 10:00, 12:00, 14:00 and 16:45.`,
+        ? "Saved. Members see NSE and BSE; updates by 13:00 and 16:45 IST."
+        : `Saved. Members see ${on[0]} only; updates by 10:00, 12:00, 14:00 and 16:45 IST.`,
   };
 }
 
@@ -87,7 +105,7 @@ async function asAdmin(run: () => Promise<MemberState>): Promise<MemberState> {
     revalidatePath("/admin");
     return result;
   } catch (e) {
-    return { ok: false, message: (e as Error).message };
+    return { ok: false, message: failure(e) };
   }
 }
 
@@ -101,12 +119,12 @@ async function endSessions(admin: ReturnType<typeof createAdminClient>, userId: 
 
 /** Admin login changes never touch admin accounts; those are managed from their own profile. */
 async function memberTarget(id: string) {
-  if (!UUID.test(id)) throw new Error("Unknown member.");
+  if (!UUID.test(id)) throw new ActionError("Unknown member.");
   const admin = createAdminClient();
-  const { data } = await admin.from("profiles").select("is_admin").eq("id", id).maybeSingle();
-  if (!data) throw new Error("Unknown member.");
-  if (data.is_admin) throw new Error("Admin logins are changed from Your profile.");
-  return admin;
+  const { data } = await admin.from("profiles").select("is_admin, status").eq("id", id).maybeSingle();
+  if (!data) throw new ActionError("Unknown member.");
+  if (data.is_admin) throw new ActionError("Admin logins are changed from Your profile.");
+  return Object.assign(admin, { targetStatus: data.status as Status });
 }
 
 /** "" → no expiry; otherwise a YYYY-MM-DD date that isn't in the past (India time). */
@@ -215,6 +233,31 @@ export async function resetPassword(_: MemberState, formData: FormData): Promise
   });
 }
 
+/**
+ * Erases a removed member for good: their login and profile (the profile goes with the login).
+ * Their terms agreement records stay, as evidence of what they agreed to.
+ */
+export async function deleteMember(formData: FormData): Promise<{ ok: boolean; message: string }> {
+  const id = String(formData.get("id") ?? "");
+  try {
+    await requireAdmin();
+    const admin = await memberTarget(id);
+    if (admin.targetStatus !== "removed") return { ok: false, message: "Remove the member first, then delete them." };
+    await endSessions(admin, id);
+    const { error } = await admin.auth.admin.deleteUser(id);
+    if (error) {
+      console.error("deleteMember:", error.message);
+      return { ok: false, message: "Couldn't delete this member. Try again." };
+    }
+    // In case the profile isn't tied to the login (older databases).
+    await admin.from("profiles").delete().eq("id", id);
+  } catch (e) {
+    return { ok: false, message: failure(e) };
+  }
+  revalidatePath("/admin");
+  return { ok: true, message: "Deleted." };
+}
+
 const TERMS_MAX = 60_000;
 
 /** Publishes new Terms of use as the next version; everyone is asked to agree again. */
@@ -226,12 +269,9 @@ export async function publishTerms(_: unknown, formData: FormData): Promise<{ ok
     const supabase = await requireAdmin();
     const { data: me } = await supabase.auth.getUser();
     const admin = createAdminClient();
-    let { data: latest } = await admin.from("terms_documents").select("version, body").order("version", { ascending: false }).limit(1).maybeSingle();
-    if (!latest) {
-      // Store the built-in version first, so members who agreed to it are asked again.
-      await admin.from("terms_documents").upsert({ version: DEFAULT_TERMS_VERSION, body: DEFAULT_TERMS_BODY }, { onConflict: "version", ignoreDuplicates: true });
-      latest = { version: DEFAULT_TERMS_VERSION, body: DEFAULT_TERMS_BODY };
-    }
+    // Store the built-in version first if it's newer, so the new version follows on from it.
+    const latest = await seedBuiltInTerms(admin);
+    if (!latest) return { ok: false, message: "Couldn't read the terms. Run supabase/terms-2.sql in Supabase first." };
     if (latest.body.trim() === body) return { ok: false, message: "Nothing changed: these are the current terms." };
     const version = latest.version + 1;
     const { error } = await admin.from("terms_documents").insert({ version, body, created_by: me.user?.id ?? null });
@@ -239,6 +279,6 @@ export async function publishTerms(_: unknown, formData: FormData): Promise<{ ok
     revalidatePath("/terms");
     return { ok: true, message: `Published version ${version}. Members will be asked to agree on their next visit.`, version };
   } catch (e) {
-    return { ok: false, message: (e as Error).message };
+    return { ok: false, message: failure(e) };
   }
 }

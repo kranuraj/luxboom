@@ -55,7 +55,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.roundRect(x, y, w, h, r);
 }
 
-/** A share-ready PNG: the day's stocks for one signal, with a note about LuxBro's indicators. */
+/** A share-ready PNG: the day's stocks for one signal (names only, no prices or performance), with a note about LuxBro's indicators. */
 export async function renderShareImage({ type, date, exchange, stocks }: Input): Promise<Blob> {
   await document.fonts.ready;
   const style = getComputedStyle(document.body);
@@ -86,7 +86,7 @@ export async function renderShareImage({ type, date, exchange, stocks }: Input):
   const listBottom = listTop + rows * rowH;
   const rule3 = listBottom + 32;
   const footY = rule3 + 64;
-  const H = footY + 150;
+  const H = footY + 180;
 
   const canvas = document.createElement("canvas");
   canvas.width = W;
@@ -160,12 +160,24 @@ export async function renderShareImage({ type, date, exchange, stocks }: Input):
     } else {
       diamond(ctx, x + 8, markY, 9, C.purple);
     }
+    // A long symbol (plus its IPO tag) shrinks, then is cut short, so it never runs into the next column.
+    const badgeSize = itemSize * 0.6;
+    ctx.font = font(badgeSize, 700);
+    const badgeW = s.ipo ? ctx.measureText("IPO").width + 16 + 12 : 0;
+    const room = colW - 40 - 32 - badgeW;
+    let size = itemSize;
+    ctx.font = font(size, 650);
+    while (ctx.measureText(s.symbol).width > room && size > itemSize * 0.75) {
+      size -= 1;
+      ctx.font = font(size, 650);
+    }
+    let text = s.symbol;
+    while (text.length > 1 && ctx.measureText(text).width > room) text = text.slice(0, -2) + "…";
     ctx.fillStyle = C.ink;
-    ctx.font = font(itemSize, 650);
-    ctx.fillText(s.symbol, x + 32, y);
+    ctx.fillText(text, x + 32, y);
     if (s.ipo) {
-      const tx = x + 32 + ctx.measureText(s.symbol).width + 12;
-      ctx.font = font(itemSize * 0.6, 700);
+      const tx = x + 32 + ctx.measureText(text).width + 12;
+      ctx.font = font(badgeSize, 700);
       const label = "IPO";
       const lw = ctx.measureText(label).width + 16;
       const lh = itemSize * 0.86;
@@ -191,19 +203,29 @@ export async function renderShareImage({ type, date, exchange, stocks }: Input):
   rule(rule3);
   ctx.fillStyle = C.ink;
   ctx.font = font(28, 650);
-  ctx.fillText("See these setups on your own chart", PAD, footY);
+  ctx.fillText("Study these chart patterns yourself", PAD, footY);
   ctx.fillStyle = C.ink2;
   ctx.font = font(24, 500);
-  const lead = "LuxBro's 3 TradingView indicators  ·  ";
+  const lead = "LuxBro's TradingView indicators  ·  ";
   ctx.fillText(lead, PAD, footY + 42);
   const leadW = ctx.measureText(lead).width;
   ctx.fillStyle = C.purple;
   ctx.font = font(24, 650);
   ctx.fillText("tradingview.com/u/luxbro", PAD + leadW, footY + 42);
 
+  // Footnotes shrink to fit the width rather than overflow.
+  const fitText = (text: string, size: number, y: number) => {
+    let px = size;
+    ctx.font = font(px, 500);
+    while (ctx.measureText(text).width > W - PAD * 2 && px > 12) ctx.font = font(--px, 500);
+    ctx.fillText(text, PAD, y);
+  };
   ctx.fillStyle = C.ink3;
-  ctx.font = font(19, 500);
-  ctx.fillText("For education only. Not investment advice. Not a SEBI-registered adviser.", PAD, H - 48);
+  fitText("Educational example only. Not investment advice or a recommendation. Not registered with SEBI.", 19, H - 74);
+  const made = new Date();
+  const madeDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(made);
+  const madeTime = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }).format(made);
+  fitText(`Data: Yahoo Finance, may be delayed  ·  made ${madeDate} ${madeTime} IST`, 17, H - 44);
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn't make the image."))), "image/png"));
 }

@@ -39,7 +39,7 @@ test("admin actions are switched off in demo mode", async ({ page }) => {
 test("Terms tab shows the current version, who still has to agree, and the agreement log", async ({ page }) => {
   await page.getByRole("tablist", { name: "Admin" }).getByRole("tab", { name: "Terms" }).click();
   await expect(page.getByRole("heading", { name: /Terms of use · version \d+/ })).toBeVisible();
-  await expect(page.getByText(/members have agreed to this version/)).toBeVisible();
+  await expect(page.getByText(/agreed to this version/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Agreement log" })).toBeVisible();
   await expect(page.getByText("No one has answered the terms yet.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit terms" })).toBeDisabled();

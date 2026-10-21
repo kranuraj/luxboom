@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <main className="login-main">
         <div className="login-card">
           <h1>Sign in to LuxBoom</h1>
-          <p className="login-sub">An advanced screener for spotting growth stocks early, across NSE and BSE.</p>
+          <p className="login-sub">A rule-based screener for Green Dot and GD Breakout setups across NSE and BSE.</p>
           {isDemo ? (
             <>
               <p className="notice">Demo mode: login is off until Supabase is connected.</p>
@@ -32,16 +32,20 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               </Link>
             </>
           ) : (
-            <LoginForm linkError={error === "link"} />
+            <>
+              <LoginForm linkError={error === "link"} />
+              <p className="login-invite">Invite-only. Forgot your password or need a login? Message LuxBro.</p>
+            </>
           )}
 
           <section className="login-indicators" aria-labelledby="indicators-title">
             <h2 id="indicators-title">Best with LuxBro indicators</h2>
-            <p>Built to pair with LuxBro&apos;s 3 TradingView indicators.</p>
+            <p>Built to go with LuxBro&apos;s TradingView indicators.</p>
             <a href={INDICATORS_URL} target="_blank" rel="noopener noreferrer">
               View on TradingView
               <ArrowUpRight size={14} strokeWidth={2} aria-hidden="true" />
             </a>
+            <p className="login-affiliation">Not affiliated with TradingView, Inc.</p>
           </section>
         </div>
         <SiteFooter className="login-footer" />

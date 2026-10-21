@@ -2,7 +2,7 @@
 
 import { KeyRound, Search, UserPlus } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
-import { setStatus } from "@/app/admin/actions";
+import { deleteMember, setStatus } from "@/app/admin/actions";
 import { Avatar } from "@/components/Avatar";
 import { AddMemberDrawer, LoginEditor } from "@/components/MemberLogin";
 import { todayIST } from "@/lib/dates";
@@ -33,15 +33,31 @@ function PersonRow({ person, demo, onChanged }: RowProps) {
   const title = person.full_name ?? (person.username ? person.username : realEmail ?? "No name yet");
   const tv = person.tradingview_username;
 
-  const changeStatus = (status: Person["status"]) =>
+  const handle = person.username ? `@${person.username}` : title;
+
+  const run = (action: (fd: FormData) => Promise<{ ok: boolean; message: string }>, fields: Record<string, string>) =>
     startTransition(async () => {
       const fd = new FormData();
       fd.set("id", person.id);
-      fd.set("status", status);
-      const result = await setStatus(fd);
-      setProblem(result.ok ? null : result.message);
-      if (result.ok) await onChanged();
+      for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+      try {
+        const result = await action(fd);
+        setProblem(result.ok ? null : result.message);
+        if (result.ok) await onChanged();
+      } catch {
+        setProblem("Something went wrong. Check your connection and try again.");
+      }
     });
+
+  const changeStatus = (status: Person["status"]) => {
+    if (status === "removed" && !window.confirm(`Remove ${handle}? They'll lose access to LuxBoom straight away. You can restore them later.`)) return;
+    run(setStatus, { status });
+  };
+
+  const erase = () => {
+    if (!window.confirm(`Delete ${handle} permanently? Their login and details are erased. Their terms agreement records are kept as evidence.`)) return;
+    run(deleteMember, {});
+  };
 
   return (
     <li className="person" aria-busy={busy}>
@@ -84,6 +100,11 @@ function PersonRow({ person, demo, onChanged }: RowProps) {
               {label}
             </button>
           ))}
+          {person.status === "removed" && (
+            <button type="button" className="button small danger" disabled={demo || busy} onClick={erase}>
+              Delete
+            </button>
+          )}
         </div>
       )}
       {problem && (

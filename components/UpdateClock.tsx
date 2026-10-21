@@ -1,8 +1,8 @@
 "use client";
 
-import { Clock3 } from "lucide-react";
+import { Clock3, Info } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { timeIST } from "@/lib/dates";
+import { timeIST, todayIST, weekdayDateIST } from "@/lib/dates";
 import { nextUpdate } from "@/lib/schedule";
 import type { FeedMeta } from "@/lib/types";
 
@@ -27,9 +27,47 @@ function shortCountdown(ms: number) {
   return `${String(m).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
+/** "16:45 IST" today; "Mon 19 Oct, 16:45 IST" on an earlier day. */
+function stampIST(iso: string) {
+  const time = `${timeIST(iso)} IST`;
+  return todayIST(new Date(iso)) === todayIST() ? time : `${weekdayDateIST(iso)}, ${time}`;
+}
+
 export function freshnessNote(meta: FeedMeta | null) {
   if (!meta) return "Not updated yet";
-  return `Updated ${timeIST(meta.updatedAt)} IST${meta.status === "provisional" ? " · provisional" : ""}`;
+  return `Updated ${stampIST(meta.updatedAt)}${meta.status === "provisional" ? " · provisional" : ""}`;
+}
+
+const HOUR = 3_600_000;
+const STALE_WEEKDAY_HOURS = 30;
+
+/** Hours between two times that fall on weekdays in India (weekends don't make data stale). */
+function weekdayHours(fromMs: number, toMs: number) {
+  let hours = 0;
+  for (let t = fromMs; t < toMs && hours <= STALE_WEEKDAY_HOURS; t += HOUR) {
+    const day = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "Asia/Kolkata" }).format(new Date(t));
+    if (day !== "Sat" && day !== "Sun") hours++;
+  }
+  return hours;
+}
+
+/** A visible warning when the data hasn't updated for more than about a trading day. */
+export function StaleNotice({ meta }: { meta: FeedMeta | null }) {
+  const [stale, setStale] = useState(false);
+  useEffect(() => {
+    if (!meta) return setStale(false);
+    const check = () => setStale(weekdayHours(Date.parse(meta.updatedAt), Date.now()) > STALE_WEEKDAY_HOURS);
+    check();
+    const id = window.setInterval(check, 10 * 60_000);
+    return () => window.clearInterval(id);
+  }, [meta]);
+  if (!meta || !stale) return null;
+  return (
+    <p className="notice" role="status">
+      <Info size={15} strokeWidth={1.75} aria-hidden="true" />
+      Data may be out of date. Last update {stampIST(meta.updatedAt)}.
+    </p>
+  );
 }
 
 type Props = {
@@ -67,7 +105,7 @@ export function UpdateClock({ meta, onDue, exchangesOn }: Props) {
 
   const next = nextRef.current;
   // Just an icon and the time; the details are in the tooltip and the account menu.
-  const label = next ? `Next update by ${timeIST(next.toISOString())} IST · ${freshnessNote(meta)}` : "Next update";
+  const label = next ? `Next update expected around ${timeIST(next.toISOString())} IST · ${freshnessNote(meta)}` : "Next update";
   return (
     <div className="clock" title={label}>
       <Clock3 size={13} strokeWidth={2} aria-hidden="true" />

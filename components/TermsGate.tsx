@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { acceptTerms, declineTerms, finishSetup, type TermsAnswer } from "@/app/welcome/actions";
+import { acceptTerms, declineTerms, type TermsAnswer } from "@/app/welcome/actions";
 import { TermsContent, type Terms } from "@/components/TermsContent";
+import { useModalFocus } from "@/lib/use-modal-focus";
 
 /**
  * The first-sign-in agreement: the whole Terms of use in a pop-up that can't be dismissed.
@@ -10,7 +11,11 @@ import { TermsContent, type Terms } from "@/components/TermsContent";
  */
 export function TermsGate({ terms, updated }: { terms: Terms; updated: boolean }) {
   const body = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  // Focus starts on the text and Tab stays inside the pop-up.
+  useModalFocus(true, panel, body);
   const [readToEnd, setReadToEnd] = useState(false);
+  const [confirmedAdult, setConfirmedAdult] = useState(false);
   const [pending, setPending] = useState<"agree" | "decline" | null>(null);
   const [error, setError] = useState("");
 
@@ -21,7 +26,6 @@ export function TermsGate({ terms, updated }: { terms: Terms; updated: boolean }
 
   useEffect(() => {
     check(); // a tall screen may show everything without scrolling
-    body.current?.focus();
     document.body.style.overflow = "hidden";
     // Escape doesn't close this; the only ways out are the two buttons.
     const block = (e: KeyboardEvent) => e.key === "Escape" && e.preventDefault();
@@ -38,28 +42,40 @@ export function TermsGate({ terms, updated }: { terms: Terms; updated: boolean }
     clientTime: new Date().toISOString(),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? "",
     readToEnd,
+    confirmedAdult,
   });
 
   const agree = async () => {
     setPending("agree");
     setError("");
-    const result = await acceptTerms(answer());
-    if (!result.ok) {
+    try {
+      const result = await acceptTerms(answer());
+      if (!result.ok) {
+        setPending(null);
+        setError(result.message);
+        return;
+      }
+      // A full page load lets the server send them on (a temporary password, or the screener).
+      window.location.assign("/welcome");
+    } catch {
       setPending(null);
-      setError(result.message);
-      return;
+      setError("Something went wrong. Check your connection and try again.");
     }
-    await finishSetup();
   };
 
   const decline = async () => {
     setPending("decline");
-    await declineTerms(answer());
+    try {
+      await declineTerms(answer());
+    } catch {
+      // Signed out either way.
+      window.location.assign("/login");
+    }
   };
 
   return (
     <div className="terms-gate" role="dialog" aria-modal="true" aria-labelledby="terms-gate-title" aria-describedby="terms-gate-hint">
-      <div className="terms-gate-panel">
+      <div className="terms-gate-panel" ref={panel}>
         <div className="terms-gate-head">
           <h1 id="terms-gate-title">{updated ? "We've updated our Terms of use" : "Terms of use"}</h1>
           <p id="terms-gate-hint">
@@ -75,11 +91,20 @@ export function TermsGate({ terms, updated }: { terms: Terms; updated: boolean }
               {error}
             </p>
           )}
+          <label className="terms-gate-confirm">
+            <input type="checkbox" checked={confirmedAdult} onChange={(e) => setConfirmedAdult(e.target.checked)} disabled={pending !== null} />
+            <span>
+              I&apos;m 18 or older and I&apos;ve read the{" "}
+              <a href="/privacy" target="_blank" rel="noopener">
+                Privacy notice
+              </a>
+            </span>
+          </label>
           <button type="button" className="button" onClick={decline} disabled={pending !== null}>
             {pending === "decline" ? "Signing out…" : "I don't agree"}
           </button>
-          <button type="button" className="button primary" onClick={agree} disabled={!readToEnd || pending !== null}>
-            {pending === "agree" ? "Saving…" : readToEnd ? "I agree" : "Scroll to the end to agree"}
+          <button type="button" className="button primary" onClick={agree} disabled={!readToEnd || !confirmedAdult || pending !== null}>
+            {pending === "agree" ? "Saving…" : !readToEnd ? "Scroll to the end to agree" : !confirmedAdult ? "Tick the box to agree" : "I agree"}
           </button>
         </div>
       </div>

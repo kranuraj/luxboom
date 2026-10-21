@@ -24,7 +24,10 @@ type LogEntry = {
   username: string | null;
   full_name: string | null;
   email: string | null;
+  confirmed_adult?: boolean | null;
 };
+
+const LOG_PAGE = 1000;
 
 const stamp = new Intl.DateTimeFormat("en-IN", {
   day: "numeric",
@@ -46,6 +49,15 @@ function device(ua: string | null) {
   return os ? `${browser} on ${os}` : browser;
 }
 
+/** The member's device clock in its own zone; a zone the browser doesn't know falls back to IST. */
+function deviceTime(iso: string, zone: string | null) {
+  try {
+    return new Date(iso).toLocaleString("en-IN", { timeZone: zone || "Asia/Kolkata", hour12: false });
+  } catch {
+    return `${istTime(iso)} (zone unknown)`;
+  }
+}
+
 const who = (e: LogEntry) => e.full_name || (e.username ? `@${e.username}` : e.email ?? "Unknown");
 
 function toCsv(rows: LogEntry[]) {
@@ -62,6 +74,7 @@ function toCsv(rows: LogEntry[]) {
     "client_time",
     "client_timezone",
     "read_to_end",
+    "confirmed_adult",
     "session_id",
     "terms_sha256",
     "id",
@@ -71,7 +84,9 @@ function toCsv(rows: LogEntry[]) {
     const s = String(v ?? "");
     return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
   };
-  return [cols.join(","), ...rows.map((r) => cols.map((c) => cell(r[c])).join(","))].join("\n");
+  // The browser tells us these; the rest is recorded by the server.
+  const head = cols.map((c) => (c.startsWith("client_") || c === "read_to_end" || c === "confirmed_adult" ? `${c}_reported_by_browser` : c));
+  return [head.join(","), ...rows.map((r) => cols.map((c) => cell(r[c])).join(","))].join("\n");
 }
 
 export function AdminTerms({ demo, people }: { demo: boolean; people: Person[] | undefined }) {
@@ -91,9 +106,19 @@ export function AdminTerms({ demo, people }: { demo: boolean; people: Person[] |
       return;
     }
     const supabase = createClient();
+    // The whole log, read in pages (Supabase returns at most 1,000 rows per request).
+    const readLog = async () => {
+      const rows: LogEntry[] = [];
+      for (let from = 0; ; from += LOG_PAGE) {
+        const page = await supabase.from("terms_acceptances").select("*").order("id", { ascending: false }).range(from, from + LOG_PAGE - 1);
+        if (page.error) return { data: null, error: page.error };
+        rows.push(...((page.data ?? []) as LogEntry[]));
+        if ((page.data ?? []).length < LOG_PAGE) return { data: rows, error: null };
+      }
+    };
     const [terms, entries] = await Promise.all([
       supabase.from("terms_documents").select("version, body, created_at").order("version", { ascending: false }).limit(1).maybeSingle(),
-      supabase.from("terms_acceptances").select("*").order("accepted_at", { ascending: false }).limit(2000),
+      readLog(),
     ]);
     if (terms.error || entries.error) setError("Couldn't load the terms data. Run supabase/terms-2.sql in Supabase if you haven't yet.");
     setCurrent(terms.data ? { version: terms.data.version, body: terms.data.body, updatedAt: terms.data.created_at } : { version: DEFAULT_TERMS_VERSION, body: DEFAULT_TERMS_BODY, updatedAt: null });
@@ -152,7 +177,9 @@ export function AdminTerms({ demo, people }: { demo: boolean; people: Person[] |
             <h2 id="terms-current-title">Terms of use · version {current.version}</h2>
             <p className="admin-hint">
               {current.updatedAt ? `Published ${istTime(current.updatedAt)}. ` : "The built-in terms. "}
-              {people ? `${members - pendingPeople.length} of ${members} members have agreed to this version.` : ""}
+              {people
+                ? `${members - pendingPeople.length} of ${members} ${members === 1 ? "member has" : "members have"} agreed to this version.`
+                : ""}
             </p>
           </div>
           {!editing && (
@@ -229,7 +256,9 @@ export function AdminTerms({ demo, people }: { demo: boolean; people: Person[] |
         <div className="terms-admin-head">
           <div>
             <h2 id="terms-log-title">Agreement log</h2>
-            <p className="admin-hint">Every answer to the terms, recorded at the moment of the click. Entries can&apos;t be changed or deleted.</p>
+            <p className="admin-hint">Every answer to the terms, recorded on our server at the moment of the click. Entries can&apos;t be changed or
+              deleted. Device time, &ldquo;read to the end&rdquo; and &ldquo;18+ confirmed&rdquo; are reported by the member&apos;s browser.
+              {log && log.length > 0 && ` ${log.length.toLocaleString("en-IN")} ${log.length === 1 ? "entry" : "entries"} in all.`}</p>
           </div>
           <button type="button" className="button" onClick={download} disabled={!shown.length}>
             <Download size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -269,7 +298,7 @@ export function AdminTerms({ demo, people }: { demo: boolean; people: Person[] |
                   <th scope="col">Version</th>
                   <th scope="col">IP</th>
                   <th scope="col">Device</th>
-                  <th scope="col">Device time</th>
+                  <th scope="col">Device time (reported)</th>
                 </tr>
               </thead>
               <tbody>
@@ -285,12 +314,13 @@ export function AdminTerms({ demo, people }: { demo: boolean; people: Person[] |
                         {e.action === "accepted" ? "Agreed" : "Declined"}
                       </span>
                       {e.read_to_end && <div className="terms-log-sub">Read to the end</div>}
+                      {e.confirmed_adult && <div className="terms-log-sub">18+ confirmed</div>}
                     </td>
                     <td>v{e.version}</td>
                     <td className="nowrap mono">{e.ip ?? "—"}</td>
                     <td title={e.user_agent ?? undefined}>{device(e.user_agent)}</td>
                     <td className="nowrap">
-                      {e.client_time ? new Date(e.client_time).toLocaleString("en-IN", { timeZone: e.client_timezone || "Asia/Kolkata", hour12: false }) : "—"}
+                      {e.client_time ? deviceTime(e.client_time, e.client_timezone) : "—"}
                       {e.client_timezone && <div className="terms-log-sub">{e.client_timezone}</div>}
                     </td>
                   </tr>

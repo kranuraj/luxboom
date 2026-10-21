@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowUpRight, Search, Share2 } from "lucide-react";
-import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowUpRight, CircleHelp, Search, Share2 } from "lucide-react";
+import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
 import { DiamondMark } from "@/components/Marks";
@@ -13,6 +14,10 @@ import type { SignalRow, SignalType } from "@/lib/types";
 type Range = "all" | "session" | "week";
 
 const PAGE = 150;
+const TABS: [SignalType, string][] = [
+  ["dot", "Green Dot"],
+  ["breakout", "GD Breakout"],
+];
 // Stocks listed within this many days count as recent IPOs.
 const IPO_DAYS = 182;
 const price = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
@@ -125,6 +130,21 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
     setLimit(PAGE);
   };
 
+  const selectTab = (value: SignalType) => {
+    setTab(value);
+    setLimit(PAGE);
+  };
+
+  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home" && e.key !== "End") return;
+    e.preventDefault();
+    const i = TABS.findIndex(([value]) => value === tab);
+    const next =
+      e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + TABS.length) % TABS.length;
+    selectTab(TABS[next][0]);
+    document.getElementById(`tab-${TABS[next][0]}`)?.focus();
+  };
+
   const sessionChip = session ? (session === today ? "Today" : shortDate(session)) : "Latest";
 
   const Head = ({ label, right }: { label: string; right?: boolean }) => (
@@ -135,35 +155,31 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
 
   return (
     <>
-      <div className="tabs" role="tablist" aria-label="Signal">
-        <button
-          type="button"
-          role="tab"
-          className="tab"
-          aria-selected={tab === "dot"}
-          aria-controls="results"
-          onClick={() => {
-            setTab("dot");
-            setLimit(PAGE);
-          }}
-        >
-          <span className="mark-dot dark" aria-hidden="true" />
-          Green Dot
-        </button>
-        <button
-          type="button"
-          role="tab"
-          className="tab"
-          aria-selected={tab === "breakout"}
-          aria-controls="results"
-          onClick={() => {
-            setTab("breakout");
-            setLimit(PAGE);
-          }}
-        >
-          <DiamondMark size={11} />
-          GD Breakout
-        </button>
+      <div className="tabs signal-tabs">
+        {/* Left and Right arrows move between the tabs; only the selected one is in the Tab order. */}
+        <div className="tablist" role="tablist" aria-label="Signal" onKeyDown={onTabKey}>
+          {TABS.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              id={`tab-${value}`}
+              className="tab"
+              aria-selected={tab === value}
+              aria-controls="results"
+              tabIndex={tab === value ? 0 : -1}
+              onClick={() => selectTab(value)}
+            >
+              {value === "dot" ? <span className="mark-dot dark" aria-hidden="true" /> : <DiamondMark size={11} />}
+              {label}
+            </button>
+          ))}
+        </div>
+        <Link className="help-link" href="/help" aria-label="How to read this">
+          <CircleHelp size={14} strokeWidth={1.75} aria-hidden="true" />
+          <span className="help-long">How to read this</span>
+          <span className="help-short">Help</span>
+        </Link>
       </div>
 
       <div className="filters">
@@ -240,7 +256,7 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
         </div>
       </div>
 
-      <div id="results" role="tabpanel" aria-live="polite">
+      <div id="results" role="tabpanel" aria-labelledby={`tab-${tab}`} aria-live="polite">
         {filtered.length === 0 ? (
           <div className="empty">
             <p>
@@ -309,7 +325,7 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
                           <tr className="group-row" role="row">
                             <th colSpan={tab === "breakout" ? 12 : 10} scope="colgroup" role="rowheader">
                               <span className="group-label">
-                                <span className="stamp">{dayLabel(row.date, today)}</span>
+                                <span className="stamp">{dayLabel(row.date, today, true)}</span>
                                 <span className={tab === "dot" ? "group-count dot" : "group-count breakout"}>
                                   {groupSizes.get(row.date)} {groupSizes.get(row.date) === 1 ? "stock" : "stocks"}
                                 </span>
@@ -318,7 +334,7 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
                                     type="button"
                                     className="group-share"
                                     onClick={() => shareDay(row.date, row.exchange)}
-                                    aria-label={`Share ${dayLabel(row.date, today)} as an image`}
+                                    aria-label={`Share ${dayLabel(row.date, today, true)} as an image`}
                                   >
                                     <Share2 size={13} strokeWidth={2} aria-hidden="true" />
                                     Share

@@ -464,6 +464,48 @@ input {
   border-bottom: 1px solid var(--rule);
 }
 
+.signal-tabs {
+  align-items: center;
+}
+
+.signal-tabs .tablist {
+  display: flex;
+  gap: inherit;
+}
+
+.help-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-3);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.help-link .help-short {
+  display: none;
+}
+
+@media (max-width: 559px) {
+  .help-link .help-long {
+    display: none;
+  }
+
+  .help-link .help-short {
+    display: inline;
+  }
+}
+
+.help-link:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .tab {
   position: relative;
   display: inline-flex;
@@ -587,7 +629,8 @@ input {
   border-color: var(--ink-3);
 }
 
-.chip[aria-pressed="true"] {
+.chip[aria-pressed="true"],
+.chip[data-active="true"] {
   background: var(--ink);
   border-color: var(--ink);
   color: #fff;
@@ -803,7 +846,8 @@ input {
 }
 
 .footer {
-  padding: 28px 0 40px;
+  /* Top and bottom only: a .wrap footer keeps its side gutter. */
+  padding-block: 28px 40px;
   font-size: 12px;
   color: var(--ink-3);
   display: flex;
@@ -982,9 +1026,10 @@ input {
   }
 }
 
-/* ───────── Phone + tablet table: scrolls sideways, page never does ───────── */
+/* ───────── Phone, tablet and small-laptop table: scrolls sideways, page never does ───────── */
 
-@media (max-width: 959px) {
+/* Up to 1119px the full-width table can't fit every column plus a readable Stock column. */
+@media (max-width: 1119px) {
   .table-scroll {
     position: relative; /* keeps hidden screen-reader labels inside the scroller */
     overflow-x: auto;
@@ -2019,6 +2064,26 @@ input {
   text-underline-offset: 3px;
 }
 
+.login-indicators .login-affiliation {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.login-invite {
+  margin: 14px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-3);
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.pending-actions {
+  display: grid;
+  gap: 10px;
+}
+
 .login-art {
   position: absolute;
   left: 0;
@@ -2082,6 +2147,17 @@ input {
 
 .group-row th .group-share {
   margin-left: 10px;
+}
+
+/* Stays small to look at, with a 44px-tall tap area. */
+.group-share {
+  position: relative;
+}
+
+.group-share::before {
+  content: "";
+  position: absolute;
+  inset: -11px -4px;
 }
 
 .share-dialog {
@@ -2228,6 +2304,19 @@ input {
   background: var(--bg-sub);
 }
 
+.chip-option:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+/* Touch screens: menu items big enough to tap. */
+@media (pointer: coarse) {
+  .chip-option,
+  .menu-item {
+    min-height: 44px;
+  }
+}
+
 .chip-option-label {
   flex: 1;
   font-weight: 600;
@@ -2307,10 +2396,14 @@ input {
   max-width: 100%;
 }
 
-/* Tablets: keep the columns readable and let the table scroll. */
-@media (min-width: 760px) and (max-width: 959px) {
-  .list {
-    min-width: 960px;
+/* Tablets and small laptops: the fixed columns plus at least 160px for Stock; narrower screens scroll. */
+@media (min-width: 760px) and (max-width: 1119px) {
+  .list[data-tab="breakout"] {
+    min-width: 1062px;
+  }
+
+  .list[data-tab="dot"] {
+    min-width: 890px;
   }
 }
 
@@ -2351,7 +2444,8 @@ input {
 
 .footer-links {
   display: inline-flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   white-space: nowrap;
 }
 
@@ -2457,6 +2551,49 @@ input {
 
 .terms-page .footer {
   width: 100%;
+}
+
+/* Help: term and explanation pairs. */
+.help-list {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 14px;
+  max-width: 68ch;
+}
+
+.help-list div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.help-list dt {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.help-list dd {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.help .mark-dot {
+  display: inline-block;
+  vertical-align: 1px;
+}
+
+.help .terms-sections p + p {
+  margin-top: 10px;
+}
+
+@media (max-width: 520px) {
+  .help-list div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
 }
 
 .terms .terms-meta {
@@ -2597,6 +2734,11 @@ input {
   outline: none;
 }
 
+.terms-gate-body:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
 .terms-gate-actions {
   display: flex;
   flex-wrap: wrap;
@@ -2613,6 +2755,35 @@ input {
   margin: 0;
 }
 
+/* "I'm 18 or older…": its own line above the buttons, the whole line tappable. */
+.terms-gate-confirm {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink-2);
+  cursor: pointer;
+  text-wrap: pretty;
+}
+
+.terms-gate-confirm input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+.terms-gate-confirm a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .terms-gate-actions .button.primary {
   background: var(--ink);
   border-color: var(--ink);
@@ -2624,7 +2795,7 @@ input {
 .terms-gate-actions .button.primary:disabled {
   background: var(--rule-strong);
   border-color: var(--rule-strong);
-  color: var(--ink-3);
+  color: var(--ink-2);
   opacity: 1;
 }
 

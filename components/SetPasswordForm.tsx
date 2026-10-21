@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { changeOwnPassword } from "@/app/profile/actions";
-import { finishSetup } from "@/app/welcome/actions";
 import { checkPassword, PASSWORD_MIN } from "@/lib/members";
 import { createClient } from "@/lib/supabase/client";
 
@@ -19,16 +18,25 @@ export function SetPasswordForm({ username }: { username: string | null }) {
     if (problem) return setError(problem);
     setPending(true);
     setError("");
-    const supabase = createClient();
-    const result = await changeOwnPassword(password);
-    if (!result.ok) {
+    try {
+      const result = await changeOwnPassword(password);
+      if (!result.ok) {
+        setPending(false);
+        setError(result.message);
+        return;
+      }
+      // A fresh session carries the cleared flag, so the next page lets them in.
+      const { error: refreshError } = await createClient().auth.refreshSession();
+      if (refreshError) {
+        setPending(false);
+        setError("Your password is saved. Sign in again with it to continue.");
+        return;
+      }
+      window.location.assign("/");
+    } catch {
       setPending(false);
-      setError(result.message);
-      return;
+      setError("Something went wrong. Check your connection and try again.");
     }
-    // A fresh session carries the cleared flag, so the next page lets them in.
-    await supabase.auth.refreshSession();
-    await finishSetup();
   };
 
   return (

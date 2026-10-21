@@ -41,11 +41,15 @@ export async function loadMe(demo: boolean): Promise<Me> {
   const user = session.session?.user;
 
   type Profile = { is_admin?: boolean; full_name?: string | null; terms_version?: number | null };
-  const [profile, settings, latestTerms] = await Promise.all([
-    user ? supabase.from("profiles").select("*").eq("id", user.id).maybeSingle().then((r) => r.data as Profile | null) : null,
+  const [profileResult, settings, latestTerms] = await Promise.all([
+    user ? supabase.from("profiles").select("*").eq("id", user.id).maybeSingle() : null,
     supabase.from("settings").select("key, value").in("key", ["lookback_days", "exchanges"]),
     supabase.from("terms_documents").select("version").order("version", { ascending: false }).limit(1).maybeSingle(),
   ]);
+  // A failed read would otherwise be remembered as "not an admin, default settings" for the whole visit.
+  if (profileResult?.error) throw profileResult.error;
+  if (settings.error) throw settings.error;
+  const profile = (profileResult?.data ?? null) as Profile | null;
 
   const setting = (key: string) => settings.data?.find((s) => s.key === key)?.value;
   const days = Number(setting("lookback_days"));

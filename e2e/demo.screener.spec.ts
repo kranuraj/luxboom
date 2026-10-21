@@ -48,7 +48,8 @@ test("channel menu offers <4, 4, 3 and All, filters, and closes", async ({ page 
   await page.getByRole("menuitemradio", { name: "4", exact: true }).click();
   await expect(page.getByRole("menu")).toBeHidden();
   await expect(chip).toHaveText(/Channel 4/);
-  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect(chip).toHaveAttribute("data-active", "true");
+  await expect(chip).toHaveAttribute("aria-haspopup", "menu");
   expect(await stockRows(page).count()).toBeLessThanOrEqual(total);
 
   // Clicking outside closes the menu without changing the choice.
@@ -109,13 +110,13 @@ test("columns stay put when filters change the rows", async ({ page }) => {
     await page.getByRole("tab", { name: tab }).click();
     const before = await columnEdges();
     await page.getByRole("button", { name: "IPOs", exact: true }).click();
-    expect(await columnEdges()).toEqual(before);
+    await expect.poll(columnEdges).toEqual(before);
     await page.getByRole("button", { name: "IPOs", exact: true }).click();
     await page.getByRole("button", { name: /^Channel/ }).click();
     await page.getByRole("menuitemradio", { name: "3", exact: true }).click();
-    expect(await columnEdges()).toEqual(before);
+    await expect.poll(columnEdges).toEqual(before);
     await page.getByRole("searchbox", { name: "Search stocks" }).fill("TA");
-    expect(await columnEdges()).toEqual(before);
+    await expect.poll(columnEdges).toEqual(before);
     await page.getByRole("searchbox", { name: "Search stocks" }).fill("");
     await page.getByRole("button", { name: /^Channel/ }).click();
     await page.getByRole("menuitemradio", { name: "All" }).click();

@@ -1,8 +1,8 @@
 import { Fragment, type ReactNode } from "react";
 
-// Renders the Terms of use from their stored text. A small, safe subset of Markdown: "## " for a
-// section, "- " for a list item, blank lines between paragraphs, **bold** and [text](https://…)
-// links. Everything else is plain text; nothing is ever inserted as HTML.
+// Renders the Terms of use (and the Privacy notice) from their text. A small, safe subset of Markdown:
+// "## " for a section, "- " for a list item, blank lines between paragraphs, **bold** and
+// [text](https://…) or [text](/page) links. Everything else is plain text; nothing is ever inserted as HTML.
 
 export type Terms = { version: number; body: string; updatedAt: string | null };
 
@@ -46,10 +46,11 @@ export function parseTerms(body: string): Block[] {
   return blocks;
 }
 
-/** **bold** and [text](https://…) inside a line; everything else stays text. */
+/** **bold** and [text](https://…) or [text](/page) inside a line; everything else stays text. A link opens
+ * in a new tab, so following one from the terms pop-up never leaves it. */
 function inline(text: string): ReactNode[] {
   const out: ReactNode[] = [];
-  const pattern = /\*\*([^*]+)\*\*|\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g;
+  const pattern = /\*\*([^*]+)\*\*|\[([^\]]+)\]\((https:\/\/[^\s)]+|\/(?!\/)[\w\-/#]*)\)/g;
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = pattern.exec(text))) {
@@ -72,8 +73,8 @@ function inline(text: string): ReactNode[] {
 const updatedLabel = (iso: string | null) =>
   iso ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(iso)) : null;
 
-/** Version line, an optional contents list, and the terms themselves. */
-export function TermsContent({ terms, withContents = true }: { terms: Terms; withContents?: boolean }) {
+/** Version line (or `meta` in its place), an optional contents list, and the text itself. */
+export function TermsContent({ terms, withContents = true, meta }: { terms: Terms; withContents?: boolean; meta?: string }) {
   const blocks = parseTerms(terms.body);
   const sections = blocks.filter((b): b is Extract<Block, { kind: "h2" }> => b.kind === "h2");
   const updated = updatedLabel(terms.updatedAt);
@@ -100,8 +101,7 @@ export function TermsContent({ terms, withContents = true }: { terms: Terms; wit
   return (
     <>
       <p className="terms-meta">
-        Version {terms.version}
-        {updated ? ` · Last updated ${updated}` : ""}
+        {meta ?? `Version ${terms.version}${updated ? ` · Last updated ${updated}` : ""}`}
       </p>
       {intro.length > 0 && <div className="terms-summary">{intro.map(render)}</div>}
       {withContents && sections.length > 1 && (

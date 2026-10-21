@@ -3,6 +3,7 @@
 import { Check, Copy, KeyRound, X } from "lucide-react";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { changeUsername, createMember, resetPassword, setExpiry, type MemberState } from "@/app/admin/actions";
+import { useModalFocus } from "@/lib/use-modal-focus";
 import { todayIST } from "@/lib/dates";
 import { generatePassword, PASSWORD_MIN } from "@/lib/members";
 
@@ -118,6 +119,8 @@ export function AddMemberDrawer({ open, onClose, onCreated }: { open: boolean; o
   const [shown, setShown] = useState<MemberState>(null);
   const [formKey, setFormKey] = useState(0);
   const panel = useRef<HTMLDivElement>(null);
+  // Tab stays inside the drawer; closing it returns focus to "Add member".
+  useModalFocus(open, panel);
 
   useEffect(() => {
     if (state?.ok) {
@@ -148,7 +151,7 @@ export function AddMemberDrawer({ open, onClose, onCreated }: { open: boolean; o
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="drawer" data-open={open} aria-hidden={!open}>
+    <div className="drawer" data-open={open} aria-hidden={!open} inert={!open}>
       <div className="drawer-scrim" onClick={close} />
       <div className="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="add-member-title" ref={panel}>
         <div className="drawer-head">

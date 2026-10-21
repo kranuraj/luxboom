@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
 
 /** Deviation channel zones from the indicator: 3 sits just under the middle line, 4 is the bottom zone. */
 export type Zone = "any" | "below4" | "4" | "3";
@@ -43,7 +43,10 @@ export function ChannelFilter({ zone, onChange }: { zone: Zone; onChange: (zone:
     if (!open) return;
     const close = (e: Event) => {
       if (e instanceof KeyboardEvent) {
-        if (e.key === "Escape") setOpen(false);
+        if (e.key === "Escape") {
+          setOpen(false);
+          button.current?.focus();
+        }
         return;
       }
       const t = e.target as Node;
@@ -62,10 +65,31 @@ export function ChannelFilter({ zone, onChange }: { zone: Zone; onChange: (zone:
     };
   }, [open]);
 
+  // Opening the menu puts focus on the checked option.
+  useEffect(() => {
+    if (open) menu.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+  }, [open]);
+
   const current = OPTIONS.find(([v]) => v === zone);
   const pick = (z: Zone) => {
     onChange(z);
     setOpen(false);
+    button.current?.focus();
+  };
+
+  // Up and Down move through the options, Home and End jump to the ends; Tab leaves and closes.
+  const onMenuKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []);
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    const go = (n: number) => {
+      e.preventDefault();
+      items[(n + items.length) % items.length]?.focus();
+    };
+    if (e.key === "ArrowDown") go(i + 1);
+    else if (e.key === "ArrowUp") go(i - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(items.length - 1);
+    else if (e.key === "Tab") setOpen(false);
   };
 
   return (
@@ -74,7 +98,7 @@ export function ChannelFilter({ zone, onChange }: { zone: Zone; onChange: (zone:
         ref={button}
         type="button"
         className="chip chip-menu"
-        aria-pressed={zone !== "any"}
+        data-active={zone !== "any"}
         aria-haspopup="menu"
         aria-expanded={open}
         title="Where the signal day's close sat in the indicator's deviation channel"
@@ -87,9 +111,9 @@ export function ChannelFilter({ zone, onChange }: { zone: Zone; onChange: (zone:
         <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />
       </button>
       {open && (
-        <div ref={menu} className="chip-popover" role="menu" style={{ top: pos.top, left: pos.left }}>
+        <div ref={menu} className="chip-popover" role="menu" aria-label="Channel" style={{ top: pos.top, left: pos.left }} onKeyDown={onMenuKey}>
           {[...OPTIONS, ["any", "All"] as const].map(([value, label]) => (
-            <button key={value} type="button" role="menuitemradio" aria-checked={zone === value} className="chip-option" onClick={() => pick(value)}>
+            <button key={value} type="button" role="menuitemradio" aria-checked={zone === value} className="chip-option" tabIndex={-1} onClick={() => pick(value)}>
               <span className="chip-option-label">{label}</span>
               {zone === value && <Check size={14} strokeWidth={2} aria-hidden="true" />}
             </button>

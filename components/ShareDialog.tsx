@@ -1,8 +1,10 @@
 "use client";
 
 import { Check, Copy, Download, Share2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { shortDate } from "@/lib/dates";
 import { renderShareImage, type ShareStock } from "@/lib/share-image";
+import { useModalFocus } from "@/lib/use-modal-focus";
 import type { Exchange, SignalType } from "@/lib/types";
 
 export type ShareRequest = { type: SignalType; date: string; exchange: Exchange; stocks: ShareStock[] };
@@ -11,6 +13,8 @@ export type ShareRequest = { type: SignalType; date: string; exchange: Exchange;
 export function ShareDialog({ request, onClose }: { request: ShareRequest | null; onClose: () => void }) {
   const [image, setImage] = useState<{ blob: Blob; url: string } | null>(null);
   const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
+  const panel = useRef<HTMLDivElement>(null);
+  useModalFocus(Boolean(request), panel);
 
   useEffect(() => {
     if (!request) return;
@@ -73,7 +77,7 @@ export function ShareDialog({ request, onClose }: { request: ShareRequest | null
   return (
     <div className="share-dialog" role="dialog" aria-modal="true" aria-labelledby="share-title">
       <div className="drawer-scrim" onClick={onClose} />
-      <div className="share-panel">
+      <div className="share-panel" ref={panel} tabIndex={-1}>
         <div className="drawer-head">
           <h2 id="share-title">Share image</h2>
           <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
@@ -83,7 +87,7 @@ export function ShareDialog({ request, onClose }: { request: ShareRequest | null
         <div className="share-preview">
           {image ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={image.url} alt={`${request.type === "dot" ? "Green Dot" : "GD Breakout"} stocks for ${request.date}`} />
+            <img src={image.url} alt={`${request.type === "dot" ? "Green Dot" : "GD Breakout"} stocks for ${shortDate(request.date)}`} />
           ) : (
             <div className="skeleton-row share-skeleton" aria-busy="true" />
           )}

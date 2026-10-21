@@ -6,16 +6,17 @@ import { isTempPassword } from "@/lib/members";
 import { DEFAULT_TERMS_VERSION } from "@/lib/terms-default";
 import { REMEMBER_COOKIE, withRemember } from "@/lib/remember";
 
-const PUBLIC_PATHS = ["/login", "/auth", "/terms"];
+const PUBLIC_PATHS = ["/login", "/auth", "/terms", "/privacy", "/help", "/robots.txt"];
 export const ACCESS_COOKIE = "lb_access";
 // How long a member's approval state is remembered before it is checked again.
 const ACCESS_TTL_MS = 10 * 60 * 1000;
 
 type Access = { u: string; approved: boolean; admin: boolean; needsProfile: boolean; t: number };
 
-// The cached access state is signed so it can't be edited in the browser. Without a server
-// secret (local development) nothing is cached and every visit checks the database.
-const SECRET = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+// The cached access state is signed so it can't be edited in the browser. Its own secret when set,
+// otherwise the server key. Without either (local development) nothing is cached and every visit
+// checks the database.
+const SECRET = process.env.ACCESS_COOKIE_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 let hmacKey: Promise<CryptoKey> | null = null;
 
 async function sign(payload: string) {
@@ -76,7 +77,7 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub as string | undefined;
   // Set by the admin when creating a login or resetting a password; cleared when the member picks their own.
-  const tempPassword = isTempPassword(data?.claims?.app_metadata, data?.claims?.user_metadata);
+  const tempPassword = isTempPassword(data?.claims?.app_metadata);
 
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path.startsWith(p));
@@ -112,7 +113,8 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
       // The latest published Terms of use; before the terms table exists, the built-in version.
       supabase.from("terms_documents").select("version").order("version", { ascending: false }).limit(1).maybeSingle(),
     ]);
-    const termsVersion = (latest?.version as number | undefined) ?? DEFAULT_TERMS_VERSION;
+    // A newer built-in version is stored on its first use, so it counts as current already.
+    const termsVersion = Math.max((latest?.version as number | undefined) ?? 0, DEFAULT_TERMS_VERSION);
     if (error) {
       // Couldn't check (a database hiccup). Let the page load; the database's own rules still decide
       // what this person can read. Admin pages stay closed.
@@ -137,8 +139,9 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
   }
 
   const { approved, admin } = access;
+  // Set-up is only for people who have access: anyone waiting, removed or expired goes to /pending first.
   // The temporary-password flag comes from the session itself, so it's never stale.
-  const needsProfile = access.needsProfile || tempPassword;
+  const needsProfile = approved && (access.needsProfile || tempPassword);
   const onWelcome = path.startsWith("/welcome");
 
   if (path.startsWith("/login")) return redirect(needsProfile ? "/welcome" : approved ? "/" : "/pending");

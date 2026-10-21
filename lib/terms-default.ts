@@ -1,10 +1,10 @@
-// The terms LuxBoom starts with (version 2). Published versions live in the database and are
-// edited in Admin → Terms; this text is only used to create the first version.
+// The built-in terms (version 3). Published versions live in the database and are
+// edited in Admin → Terms; this text is stored as its version when nothing as new is stored yet.
 //
 // Format: "## " starts a section, "- " a list item, a blank line a new paragraph, **text** is bold,
-// [text](https://…) is a link.
+// [text](https://…) or [text](/page) is a link.
 
-export const DEFAULT_TERMS_VERSION = 2;
+export const DEFAULT_TERMS_VERSION = 3;
 
 export const DEFAULT_TERMS_BODY = `**In short:** LuxBoom is a free educational tool. It is not investment advice, and LuxBro is not registered with SEBI. The data can be wrong or late. You make your own decisions and carry all the risk, and LuxBro is not liable for any loss. Your login is personal; don't share it or copy the data. The full terms below apply.
 
@@ -38,7 +38,7 @@ Technical signals are frequently wrong. Past signals, back-tests or results do n
 
 ## 5. Data, accuracy and availability
 
-Market data, stock lists, listing dates and company names come from third-party and publicly available sources, which may be delayed, incomplete, adjusted, interrupted or wrong. Signals shown during market hours are provisional and can change or disappear by the close; signals are only confirmed after the daily close and may still be revised.
+Market data, stock lists, listing dates and company names come from third-party and publicly available sources, which may be delayed, incomplete, adjusted, interrupted or wrong. Prices are not live. They come from scheduled scans and can be minutes to hours old. Signals shown during market hours are provisional and can change or disappear by the close; signals are only confirmed after the daily close and may still be revised.
 
 We do not verify the data and give no assurance that it is accurate, complete, current or fit for any purpose. Always check prices and information with your broker or the exchange before acting.
 
@@ -63,15 +63,15 @@ You agree not to:
 - present LuxBoom's output as your own recommendation, or remove or change its disclaimers;
 - use the Service for anything unlawful, misleading, or that breaches SEBI or exchange rules, including market manipulation or spreading misleading information about securities.
 
-## 8. Share images
+## 8. Screenshots and sharing
 
-Where the Service lets you create a share image, you may share it for non-commercial, educational purposes only, unchanged and with its disclaimer visible. You are responsible for where and how you share it. Sharing an image does not make it a recommendation by LuxBro, and you must not describe it as one.
+Do not post, forward or broadcast LuxBoom lists, screenshots or images of current or recent signals in any public channel or group. Any image LuxBro publishes is an educational example only, not a recommendation, and you must not present it as one.
 
 ## 9. Intellectual property
 
 The Service, its design, software, signal logic, indicators, text, graphics, logos and the LuxBoom and LuxBro names belong to LuxBro or its licensors and are protected by law. You get a limited, personal, revocable, non-exclusive, non-transferable licence to use the Service under these Terms. All other rights are reserved.
 
-TradingView, NSE, BSE and other names are trademarks of their owners. LuxBoom is not affiliated with, endorsed or sponsored by TradingView, NSE, BSE, SEBI or any company whose stock appears in the Service. Links to third-party sites are for convenience; we are not responsible for their content, terms or availability.
+TradingView, NSE, BSE and other names are trademarks of their owners. LuxBoom is not affiliated with, endorsed or sponsored by TradingView, Inc., NSE, BSE, SEBI or any company whose stock appears in the Service. Links to third-party sites are for convenience; we are not responsible for their content, terms or availability.
 
 ## 10. Free service; no advisory relationship
 
@@ -97,11 +97,7 @@ LuxBro may suspend, limit or end your access at any time, for any reason or none
 
 ## 15. Privacy and cookies
 
-We keep only what is needed to run your account: your username (your TradingView username), an optional name, your access status and any access end date, and basic sign-in records kept by our login provider. Passwords are stored by our login provider in protected form and are never visible to us. The administrator's email address is used only for the administrator's own sign-in.
-
-When you agree to or decline these Terms, we keep a record of it as evidence: the version and a fingerprint of the exact text shown, the time (on our server and on your device, with its time zone), your IP address, your browser and device details, and your account details.
-
-The Service uses essential cookies only, to keep you signed in and remember your sign-in choice. We do not use advertising or tracking cookies and we do not sell your information. Your information is stored with our hosting and database providers, currently in India, and may be processed by them to provide the Service. You can ask LuxBro to delete your account and information at any time; records of your agreement to these Terms may be kept for as long as needed to establish, exercise or defend legal claims.
+How we collect, use, keep and delete your personal data, which cookies we use, and how to use your rights are explained in the [Privacy notice](/privacy), which forms part of these Terms. In short: we keep only what is needed to run your account and to record your answer to these Terms, we use essential cookies only, and we never sell your information.
 
 ## 16. Changes
 
@@ -119,7 +115,7 @@ We may change the Service or these Terms at any time. When the Terms change, the
 
 These Terms are governed by the laws of India. Any dispute arising from or relating to them or the Service is subject to the exclusive jurisdiction of the courts at Bengaluru, Karnataka.
 
-## 19. Questions and grievances
+## 19. Contact and grievances
 
-For questions, concerns, data requests or grievances about the Service, contact LuxBro through the [LuxBro TradingView profile](https://www.tradingview.com/u/luxbro/) or the members' group. We will try to respond within a reasonable time.
+For questions, requests about your personal data, or grievances about the Service, contact LuxBro through the [LuxBro TradingView profile](https://www.tradingview.com/u/luxbro/). We will acknowledge your message within 72 hours and aim to resolve it within 30 days. For data protection complaints you may also approach the Data Protection Board of India once it accepts complaints.
 `;

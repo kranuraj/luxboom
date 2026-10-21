@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Screener } from "@/components/Screener";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TopBar } from "@/components/TopBar";
-import { freshnessNote, UpdateClock } from "@/components/UpdateClock";
+import { freshnessNote, StaleNotice, UpdateClock } from "@/components/UpdateClock";
 import { cache, FRESH_MS, loadFeed, loadMe, type Feed, type Me } from "@/lib/client-data";
 import { DEFAULT_LOOKBACK_DAYS } from "@/lib/config";
 import type { Exchange } from "@/lib/types";
@@ -30,13 +30,19 @@ export function ScreenerApp(props: Props) {
 
   const getMe = useCallback(() => {
     if (cache.me) return Promise.resolve(cache.me);
-    meRef.current ??= loadMe(demo).then((m) => {
-      // New terms published: agree first (the set-up page shows them).
-      if (m.termsOutdated) window.location.assign("/welcome");
-      cache.me = m;
-      setMe(m);
-      return m;
-    });
+    meRef.current ??= loadMe(demo).then(
+      (m) => {
+        // New terms published: agree first (the set-up page shows them).
+        if (m.termsOutdated) window.location.assign("/welcome");
+        cache.me = m;
+        setMe(m);
+        return m;
+      },
+      (e) => {
+        meRef.current = null; // try again next time
+        throw e;
+      },
+    );
     return meRef.current;
   }, [demo]);
 
@@ -108,10 +114,20 @@ export function ScreenerApp(props: Props) {
 
   // At each scheduled update time, quietly pick up the new data. Each browser waits a random
   // 0–2 minutes so members don't all hit the database in the same second.
+  // Settings and terms are read again too, in case the admin changed them. Scheduled scans can run
+  // late, so if nothing new has arrived, look once more 10 minutes later.
   const onDue = () => {
-    window.setTimeout(() => {
+    const before = cache.feeds[exchange]?.meta?.updatedAt;
+    const refresh = () => {
+      cache.me = undefined;
+      meRef.current = null;
       dropOther();
-      void load(exchange, { quiet: true });
+      return load(exchange, { quiet: true });
+    };
+    window.setTimeout(() => {
+      void refresh().then(() => {
+        if (cache.feeds[exchange]?.meta?.updatedAt === before) window.setTimeout(() => void refresh(), 10 * 60_000);
+      });
     }, Math.random() * 120_000);
   };
 
@@ -149,6 +165,7 @@ export function ScreenerApp(props: Props) {
             {error}
           </p>
         )}
+        {!demo && !error && <StaleNotice meta={feed?.meta ?? null} />}
         {feed ? (
           <Screener
             rows={feed.rows}
