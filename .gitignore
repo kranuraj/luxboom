@@ -11,3 +11,6 @@ scanner/signals.py
 .next-e2e
 test-results
 playwright-report
+
+# Extra build folders (tests, previews)
+/.next-*/
