@@ -1,79 +1,89 @@
 /**
- * Login backdrop: an abstract aurora of soft colour glows and flowing ribbons with fine
- * contour lines. Pure SVG, so it's instant and crisp at any size.
+ * Login backdrop: soft green waves flowing into lavender, with fine contour lines and a few
+ * floating circles. Pure SVG, so it's instant and crisp at any size.
  */
 export function GrowthArt() {
-  // Fine contour lines riding over the ribbons, each a little higher and fainter.
-  const contours = Array.from({ length: 7 }, (_, i) => {
-    const y = 300 - i * 14;
-    return `M-20 ${y + 40}C220 ${y - 10} 420 ${y + 50} 700 ${y + 6}S1180 ${y - 70} 1460 ${y - 30}`;
-  });
-
   return (
-    <svg className="login-art-svg" viewBox="0 0 1440 440" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+    <svg className="login-art-svg" viewBox="0 340 2000 410" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
       <defs>
-        <filter id="ga-blur" x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur stdDeviation="46" />
-        </filter>
-        <linearGradient id="ga-ribbon-1" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#d9f0dd" />
-          <stop offset="0.5" stopColor="#b7e1c1" />
-          <stop offset="1" stopColor="#e6d6f0" />
+        <linearGradient id="ga-back" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#c8efd9" />
+          <stop offset="0.45" stopColor="#e3f6ec" />
+          <stop offset="0.75" stopColor="#f3f1fd" stopOpacity="0.6" />
+          <stop offset="1" stopColor="#ebe6fc" stopOpacity="0" />
         </linearGradient>
-        <linearGradient id="ga-ribbon-2" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#a9dbb5" />
-          <stop offset="0.55" stopColor="#7cc59a" />
-          <stop offset="1" stopColor="#b9a3d6" />
+        <linearGradient id="ga-mid" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#7fdcab" />
+          <stop offset="0.35" stopColor="#a8e6c8" />
+          <stop offset="0.6" stopColor="#c9dcf3" />
+          <stop offset="1" stopColor="#d9d0fa" />
         </linearGradient>
-        <linearGradient id="ga-ribbon-3" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#5fae7c" />
-          <stop offset="0.5" stopColor="#2f8a52" />
-          <stop offset="1" stopColor="#5b8f74" />
+        <linearGradient id="ga-front" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#2f9e68" />
+          <stop offset="0.22" stopColor="#5fcf96" />
+          <stop offset="0.42" stopColor="#a5e3cc" />
+          <stop offset="0.62" stopColor="#b9c9f2" />
+          <stop offset="1" stopColor="#b8a6f6" />
         </linearGradient>
-        <linearGradient id="ga-fade" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff" stopOpacity="0.55" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        <linearGradient id="ga-right" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#efeafd" stopOpacity="0" />
+          <stop offset="0.45" stopColor="#e4dcfc" />
+          <stop offset="1" stopColor="#cbbdf8" />
         </linearGradient>
-        <linearGradient id="ga-line" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#ffffff" stopOpacity="0" />
-          <stop offset="0.3" stopColor="#ffffff" stopOpacity="0.85" />
-          <stop offset="0.75" stopColor="#ffffff" stopOpacity="0.6" />
-          <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+        <linearGradient id="ga-band" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#d6e6f6" stopOpacity="0" />
+          <stop offset="0.3" stopColor="#cfd6f7" />
+          <stop offset="1" stopColor="#bfaef7" />
         </linearGradient>
+        <radialGradient id="ga-orb" cx="0.4" cy="0.35" r="0.75">
+          <stop offset="0" stopColor="#cdbffc" />
+          <stop offset="1" stopColor="#b3a0f7" />
+        </radialGradient>
       </defs>
 
-      {/* Aurora glows */}
-      <g filter="url(#ga-blur)" opacity="0.85">
-        <ellipse cx="260" cy="300" rx="300" ry="120" fill="#c8ead2" />
-        <ellipse cx="780" cy="250" rx="340" ry="120" fill="#bfe3c9" />
-        <ellipse cx="1220" cy="230" rx="300" ry="130" fill="#e3cdef" />
-        <ellipse cx="1000" cy="340" rx="260" ry="90" fill="#9fd4ae" />
-      </g>
+      {/* Back: the pale green wave that rises on the left and fades into lavender */}
+      <path
+        d="M0 402C150 396 230 448 300 515C350 562 410 566 500 534C620 492 740 512 880 572C960 606 1040 622 1120 628L2000 628V750H0Z"
+        fill="url(#ga-back)"
+      />
 
-      {/* Ribbons, back to front */}
-      <path d="M0 250C240 196 430 262 700 222S1160 120 1440 150V440H0Z" fill="url(#ga-ribbon-1)" opacity="0.9" />
-      <path d="M0 250C240 196 430 262 700 222S1160 120 1440 150V440H0Z" fill="url(#ga-fade)" />
-      <path d="M0 320C260 268 470 340 760 300S1210 214 1440 240V440H0Z" fill="url(#ga-ribbon-2)" opacity="0.85" />
+      {/* Right: the lavender swell */}
+      <path d="M980 640C1260 690 1560 650 1730 545C1830 482 1910 432 2000 425V750H980Z" fill="url(#ga-right)" />
 
-      {/* Fine contours */}
-      <g fill="none" stroke="url(#ga-line)" strokeWidth="1.2">
-        {contours.map((d, i) => (
-          <path key={i} d={d} opacity={1 - i * 0.12} />
-        ))}
-      </g>
+      {/* Middle green wave */}
+      <path
+        d="M0 506C130 496 240 538 360 606C450 656 520 650 620 610C760 556 900 574 1040 640C1180 704 1380 708 1560 676C1700 652 1860 640 2000 660V750H0Z"
+        fill="url(#ga-mid)"
+        opacity="0.92"
+      />
+      <path
+        d="M0 506C130 496 240 538 360 606C450 656 520 650 620 610C760 556 900 574 1040 640C1180 704 1380 708 1560 676"
+        fill="none"
+        stroke="#ffffff"
+        strokeOpacity="0.7"
+        strokeWidth="1.6"
+      />
 
-      <path d="M0 380C300 340 520 396 820 366S1250 314 1440 330V440H0Z" fill="url(#ga-ribbon-3)" opacity="0.9" />
-      <path d="M0 380C300 340 520 396 820 366S1250 314 1440 330" fill="none" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="1.5" />
-      <path d="M0 418C340 398 700 424 1040 406S1340 396 1440 398V440H0Z" fill="#256b42" opacity="0.92" />
+      {/* Bottom band crossing into purple */}
+      <path d="M560 750C760 640 980 612 1220 664C1460 716 1720 700 2000 690V750Z" fill="url(#ga-band)" opacity="0.85" />
 
-      {/* A few points of light */}
-      <g fill="#ffffff">
-        <circle cx="318" cy="214" r="2.4" opacity="0.9" />
-        <circle cx="642" cy="168" r="1.8" opacity="0.7" />
-        <circle cx="1086" cy="132" r="2.6" opacity="0.85" />
-        <circle cx="1302" cy="196" r="1.6" opacity="0.6" />
-        <circle cx="884" cy="210" r="1.4" opacity="0.6" />
-      </g>
+      {/* Front: deep green on the left, flowing into purple */}
+      <path
+        d="M0 581C80 584 150 626 230 676C300 718 380 722 480 694C640 650 800 640 960 672C1140 708 1340 740 1560 730C1720 722 1880 716 2000 722V750H0Z"
+        fill="url(#ga-front)"
+      />
+      <path d="M0 581C80 584 150 626 230 676C300 718 380 722 480 694C640 650 800 640 960 672" fill="none" stroke="#ffffff" strokeOpacity="0.55" strokeWidth="1.4" />
+
+      {/* Fine contour lines */}
+      <path d="M560 744C760 640 980 604 1220 650C1430 690 1600 648 1720 600" fill="none" stroke="#ffffff" strokeOpacity="0.75" strokeWidth="1.4" />
+      <path d="M980 660C1180 690 1380 610 1600 556C1760 524 1880 610 2000 672" fill="none" stroke="#a99cf0" strokeOpacity="0.75" strokeWidth="1.6" />
+      <path d="M760 740C980 690 1240 650 1440 600C1580 566 1700 560 1800 572C1880 582 1950 604 2000 626" fill="none" stroke="#ffffff" strokeOpacity="0.6" strokeWidth="1.2" />
+
+      {/* Floating circles */}
+      <circle cx="315" cy="514" r="20" fill="#b6e8cf" />
+      <circle cx="1610" cy="520" r="20" fill="#d6ccf8" />
+      <circle cx="1730" cy="648" r="86" fill="url(#ga-orb)" opacity="0.85" />
+      <circle cx="1730" cy="648" r="86" fill="none" stroke="#ffffff" strokeOpacity="0.6" strokeWidth="1.6" />
     </svg>
   );
 }
