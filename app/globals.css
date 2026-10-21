@@ -2060,3 +2060,104 @@ input {
     padding: 16px 20px 18px;
   }
 }
+
+/* ───────── Share a day as an image ───────── */
+
+.group-share {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  margin-left: 10px;
+  padding: 0 8px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  background: #fff;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-2);
+  vertical-align: 1px;
+  transition: border-color 160ms var(--ease-out), color 160ms var(--ease-out);
+}
+
+.group-share:hover {
+  border-color: var(--ink-3);
+  color: var(--ink);
+}
+
+.group-row th .group-share {
+  margin-left: 10px;
+}
+
+.share-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--gutter);
+}
+
+.share-dialog .drawer-scrim {
+  opacity: 1;
+}
+
+.share-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(520px, 100%);
+  max-height: calc(100dvh - 32px);
+  padding: 16px 18px 18px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 24px 60px -20px rgba(14, 17, 22, 0.4);
+}
+
+.share-preview {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--bg-sub);
+}
+
+.share-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.share-skeleton {
+  height: 420px;
+}
+
+.share-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.share-buttons .button {
+  flex: 1 1 auto;
+}
+
+/* Phones: a sheet from the bottom. */
+@media (max-width: 559px) {
+  .share-dialog {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .share-panel {
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 18px 18px 0 0;
+  }
+}

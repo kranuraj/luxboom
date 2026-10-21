@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ArrowUpRight, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpRight, Search, Share2 } from "lucide-react";
 import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { DiamondMark } from "@/components/Marks";
+import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { addDays, dayLabel, daysBetween, shortDate } from "@/lib/dates";
 import { isStacked } from "@/lib/ema";
 import type { SignalRow, SignalType } from "@/lib/types";
@@ -41,6 +42,8 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
   const [range, setRange] = useState<Range>("all");
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "date", dir: "desc" });
   const [limit, setLimit] = useState(PAGE);
+  const [sharing, setSharing] = useState<ShareRequest | null>(null);
+  const closeShare = useCallback(() => setSharing(null), []);
   const q = useDeferredValue(query.trim().toUpperCase());
 
   // On phones the table scrolls sideways; these flags draw the edge shadow and the "more" fade.
@@ -101,6 +104,18 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
 
   const filtersActive = stackedOnly || ipoOnly || range !== "all" || q.length > 0;
   const ipoSince = addDays(today, -IPO_DAYS);
+
+  // The day's stocks as currently filtered, for the share image (A–Z, all of them, not just the shown page).
+  const shareDay = (date: string, exchange: SignalRow["exchange"]) =>
+    setSharing({
+      type: tab,
+      date,
+      exchange,
+      stocks: filtered
+        .filter((r) => r.date === date)
+        .sort((a, b) => a.symbol.localeCompare(b.symbol))
+        .map((r) => ({ symbol: r.symbol, ipo: Boolean(r.listedOn && r.listedOn >= ipoSince), shade: r.shade })),
+    });
 
   const toggleSort = (key: SortKey) => {
     setLimit(PAGE);
@@ -292,6 +307,15 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
                               <span className="group-label">
                                 <span className="stamp">{dayLabel(row.date, today)}</span>
                                 <span>{groupSizes.get(row.date)}</span>
+                                <button
+                                  type="button"
+                                  className="group-share"
+                                  onClick={() => shareDay(row.date, row.exchange)}
+                                  aria-label={`Share ${dayLabel(row.date, today)} as an image`}
+                                >
+                                  <Share2 size={13} strokeWidth={2} aria-hidden="true" />
+                                  Share
+                                </button>
                               </span>
                             </th>
                           </tr>
@@ -363,6 +387,7 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
           </div>
         )}
       </div>
+      <ShareDialog request={sharing} onClose={closeShare} />
     </>
   );
 }
