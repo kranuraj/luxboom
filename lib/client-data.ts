@@ -16,6 +16,8 @@ export type Me = {
   exchanges: Exchange[];
   /** A newer Terms of use has been published since this person last agreed. */
   termsOutdated: boolean;
+  /** Members see the Themes tab (admins always do). */
+  themesVisible: boolean;
 };
 
 // Kept for the life of the browser tab, so moving between pages (admin → screener) is instant.
@@ -32,6 +34,7 @@ export async function loadMe(demo: boolean): Promise<Me> {
       lookbackDays: DEFAULT_LOOKBACK_DAYS,
       exchanges: parseExchanges(null),
       termsOutdated: false,
+      themesVisible: true,
     };
   }
 
@@ -43,7 +46,7 @@ export async function loadMe(demo: boolean): Promise<Me> {
   type Profile = { is_admin?: boolean; full_name?: string | null; terms_version?: number | null };
   const [profileResult, settings, latestTerms] = await Promise.all([
     user ? supabase.from("profiles").select("*").eq("id", user.id).maybeSingle() : null,
-    supabase.from("settings").select("key, value").in("key", ["lookback_days", "exchanges"]),
+    supabase.from("settings").select("key, value").in("key", ["lookback_days", "exchanges", "themes_visible"]),
     supabase.from("terms_documents").select("version").order("version", { ascending: false }).limit(1).maybeSingle(),
   ]);
   // A failed read would otherwise be remembered as "not an admin, default settings" for the whole visit.
@@ -60,6 +63,7 @@ export async function loadMe(demo: boolean): Promise<Me> {
     lookbackDays: Number.isFinite(days) && days > 0 ? days : DEFAULT_LOOKBACK_DAYS,
     exchanges: parseExchanges(setting("exchanges")),
     termsOutdated: Boolean(profile && latest != null && "terms_version" in profile && (profile.terms_version ?? 0) < latest),
+    themesVisible: setting("themes_visible") === true,
   };
 }
 

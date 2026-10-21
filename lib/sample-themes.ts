@@ -1,0 +1,155 @@
+import { addDays, todayIST } from "@/lib/dates";
+import type { PeriodValues, Theme, ThemeFeed, ThemeState, ThemeStock } from "@/lib/themes";
+
+// Demo-mode theme readings: made-up but plausible, and the same on every load (seeded random),
+// so the screenshots and tests stay stable. Only the dates follow today.
+
+const BASKETS: [string, [string, string][]][] = [
+  ["Defence", [["HAL", "Hindustan Aeronautics"], ["BEL", "Bharat Electronics"], ["BDL", "Bharat Dynamics"], ["MAZDOCK", "Mazagon Dock Shipbuilders"], ["COCHINSHIP", "Cochin Shipyard"], ["GRSE", "Garden Reach Shipbuilders"], ["DATAPATTNS", "Data Patterns (India)"], ["ASTRAMICRO", "Astra Microwave Products"], ["SOLARINDS", "Solar Industries India"], ["MTARTECH", "MTAR Technologies"]]],
+  ["Railways", [["IRFC", "Indian Railway Finance Corp"], ["RVNL", "Rail Vikas Nigam"], ["IRCON", "Ircon International"], ["RAILTEL", "RailTel Corp of India"], ["IRCTC", "Indian Railway Catering"], ["TITAGARH", "Titagarh Rail Systems"], ["JWL", "Jupiter Wagons"], ["TEXRAIL", "Texmaco Rail & Engineering"], ["RITES", "RITES"]]],
+  ["PSU Banks", [["SBIN", "State Bank of India"], ["BANKBARODA", "Bank of Baroda"], ["PNB", "Punjab National Bank"], ["CANBK", "Canara Bank"], ["UNIONBANK", "Union Bank of India"], ["INDIANB", "Indian Bank"], ["BANKINDIA", "Bank of India"], ["MAHABANK", "Bank of Maharashtra"]]],
+  ["Private Banks", [["HDFCBANK", "HDFC Bank"], ["ICICIBANK", "ICICI Bank"], ["KOTAKBANK", "Kotak Mahindra Bank"], ["AXISBANK", "Axis Bank"], ["INDUSINDBK", "IndusInd Bank"], ["FEDERALBNK", "Federal Bank"], ["IDFCFIRSTB", "IDFC First Bank"], ["AUBANK", "AU Small Finance Bank"]]],
+  ["Capital Markets", [["BSE", "BSE"], ["MCX", "Multi Commodity Exchange"], ["CDSL", "Central Depository Services"], ["ANGELONE", "Angel One"], ["CAMS", "Computer Age Management"], ["KFINTECH", "KFin Technologies"], ["MOTILALOFS", "Motilal Oswal Financial"], ["HDFCAMC", "HDFC Asset Management"]]],
+  ["IT Services", [["TCS", "Tata Consultancy Services"], ["INFY", "Infosys"], ["HCLTECH", "HCL Technologies"], ["WIPRO", "Wipro"], ["TECHM", "Tech Mahindra"], ["LTIM", "LTIMindtree"], ["PERSISTENT", "Persistent Systems"], ["COFORGE", "Coforge"], ["MPHASIS", "Mphasis"], ["KPITTECH", "KPIT Technologies"]]],
+  ["Pharma", [["SUNPHARMA", "Sun Pharmaceutical"], ["DRREDDY", "Dr. Reddy's Laboratories"], ["CIPLA", "Cipla"], ["DIVISLAB", "Divi's Laboratories"], ["LUPIN", "Lupin"], ["AUROPHARMA", "Aurobindo Pharma"], ["ZYDUSLIFE", "Zydus Lifesciences"], ["TORNTPHARM", "Torrent Pharmaceuticals"], ["GLENMARK", "Glenmark Pharmaceuticals"]]],
+  ["Hospitals & Diagnostics", [["APOLLOHOSP", "Apollo Hospitals"], ["MAXHEALTH", "Max Healthcare Institute"], ["FORTIS", "Fortis Healthcare"], ["NH", "Narayana Hrudayalaya"], ["MEDANTA", "Global Health"], ["RAINBOW", "Rainbow Children's Medicare"], ["LALPATHLAB", "Dr. Lal PathLabs"]]],
+  ["Auto", [["MARUTI", "Maruti Suzuki India"], ["M&M", "Mahindra & Mahindra"], ["BAJAJ-AUTO", "Bajaj Auto"], ["EICHERMOT", "Eicher Motors"], ["HEROMOTOCO", "Hero MotoCorp"], ["TVSMOTOR", "TVS Motor Company"], ["ASHOKLEY", "Ashok Leyland"]]],
+  ["EV & Batteries", [["EXIDEIND", "Exide Industries"], ["ARE&M", "Amara Raja Energy & Mobility"], ["SONACOMS", "Sona BLW Precision Forgings"], ["UNOMINDA", "Uno Minda"], ["OLECTRA", "Olectra Greentech"], ["JBMA", "JBM Auto"], ["GREAVESCOT", "Greaves Cotton"]]],
+  ["Power & Utilities", [["NTPC", "NTPC"], ["POWERGRID", "Power Grid Corp of India"], ["TATAPOWER", "Tata Power"], ["ADANIPOWER", "Adani Power"], ["JSWENERGY", "JSW Energy"], ["NHPC", "NHPC"], ["TORNTPOWER", "Torrent Power"], ["IEX", "Indian Energy Exchange"]]],
+  ["Renewable Energy", [["ADANIGREEN", "Adani Green Energy"], ["WAAREEENER", "Waaree Energies"], ["PREMIERENE", "Premier Energies"], ["SUZLON", "Suzlon Energy"], ["INOXWIND", "Inox Wind"], ["KPIGREEN", "KPI Green Energy"], ["NTPCGREEN", "NTPC Green Energy"]]],
+  ["Capital Goods", [["LT", "Larsen & Toubro"], ["SIEMENS", "Siemens"], ["ABB", "ABB India"], ["CGPOWER", "CG Power and Industrial"], ["BHEL", "Bharat Heavy Electricals"], ["THERMAX", "Thermax"], ["CUMMINSIND", "Cummins India"], ["KEC", "KEC International"]]],
+  ["Cables & Electricals", [["POLYCAB", "Polycab India"], ["KEI", "KEI Industries"], ["HAVELLS", "Havells India"], ["FINCABLES", "Finolex Cables"], ["RRKABEL", "R R Kabel"], ["CROMPTON", "Crompton Greaves Consumer"]]],
+  ["Electronics (EMS)", [["DIXON", "Dixon Technologies"], ["KAYNES", "Kaynes Technology"], ["SYRMA", "Syrma SGS Technology"], ["AMBER", "Amber Enterprises"], ["AVALON", "Avalon Technologies"], ["PGEL", "PG Electroplast"]]],
+  ["Metals & Mining", [["TATASTEEL", "Tata Steel"], ["JSWSTEEL", "JSW Steel"], ["HINDALCO", "Hindalco Industries"], ["VEDL", "Vedanta"], ["SAIL", "Steel Authority of India"], ["NMDC", "NMDC"], ["NATIONALUM", "National Aluminium"], ["HINDCOPPER", "Hindustan Copper"]]],
+  ["Oil & Gas", [["RELIANCE", "Reliance Industries"], ["ONGC", "Oil & Natural Gas Corp"], ["OIL", "Oil India"], ["BPCL", "Bharat Petroleum"], ["IOC", "Indian Oil Corp"], ["GAIL", "GAIL (India)"], ["PETRONET", "Petronet LNG"], ["IGL", "Indraprastha Gas"]]],
+  ["FMCG", [["HINDUNILVR", "Hindustan Unilever"], ["ITC", "ITC"], ["NESTLEIND", "Nestle India"], ["BRITANNIA", "Britannia Industries"], ["DABUR", "Dabur India"], ["MARICO", "Marico"], ["GODREJCP", "Godrej Consumer Products"], ["TATACONSUM", "Tata Consumer Products"]]],
+  ["Realty", [["DLF", "DLF"], ["GODREJPROP", "Godrej Properties"], ["OBEROIRLTY", "Oberoi Realty"], ["PRESTIGE", "Prestige Estates Projects"], ["LODHA", "Lodha Developers"], ["PHOENIXLTD", "Phoenix Mills"], ["BRIGADE", "Brigade Enterprises"]]],
+  ["Chemicals", [["PIDILITIND", "Pidilite Industries"], ["SRF", "SRF"], ["DEEPAKNTR", "Deepak Nitrite"], ["AARTIIND", "Aarti Industries"], ["NAVINFLUOR", "Navin Fluorine International"], ["PIIND", "PI Industries"], ["TATACHEM", "Tata Chemicals"]]],
+];
+
+/** mulberry32: a tiny seeded random generator. */
+function seeded(seed: number) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ (t + t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const round = (n: number, places = 2) => Math.round(n * 10 ** places) / 10 ** places;
+const pct = (count: number, of: number) => (of ? Math.round((count / of) * 100) : 0);
+
+/** The last weekday on or before a date. */
+function lastWeekday(ymd: string) {
+  let d = ymd;
+  while ([0, 6].includes(new Date(`${d}T00:00:00Z`).getUTCDay())) d = addDays(d, -1);
+  return d;
+}
+
+/** Ahead of / behind Nifty over 1 month, and strength rising / falling over the last week. */
+function stateOf(rsMonth: number, change: number): ThemeState {
+  if (rsMonth > 0) return change >= 0 ? "leading" : "fading";
+  return change > 0 ? "emerging" : "lagging";
+}
+
+/** Ranks by score, 1 = highest. */
+function ranks(scores: number[]) {
+  const order = scores.map((s, i) => [s, i] as const).sort((a, b) => b[0] - a[0]);
+  const out = new Array<number>(scores.length);
+  order.forEach(([, i], r) => (out[i] = r + 1));
+  return out;
+}
+
+export function sampleThemes(): ThemeFeed {
+  const rand = seeded(20261022);
+  const asOf = lastWeekday(todayIST());
+  const nifty: PeriodValues = { d: 0.42, w: 1.1, m: 2.3, q: 4.8 };
+  const spread = (scale: number) => (rand() - 0.5) * 2 * scale;
+
+  const drafts = BASKETS.map(([name, list], i) => {
+    // Each theme gets a trend now and a trend a month ago, so some are turning up and some down.
+    const trend = spread(1);
+    const before = spread(1);
+    const ret: PeriodValues = {
+      d: round(trend * 1.6 + spread(0.6)),
+      w: round(trend * 4 + spread(1.5)),
+      m: round(trend * 7 + before * 3 + spread(2)),
+      q: round(before * 12 + trend * 5 + spread(3)),
+    };
+    const stocks: ThemeStock[] = list.map(([symbol, stockName]) => {
+      const tilt = trend * 0.7 + spread(0.9);
+      const r: PeriodValues = {
+        d: round((ret.d ?? 0) + spread(1.2)),
+        w: round((ret.w ?? 0) + spread(3)),
+        m: round((ret.m ?? 0) + spread(5)),
+        q: round((ret.q ?? 0) + spread(8)),
+      };
+      const above50 = tilt > -0.15;
+      const stacked = tilt > 0.35;
+      const recent = (days: number) => addDays(asOf, -Math.floor(rand() * days));
+      return {
+        symbol,
+        name: stockName,
+        close: round(80 + rand() * 4000),
+        ret: r,
+        above20: tilt > -0.3,
+        above50,
+        emaOrder: stacked ? "10,20,50,200" : tilt < -0.55 ? "200,50,20,10" : above50 ? "10,20,200,50" : "20,10,50,200",
+        rsi: round(50 + tilt * 18 + spread(6), 1),
+        dot: rand() < 0.12 + Math.max(0, trend) * 0.25 ? recent(9) : null,
+        breakout: rand() < 0.06 + Math.max(0, trend) * 0.2 ? recent(6) : null,
+        newHigh: tilt > 0.6 && rand() < 0.6,
+        volRatio: round(0.8 + Math.max(0, tilt) * 1.2 + rand() * 0.4),
+      };
+    });
+    const n = stocks.length;
+    const rs: PeriodValues = Object.fromEntries(
+      (["d", "w", "m", "q"] as const).map((p) => [p, round((ret[p] ?? 0) - (nifty[p] ?? 0))]),
+    );
+    const score = Math.max(4, Math.min(97, Math.round(50 + trend * 38 + spread(6))));
+    const scoreW = Math.max(3, Math.min(96, Math.round(score + spread(16) - before * 8)));
+    const scoreM = Math.max(3, Math.min(96, Math.round(50 + before * 36)));
+    return {
+      id: i + 1,
+      name,
+      count: n,
+      size: n,
+      missing: i === 2 ? ["CENTRALBK"] : [],
+      ret,
+      rs,
+      breadth20: pct(stocks.filter((s) => s.above20).length, n),
+      breadth50: pct(stocks.filter((s) => s.above50).length, n),
+      stacked: pct(stocks.filter((s) => s.emaOrder === "10,20,50,200").length, n),
+      newHighs: pct(stocks.filter((s) => s.newHigh).length, n),
+      volRatio: round(stocks.map((s) => s.volRatio ?? 1).sort((a, b) => a - b)[Math.floor(n / 2)]),
+      dots: stocks.filter((s) => s.dot).length,
+      breakouts: stocks.filter((s) => s.breakout).length,
+      score,
+      scoreW,
+      scoreM,
+      stocks,
+    };
+  });
+
+  const now = ranks(drafts.map((t) => t.score));
+  const week = ranks(drafts.map((t) => t.scoreW));
+  const month = ranks(drafts.map((t) => t.scoreM));
+  const themes: Theme[] = drafts.map((t, i) => ({
+    ...t,
+    rank: now[i],
+    rankW: week[i],
+    rankM: month[i],
+    state: stateOf(t.rs.m ?? 0, t.score - t.scoreW),
+  }));
+
+  return {
+    exchange: "NSE",
+    updatedAt: new Date().toISOString(),
+    asOf,
+    status: "provisional",
+    nifty: { ret: nifty },
+    themes: themes.sort((a, b) => a.rank - b.rank),
+  };
+}

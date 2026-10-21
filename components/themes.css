@@ -1,0 +1,621 @@
+/* ───────── Themes tab ───────── */
+
+.themes {
+  padding-bottom: 8px;
+}
+
+.theme-filters .chips {
+  align-items: center;
+}
+
+@media (min-width: 760px) {
+  .theme-filters .chips {
+    flex: 0 0 auto;
+  }
+
+  .theme-sorts {
+    padding-left: 12px;
+    border-left: 1px solid var(--rule);
+  }
+}
+
+.theme-sort-label {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.theme-context {
+  display: grid;
+  gap: 8px;
+  padding: 2px 0 14px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.theme-nifty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.theme-nifty-period {
+  color: var(--ink-3);
+}
+
+.theme-nifty strong {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.theme-asof {
+  color: var(--ink-3);
+}
+
+.theme-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.theme-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.theme-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.theme-legend-hint {
+  display: none;
+}
+
+/* Colours */
+
+.tone-up {
+  color: var(--green);
+}
+
+.tone-down {
+  color: var(--danger);
+}
+
+.tone-flat {
+  color: var(--ink-3);
+}
+
+.state-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.state-emerging {
+  background: var(--purple-tint);
+  color: #7b1f8c;
+}
+
+.state-leading {
+  background: var(--green-tint);
+  color: #1d6522;
+}
+
+.state-fading {
+  background: var(--ipo-tint);
+  color: var(--ipo-ink);
+}
+
+.state-lagging {
+  background: var(--bg-sub);
+  color: var(--ink-3);
+}
+
+/* Header and rows share one grid on wide screens. */
+
+.theme-head,
+.theme-row {
+  display: grid;
+  grid-template-columns:
+    minmax(150px, 1.5fr) 92px 64px minmax(140px, 3fr) 92px 104px 76px 64px 20px;
+  align-items: center;
+  column-gap: 12px;
+}
+
+.theme-head {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink-3);
+}
+
+.theme-head .right,
+.theme-stocks .right {
+  text-align: right;
+}
+
+.theme-head .center,
+.theme-stocks .center {
+  text-align: center;
+}
+
+.theme-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.theme-item {
+  border-bottom: 1px solid var(--rule);
+}
+
+.theme-item[data-open="true"] {
+  background: var(--bg-sub);
+}
+
+.theme-row {
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-out);
+}
+
+.theme-row:hover {
+  background: var(--bg-sub);
+}
+
+.theme-row:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.theme-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.theme-count {
+  font-size: 11.5px;
+  font-weight: 450;
+  color: var(--ink-3);
+}
+
+.theme-rank {
+  display: inline-flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.theme-rank-no {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.rank-change {
+  min-width: 26px;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: right;
+}
+
+.rank-change.up {
+  color: var(--green);
+}
+
+.rank-change.down {
+  color: var(--danger);
+}
+
+.rank-change.flat {
+  color: var(--ink-3);
+}
+
+/* The diverging bar: positive to the right of the centre line, negative to the left. */
+
+.theme-bar {
+  position: relative;
+  display: block;
+  height: 14px;
+  border-radius: 4px;
+  background: #eceef3;
+}
+
+.theme-bar::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: 50%;
+  width: 1px;
+  background: var(--rule-strong);
+}
+
+.theme-bar-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+  transition: width 260ms var(--ease-out);
+}
+
+.theme-bar-fill.up {
+  background: #3f9a46;
+}
+
+.theme-bar-fill.down {
+  background: #d4515b;
+}
+
+.theme-return {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+.theme-ret {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.theme-rs {
+  font-size: 11px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.theme-breadth {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.theme-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.theme-chip-unit {
+  font-size: 11px;
+  font-weight: 450;
+  color: var(--ink-3);
+}
+
+.theme-signals {
+  display: inline-flex;
+  justify-content: center;
+  gap: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.theme-signal {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.theme-signal .mark-dot {
+  width: 9px;
+  height: 9px;
+}
+
+.theme-score {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.theme-score-change {
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.theme-score-change.up {
+  color: var(--green);
+}
+
+.theme-score-change.down {
+  color: var(--danger);
+}
+
+.theme-chevron {
+  display: inline-flex;
+  color: var(--ink-3);
+  transition: transform 180ms var(--ease-out);
+}
+
+.theme-item[data-open="true"] .theme-chevron {
+  transform: rotate(180deg);
+}
+
+/* Expanded: the theme's stocks */
+
+.theme-panel {
+  padding: 4px 12px 14px;
+}
+
+.theme-stocks-scroll {
+  /* Positioned, so screen-reader-only labels inside stay within the scroll area. */
+  position: relative;
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.theme-stocks {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.theme-stocks th {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.theme-stocks td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: middle;
+}
+
+.theme-stocks tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.theme-stocks .num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.theme-stocks .num.tone-up,
+.theme-stocks .num.tone-down {
+  font-weight: 650;
+}
+
+.theme-symbol {
+  display: block;
+  font-weight: 650;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.theme-symbol:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.theme-symbol:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.theme-company {
+  display: block;
+  max-width: 220px;
+  overflow: hidden;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.theme-tick {
+  font-weight: 700;
+  color: var(--green);
+}
+
+.theme-dash {
+  color: var(--ink-3);
+}
+
+.theme-marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.theme-mark {
+  display: inline-flex;
+  align-items: center;
+}
+
+.theme-mark .mark-dot {
+  width: 9px;
+  height: 9px;
+}
+
+.theme-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--green-tint);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #1d6522;
+  white-space: nowrap;
+}
+
+.theme-missing {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.themes-empty-admin {
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.theme-foot {
+  margin: 14px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+/* Laptops: tighten the grid a little. */
+@media (max-width: 1119px) {
+  .theme-head,
+  .theme-row {
+    grid-template-columns:
+      minmax(130px, 1.4fr) 86px 56px minmax(110px, 2.4fr) 86px 96px 70px 56px 18px;
+    column-gap: 10px;
+  }
+}
+
+@media (min-width: 960px) {
+  .theme-legend-hint {
+    display: inline;
+  }
+}
+
+/* Tablets and phones: three lines per theme. */
+@media (max-width: 959px) {
+  .theme-head {
+    display: none;
+  }
+
+  .theme-row {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-areas:
+      "name state rank chevron"
+      "move move return return"
+      "breadth signals score score";
+    row-gap: 8px;
+    column-gap: 10px;
+    padding: 12px 4px;
+  }
+
+  .theme-name {
+    grid-area: name;
+  }
+
+  .theme-state {
+    grid-area: state;
+  }
+
+  .theme-rank {
+    grid-area: rank;
+  }
+
+  .theme-chevron {
+    grid-area: chevron;
+  }
+
+  .theme-move {
+    grid-area: move;
+  }
+
+  .theme-return {
+    grid-area: return;
+    min-width: 76px;
+  }
+
+  .theme-breadth {
+    grid-area: breadth;
+    justify-content: flex-start;
+  }
+
+  .theme-signals {
+    grid-area: signals;
+    justify-content: flex-start;
+  }
+
+  .theme-score {
+    grid-area: score;
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .theme-score::before {
+    content: "Score";
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--ink-3);
+  }
+
+  .theme-panel {
+    padding: 0 0 12px;
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-bar-fill,
+  .theme-chevron,
+  .theme-row {
+    transition: none;
+  }
+}
+
+/* Three tabs on a phone: tighter gaps, and the Help link shows only its icon (it keeps its label for screen readers). */
+@media (max-width: 559px) {
+  .signal-tabs:has(#tab-themes) {
+    gap: 14px;
+  }
+
+  .signal-tabs:has(#tab-themes) .help-short {
+    display: none;
+  }
+}
+
+@media (max-width: 400px) {
+  .signal-tabs:has(#tab-themes) {
+    gap: 10px;
+  }
+
+  .signal-tabs:has(#tab-themes) .tab > svg,
+  .signal-tabs:has(#tab-themes) .tab > .mark-dot {
+    display: none;
+  }
+}

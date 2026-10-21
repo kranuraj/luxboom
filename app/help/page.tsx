@@ -28,6 +28,17 @@ const CHANNEL: [string, string][] = [
   ["All", "No channel filter."],
 ];
 
+const THEMES: [string, string][] = [
+  ["Return", "The average move of the theme's stocks over the chosen period (Today, 1 week, 1 month or 3 months), each stock counted equally. The bar shows it against the other themes."],
+  ["vs Nifty", "The theme's return minus Nifty 50's over the same period. Positive means the theme did better than the market."],
+  ["Score", "Theme strength from 0 to 100, compared with the other themes. It combines 1-month and 1-week strength against Nifty 50, the share of stocks above their 50-day EMA, stacked EMAs (10 › 20 › 50 › 200), LuxBoom signals in the last 10 sessions and new 52-week highs. The small number under it is the change over the last week."],
+  ["Rank", "The theme's place by score, with the change since a week ago: ▲ moved up the table, ▼ moved down."],
+  ["Breadth", "The share of the theme's stocks trading above their 50-day EMA. A move that many stocks join tends to be broader than one carried by a few."],
+  ["Signals", "How many of the theme's stocks printed a Green Dot (●) or a GD Breakout (◆) in the last 10 sessions."],
+  ["States", "Leading: ahead of Nifty 50 over the last month and still gaining strength this week. Fading: ahead over the month but losing strength this week. Emerging: behind over the month but gaining strength this week, often the earliest sign of a turn. Lagging: behind and not gaining strength."],
+  ["Sort", "Strongest orders by score; Rising puts the themes whose strength grew most over the last week first; Move orders by the period's return. Tap a theme to see its stocks."],
+];
+
 export default function HelpPage() {
   return (
     <div className="terms-page">
@@ -88,6 +99,21 @@ export default function HelpPage() {
               </div>
             ))}
           </dl>
+
+          <h2 id="themes">Themes</h2>
+          <p>
+            A theme is a basket of related NSE stocks, such as Defence, Railways or IT Services. The Themes tab shows how each basket
+            is moving and, more usefully, whether its strength is building or fading.
+          </p>
+          <dl className="help-list">
+            {THEMES.map(([term, text]) => (
+              <div key={term}>
+                <dt>{term}</dt>
+                <dd>{text}</dd>
+              </div>
+            ))}
+          </dl>
+          <p>Theme readings update with each scan. They describe past price behaviour, for study, not a recommendation.</p>
 
           <h2 id="updates">When the data updates</h2>
           <p>

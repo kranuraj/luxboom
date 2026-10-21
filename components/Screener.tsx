@@ -1,23 +1,35 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, CircleHelp, Search, Share2 } from "lucide-react";
+import { ArrowUpRight, CircleHelp, Layers, Search, Share2 } from "lucide-react";
 import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
 import { DiamondMark } from "@/components/Marks";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
+import { Themes } from "@/components/Themes";
 import { addDays, dayLabel, shortDate } from "@/lib/dates";
 import { isStacked } from "@/lib/ema";
 import type { SignalRow, SignalType } from "@/lib/types";
 
 type Range = "all" | "session" | "week";
+type Tab = SignalType | "themes";
 
 const PAGE = 150;
-const TABS: [SignalType, string][] = [
+const SIGNAL_TABS: [Tab, string][] = [
   ["dot", "Green Dot"],
   ["breakout", "GD Breakout"],
 ];
+const THEMES_TAB: [Tab, string] = ["themes", "Themes"];
+
+/** The tab named in the address (?tab=dot / themes), if it's one this person can see. */
+function tabFromUrl(showThemes: boolean): Tab {
+  if (typeof window === "undefined") return "breakout";
+  const t = new URLSearchParams(window.location.search).get("tab");
+  if (t === "dot") return "dot";
+  if (t === "themes" && showThemes) return "themes";
+  return "breakout";
+}
 // Stocks listed within this many days count as recent IPOs.
 const IPO_DAYS = 182;
 const price = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
@@ -46,11 +58,17 @@ type Props = {
   lookbackDays: number;
   /** Admins can turn a day's list into a share image. */
   canShare: boolean;
+  /** The Themes tab: admins always, members once the admin switches it on. */
+  showThemes?: boolean;
+  isAdmin?: boolean;
+  demo?: boolean;
+  exchange?: string;
 };
 
-export function Screener({ rows, today, session, lookbackDays, canShare }: Props) {
-  // GD Breakout opens first.
-  const [tab, setTab] = useState<SignalType>("breakout");
+export function Screener({ rows, today, session, lookbackDays, canShare, showThemes = false, isAdmin = false, demo = false, exchange = "NSE" }: Props) {
+  const TABS = showThemes ? [...SIGNAL_TABS, THEMES_TAB] : SIGNAL_TABS;
+  // GD Breakout opens first, unless the address names another tab.
+  const [tab, setTab] = useState<Tab>(() => tabFromUrl(showThemes));
   const [query, setQuery] = useState("");
   const [stackedOnly, setStackedOnly] = useState(false);
   const [ipoOnly, setIpoOnly] = useState(false);
@@ -112,7 +130,7 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
   // The day's stocks as currently filtered, for the share image (A–Z, all of them, not just the shown page).
   const shareDay = (date: string, exchange: SignalRow["exchange"]) =>
     setSharing({
-      type: tab,
+      type: tab as SignalType,
       date,
       exchange,
       stocks: filtered
@@ -130,9 +148,14 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
     setLimit(PAGE);
   };
 
-  const selectTab = (value: SignalType) => {
+  const selectTab = (value: Tab) => {
     setTab(value);
     setLimit(PAGE);
+    // Keep the tab in the address, so a reload or a shared link opens it.
+    const url = new URL(window.location.href);
+    if (value === "breakout") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", value);
+    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
   };
 
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -171,7 +194,13 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
               tabIndex={tab === value ? 0 : -1}
               onClick={() => selectTab(value)}
             >
-              {value === "dot" ? <span className="mark-dot dark" aria-hidden="true" /> : <DiamondMark size={11} />}
+              {value === "dot" ? (
+                <span className="mark-dot dark" aria-hidden="true" />
+              ) : value === "themes" ? (
+                <Layers size={13} strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <DiamondMark size={11} />
+              )}
               {label}
             </button>
           ))}
@@ -183,6 +212,12 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
         </Link>
       </div>
 
+      {tab === "themes" ? (
+        <div id="results" role="tabpanel" aria-labelledby="tab-themes">
+          <Themes demo={demo} isAdmin={isAdmin} exchange={exchange} />
+        </div>
+      ) : (
+      <>
       <div className="filters">
         <label className="search">
           <span className="sr-only">Search stocks</span>
@@ -415,6 +450,8 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
           </div>
         )}
       </div>
+      </>
+      )}
       {canShare && <ShareDialog request={sharing} onClose={closeShare} />}
     </>
   );

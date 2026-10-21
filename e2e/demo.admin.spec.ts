@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 
 test("People, History and Exchanges tabs each show their panel", async ({ page }) => {
   const tabs = page.getByRole("tablist", { name: "Admin" });
-  await expect(tabs.getByRole("tab")).toHaveText(["People", "History", "Exchanges", "Terms"]);
+  await expect(tabs.getByRole("tab")).toHaveText(["People", "History", "Exchanges", "Terms", "Themes"]);
 
   await expect(page.getByRole("group", { name: "People" })).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Search people" })).toBeVisible();
@@ -44,4 +44,19 @@ test("Terms tab shows the current version, who still has to agree, and the agree
   await expect(page.getByText("No one has answered the terms yet.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit terms" })).toBeDisabled();
   await expect(page.getByRole("link", { name: "View the public terms page" })).toHaveAttribute("href", "/terms");
+});
+
+test("Themes tab lists the baskets, the members switch, and missing symbols", async ({ page }) => {
+  await page.getByRole("tablist", { name: "Admin" }).getByRole("tab", { name: "Themes" }).click();
+  await expect(page.getByRole("heading", { name: "Themes", level: 2 })).toBeVisible();
+  const list = page.getByRole("list", { name: "Themes" });
+  await expect(list.getByText("Defence", { exact: true })).toBeVisible();
+  await expect(list.getByText("Railways", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Not found: OLDNAME/)).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /Show the Themes tab to members/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Add theme" })).toBeDisabled();
+
+  await page.getByRole("searchbox", { name: "Search themes" }).fill("irctc");
+  await expect(list.getByText("Railways", { exact: true })).toBeVisible();
+  await expect(list.getByText("Defence", { exact: true })).toHaveCount(0);
 });

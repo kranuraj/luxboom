@@ -7,18 +7,20 @@ import { ExchangesForm } from "@/app/admin/exchanges-form";
 import { LookbackForm } from "@/app/admin/lookback-form";
 import { AdminPeople } from "@/components/AdminPeople";
 import { AdminTerms } from "@/components/AdminTerms";
+import { AdminThemes } from "@/components/AdminThemes";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TopBar } from "@/components/TopBar";
 import { cache, loadMe, loadPeople, type Me } from "@/lib/client-data";
 import type { Person } from "@/lib/types";
 
-type Tab = "people" | "history" | "exchanges" | "terms";
+type Tab = "people" | "history" | "exchanges" | "terms" | "themes";
 
 const TABS: [Tab, string][] = [
   ["people", "People"],
   ["history", "History"],
   ["exchanges", "Exchanges"],
   ["terms", "Terms"],
+  ["themes", "Themes"],
 ];
 
 // Loads in the browser, straight from the database, like the screener: no wait on the server.
@@ -131,6 +133,12 @@ export function AdminApp({ demo }: { demo: boolean }) {
           {tab === "terms" && (
             <div id="admin-terms" role="tabpanel">
               <AdminTerms demo={demo} people={people} />
+            </div>
+          )}
+
+          {tab === "themes" && (
+            <div id="admin-themes" role="tabpanel">
+              <AdminThemes demo={demo} visible={me?.themesVisible ?? false} onSettingsSaved={settingsSaved} />
             </div>
           )}
         </div>

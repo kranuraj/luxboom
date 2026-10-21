@@ -18,6 +18,13 @@ type Props = {
 
 const other = (ex: Exchange): Exchange => (ex === "NSE" ? "BSE" : "NSE");
 
+/** The address with a new exchange, keeping the open tab (?tab=…). */
+function withExchange(ex: Exchange) {
+  const params = new URLSearchParams(window.location.search);
+  params.set("ex", ex);
+  return `/?${params.toString()}`;
+}
+
 export function ScreenerApp(props: Props) {
   const { today, demo } = props;
   const [exchange, setExchange] = useState<Exchange>(props.exchange);
@@ -57,7 +64,7 @@ export function ScreenerApp(props: Props) {
           if (!m.exchanges.includes(ex)) {
             const on = m.exchanges[0];
             setExchange(on);
-            window.history.replaceState(null, "", `/?ex=${on}`);
+            window.history.replaceState(null, "", withExchange(on));
             delete inFlight.current[ex];
             setLoading((l) => (l === ex ? null : l));
             if (!cache.feeds[on]) await load(on, { quiet });
@@ -98,7 +105,7 @@ export function ScreenerApp(props: Props) {
     if (ex === exchange) return;
     setExchange(ex);
     setError(null);
-    window.history.replaceState(null, "", `/?ex=${ex}`);
+    window.history.replaceState(null, "", withExchange(ex));
     if (!feeds[ex]) void load(ex);
   };
 
@@ -176,6 +183,10 @@ export function ScreenerApp(props: Props) {
             session={session}
             lookbackDays={me?.lookbackDays ?? DEFAULT_LOOKBACK_DAYS}
             canShare={Boolean(me?.isAdmin)}
+            showThemes={Boolean(me?.isAdmin || me?.themesVisible)}
+            isAdmin={Boolean(me?.isAdmin)}
+            demo={demo}
+            exchange={exchange}
           />
         ) : (
           <div className="loading" aria-busy="true" aria-live="polite">

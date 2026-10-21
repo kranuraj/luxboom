@@ -41,6 +41,7 @@ The scheduled job (`scanner/`, run by `.github/workflows/scan.yml`) writes to tw
 
 - `signals`: one row per stock, signal type (`green_dot` or `breakout`) and date, with dot shade, EMA order (`'10,20,50,200'`, highest first), close and volume ÷ average.
 - `feed_meta`: last update time per exchange and whether it is `provisional` (intraday) or `confirmed` (after the close).
+- `theme_feed` / `theme_history` (Themes tab, NSE): the latest theme readings as one JSON document, and one compact reading per day. Theme baskets live in `themes`, edited in Admin → Themes (`supabase/themes.sql` creates the tables and 27 starter themes). The maths is in `scanner/themes.py`; the **Theme readings preview** workflow runs it on real prices for the starter themes without touching the database.
 
 The site only reads these tables. Refreshing the page never fetches market data directly, and members can refresh once every 5 minutes.
 

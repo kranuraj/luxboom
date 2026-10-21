@@ -282,3 +282,114 @@ export async function publishTerms(_: unknown, formData: FormData): Promise<{ ok
     return { ok: false, message: failure(e) };
   }
 }
+
+// ───────── Themes ─────────
+
+export type ThemeState = { ok: boolean; message: string } | null;
+
+/** NSE symbols include & and -, e.g. M&M, BAJAJ-AUTO. */
+const SYMBOL = /^[A-Z0-9&-]{1,20}$/;
+const MAX_THEME_SYMBOLS = 60;
+
+/** Symbols from a textarea: split on commas, spaces or new lines; "NSE:" prefixes dropped; no repeats. */
+function parseThemeSymbols(raw: string): { symbols: string[]; bad: string[] } {
+  const seen = new Set<string>();
+  const bad: string[] = [];
+  for (const part of raw.split(/[\s,;]+/)) {
+    const sym = part.trim().toUpperCase().replace(/^NSE:/, "");
+    if (!sym) continue;
+    if (!SYMBOL.test(sym)) bad.push(part.trim());
+    else seen.add(sym);
+  }
+  return { symbols: [...seen], bad };
+}
+
+export async function saveTheme(_: ThemeState, formData: FormData): Promise<ThemeState> {
+  const idRaw = String(formData.get("id") ?? "");
+  const id = idRaw ? Number(idRaw) : null;
+  const name = String(formData.get("name") ?? "").trim().replace(/\s+/g, " ");
+  if (name.length < 2 || name.length > 40) return { ok: false, message: "Give the theme a name of 2 to 40 characters." };
+  const { symbols, bad } = parseThemeSymbols(String(formData.get("symbols") ?? ""));
+  if (bad.length) return { ok: false, message: `These don't look like NSE symbols: ${bad.slice(0, 5).join(", ")}.` };
+  if (symbols.length === 0) return { ok: false, message: "Add at least one NSE symbol." };
+  if (symbols.length > MAX_THEME_SYMBOLS) return { ok: false, message: `Up to ${MAX_THEME_SYMBOLS} symbols per theme (this has ${symbols.length}).` };
+  if (id !== null && !Number.isInteger(id)) return { ok: false, message: "Unknown theme. Refresh and try again." };
+  try {
+    const supabase = await requireAdmin();
+    if (id === null) {
+      const { data: last } = await supabase.from("themes").select("position").order("position", { ascending: false }).limit(1).maybeSingle();
+      const { error } = await supabase.from("themes").insert({ name, symbols, position: (last?.position ?? 0) + 1 });
+      if (error) throw themeError(error);
+    } else {
+      const { data, error } = await supabase
+        .from("themes")
+        .update({ name, symbols, updated_at: new Date().toISOString() })
+        .eq("id", id)
+        .select("id");
+      if (error) throw themeError(error);
+      if (!data?.length) return { ok: false, message: "That theme no longer exists. Refresh and try again." };
+    }
+  } catch (e) {
+    return { ok: false, message: failure(e) };
+  }
+  revalidatePath("/admin");
+  return { ok: true, message: `Saved ${name} (${symbols.length} ${symbols.length === 1 ? "stock" : "stocks"}). It updates at the next scan.` };
+}
+
+function themeError(error: { code?: string; message: string }) {
+  if (error.code === "23505" || /duplicate|unique/i.test(error.message)) return new ActionError("A theme with that name already exists.");
+  if (error.code === "42P01" || /does not exist|schema cache/i.test(error.message)) return new ActionError("Run supabase/themes.sql in Supabase first.");
+  return error;
+}
+
+export async function deleteTheme(id: number): Promise<{ ok: boolean; message: string }> {
+  if (!Number.isInteger(id)) return { ok: false, message: "Unknown theme." };
+  try {
+    const supabase = await requireAdmin();
+    const { error } = await supabase.from("themes").delete().eq("id", id);
+    if (error) throw themeError(error);
+  } catch (e) {
+    return { ok: false, message: failure(e) };
+  }
+  revalidatePath("/admin");
+  return { ok: true, message: "Deleted. Its readings disappear after the next scan." };
+}
+
+/** Swaps a theme with its neighbour in the list order. */
+export async function moveTheme(id: number, direction: "up" | "down"): Promise<{ ok: boolean; message: string }> {
+  if (!Number.isInteger(id) || !["up", "down"].includes(direction)) return { ok: false, message: "Unknown theme." };
+  try {
+    const supabase = await requireAdmin();
+    const { data: list, error } = await supabase.from("themes").select("id, position, name").order("position").order("name");
+    if (error) throw themeError(error);
+    const order = list ?? [];
+    const i = order.findIndex((t) => t.id === id);
+    const j = direction === "up" ? i - 1 : i + 1;
+    if (i < 0 || j < 0 || j >= order.length) return { ok: true, message: "" };
+    // Renumber the whole list so equal positions can't block a swap.
+    [order[i], order[j]] = [order[j], order[i]];
+    for (const [index, t] of order.entries()) {
+      if (t.position !== index + 1) {
+        const { error: e } = await supabase.from("themes").update({ position: index + 1 }).eq("id", t.id);
+        if (e) throw themeError(e);
+      }
+    }
+  } catch (e) {
+    return { ok: false, message: failure(e) };
+  }
+  revalidatePath("/admin");
+  return { ok: true, message: "" };
+}
+
+export async function setThemesVisible(visible: boolean): Promise<{ ok: boolean; message: string }> {
+  try {
+    const supabase = await requireAdmin();
+    const { error } = await supabase.from("settings").upsert({ key: "themes_visible", value: Boolean(visible) });
+    if (error) return { ok: false, message: "Couldn't save. Run supabase/themes.sql in Supabase first, then try again." };
+  } catch (e) {
+    return { ok: false, message: failure(e) };
+  }
+  revalidatePath("/admin");
+  revalidatePath("/");
+  return { ok: true, message: visible ? "Members now see the Themes tab." : "Only admins see the Themes tab now." };
+}

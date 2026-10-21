@@ -1,0 +1,435 @@
+"use client";
+
+import { ChevronDown, Info } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { EmaOrder } from "@/components/EmaOrder";
+import { DiamondMark } from "@/components/Marks";
+import { shortDate } from "@/lib/dates";
+import { parseOrder } from "@/lib/ema";
+import { fetchThemes } from "@/lib/themes-query";
+import {
+  STATE_HINT,
+  STATE_LABEL,
+  THEME_PERIODS,
+  type Theme,
+  type ThemeFeed,
+  type ThemePeriod,
+  type ThemeState,
+  type ThemeStock,
+} from "@/lib/themes";
+import "./themes.css";
+
+type Sort = "score" | "rising" | "move";
+
+const SORTS: [Sort, string, string][] = [
+  ["score", "Strongest", "Highest theme strength first"],
+  ["rising", "Rising", "Biggest gain in strength over the last week first"],
+  ["move", "Move", "Biggest move over the chosen period first"],
+];
+
+const STATES: ThemeState[] = ["emerging", "leading", "fading", "lagging"];
+
+const PERIOD_WORDS: Record<ThemePeriod, string> = { d: "today", w: "over 1 week", m: "over 1 month", q: "over 3 months" };
+
+// Kept for the life of the browser tab, like the screener's feeds.
+const memory: { feed?: ThemeFeed | null; at?: number } = {};
+const FRESH_MS = 2 * 60 * 1000;
+
+/** "+2.76%" / "−0.40%" with a true minus sign. */
+function pct(n: number | null | undefined, places = 2) {
+  if (n == null || !Number.isFinite(n)) return "—";
+  return `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(places)}%`;
+}
+
+function signedNum(n: number, places = 1) {
+  return `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(places)}`;
+}
+
+const tone = (n: number | null | undefined) => (n == null || n === 0 ? "flat" : n > 0 ? "up" : "down");
+
+function tvUrl(symbol: string) {
+  return `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(`NSE:${symbol}`)}`;
+}
+
+type Props = {
+  demo: boolean;
+  isAdmin: boolean;
+  /** The exchange picked in the top bar; themes always use NSE stocks. */
+  exchange: string;
+};
+
+export function Themes({ demo, isAdmin, exchange }: Props) {
+  const [feed, setFeed] = useState<ThemeFeed | null | undefined>(memory.feed);
+  const [error, setError] = useState<string | null>(null);
+  const [period, setPeriod] = useState<ThemePeriod>("w");
+  const [sort, setSort] = useState<Sort>("score");
+  const [open, setOpen] = useState<Set<number>>(() => new Set());
+
+  useEffect(() => {
+    if (memory.feed !== undefined && memory.at && Date.now() - memory.at < FRESH_MS) return;
+    let live = true;
+    fetchThemes(demo).then(
+      (f) => {
+        memory.feed = f;
+        memory.at = Date.now();
+        if (live) {
+          setFeed(f);
+          setError(null);
+        }
+      },
+      () => live && setError("Couldn't load the themes. Check your connection and try again."),
+    );
+    return () => {
+      live = false;
+    };
+  }, [demo]);
+
+  const themes = useMemo(() => {
+    const list = [...(feed?.themes ?? [])];
+    const rising = (t: Theme) => t.score - (t.scoreW ?? t.score);
+    if (sort === "score") list.sort((a, b) => a.rank - b.rank);
+    else if (sort === "rising") list.sort((a, b) => rising(b) - rising(a) || a.rank - b.rank);
+    else list.sort((a, b) => (b.ret[period] ?? -Infinity) - (a.ret[period] ?? -Infinity));
+    return list;
+  }, [feed, sort, period]);
+
+  // Bars are scaled to the biggest move in view, so the strongest theme fills its half.
+  const scale = useMemo(() => Math.max(0.01, ...themes.map((t) => Math.abs(t.ret[period] ?? 0))), [themes, period]);
+
+  const toggle = (id: number) =>
+    setOpen((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  if (error && !feed) {
+    return (
+      <p className="notice" role="alert">
+        <Info size={15} strokeWidth={1.75} aria-hidden="true" />
+        {error}
+      </p>
+    );
+  }
+
+  if (feed === undefined) {
+    return (
+      <div className="loading" aria-busy="true" aria-live="polite">
+        <span className="sr-only">Loading themes</span>
+        {Array.from({ length: 8 }, (_, i) => (
+          <div key={i} className="skeleton-row" />
+        ))}
+      </div>
+    );
+  }
+
+  if (!feed || feed.themes.length === 0) {
+    return (
+      <div className="empty">
+        <p>Theme readings appear after the next scan.</p>
+        {isAdmin && <p className="themes-empty-admin">Set up themes in Admin → Themes.</p>}
+      </div>
+    );
+  }
+
+  const periodLabel = THEME_PERIODS.find(([p]) => p === period)?.[1] ?? "";
+  const nifty = feed.nifty?.ret?.[period];
+
+  return (
+    <div className="themes">
+      <div className="filters theme-filters">
+        <div className="chips" role="group" aria-label="Period">
+          {THEME_PERIODS.map(([value, label]) => (
+            <button key={value} type="button" className="chip" aria-pressed={period === value} onClick={() => setPeriod(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="chips theme-sorts" role="group" aria-labelledby="theme-sort-label">
+          <span className="theme-sort-label" id="theme-sort-label">
+            Sort
+          </span>
+          {SORTS.map(([value, label, hint]) => (
+            <button key={value} type="button" className="chip" aria-pressed={sort === value} title={hint} onClick={() => setSort(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="theme-context">
+        <p className="theme-nifty">
+          Nifty 50 <span className="theme-nifty-period">{periodLabel}</span>{" "}
+          <strong className={`tone-${tone(nifty)}`}>{pct(nifty)}</strong>
+          <span className="theme-asof">
+            {" · "}As of {shortDate(feed.asOf)}, {feed.status === "confirmed" ? "after the close" : "intraday, may change"}
+          </span>
+        </p>
+        <ul className="theme-legend" aria-label="Theme states">
+          {STATES.map((s) => (
+            <li key={s} title={STATE_HINT[s]}>
+              <span className={`state-pill state-${s}`}>{STATE_LABEL[s]}</span>
+              <span className="theme-legend-hint">{STATE_HINT[s]}</span>
+            </li>
+          ))}
+        </ul>
+        {exchange !== "NSE" && <p className="theme-note">Themes use NSE stocks.</p>}
+      </div>
+
+      <div className="theme-head" aria-hidden="true">
+        <span>Theme</span>
+        <span>State</span>
+        <span className="right">Rank</span>
+        <span className="center">Move {periodLabel}</span>
+        <span className="right">Return</span>
+        <span className="right">Breadth</span>
+        <span className="center">Signals</span>
+        <span className="right">Score</span>
+        <span />
+      </div>
+
+      <ul className="theme-list" aria-label={`Themes, ${SORTS.find(([s]) => s === sort)?.[1].toLowerCase()} first`}>
+        {themes.map((t) => (
+          <ThemeRow
+            key={t.id}
+            theme={t}
+            period={period}
+            periodLabel={periodLabel}
+            scale={scale}
+            open={open.has(t.id)}
+            onToggle={() => toggle(t.id)}
+            isAdmin={isAdmin}
+          />
+        ))}
+      </ul>
+      <p className="theme-foot">
+        Theme strength compares each theme with the others (0–100), from 1-month and 1-week strength against Nifty 50, how many
+        stocks are above their 50-day EMA, stacked EMAs, recent LuxBoom signals and new 52-week highs. For study, not a
+        recommendation.
+      </p>
+    </div>
+  );
+}
+
+function RankChange({ theme }: { theme: Theme }) {
+  if (theme.rankW == null) return <span className="rank-change flat">–</span>;
+  const diff = theme.rankW - theme.rank; // positive: moved up the table
+  const title = `Rank ${theme.rank}, was ${theme.rankW} a week ago`;
+  if (diff === 0)
+    return (
+      <span className="rank-change flat" title={title}>
+        <span aria-hidden="true">–</span>
+        <span className="sr-only">{title}, no change</span>
+      </span>
+    );
+  return (
+    <span className={diff > 0 ? "rank-change up" : "rank-change down"} title={title}>
+      <span aria-hidden="true">
+        {diff > 0 ? "▲" : "▼"}
+        {Math.abs(diff)}
+      </span>
+      <span className="sr-only">
+        {title}, {diff > 0 ? "up" : "down"} {Math.abs(diff)}
+      </span>
+    </span>
+  );
+}
+
+function Bar({ value, scale }: { value: number | null | undefined; scale: number }) {
+  const v = value ?? 0;
+  const width = `${Math.min(50, (Math.abs(v) / scale) * 50)}%`;
+  return (
+    <span className="theme-bar" aria-hidden="true">
+      <span className={v >= 0 ? "theme-bar-fill up" : "theme-bar-fill down"} style={v >= 0 ? { left: "50%", width } : { right: "50%", width }} />
+    </span>
+  );
+}
+
+function ThemeRow({
+  theme: t,
+  period,
+  periodLabel,
+  scale,
+  open,
+  onToggle,
+  isAdmin,
+}: {
+  theme: Theme;
+  period: ThemePeriod;
+  periodLabel: string;
+  scale: number;
+  open: boolean;
+  onToggle: () => void;
+  isAdmin: boolean;
+}) {
+  const ret = t.ret[period];
+  const rs = t.rs[period];
+  const panelId = `theme-panel-${t.id}`;
+  const change = t.scoreW == null ? null : t.score - t.scoreW;
+
+  return (
+    <li className="theme-item" data-open={open}>
+      <button type="button" className="theme-row" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
+        <span className="theme-name">
+          {t.name}
+          <span className="theme-count">{t.count} stocks</span>
+        </span>
+        <span className="theme-state">
+          <span className={`state-pill state-${t.state}`} title={STATE_HINT[t.state]}>
+            {STATE_LABEL[t.state]}
+          </span>
+        </span>
+        <span className="theme-rank">
+          <span className="theme-rank-no" aria-hidden="true">
+            #{t.rank}
+          </span>
+          <RankChange theme={t} />
+        </span>
+        <span className="theme-move">
+          <Bar value={ret} scale={scale} />
+        </span>
+        <span className="theme-return">
+          <span className={`theme-ret tone-${tone(ret)}`}>
+            <span className="sr-only">Return {PERIOD_WORDS[period]} </span>
+            {pct(ret)}
+          </span>
+          {rs != null && (
+            <span className="theme-rs">
+              vs Nifty <span className={`tone-${tone(rs)}`}>{signedNum(rs)}</span>
+            </span>
+          )}
+        </span>
+        <span className="theme-breadth" title="Stocks above their 50-day EMA">
+          <span className="theme-chip">
+            {t.breadth50}% <span className="theme-chip-unit">&gt; 50 EMA</span>
+          </span>
+        </span>
+        <span className="theme-signals" title="Stocks with a Green Dot or GD Breakout in the last 10 sessions">
+          <span className="theme-signal">
+            <span className="mark-dot dark" aria-hidden="true" />
+            {t.dots}
+            <span className="sr-only"> green dots</span>
+          </span>
+          <span className="theme-signal">
+            <DiamondMark size={10} />
+            {t.breakouts}
+            <span className="sr-only"> GD breakouts</span>
+          </span>
+        </span>
+        <span
+          className="theme-score"
+          title={change == null ? `Strength ${t.score} of 100` : `Strength ${t.score} of 100, ${signedNum(change, 0)} over the last week`}
+        >
+          <span className="sr-only">Strength </span>
+          {t.score}
+          {change != null && change !== 0 && (
+            <span className={change > 0 ? "theme-score-change up" : "theme-score-change down"}>
+              {signedNum(change, 0)}
+            </span>
+          )}
+        </span>
+        <span className="theme-chevron" aria-hidden="true">
+          <ChevronDown size={16} strokeWidth={1.75} />
+        </span>
+      </button>
+
+      {open && (
+        <div className="theme-panel" id={panelId} role="region" aria-label={`${t.name} stocks`}>
+          <ThemeStocks theme={t} period={period} periodLabel={periodLabel} />
+          {isAdmin && t.missing.length > 0 && (
+            <p className="theme-missing">
+              Not found on NSE or no data: {t.missing.join(", ")}. Fix the basket in Admin → Themes.
+            </p>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function ThemeStocks({ theme, period, periodLabel }: { theme: Theme; period: ThemePeriod; periodLabel: string }) {
+  const stocks = useMemo(
+    () => [...theme.stocks].sort((a, b) => (b.ret[period] ?? -Infinity) - (a.ret[period] ?? -Infinity)),
+    [theme.stocks, period],
+  );
+  if (stocks.length === 0) return <p className="theme-missing">No stock data for this theme yet.</p>;
+  return (
+    <div className="theme-stocks-scroll">
+      <table className="theme-stocks">
+        <caption className="sr-only">
+          {theme.name}: {stocks.length} stocks, by return {PERIOD_WORDS[period]}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Stock</th>
+            <th scope="col" className="right">
+              {periodLabel}
+            </th>
+            <th scope="col">EMA order</th>
+            <th scope="col" className="right">
+              RSI
+            </th>
+            <th scope="col" className="center">
+              &gt; 50 EMA
+            </th>
+            <th scope="col">Signals</th>
+          </tr>
+        </thead>
+        <tbody>
+          {stocks.map((s) => (
+            <StockRow key={s.symbol} stock={s} period={period} />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function StockRow({ stock: s, period }: { stock: ThemeStock; period: ThemePeriod }) {
+  const ret = s.ret[period];
+  return (
+    <tr>
+      <td>
+        <a className="theme-symbol" href={tvUrl(s.symbol)} target="_blank" rel="noopener noreferrer" title={`Open ${s.symbol} on TradingView`}>
+          {s.symbol}
+        </a>
+        <span className="theme-company">{s.name}</span>
+      </td>
+      <td className={`right num tone-${tone(ret)}`}>{pct(ret, 1)}</td>
+      <td>
+        <EmaOrder order={parseOrder(s.emaOrder)} />
+      </td>
+      <td className={s.rsi != null && s.rsi >= 55 ? "right num metric-hot" : "right num"}>{s.rsi == null ? "—" : s.rsi.toFixed(1)}</td>
+      <td className="center">
+        {s.above50 ? (
+          <span className="theme-tick" title="Above its 50-day EMA">
+            ✓<span className="sr-only">Above</span>
+          </span>
+        ) : (
+          <span className="theme-dash" title="Below its 50-day EMA">
+            –<span className="sr-only">Below</span>
+          </span>
+        )}
+      </td>
+      <td>
+        <span className="theme-marks">
+          {s.dot && (
+            <span className="theme-mark" title={`Green Dot on ${shortDate(s.dot)}`}>
+              <span className="mark-dot dark" aria-hidden="true" />
+              <span className="sr-only">Green Dot on {shortDate(s.dot)}</span>
+            </span>
+          )}
+          {s.breakout && (
+            <span className="theme-mark" title={`GD Breakout on ${shortDate(s.breakout)}`}>
+              <DiamondMark size={10} />
+              <span className="sr-only">GD Breakout on {shortDate(s.breakout)}</span>
+            </span>
+          )}
+          {s.newHigh && <span className="theme-tag">52W high</span>}
+          {!s.dot && !s.breakout && !s.newHigh && <span className="theme-dash">–</span>}
+        </span>
+      </td>
+    </tr>
+  );
+}

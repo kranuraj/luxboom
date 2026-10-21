@@ -1,0 +1,194 @@
+/* ───────── Admin → Themes ───────── */
+
+.admin-themes {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.admin-themes .admin-panel {
+  min-width: 0;
+}
+
+.themes-admin-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.themes-admin-head > div {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.themes-visible {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.themes-visible input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--ink);
+  flex: none;
+}
+
+.themes-visible-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+.theme-admin-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.theme-admin-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.theme-admin-row[aria-busy="true"] {
+  opacity: 0.55;
+}
+
+.theme-admin-info {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.theme-admin-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.theme-admin-count {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+.theme-admin-symbols {
+  margin: 4px 0 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.theme-admin-missing {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--ipo-ink);
+}
+
+.theme-admin-missing svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.theme-admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.theme-form textarea {
+  width: 100%;
+  min-height: 160px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: #fff;
+  resize: vertical;
+}
+
+.theme-form textarea:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.theme-count {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.theme-count.over {
+  color: var(--danger);
+}
+
+@media (pointer: coarse) {
+  .theme-admin-actions .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .theme-admin-actions .button.small {
+    min-height: 44px;
+  }
+}
+
+/* Search and "Add theme" share a row. */
+.admin-themes .admin-tools {
+  flex-wrap: nowrap;
+}
+
+.admin-themes .admin-search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.admin-themes .admin-tools .add-member {
+  flex: none;
+}
+
+/* Five admin tabs: on narrow phones the row scrolls sideways instead of cutting off the last one. */
+@media (max-width: 479px) {
+  .admin-tabs {
+    gap: 18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .admin-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .admin-tabs .tab {
+    flex: none;
+  }
+}

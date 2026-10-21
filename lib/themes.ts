@@ -1,0 +1,93 @@
+// The Themes tab: what the scanner writes to theme_feed.data (scanner/themes.py) and the site reads.
+// Returns are in %, equal-weighted across a theme's stocks; "rs" is the theme's return minus Nifty 50's.
+
+export type ThemePeriod = "d" | "w" | "m" | "q";
+
+/** Today, 1 week (5 sessions), 1 month (21) and 3 months (63). */
+export const THEME_PERIODS: [ThemePeriod, string][] = [
+  ["d", "Today"],
+  ["w", "1W"],
+  ["m", "1M"],
+  ["q", "3M"],
+];
+
+export type PeriodValues = Partial<Record<ThemePeriod, number | null>>;
+
+/** Rotation: ahead of / behind Nifty over 1 month, and strength rising / falling over the last week. */
+export type ThemeState = "emerging" | "leading" | "fading" | "lagging";
+
+export type ThemeStock = {
+  symbol: string;
+  name: string;
+  close: number | null;
+  ret: PeriodValues;
+  /** Above its 20 / 50-day EMA. */
+  above20: boolean;
+  above50: boolean;
+  /** EMAs by value, highest first, e.g. "10,20,50,200" (as in the screener). */
+  emaOrder: string | null;
+  rsi: number | null;
+  /** Latest Green Dot / GD Breakout date within the last 10 sessions, else null. */
+  dot: string | null;
+  breakout: string | null;
+  /** Made a new 52-week high in the last 5 sessions. */
+  newHigh: boolean;
+  /** Last 5 sessions' average volume ÷ the 50-session average. */
+  volRatio: number | null;
+};
+
+export type Theme = {
+  id: number;
+  name: string;
+  /** Stocks with data / symbols in the basket. */
+  count: number;
+  size: number;
+  /** Symbols in the basket that NSE doesn't list or that had no data. */
+  missing: string[];
+  ret: PeriodValues;
+  rs: PeriodValues;
+  /** % of stocks above their 20 / 50-day EMA, with EMAs fully stacked, at a new 52-week high in 5 sessions. */
+  breadth20: number;
+  breadth50: number;
+  stacked: number;
+  newHighs: number;
+  /** Median volume ratio of the theme's stocks. */
+  volRatio: number | null;
+  /** Stocks with a Green Dot / GD Breakout in the last 10 sessions. */
+  dots: number;
+  breakouts: number;
+  /** Theme strength 0–100 (relative to the other themes), now and 1 week / 1 month ago. */
+  score: number;
+  scoreW: number | null;
+  scoreM: number | null;
+  /** Rank by score (1 = strongest), now and 1 week / 1 month ago. */
+  rank: number;
+  rankW: number | null;
+  rankM: number | null;
+  state: ThemeState;
+  stocks: ThemeStock[];
+};
+
+export type ThemeFeed = {
+  exchange: "NSE";
+  /** When the scan ran (ISO) and the latest trading day in the data (YYYY-MM-DD). */
+  updatedAt: string;
+  asOf: string;
+  status: "confirmed" | "provisional";
+  nifty: { ret: PeriodValues };
+  themes: Theme[];
+};
+
+export const STATE_LABEL: Record<ThemeState, string> = {
+  emerging: "Emerging",
+  leading: "Leading",
+  fading: "Fading",
+  lagging: "Lagging",
+};
+
+export const STATE_HINT: Record<ThemeState, string> = {
+  emerging: "Behind Nifty over the month, but gaining strength this week",
+  leading: "Ahead of Nifty over the month and still gaining strength",
+  fading: "Ahead of Nifty over the month, but losing strength this week",
+  lagging: "Behind Nifty over the month and not gaining strength",
+};
