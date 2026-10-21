@@ -16,7 +16,6 @@ from statistics import median
 PERIODS = {"d": 1, "w": 5, "m": 21, "q": 63}
 SIGNAL_WINDOW = 10  # sessions in which a Green Dot / GD Breakout counts towards a theme
 HIGH_WINDOW = 5  # sessions in which a new 52-week high counts
-STRONG = 55  # score at or above this is "strong" (Leading / Fading)
 
 # What the strength score is made of; each part is ranked against the other themes (0..1).
 WEIGHTS = {"rs_m": 0.30, "rs_w": 0.15, "breadth50": 0.20, "stacked": 0.10, "signals": 0.15, "highs": 0.10}
@@ -155,9 +154,12 @@ def ranks(values: list[float]) -> list[int]:
     return out
 
 
-def state(score: float, before: float | None) -> str:
+def state(rs_month: float | None, score: float, before: float | None) -> str:
+    """Rotation, as on a relative rotation chart: ahead of or behind Nifty over the month, and whether
+    the theme's strength rose or fell over the last week."""
+    ahead = rs_month is not None and rs_month > 0
     rising = before is None or score >= before
-    if score >= STRONG:
+    if ahead:
         return "leading" if rising else "fading"
     return "emerging" if before is not None and score > before else "lagging"
 
@@ -255,7 +257,7 @@ def build_feed(
                 "rank": rank_at[0][i],
                 "rankW": rank_at[5][i],
                 "rankM": rank_at[21][i],
-                "state": state(score, score_w),
+                "state": state(now["rs"]["m"], score, score_w),
                 "stocks": stocks,
             }
         )
