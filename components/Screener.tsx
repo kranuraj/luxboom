@@ -6,11 +6,11 @@ import { EmaOrder } from "@/components/EmaOrder";
 import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
 import { DiamondMark } from "@/components/Marks";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
-import { addDays, dayLabel, daysBetween, shortDate } from "@/lib/dates";
+import { addDays, dayLabel, shortDate } from "@/lib/dates";
 import { isStacked } from "@/lib/ema";
 import type { SignalRow, SignalType } from "@/lib/types";
 
-type SortKey = "date" | "dotDate" | "symbol" | "days" | "close" | "rvol" | "delta" | "adr" | "rsi";
+type SortKey = "date" | "dotDate" | "symbol" | "close" | "rvol" | "delta" | "adr" | "rsi";
 type Range = "all" | "session" | "week";
 
 const PAGE = 150;
@@ -51,7 +51,8 @@ type Props = {
 };
 
 export function Screener({ rows, today, session, lookbackDays, canShare }: Props) {
-  const [tab, setTab] = useState<SignalType>("dot");
+  // Purple Diamond opens first.
+  const [tab, setTab] = useState<SignalType>("breakout");
   const [query, setQuery] = useState("");
   const [stackedOnly, setStackedOnly] = useState(false);
   const [ipoOnly, setIpoOnly] = useState(false);
@@ -95,7 +96,6 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
         const x = a.dotDate ?? "", y = b.dotDate ?? "";
         return x === y ? a.symbol.localeCompare(b.symbol) : x < y ? -dir : dir;
       },
-      days: (a, b) => (a.date === b.date ? a.symbol.localeCompare(b.symbol) : a.date < b.date ? dir : -dir),
       symbol: (a, b) => a.symbol.localeCompare(b.symbol) * dir,
       close: (a, b) => (a.close - b.close) * dir,
       rvol: (a, b) => (a.rvol - b.rvol) * dir,
@@ -116,7 +116,7 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
     ro.observe(el);
     return () => ro.disconnect();
   }, [measure, tab, visible.length]);
-  const grouped = sort.key === "date" || sort.key === "days";
+  const grouped = sort.key === "date";
   const groupSizes = useMemo(() => {
     const m = new Map<string, number>();
     filtered.forEach((r) => m.set(r.date, (m.get(r.date) ?? 0) + 1));
@@ -143,7 +143,7 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
     setSort((s) =>
       s.key === key
         ? { key, dir: s.dir === "asc" ? "desc" : "asc" }
-        : { key, dir: key === "symbol" || key === "days" ? "asc" : "desc" },
+        : { key, dir: key === "symbol" ? "asc" : "desc" },
     );
   };
 
@@ -313,19 +313,14 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
                     <SortHead k="symbol" label="Stock" />
                     {tab === "breakout" && <SortHead k="dotDate" label="Green dot" />}
                     <SortHead k="date" label={tab === "dot" ? "Green dot" : "Breakout"} />
-                    {tab === "dot" ? <SortHead k="days" label="Days" right /> : <SortHead k="close" label="LTP" right />}
+                    <SortHead k="close" label="LTP" right />
                     <th scope="col" role="columnheader">
                       EMA order
                     </th>
-                    {tab === "dot" && <SortHead k="close" label="Close" right />}
                     <SortHead k="rvol" label="Volume" right />
-                    {tab === "breakout" && (
-                      <>
-                        <SortHead k="delta" label="Delta" right />
-                        <SortHead k="adr" label="ADR %" right />
-                        <SortHead k="rsi" label="RSI" right />
-                      </>
-                    )}
+                    <SortHead k="delta" label="Delta" right />
+                    <SortHead k="adr" label="ADR %" right />
+                    <SortHead k="rsi" label="RSI" right />
                     <th scope="col" role="columnheader">
                       <span className="sr-only">Open chart</span>
                     </th>
@@ -334,12 +329,11 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
                 <tbody>
                   {visible.map((row, i) => {
                     const newGroup = grouped && (i === 0 || visible[i - 1].date !== row.date);
-                    const days = daysBetween(row.date, today);
                     return (
                       <Fragment key={row.id}>
                         {newGroup && (
                           <tr className="group-row" role="row">
-                            <th colSpan={tab === "breakout" ? 11 : 8} scope="colgroup" role="rowheader">
+                            <th colSpan={tab === "breakout" ? 11 : 10} scope="colgroup" role="rowheader">
                               <span className="group-label">
                                 <span className="stamp">{dayLabel(row.date, today)}</span>
                                 <span>{groupSizes.get(row.date)}</span>
@@ -401,17 +395,12 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
                               {dayLabel(row.date, today)}
                             </span>
                           </td>
-                          {row.type === "dot" ? (
-                            <td role="cell" className="c-days">{days}d</td>
-                          ) : (
-                            <td role="cell" className="c-close">₹{price.format(row.close)}</td>
-                          )}
+                          <td role="cell" className="c-close">₹{price.format(row.close)}</td>
                           <td role="cell" className="c-ema">
                             <EmaOrder order={row.emaOrder} />
                           </td>
-                          {row.type === "dot" && <td role="cell" className="c-close">₹{price.format(row.close)}</td>}
                           <td role="cell" className={row.rvol >= 1.5 ? "c-vol vol-hot" : "c-vol"}>{row.rvol.toFixed(1)}×</td>
-                          {row.type === "breakout" && <MetricCells row={row} />}
+                          <MetricCells row={row} />
                           <td role="cell" className="c-open">
                             <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" />
                           </td>
@@ -438,7 +427,7 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
   );
 }
 
-/** Δ, ADR % and RSI cells for the Purple Diamond table. ADR above 4% and RSI above 55 are highlighted, as in the indicator. */
+/** Delta, ADR % and RSI cells. ADR above 4% and RSI above 55 are highlighted, as in the indicator. */
 function MetricCells({ row }: { row: SignalRow }) {
   const d = delta(row);
   return (
