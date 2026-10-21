@@ -27,6 +27,7 @@ type RowProps = { person: Person; demo: boolean; onChanged: () => Promise<void> 
 function PersonRow({ person, demo, onChanged }: RowProps) {
   const [editing, setEditing] = useState(false);
   const [busy, startTransition] = useTransition();
+  const [problem, setProblem] = useState<string | null>(null);
   const today = todayIST();
   const realEmail = isMemberEmail(person.email) ? null : person.email;
   const title = person.full_name ?? (person.username ? person.username : realEmail ?? "No name yet");
@@ -37,8 +38,9 @@ function PersonRow({ person, demo, onChanged }: RowProps) {
       const fd = new FormData();
       fd.set("id", person.id);
       fd.set("status", status);
-      await setStatus(fd);
-      await onChanged();
+      const result = await setStatus(fd);
+      setProblem(result.ok ? null : result.message);
+      if (result.ok) await onChanged();
     });
 
   return (
@@ -83,6 +85,11 @@ function PersonRow({ person, demo, onChanged }: RowProps) {
             </button>
           ))}
         </div>
+      )}
+      {problem && (
+        <p className="form-msg error person-problem" role="alert">
+          {problem}
+        </p>
       )}
       {editing && (
         <LoginEditor

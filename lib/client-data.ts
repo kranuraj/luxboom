@@ -43,7 +43,7 @@ export async function loadMe(demo: boolean): Promise<Me> {
   const setting = (key: string) => settings.data?.find((s) => s.key === key)?.value;
   const days = Number(setting("lookback_days"));
   return {
-    viewer: user ? { id: user.id, name: profile?.full_name ?? null, email: displayLogin(user.email, user.user_metadata) } : null,
+    viewer: user ? { id: user.id, name: profile?.full_name ?? null, email: displayLogin(user.email) } : null,
     isAdmin: Boolean(profile?.is_admin),
     lookbackDays: Number.isFinite(days) && days > 0 ? days : DEFAULT_LOOKBACK_DAYS,
     exchanges: parseExchanges(setting("exchanges")),

@@ -15,7 +15,7 @@ export default async function PendingPage() {
   if (!isDemo) {
     const supabase = await createClient();
     const { data } = await supabase.auth.getUser();
-    email = displayLogin(data.user?.email, data.user?.user_metadata);
+    email = displayLogin(data.user?.email);
     if (data.user) {
       const { data: profile } = await supabase.from("profiles").select("*").eq("id", data.user.id).maybeSingle();
       removed = profile?.status === "removed";

@@ -16,24 +16,24 @@ Open http://localhost:3000. With no Supabase keys the app runs in **demo mode**:
 ## Connect Supabase (login, approvals, real data)
 
 1. Create a free project at https://supabase.com.
-2. In **SQL Editor**, run `supabase/schema.sql`.
+2. In **SQL Editor**, run `supabase/schema.sql`, then `supabase/hardening.sql`.
 3. In **Authentication → URL Configuration**, set Site URL to your Vercel URL and add `https://<your-site>/auth/callback` to Redirect URLs.
-4. Optional: enable **Google** under Authentication → Providers. Supabase's built-in email only sends a few sign-in links per hour, so Google sign-in (or a free SMTP service such as Resend) is recommended for a group.
+4. In **Authentication → Sign In / Providers**, keep the **Email** provider on and turn **Allow new users to sign up** off. Members are created by the admin; nobody signs themselves up.
 5. Copy `.env.example` to `.env.local` and fill in the Project URL and anon key from **Project Settings → API**.
-6. Sign in once, then make yourself admin in the SQL Editor:
+6. Create your own account in **Authentication → Users → Add user**, then make it admin in the SQL Editor:
    ```sql
    update public.profiles set is_admin = true, status = 'approved' where email = 'you@example.com';
    ```
 
 ## Deploy on Vercel
 
-Import the repo in Vercel, add the two `NEXT_PUBLIC_SUPABASE_*` variables, and deploy. The free Hobby plan is for non-commercial use, which fits while the screener stays free.
+Import the repo in Vercel, add the two `NEXT_PUBLIC_SUPABASE_*` variables and `SUPABASE_SERVICE_ROLE_KEY`, and deploy. The free Hobby plan is for non-commercial use, which fits while the screener stays free.
 
 ## How members get access
 
-- Anyone with the link can sign in; new accounts wait on a "You're on the list" page.
-- The admin approves or removes people at `/admin`, and sets how many days of history the screener shows (90 by default).
-- Database rules block unapproved accounts from reading any signal data.
+- The admin creates each login at `/admin` (see Member logins below), and can remove, restore or set an expiry date.
+- Accounts that sign themselves up through the public API land in Removed and see nothing.
+- Database rules block removed and expired accounts from reading any signal data.
 
 ## Data
 
@@ -48,7 +48,14 @@ The site only reads these tables. Refreshing the page never fetches market data 
 
 - The signal engine is stored encrypted in `scanner/engine.enc`. The scanner unlocks it with the `LUXBOOM_ENGINE_KEY` GitHub secret; keep a copy of that key in your password manager. To edit the engine: `LUXBOOM_ENGINE_KEY=... python scanner/engine_tool.py decrypt scanner/engine.enc > scanner/signals.py`, change it, then `... encrypt scanner/signals.py`. `signals.py` is git-ignored and must never be committed.
 - `supabase/hardening.sql` tightens database permissions; run it after `schema.sql`.
-- Only the publishable key is used by the website. The secret key lives only in GitHub Actions secrets.
+- The browser only ever sees the publishable key. The secret key is in GitHub Actions secrets (given only to the steps that use it) and in Vercel for the admin's server actions.
+- Scripts run only with a per-request nonce (Content Security Policy set in the middleware, `lib/csp.ts`); no inline or third-party scripts.
+- Changing a password needs the current one (except on a temporary password or right after an email-link sign-in) and signs out other devices. Admin password resets and username changes sign the member out everywhere. Run `supabase/security-2.sql` for this.
+- The cached access state (`lb_access`) is signed, and only an approved state is cached.
+
+## Testing
+
+`npm run test:e2e` runs the Playwright end-to-end suite against two local servers (a demo production build and a dev server with a stubbed Supabase). See `.claude/skills/e2e-test/SKILL.md`.
 
 ## Member logins
 

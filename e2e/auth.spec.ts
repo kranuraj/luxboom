@@ -1,0 +1,114 @@
+import { expect, test, type Page, type Route } from "@playwright/test";
+import { FAKE_SUPABASE } from "../playwright.config";
+
+// Dev server pointed at a fake Supabase address. Supabase is a service we don't control from
+// the browser test, so every call to it is stubbed here with page.route; no real accounts are used.
+
+const now = () => Math.floor(Date.now() / 1000);
+const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+const session = () => {
+  const user = { id: "00000000-0000-4000-8000-000000000001", email: "tester@members.luxboom.app", aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {} };
+  const token = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: user.id, email: user.email, exp: now() + 3600, iat: now(), role: "authenticated", aud: "authenticated" })}.sig`;
+  return { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: now() + 3600, refresh_token: "e2e-refresh", user };
+};
+
+type Reply = { status: number; body: object };
+
+/** Stubs Supabase auth; returns the request bodies it saw. */
+async function stubSupabase(page: Page, token: Reply, otp: Reply = { status: 200, body: {} }) {
+  const seen: { path: string; body: Record<string, unknown> }[] = [];
+  await page.route(`${FAKE_SUPABASE}/**`, async (route: Route) => {
+    const url = new URL(route.request().url());
+    seen.push({ path: url.pathname, body: route.request().postDataJSON() ?? {} });
+    const reply = url.pathname.endsWith("/token") ? token : url.pathname.endsWith("/otp") ? otp : { status: 200, body: [] };
+    await route.fulfill({ status: reply.status, contentType: "application/json", body: JSON.stringify(reply.body) });
+  });
+  return seen;
+}
+
+const authError = (code: string, message: string): Reply => ({ status: 400, body: { code, error_code: code, msg: message, message } });
+
+test.describe("page protection", () => {
+  for (const path of ["/", "/admin", "/profile", "/welcome", "/pending"]) {
+    test(`${path} sends signed-out visitors to the login page`, async ({ request }) => {
+      const res = await request.get(path, { maxRedirects: 0 });
+      expect(res.status()).toBe(307);
+      expect(new URL(res.headers().location, "http://x").pathname).toBe("/login");
+    });
+  }
+
+  test("a forged access cookie doesn't get a signed-out visitor in", async ({ request }) => {
+    const forged = encodeURIComponent(JSON.stringify({ u: "anyone", approved: true, admin: true, needsProfile: false, t: Date.now() }));
+    const res = await request.get("/admin", { maxRedirects: 0, headers: { cookie: `lb_access=${forged}` } });
+    expect(res.status()).toBe(307);
+    expect(new URL(res.headers().location, "http://x").pathname).toBe("/login");
+  });
+});
+
+test.describe("sign in", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/login");
+    await expect(page.getByRole("heading", { name: "Sign in to LuxBoom" })).toBeVisible();
+  });
+
+  test("shows username or email, password and a ticked remember me", async ({ page }) => {
+    await expect(page.getByLabel("Username or email")).toBeVisible();
+    await expect(page.getByLabel("Password")).toHaveAttribute("type", "password");
+    await expect(page.getByLabel("Remember me on this device")).toBeChecked();
+    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeDisabled();
+    await expect(page.getByRole("link", { name: /View on TradingView/ })).toHaveAttribute("href", "https://www.tradingview.com/u/luxbro/#published-scripts");
+  });
+
+  test("a username signs in as its member address, lowercased", async ({ page }) => {
+    const seen = await stubSupabase(page, authError("invalid_credentials", "Invalid login credentials"));
+    await page.getByLabel("Username or email").fill("  Ravi.K ");
+    await page.getByLabel("Password").fill("not-the-password");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.locator("form").getByRole("alert")).toHaveText("Wrong username or password.");
+    expect(seen.find((s) => s.path.endsWith("/token"))?.body.email).toBe("ravi.k@members.luxboom.app");
+  });
+
+  test("a wrong email password explains the email-link way in", async ({ page }) => {
+    await stubSupabase(page, authError("invalid_credentials", "Invalid login credentials"));
+    await page.getByLabel("Username or email").fill("admin@example.com");
+    await page.getByLabel("Password").fill("not-the-password");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.locator("form").getByRole("alert")).toContainText("No password set yet? Use the email link below");
+  });
+
+  test("other sign-in failures say what went wrong", async ({ page }) => {
+    await stubSupabase(page, authError("email_provider_disabled", "Email logins are disabled"));
+    await page.getByLabel("Username or email").fill("someone");
+    await page.getByLabel("Password").fill("whatever-123");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.locator("form").getByRole("alert")).toHaveText("Couldn't sign in: Email logins are disabled");
+  });
+
+  test("remember me keeps the sign-in for months", async ({ page, context }) => {
+    await stubSupabase(page, { status: 200, body: session() });
+    await page.getByLabel("Username or email").fill("tester");
+    await page.getByLabel("Password").fill("right-password");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect.poll(async () => (await context.cookies()).find((c) => c.name.endsWith("-auth-token"))?.expires ?? 0).toBeGreaterThan(now() + 300 * 86400);
+  });
+
+  test("without remember me the sign-in ends with the browser", async ({ page, context }) => {
+    await stubSupabase(page, { status: 200, body: session() });
+    await page.getByLabel("Remember me on this device").uncheck();
+    await page.getByLabel("Username or email").fill("tester");
+    await page.getByLabel("Password").fill("right-password");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect.poll(async () => (await context.cookies()).find((c) => c.name.endsWith("-auth-token"))?.expires).toBe(-1);
+    expect((await context.cookies()).find((c) => c.name === "lb_remember")?.value).toBe("0");
+  });
+
+  test("the admin email link never creates accounts and doesn't reveal who has one", async ({ page }) => {
+    const seen = await stubSupabase(page, { status: 200, body: {} });
+    await page.getByRole("button", { name: "Admin? Sign in with an email link" }).click();
+    await page.getByLabel("Admin email").fill("someone@example.com");
+    await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+    await expect(page.locator("form").getByRole("status")).toHaveText("If someone@example.com has an account, a sign-in link is on its way.");
+    const otp = seen.find((s) => s.path.endsWith("/otp"));
+    expect(otp?.body.create_user).toBe(false);
+  });
+});

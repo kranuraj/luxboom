@@ -8,3 +8,6 @@ next-env.d.ts
 .vercel
 __pycache__/
 scanner/signals.py
+.next-e2e
+test-results
+playwright-report

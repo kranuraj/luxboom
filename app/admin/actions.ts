@@ -19,13 +19,19 @@ async function requireAdmin() {
   return supabase;
 }
 
-export async function setStatus(formData: FormData) {
+export async function setStatus(formData: FormData): Promise<{ ok: boolean; message: string }> {
   const id = String(formData.get("id") ?? "");
   const status = String(formData.get("status") ?? "") as Status;
-  if (!id || !["pending", "approved", "removed"].includes(status)) return;
-  const supabase = await requireAdmin();
-  await supabase.from("profiles").update({ status }).eq("id", id).eq("is_admin", false);
+  if (!UUID.test(id) || !["pending", "approved", "removed"].includes(status)) return { ok: false, message: "Unknown member." };
+  try {
+    const supabase = await requireAdmin();
+    const { data, error } = await supabase.from("profiles").update({ status }).eq("id", id).eq("is_admin", false).select("id");
+    if (error || !data?.length) return { ok: false, message: "Couldn't update this member. Refresh and try again." };
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
   revalidatePath("/admin");
+  return { ok: true, message: "Saved." };
 }
 
 export async function saveLookback(_: unknown, formData: FormData): Promise<{ ok: boolean; message: string }> {
@@ -84,6 +90,14 @@ async function asAdmin(run: () => Promise<MemberState>): Promise<MemberState> {
   }
 }
 
+/**
+ * Signs a person out everywhere (or everywhere but `keep`), via a database function only the
+ * server key can call. Quietly skipped if supabase/security-2.sql hasn't been run yet.
+ */
+async function endSessions(admin: ReturnType<typeof createAdminClient>, userId: string, keep?: string) {
+  await admin.rpc("end_sessions", { p_user: userId, p_keep: keep ?? null });
+}
+
 /** Admin login changes never touch admin accounts; those are managed from their own profile. */
 async function memberTarget(id: string) {
   if (!UUID.test(id)) throw new Error("Unknown member.");
@@ -98,7 +112,9 @@ async function memberTarget(id: string) {
 function readExpiry(formData: FormData): { value: string | null } | { error: string } {
   const raw = String(formData.get("expires") ?? "").trim();
   if (!raw) return { value: null };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || Number.isNaN(Date.parse(raw))) return { error: "Pick a valid expiry date." };
+  // Round-trip the date so impossible ones like 2026-02-31 are caught here, not by the database.
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(raw) && !Number.isNaN(Date.parse(raw)) && new Date(`${raw}T00:00:00Z`).toISOString().slice(0, 10) === raw;
+  if (!valid) return { error: "Pick a valid expiry date." };
   if (raw < todayIST()) return { error: "The expiry date is in the past." };
   return { value: raw };
 }
@@ -116,8 +132,9 @@ export async function createMember(_: MemberState, formData: FormData): Promise<
       email: memberEmail(username),
       password,
       email_confirm: true,
-      // temp_password: the member chooses their own password at first sign-in.
-      user_metadata: { username, temp_password: true },
+      // Kept in app_metadata, which only the server can change. temp_password: the member chooses
+      // their own password at first sign-in. created_by_admin: the database approves only these.
+      app_metadata: { created_by_admin: true, temp_password: true },
     });
     if (error || !data.user) {
       return { ok: false, message: error && taken(error.message) ? `The username “${username}” is taken.` : "Couldn't create the member. Try again." };
@@ -128,7 +145,8 @@ export async function createMember(_: MemberState, formData: FormData): Promise<
       .upsert({ id: data.user.id, email: memberEmail(username), username, tradingview_username: username, status: "approved", expires_at: expiry.value });
     if (profileError) {
       await admin.auth.admin.deleteUser(data.user.id);
-      return { ok: false, message: "Couldn't save the member. Run the usernames SQL in Supabase, then try again." };
+      if (profileError.code === "23505") return { ok: false, message: `The username “${username}” is taken.` };
+      return { ok: false, message: "Couldn't save the member. Try again." };
     }
     return { ok: true, message: `${username} can sign in now.`, username, password, expires: expiry.value };
   });
@@ -158,13 +176,20 @@ export async function changeUsername(_: MemberState, formData: FormData): Promis
     const { data: clash } = await admin.from("profiles").select("id").eq("username", username).neq("id", id).maybeSingle();
     if (clash) return { ok: false, message: `The username “${username}” is taken.` };
     const { data: current } = await admin.auth.admin.getUserById(id);
-    const { error } = await admin.auth.admin.updateUserById(id, {
-      email: memberEmail(username),
-      email_confirm: true,
-      user_metadata: { ...current.user?.user_metadata, username },
-    });
+    const previousEmail = current.user?.email;
+    const { error } = await admin.auth.admin.updateUserById(id, { email: memberEmail(username), email_confirm: true });
     if (error) return { ok: false, message: taken(error.message) ? `The username “${username}” is taken.` : "Couldn't change the username. Try again." };
-    await admin.from("profiles").update({ username, tradingview_username: username, email: memberEmail(username) }).eq("id", id);
+    const { error: profileError } = await admin
+      .from("profiles")
+      .update({ username, tradingview_username: username, email: memberEmail(username) })
+      .eq("id", id);
+    if (profileError) {
+      // Put the login back so the login and the profile never disagree.
+      if (previousEmail) await admin.auth.admin.updateUserById(id, { email: previousEmail, email_confirm: true });
+      return { ok: false, message: profileError.code === "23505" ? `The username “${username}” is taken.` : "Couldn't change the username. Try again." };
+    }
+    // The old username no longer works, so sign them out everywhere.
+    await endSessions(admin, id);
     return { ok: true, message: `Username changed to ${username} (also their TradingView username). Password unchanged.`, username };
   });
 }
@@ -180,9 +205,11 @@ export async function resetPassword(_: MemberState, formData: FormData): Promise
     const { data: current } = await admin.auth.admin.getUserById(id);
     const { error } = await admin.auth.admin.updateUserById(id, {
       password,
-      user_metadata: { ...current.user?.user_metadata, temp_password: true },
+      app_metadata: { ...current.user?.app_metadata, temp_password: true },
     });
     if (error) return { ok: false, message: "Couldn't set the password. Try again." };
+    // Whoever was signed in with the old password is signed out.
+    await endSessions(admin, id);
     return { ok: true, message: "Temporary password set. They'll choose their own at next sign-in.", password };
   });
 }

@@ -36,8 +36,21 @@ export function generatePassword(length = 10) {
 }
 
 /** How a login is shown in the app: "@username" for members, the email for the admin's own account. */
-export function displayLogin(email: string | null | undefined, meta?: Record<string, unknown> | null) {
+export function displayLogin(email: string | null | undefined) {
   if (!email) return null;
-  if (!isMemberEmail(email)) return email;
-  return `@${typeof meta?.username === "string" ? meta.username : email.split("@")[0]}`;
+  // The username is the part before the internal domain, so the display can't drift from the login.
+  return isMemberEmail(email) ? `@${email.split("@")[0]}` : email;
+}
+
+type Meta = Record<string, unknown> | null | undefined;
+
+/**
+ * Whether the member is still on a temporary password from the admin. The flag lives in
+ * app_metadata, which only the server can write; logins made before that move kept it in
+ * user_metadata, which is honoured only when app_metadata doesn't say.
+ */
+export function isTempPassword(appMeta: unknown, userMeta: unknown) {
+  const app = appMeta as Meta;
+  if (app && typeof app.temp_password === "boolean") return app.temp_password;
+  return (userMeta as Meta)?.temp_password === true;
 }

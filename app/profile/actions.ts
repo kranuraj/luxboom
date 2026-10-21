@@ -1,37 +1,63 @@
 "use server";
 
-import { isDemo } from "@/lib/config";
-import { checkPassword } from "@/lib/members";
+import { createClient as createPlainClient } from "@supabase/supabase-js";
+import { isDemo, supabaseAnonKey, supabaseUrl } from "@/lib/config";
+import { checkPassword, isTempPassword } from "@/lib/members";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export type PasswordState = { ok: boolean; message: string };
 
+const FRESH_LINK_MS = 10 * 60 * 1000;
+
+/** True right after an email-link sign-in, so someone who forgot their password can set a new one. */
+function signedInByLinkJustNow(amr: unknown) {
+  if (!Array.isArray(amr)) return false;
+  return amr.some((m) => {
+    const entry = m as { method?: string; timestamp?: number };
+    return ["otp", "magiclink"].includes(entry.method ?? "") && Date.now() - (entry.timestamp ?? 0) * 1000 < FRESH_LINK_MS;
+  });
+}
+
 /**
- * Sets the signed-in person's own password. Done on the server with the admin client so it
- * works whatever Supabase's "secure password change" setting is; the session is verified first.
- * Also clears the temporary-password flag.
+ * Sets the signed-in person's own password, on the server. Asks for the current password unless
+ * they're on a temporary one or just signed in by email link, so a borrowed session can't lock the
+ * owner out. Other devices are signed out afterwards.
  */
-export async function changeOwnPassword(password: string): Promise<PasswordState> {
+export async function changeOwnPassword(password: string, currentPassword = ""): Promise<PasswordState> {
   const problem = checkPassword(password);
   if (problem) return { ok: false, message: problem };
   if (isDemo) return { ok: false, message: "Passwords can't be changed in demo mode." };
 
   const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
+  const [{ data }, { data: claimData }] = await Promise.all([supabase.auth.getUser(), supabase.auth.getClaims()]);
   const user = data.user;
-  if (!user) return { ok: false, message: "Your session ended. Sign in again, then change your password." };
+  const claims = claimData?.claims;
+  if (!user || !user.email || !claims) return { ok: false, message: "Your session ended. Sign in again, then change your password." };
+
+  const temp = isTempPassword(user.app_metadata, user.user_metadata);
+  if (!temp && !signedInByLinkJustNow(claims.amr)) {
+    if (!currentPassword) return { ok: false, message: "Enter your current password." };
+    // Checked with a throwaway client that keeps no session.
+    const check = createPlainClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { error } = await check.auth.signInWithPassword({ email: user.email, password: currentPassword });
+    if (error) return { ok: false, message: "Your current password isn't right." };
+  }
 
   try {
-    const { error } = await createAdminClient().auth.admin.updateUserById(user.id, {
+    const admin = createAdminClient();
+    const { error } = await admin.auth.admin.updateUserById(user.id, {
       password,
+      app_metadata: { ...user.app_metadata, temp_password: false },
       user_metadata: { ...user.user_metadata, temp_password: false },
     });
     if (error) {
       return { ok: false, message: /weak|short|characters/i.test(error.message) ? `Supabase says: ${error.message}` : "Couldn't save the password. Try again." };
     }
+    // Sign out every other device; this one stays signed in.
+    await admin.rpc("end_sessions", { p_user: user.id, p_keep: (claims.session_id as string | undefined) ?? null });
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }
-  return { ok: true, message: "Password saved. Use it next time you sign in." };
+  return { ok: true, message: "Password saved. Other devices have been signed out." };
 }

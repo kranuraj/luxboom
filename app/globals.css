@@ -2263,3 +2263,9 @@ input {
   margin-left: 2px;
   vertical-align: 0;
 }
+
+.person-problem {
+  flex-basis: 100%;
+  margin: 0;
+  padding-left: 48px;
+}

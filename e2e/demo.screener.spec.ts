@@ -1,0 +1,103 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Demo build: sample data, no login. Covers the screener a member uses every day.
+
+const stockRows = (page: Page) => page.getByRole("row").filter({ has: page.getByRole("cell") });
+const headers = async (page: Page) =>
+  (await page.getByRole("columnheader").allInnerTexts()).map((t) => t.trim()).filter((t) => t && !/^(Signal|Open chart)$/.test(t));
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await expect(stockRows(page).first()).toBeVisible();
+});
+
+test("opens on Purple Diamond with its columns", async ({ page }) => {
+  await expect(page.getByRole("tab", { name: "Purple Diamond" })).toHaveAttribute("aria-selected", "true");
+  expect(await headers(page)).toEqual(["Stock", "Green dot", "Breakout", "LTP", "EMA order", "Volume", "Delta", "ADR %", "RSI", "52W High"]);
+});
+
+test("Green Dot tab has the same columns without Breakout and Delta", async ({ page }) => {
+  await page.getByRole("tab", { name: "Green Dot" }).click();
+  await expect(page.getByRole("tab", { name: "Green Dot" })).toHaveAttribute("aria-selected", "true");
+  expect(await headers(page)).toEqual(["Stock", "Green dot", "LTP", "EMA order", "Volume", "ADR %", "RSI", "52W High"]);
+});
+
+test("search narrows the list without shifting the layout", async ({ page }) => {
+  const filters = page.getByRole("searchbox", { name: "Search stocks" });
+  const leftBefore = (await filters.boundingBox())!.x;
+  const total = await stockRows(page).count();
+
+  await filters.fill("SBIN");
+  await expect.poll(() => stockRows(page).count()).toBeLessThan(total);
+  for (const symbol of await page.locator("tbody .symbol").allInnerTexts()) expect(symbol).toContain("SBIN");
+  expect((await filters.boundingBox())!.x).toBe(leftBefore);
+
+  await filters.fill("NO-SUCH-STOCK");
+  await expect(page.getByText("No stocks match these filters.")).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(filters).toHaveValue("");
+  await expect.poll(() => stockRows(page).count()).toBe(total);
+});
+
+test("channel menu offers <4, 4, 3 and All, filters, and closes", async ({ page }) => {
+  const chip = page.getByRole("button", { name: /^Channel/ });
+  const total = await stockRows(page).count();
+
+  await chip.click();
+  await expect(page.getByRole("menuitemradio")).toHaveText(["<4", "4", "3", "All"]);
+  await page.getByRole("menuitemradio", { name: "4", exact: true }).click();
+  await expect(page.getByRole("menu")).toBeHidden();
+  await expect(chip).toHaveText(/Channel 4/);
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  expect(await stockRows(page).count()).toBeLessThanOrEqual(total);
+
+  // Clicking outside closes the menu without changing the choice.
+  await chip.click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.getByRole("heading", { level: 1 }).or(page.locator("body")).first().click({ position: { x: 5, y: 5 } });
+  await expect(page.getByRole("menu")).toBeHidden();
+  await expect(chip).toHaveText(/Channel 4/);
+
+  await chip.click();
+  await page.getByRole("menuitemradio", { name: "All" }).click();
+  await expect(chip).toHaveText(/^Channel$/);
+  await expect.poll(() => stockRows(page).count()).toBe(total);
+});
+
+test("filter chips toggle on and off", async ({ page }) => {
+  for (const name of ["Stacked EMAs", "Recent IPOs", "This week"]) {
+    const chip = page.getByRole("button", { name, exact: true });
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
+  }
+  await page.getByRole("button", { name: "Recent IPOs", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Recent IPOs", exact: true })).toHaveAttribute("aria-pressed", "false");
+});
+
+test("exchange switch moves between NSE and BSE", async ({ page }) => {
+  const group = page.getByRole("group", { name: "Exchange" });
+  await group.getByRole("button", { name: "BSE" }).click();
+  await expect(page).toHaveURL(/\?ex=BSE$/);
+  await expect(group.getByRole("button", { name: "BSE" })).toHaveAttribute("aria-pressed", "true");
+  await expect(stockRows(page).first()).toBeVisible();
+  await group.getByRole("button", { name: "NSE" }).click();
+  await expect(page).toHaveURL(/\?ex=NSE$/);
+});
+
+test("Share makes an image of the day's stocks", async ({ page }) => {
+  await page.getByRole("button", { name: /as an image$/ }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Share image" });
+  await expect(dialog).toBeVisible();
+  const image = dialog.getByRole("img");
+  await expect(image).toBeVisible();
+  expect(await image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1080);
+  await expect(dialog.getByRole("link", { name: "Download" })).toHaveAttribute("download", /^luxboom-nse-purple-diamond-\d{4}-\d{2}-\d{2}\.png$/);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
+test("a row links to its TradingView chart", async ({ page }) => {
+  const link = page.locator("tbody .symbol").first();
+  await expect(link).toHaveAttribute("href", /^https:\/\/www\.tradingview\.com\/chart\/\?symbol=NSE%3A/);
+  await expect(link).toHaveAttribute("rel", /noopener/);
+});

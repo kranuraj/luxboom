@@ -1,0 +1,33 @@
+import { supabaseUrl } from "@/lib/config";
+
+/**
+ * The site's Content Security Policy. Scripts run only if they carry this request's nonce
+ * (Next.js adds it to its own scripts); no inline or third-party scripts. Network access only
+ * to this site and the Supabase project. Dev mode also needs eval for fast refresh.
+ */
+export function contentSecurityPolicy(nonce: string) {
+  const dev = process.env.NODE_ENV === "development";
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    `connect-src 'self' ${supabaseUrl} ${supabaseUrl.replace(/^https:/, "wss:")}`.trim(),
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'",
+    ...(dev ? [] : ["upgrade-insecure-requests"]),
+  ].join("; ");
+}
+
+/** Request headers carrying a fresh nonce and the policy, so Next.js can stamp its scripts. */
+export function withNonce(request: Request) {
+  const nonce = btoa(crypto.randomUUID());
+  const csp = contentSecurityPolicy(nonce);
+  const headers = new Headers(request.headers);
+  headers.set("x-nonce", nonce);
+  headers.set("Content-Security-Policy", csp);
+  return { headers, csp };
+}

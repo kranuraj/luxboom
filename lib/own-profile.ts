@@ -1,6 +1,6 @@
 import "server-only";
 import { isDemo } from "@/lib/config";
-import { displayLogin } from "@/lib/members";
+import { displayLogin, isTempPassword } from "@/lib/members";
 import { createClient } from "@/lib/supabase/server";
 
 export type OwnProfile = {
@@ -35,9 +35,9 @@ export async function readOwnProfile(): Promise<OwnProfile> {
     name: p.full_name ?? (typeof meta.full_name === "string" ? meta.full_name : ""),
     tradingview: p.tradingview_username ?? "",
     username: p.username ?? null,
-    email: displayLogin(claims.email as string | undefined, meta),
+    email: displayLogin(claims.email as string | undefined),
     isAdmin: Boolean(p.is_admin),
     canEdit: "tradingview_username" in p,
-    tempPassword: meta.temp_password === true,
+    tempPassword: isTempPassword(claims.app_metadata, meta),
   };
 }

@@ -5,6 +5,7 @@ import { changeOwnPassword } from "@/app/profile/actions";
 import { checkPassword, PASSWORD_MIN } from "@/lib/members";
 
 export function ChangePassword({ disabled }: { disabled?: boolean }) {
+  const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [state, setState] = useState<{ ok: boolean; message: string } | null>(null);
@@ -15,10 +16,11 @@ export function ChangePassword({ disabled }: { disabled?: boolean }) {
     const problem = checkPassword(password) ?? (password === confirm ? null : "The two passwords don't match.");
     if (problem) return setState({ ok: false, message: problem });
     setPending(true);
-    const result = await changeOwnPassword(password);
+    const result = await changeOwnPassword(password, current);
     setPending(false);
     setState(result);
     if (result.ok) {
+      setCurrent("");
       setPassword("");
       setConfirm("");
     }
@@ -26,6 +28,11 @@ export function ChangePassword({ disabled }: { disabled?: boolean }) {
 
   return (
     <form onSubmit={save} className="profile-form">
+      <div className="field">
+        <label htmlFor="current-password">Current password</label>
+        <input id="current-password" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} disabled={disabled} />
+        <p className="field-hint">Signed in with an email link in the last few minutes? You can leave this empty.</p>
+      </div>
       <div className="field">
         <label htmlFor="new-password">New password</label>
         <input id="new-password" type="password" required minLength={PASSWORD_MIN} maxLength={72} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={disabled} />

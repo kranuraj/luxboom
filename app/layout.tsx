@@ -3,6 +3,9 @@ import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import "./globals.css";
 
+// Every page is rendered per request so it can carry that request's script nonce (see lib/csp.ts).
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "LuxBoom",
   description: "Green Dot and Purple Diamond stocks on NSE and BSE, updated through the day.",

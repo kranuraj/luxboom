@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/config";
 import { todayIST } from "@/lib/dates";
+import { isTempPassword } from "@/lib/members";
 import { REMEMBER_COOKIE, withRemember } from "@/lib/remember";
 
 const PUBLIC_PATHS = ["/login", "/auth"];
@@ -11,23 +12,50 @@ const ACCESS_TTL_MS = 10 * 60 * 1000;
 
 type Access = { u: string; approved: boolean; admin: boolean; needsProfile: boolean; t: number };
 
-function readAccess(request: NextRequest, userId: string): Access | null {
+// The cached access state is signed so it can't be edited in the browser. Without a server
+// secret (local development) nothing is cached and every visit checks the database.
+const SECRET = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+let hmacKey: Promise<CryptoKey> | null = null;
+
+async function sign(payload: string) {
+  hmacKey ??= crypto.subtle.importKey("raw", new TextEncoder().encode(`lb-access:${SECRET}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = await crypto.subtle.sign("HMAC", await hmacKey, new TextEncoder().encode(payload));
+  return btoa(String.fromCharCode(...new Uint8Array(mac))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+async function readAccess(request: NextRequest, userId: string): Promise<Access | null> {
+  if (!SECRET) return null;
   try {
     const raw = request.cookies.get(ACCESS_COOKIE)?.value;
     if (!raw) return null;
-    const a = JSON.parse(decodeURIComponent(raw)) as Access;
-    return a.u === userId && Date.now() - a.t < ACCESS_TTL_MS ? a : null;
+    const [payload, mac] = decodeURIComponent(raw).split(".");
+    if (!payload || !mac || mac !== (await sign(payload))) return null;
+    const a = JSON.parse(atob(payload)) as Access;
+    const age = Date.now() - a.t;
+    return a.u === userId && age >= 0 && age < ACCESS_TTL_MS ? a : null;
   } catch {
     return null;
   }
+}
+
+async function writeAccess(response: NextResponse, access: Access) {
+  if (!SECRET) return;
+  const payload = btoa(JSON.stringify(access));
+  response.cookies.set(ACCESS_COOKIE, encodeURIComponent(`${payload}.${await sign(payload)}`), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: true,
+    path: "/",
+    maxAge: ACCESS_TTL_MS / 1000,
+  });
 }
 
 // Refreshes the session cookie and routes members by access state:
 // signed out → /login, missing details or a temporary password → /welcome,
 // waiting for approval or past the expiry date → /pending, admin pages → admins only.
 // This is navigation only; the database's security rules decide what each person can actually read or change.
-export async function updateSession(request: NextRequest) {
-  let response = NextResponse.next({ request });
+export async function updateSession(request: NextRequest, requestHeaders: Headers) {
+  let response = NextResponse.next({ request: { headers: requestHeaders } });
   const remember = request.cookies.get(REMEMBER_COOKIE)?.value !== "0";
 
   const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
@@ -37,7 +65,7 @@ export async function updateSession(request: NextRequest) {
       },
       setAll(cookiesToSet) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request });
+        response = NextResponse.next({ request: { headers: requestHeaders } });
         cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, withRemember(options, remember)));
       },
     },
@@ -47,7 +75,7 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub as string | undefined;
   // Set by the admin when creating a login or resetting a password; cleared when the member picks their own.
-  const tempPassword = (data?.claims?.user_metadata as { temp_password?: boolean } | undefined)?.temp_password === true;
+  const tempPassword = isTempPassword(data?.claims?.app_metadata, data?.claims?.user_metadata);
 
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path.startsWith(p));
@@ -65,12 +93,19 @@ export async function updateSession(request: NextRequest) {
     return isPublic ? response : redirect("/login");
   }
 
-  // Admin pages are always checked against the database, never the remembered state.
-  let access = path.startsWith("/admin") ? null : readAccess(request, userId);
+  // Admin, set-up and waiting pages are always checked against the database, never the remembered state,
+  // so an approval or a new expiry date takes effect on the next visit.
+  const live = path.startsWith("/admin") || path.startsWith("/welcome") || path.startsWith("/pending");
+  let access = live ? null : await readAccess(request, userId);
   if (!access) {
     type Profile = { status: string; is_admin: boolean; tradingview_username?: string | null; expires_at?: string | null };
     // "*" keeps this to one query whichever optional columns the database has so far.
-    const { data: row } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
+    const { data: row, error } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
+    if (error) {
+      // Couldn't check (a database hiccup). Let the page load; the database's own rules still decide
+      // what this person can read. Admin pages stay closed.
+      return path.startsWith("/admin") ? redirect("/") : response;
+    }
     const profile = row as Profile | null;
     const hasDetailColumns = Boolean(profile && "tradingview_username" in profile);
     access = {
@@ -82,13 +117,8 @@ export async function updateSession(request: NextRequest) {
       needsProfile: hasDetailColumns && !profile?.tradingview_username,
       t: Date.now(),
     };
-    response.cookies.set(ACCESS_COOKIE, encodeURIComponent(JSON.stringify(access)), {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: true,
-      path: "/",
-      maxAge: ACCESS_TTL_MS / 1000,
-    });
+    // Only a settled, approved state is remembered; anything else is checked again next time.
+    if (access.approved && !access.needsProfile) await writeAccess(response, access);
   }
 
   const { approved, admin } = access;
