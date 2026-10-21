@@ -22,7 +22,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <main className="login-main">
         <div className="login-card">
           <h1>Sign in to LuxBoom</h1>
-          <p className="login-sub">Green Dot and Purple Diamond setups across NSE and BSE, updated through the day.</p>
+          <p className="login-sub">An advanced screener for spotting growth stocks early, across NSE and BSE.</p>
           {isDemo ? (
             <>
               <p className="notice">Demo mode: login is off until Supabase is connected.</p>
