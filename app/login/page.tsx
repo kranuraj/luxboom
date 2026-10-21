@@ -35,13 +35,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           )}
 
           <section className="login-indicators" aria-labelledby="indicators-title">
-            <h2 id="indicators-title">Better with LuxBro&apos;s indicators</h2>
-            <p>
-              LuxBoom is built to work with LuxBro&apos;s three TradingView indicators. Find the setup here, then read it on
-              your chart with the same signals.
-            </p>
+            <h2 id="indicators-title">Best with LuxBro indicators</h2>
+            <p>Built to pair with LuxBro&apos;s 3 TradingView indicators.</p>
             <a href={INDICATORS_URL} target="_blank" rel="noopener noreferrer">
-              See the indicators on TradingView
+              View on TradingView
               <ArrowUpRight size={14} strokeWidth={2} aria-hidden="true" />
             </a>
           </section>

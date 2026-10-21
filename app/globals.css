@@ -1917,7 +1917,7 @@ input {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: linear-gradient(180deg, #ffffff 0%, #f7faf7 55%, #eef6ee 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbf8 50%, #f1f7f2 100%);
   --art-h: clamp(190px, 38vh, 440px);
 }
 
@@ -2005,7 +2005,7 @@ input {
 }
 
 .login-indicators p {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   font-size: 13px;
   line-height: 1.5;
   color: var(--ink-2);
@@ -2035,6 +2035,9 @@ input {
   z-index: 1;
   height: var(--art-h);
   pointer-events: none;
+  /* The glow melts into the page instead of ending in a line. */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 38%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 38%);
 }
 
 .login-art-svg {
@@ -2043,15 +2046,9 @@ input {
   height: 100%;
 }
 
-/* Phones: frame the stretch of the landscape from the green dot to the purple diamond. */
 @media (max-width: 759px) {
   .login {
-    --art-h: 240px;
-  }
-
-  .login-art-svg {
-    width: 820px;
-    margin-left: calc(50% - 512px);
+    --art-h: 230px;
   }
 
   .login-card {
