@@ -20,6 +20,7 @@ type SignalRecord = {
   dot_close?: number | null;
   adr_pct?: number | null;
   rsi?: number | null;
+  channel_dev?: number | null;
 };
 
 function toRow(exchange: Exchange, r: SignalRecord): SignalRow {
@@ -40,6 +41,7 @@ function toRow(exchange: Exchange, r: SignalRecord): SignalRow {
     dotClose: r.dot_close == null ? null : Number(r.dot_close),
     adrPct: r.adr_pct == null ? null : Number(r.adr_pct),
     rsi: r.rsi == null ? null : Number(r.rsi),
+    channelDev: r.channel_dev == null ? null : Number(r.channel_dev),
   };
 }
 
@@ -78,7 +80,8 @@ export async function fetchExchange(
   const metaQuery = supabase.from("feed_meta").select("updated_at, status").eq("exchange", exchange).maybeSingle();
 
   // Older databases may not have the newer columns yet; fall back step by step.
-  let result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi`);
+  let result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi, channel_dev`);
+  if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi`);
   if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on`);
   if (result.error) result = await readPages(supabase, exchange, since, BASE_COLUMNS);
 

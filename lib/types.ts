@@ -25,6 +25,8 @@ export type SignalRow = {
   adrPct: number | null;
   /** RSI 14 on the latest day. */
   rsi: number | null;
+  /** The signal day's close in the indicator's deviation channel, in deviations from its middle line. */
+  channelDev: number | null;
 };
 
 export type FeedMeta = {

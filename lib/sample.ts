@@ -137,6 +137,7 @@ export function sampleRows(exchange: Exchange, lookbackDays: number): SignalRow[
         dotClose: close,
         adrPct,
         rsi,
+        channelDev: Math.round((rand() * 4 - 2.4) * 1000) / 1000,
       });
 
       // Some green dots break out a few sessions later.
@@ -159,6 +160,7 @@ export function sampleRows(exchange: Exchange, lookbackDays: number): SignalRow[
           dotClose: close,
           adrPct,
           rsi: Math.min(85, rsi + 6),
+          channelDev: Math.round((rand() * 4 - 2.2) * 1000) / 1000,
         });
       }
     }

@@ -259,6 +259,40 @@ def rsi(closes: list[float], length: int = 14) -> float | None:
     return 100 - 100 / (1 + up / down)
 
 
+CHANNEL_LENGTH = 128
+
+
+def channel(closes: list[float], length: int = CHANNEL_LENGTH) -> tuple[float, float, float] | None:
+    """The indicator's deviation channel, fitted on the latest `length` closes (as Pine draws it on the last bar).
+
+    Returns (line value on the latest bar, slope per bar going back, standard deviation). The channel's lines
+    sit at ±1 and ±2 deviations around the line, giving zones 1 (top) to 4 (bottom).
+    """
+    if len(closes) < length or not all(math.isfinite(c) for c in closes[-length:]):
+        return None
+    n = float(length)
+    ys = closes[-length:][::-1]  # x = 1 is the latest close, as in the Pine code
+    sum_x = n * (n + 1) / 2
+    sum_x2 = n * (n + 1) * (2 * n + 1) / 6
+    sum_y = sum(ys)
+    sum_xy = sum(y * (i + 1) for i, y in enumerate(ys))
+    slope = (n * sum_xy - sum_x * sum_y) / (n * sum_x2 - sum_x * sum_x)
+    latest = sum_y / n - slope * sum_x / n + slope
+    resid = sum((y - (latest + slope * i)) ** 2 for i, y in enumerate(ys))
+    return latest, slope, math.sqrt(resid / (n - 1))
+
+
+def channel_position(fit: tuple[float, float, float] | None, closes: list[float], index: int) -> float | None:
+    """Where a bar's close sits in the channel, in deviations from the middle line (−1.5 = in zone 4)."""
+    back = len(closes) - 1 - index
+    if fit is None or back >= CHANNEL_LENGTH or not math.isfinite(closes[index]):
+        return None
+    latest, slope, sd = fit
+    if sd <= 0:
+        return None
+    return (closes[index] - (latest + slope * back)) / sd
+
+
 def rounded(value: float | None, places: int = 2) -> float | None:
     return round(value, places) if value is not None and math.isfinite(value) else None
 
@@ -278,6 +312,7 @@ def scan_symbol(
     listed_on = listing_date(df, listed, today)
     adr = rounded(adr_pct(highs, lows))
     rsi_now = rounded(rsi(closes))
+    fit = channel(closes)
     rows = []
     for s in find_signals(opens, highs, closes, volumes):
         date = dates[s.index]
@@ -299,6 +334,8 @@ def scan_symbol(
                 "dot_close": rounded(closes[s.dot_index]),
                 "adr_pct": adr,
                 "rsi": rsi_now,
+                # Signal day's close in the deviation channel: −1 to −2 is zone 4, 0 to −1 zone 3.
+                "channel_dev": rounded(channel_position(fit, closes, s.index), 3),
                 "listed_on": listed_on,
                 "scanned_at": run_at,
             }
@@ -306,7 +343,7 @@ def scan_symbol(
     return rows
 
 
-NEWER_COLUMNS = ("dot_close", "adr_pct", "rsi")
+NEWER_COLUMNS = ("dot_close", "adr_pct", "rsi", "channel_dev")
 
 
 def main() -> int:
@@ -362,7 +399,7 @@ def main() -> int:
             if not any(col in str(e) for col in NEWER_COLUMNS):
                 raise
             if start == 0:
-                annotate("warning", "Run supabase/signal-metrics.sql to store Δ, ADR % and RSI; saved without them.")
+                annotate("warning", "Run supabase/signal-metrics.sql to store Δ, ADR %, RSI and the channel; saved without them.")
             chunk = [{k: v for k, v in r.items() if k not in NEWER_COLUMNS} for r in chunk]
             sb("POST", "signals", json=chunk, headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
     stale = quote(f'(scanned_at.lt."{run_at}",scanned_at.is.null)', safe="(),.")

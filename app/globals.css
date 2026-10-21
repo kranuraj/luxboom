@@ -46,6 +46,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* Always keep room for the scrollbar, so the page doesn't shift sideways when results shrink. */
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -837,6 +839,15 @@ input {
     flex: 0 1 320px;
   }
 
+  /* Web: compact 12px search and filter chips. */
+  .filters .search input {
+    font-size: 12px;
+  }
+
+  .filters .chip {
+    font-size: 12px;
+  }
+
   .chips {
     flex: 1 1 auto;
     margin: 0;
@@ -910,8 +921,9 @@ input {
     padding: 0 0 0 12px !important;
   }
 
+  /* Room for the ticker and a short company name, no more. */
   .c-stock {
-    width: 28%;
+    width: 210px;
   }
 
   .company {
@@ -923,7 +935,7 @@ input {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    max-width: 320px;
+    max-width: 200px;
   }
 
   .c-meta,
@@ -2190,4 +2202,39 @@ input {
 .stamp.today-breakout {
   color: var(--purple);
   font-weight: 650;
+}
+
+/* Deviation channel filter: a chip that opens a list; filled when a channel is picked. */
+.chip-select {
+  position: relative;
+  gap: 4px;
+  padding-right: 11px;
+  cursor: pointer;
+}
+
+.chip-select select {
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  outline: none;
+}
+
+.chip-select select option {
+  color: var(--ink);
+}
+
+.chip-select:focus-within {
+  border-color: var(--ink);
+}
+
+.chip-select.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
 }
