@@ -141,7 +141,7 @@ test("sticky date row meets the header with no seam", async ({ page }) => {
   expect(gap!).toBeLessThanOrEqual(0);
 });
 
-for (const path of ["/", "/admin", "/login", "/terms"]) {
+for (const path of ["/", "/admin", "/login"]) {
   test(`footer on ${path} links to the Terms of use`, async ({ page }) => {
     await page.goto(path);
     const footer = page.locator("footer.footer");
@@ -150,10 +150,11 @@ for (const path of ["/", "/admin", "/login", "/terms"]) {
   });
 }
 
-test("terms page explains the essentials", async ({ page }) => {
+test("terms page explains the essentials, with no footer of its own", async ({ page }) => {
   await page.goto("/terms");
+  await expect(page.locator("footer.footer")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Terms of use", level: 1 })).toBeVisible();
-  for (const heading of ["Education only", "Not a SEBI-registered adviser", "Your decisions, your risk", "No liability"]) {
+  for (const heading of ["Not investment advice; not SEBI-registered", "Risk disclosure", "Limitation of liability", "Governing law and disputes"]) {
     await expect(page.getByRole("heading", { name: new RegExp(heading) })).toBeVisible();
   }
 });

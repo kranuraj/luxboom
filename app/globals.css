@@ -2464,3 +2464,194 @@ input {
   font-size: 13px;
   color: var(--ink-3);
 }
+
+.terms-summary {
+  margin: 0 0 24px;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  background: var(--bg-sub);
+}
+
+.terms .terms-summary p {
+  color: var(--ink);
+}
+
+.terms-toc {
+  margin: 0 0 32px;
+  padding: 0 0 20px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.terms-toc ol {
+  margin: 0;
+  padding-left: 22px;
+  columns: 2;
+  column-gap: 32px;
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+.terms-toc a {
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.terms-toc a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.terms section {
+  scroll-margin-top: 16px;
+}
+
+.terms p + p,
+.terms p + ul,
+.terms ul + p {
+  margin-top: 10px;
+}
+
+.terms ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  max-width: 68ch;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.terms li + li {
+  margin-top: 6px;
+}
+
+.terms strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.terms a {
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 559px) {
+  .terms-toc ol {
+    columns: 1;
+  }
+}
+
+/* ───────── First-sign-in terms pop-up ───────── */
+
+.terms-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(14, 17, 22, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.terms-gate-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 100%);
+  height: min(88dvh, 920px);
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 30px 80px -30px rgba(14, 17, 22, 0.5);
+  overflow: hidden;
+}
+
+.terms-gate-head {
+  padding: 22px 28px 14px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.terms-gate-head h1 {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.terms-gate-head p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.terms-gate-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-width: none;
+  padding: 20px 28px 28px;
+}
+
+.terms-gate-body:focus {
+  outline: none;
+}
+
+.terms-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 28px 18px;
+  border-top: 1px solid var(--rule);
+  background: #fff;
+}
+
+.terms-gate-actions .form-msg {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.terms-gate-actions .button.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+  box-shadow: none;
+  min-width: 200px;
+}
+
+.terms-gate-actions .button.primary:disabled {
+  background: var(--rule-strong);
+  border-color: var(--rule-strong);
+  color: var(--ink-3);
+  opacity: 1;
+}
+
+@media (max-width: 559px) {
+  .terms-gate {
+    padding: 0;
+  }
+
+  .terms-gate-panel {
+    width: 100%;
+    height: 100dvh;
+    border-radius: 0;
+  }
+
+  .terms-gate-head,
+  .terms-gate-body,
+  .terms-gate-actions {
+    padding-left: var(--gutter);
+    padding-right: var(--gutter);
+  }
+
+  .terms-gate-actions .button {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+.terms-gate-actions .button {
+  width: auto;
+}

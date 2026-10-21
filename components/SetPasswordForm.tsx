@@ -2,14 +2,12 @@
 
 import { useState } from "react";
 import { changeOwnPassword } from "@/app/profile/actions";
-import { acceptTerms, finishSetup } from "@/app/welcome/actions";
-import { TermsCheckbox } from "@/components/TermsForm";
+import { finishSetup } from "@/app/welcome/actions";
 import { checkPassword, PASSWORD_MIN } from "@/lib/members";
 import { createClient } from "@/lib/supabase/client";
 
 /** First sign-in with a temporary password from the admin: the member picks their own. */
-export function SetPasswordForm({ username, needsTerms }: { username: string | null; needsTerms: boolean }) {
-  const [agreed, setAgreed] = useState(false);
+export function SetPasswordForm({ username }: { username: string | null }) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
@@ -19,18 +17,9 @@ export function SetPasswordForm({ username, needsTerms }: { username: string | n
     e.preventDefault();
     const problem = checkPassword(password) ?? (password === confirm ? null : "The two passwords don't match.");
     if (problem) return setError(problem);
-    if (needsTerms && !agreed) return setError("Tick the box to agree to the Terms of use.");
     setPending(true);
     setError("");
     const supabase = createClient();
-    if (needsTerms) {
-      const terms = await acceptTerms();
-      if (!terms.ok) {
-        setPending(false);
-        setError(terms.message);
-        return;
-      }
-    }
     const result = await changeOwnPassword(password);
     if (!result.ok) {
       setPending(false);
@@ -59,8 +48,7 @@ export function SetPasswordForm({ username, needsTerms }: { username: string | n
         <label htmlFor="confirm-password">Type it again</label>
         <input id="confirm-password" type="password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
       </div>
-      {needsTerms && <TermsCheckbox checked={agreed} onChange={setAgreed} />}
-      <button type="submit" className="button primary" disabled={pending || (needsTerms && !agreed)}>
+      <button type="submit" className="button primary" disabled={pending}>
         {pending ? "Saving…" : "Save and continue"}
       </button>
       {error && (

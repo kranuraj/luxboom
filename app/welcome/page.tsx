@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { ProfileForm } from "@/components/ProfileForm";
 import { Wordmark } from "@/components/Marks";
 import { SetPasswordForm } from "@/components/SetPasswordForm";
 import { SiteFooter } from "@/components/SiteFooter";
-import { TermsForm } from "@/components/TermsForm";
+import { TermsGate } from "@/components/TermsGate";
 import { readOwnProfile } from "@/lib/own-profile";
 import { completeProfile } from "./actions";
 
@@ -22,11 +23,18 @@ export default async function WelcomePage() {
       </header>
       <main className="login-main">
         <div className="login-card">
-          {me.tempPassword ? (
+          {me.needsTerms ? (
+            // The terms come first; the pop-up covers this card until they're agreed.
+            <>
+              <h1>Welcome to LuxBoom</h1>
+              <p className="login-sub">Please read and agree to the Terms of use to continue.</p>
+              <TermsGate />
+            </>
+          ) : me.tempPassword ? (
             <>
               <h1>Welcome to LuxBoom</h1>
               <p className="login-sub">Choose your own password to replace the temporary one you were given.</p>
-              <SetPasswordForm username={me.username} needsTerms={me.needsTerms} />
+              <SetPasswordForm username={me.username} />
             </>
           ) : !me.tradingview ? (
             <>
@@ -36,9 +44,11 @@ export default async function WelcomePage() {
             </>
           ) : (
             <>
-              <h1>Terms of use</h1>
-              <p className="login-sub">Before you continue, please read and agree to the terms for using LuxBoom.</p>
-              <TermsForm />
+              <h1>All set</h1>
+              <p className="login-sub">You&apos;re ready to use LuxBoom.</p>
+              <Link href="/" className="button primary">
+                Open the screener
+              </Link>
             </>
           )}
         </div>
