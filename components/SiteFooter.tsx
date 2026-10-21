@@ -24,7 +24,7 @@ export function SiteFooter({ className }: { className?: string }) {
             <span aria-hidden="true">·</span>
           </Fragment>
         ))}
-        <span>© 2026 LuxBro</span>
+        <span>© 2026 LuxBoom</span>
       </span>
     </footer>
   );

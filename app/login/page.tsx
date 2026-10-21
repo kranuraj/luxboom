@@ -34,13 +34,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           ) : (
             <>
               <LoginForm linkError={error === "link"} />
-              <p className="login-invite">Invite-only. Forgot your password or need a login? Message LuxBro.</p>
+              <p className="login-invite">Invite-only. Forgot your password or need a login? Message the LuxBoom team.</p>
             </>
           )}
 
           <section className="login-indicators" aria-labelledby="indicators-title">
-            <h2 id="indicators-title">Best with LuxBro indicators</h2>
-            <p>Built to go with LuxBro&apos;s TradingView indicators.</p>
+            <h2 id="indicators-title">Best with LuxBoom indicators</h2>
+            <p>Built to go with LuxBoom&apos;s TradingView indicators.</p>
             <a href={INDICATORS_URL} target="_blank" rel="noopener noreferrer">
               View on TradingView
               <ArrowUpRight size={14} strokeWidth={2} aria-hidden="true" />

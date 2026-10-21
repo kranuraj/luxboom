@@ -6,11 +6,11 @@ export const PRIVACY_BODY = `**In short:** LuxBoom keeps only what it needs to r
 
 ## 1. Who we are
 
-LuxBoom is run by LuxBro ("we", "us"). LuxBro decides why and how your personal data is used, and is responsible for it. Until a contact email is published here, reach LuxBro through the [LuxBro TradingView profile](https://www.tradingview.com/u/luxbro/).
+LuxBoom ("we", "us") runs this service. LuxBoom decides why and how your personal data is used, and is responsible for it. Until a contact email is published here, reach LuxBoom through [our TradingView profile](https://www.tradingview.com/u/luxbro/).
 
 ## 2. What we collect
 
-- **Your login:** your username, which is also your TradingView username, and a password. Passwords are stored by our sign-in provider in protected (hashed) form; nobody at LuxBoom can see them.
+- **Your login:** your username and a password. Passwords are stored by our sign-in provider in protected (hashed) form; nobody at LuxBoom can see them.
 - **Your profile:** an optional name, your access status (active, waiting or removed), any access end date, and whether you are still on a temporary password.
 - **The administrator's email address,** used only for the administrator's own sign-in.
 - **Your answers to the Terms of use:** when you agree or decline, we record the time on our server, the version and a fingerprint of the exact text you were shown, your IP address, your browser and device details, your sign-in session, and your account details. Your browser also reports its own clock and time zone, whether you scrolled to the end, and your confirmation that you are 18 or older.
@@ -21,7 +21,6 @@ We do not collect your phone number, address, payment details, trading account d
 ## 3. Why we use it
 
 - To create and run your login and decide what you can see.
-- To share LuxBro's invite-only indicators with you on TradingView, using your TradingView username.
 - To keep evidence of your agreement to the Terms of use, in case of a dispute.
 - To keep LuxBoom secure and to investigate misuse.
 
@@ -41,7 +40,7 @@ LuxBoom uses essential cookies only: to keep you signed in, to remember a quick 
 
 ## 6. How long we keep it
 
-- **Account data** is deleted within 30 days after your access ends and you ask us to delete it, or after LuxBro closes the account.
+- **Account data** is deleted within 30 days after your access ends and you ask us to delete it, or after LuxBoom closes the account.
 - **The record of your answers to the Terms of use** is kept for 3 years after your account ends, so it is available if a legal claim arises, and is then deleted.
 - **Sign-in logs** are kept by our sign-in provider for its standard period.
 
@@ -55,7 +54,7 @@ You can ask us to:
 - withdraw your consent, which ends your access to LuxBoom;
 - name someone to exercise these rights for you if you die or become unable to.
 
-To make a request or raise a grievance, contact LuxBro as described in section 1. We will acknowledge it within 72 hours and aim to resolve it within 30 days. You may also complain to the Data Protection Board of India once it accepts complaints.
+To make a request or raise a grievance, contact LuxBoom as described in section 1. We will acknowledge it within 72 hours and aim to resolve it within 30 days. You may also complain to the Data Protection Board of India once it accepts complaints.
 
 ## 8. Age
 

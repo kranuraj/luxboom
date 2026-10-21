@@ -47,7 +47,7 @@ export default function HelpPage() {
         <div className="terms-sections">
           <h2 id="signals">The two signals</h2>
           <p>
-            <span className="mark-dot dark" aria-hidden="true" /> <strong>Green Dot.</strong> LuxBro&apos;s momentum signal printed on the
+            <span className="mark-dot dark" aria-hidden="true" /> <strong>Green Dot.</strong> LuxBoom&apos;s momentum signal printed on the
             daily chart. A dark dot forms while momentum is still below zero, earlier in a turn; a light dot forms once momentum is
             already positive.
           </p>
@@ -99,7 +99,7 @@ export default function HelpPage() {
           <h2 id="note">Please note</h2>
           <p>
             LuxBoom lists stocks only because they met mechanical technical conditions. It is an educational tool, not investment advice
-            or a recommendation, and LuxBro is not registered with SEBI. Always check prices with your broker, and read the{" "}
+            or a recommendation, and LuxBoom is not registered with SEBI. Always check prices with your broker, and read the{" "}
             <Link href="/terms">Terms of use</Link>.
           </p>
         </div>

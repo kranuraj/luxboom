@@ -37,10 +37,10 @@ export default async function PendingPage() {
           <h1>{removed ? "Access removed" : expired ? "Access ended" : "You're on the list"}</h1>
           <p className="login-sub">
             {expired
-              ? "Your LuxBoom access period has ended. Message LuxBro to extend it."
+              ? "Your LuxBoom access period has ended. Message the LuxBoom team to extend it."
               : removed
-                ? "Your access to LuxBoom has been removed. Message LuxBro if you think this is a mistake."
-                : `LuxBro will approve ${email ?? "your account"} soon. Message LuxBro if you're waiting, then check again.`}
+                ? "Your access to LuxBoom has been removed. Message the LuxBoom team if you think this is a mistake."
+                : `The LuxBoom team will approve ${email ?? "your account"} soon. Message the LuxBoom team if you're waiting, then check again.`}
           </p>
           <form action={signOut} className="pending-actions">
             {!removed && !expired && <CheckAgain />}

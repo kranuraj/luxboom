@@ -3,7 +3,7 @@
 import type { Exchange, SignalType } from "@/lib/types";
 
 const DISCLAIMER_PARAGRAPH =
-  "Disclaimer: for education only. This is not investment advice, research or a recommendation to buy, sell or hold any security. These stocks are listed only because they met a mechanical technical condition. LuxBro and LuxBoom are not registered with SEBI. Data may be delayed or wrong. Trading involves risk of loss; do your own research.";
+  "Disclaimer: for education only. This is not investment advice, research or a recommendation to buy, sell or hold any security. These stocks are listed only because they met a mechanical technical condition. LuxBoom is not registered with SEBI. Data may be delayed or wrong. Trading involves risk of loss; do your own research.";
 
 export type ShareStock = { symbol: string; ipo: boolean; shade: "dark" | "light" };
 
@@ -58,7 +58,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.roundRect(x, y, w, h, r);
 }
 
-/** A share-ready PNG: the day's stocks for one signal (names only, no prices or performance), with a note about LuxBro's indicators. */
+/** A share-ready PNG: the day's stocks for one signal (names only, no prices or performance), with a note about LuxBoom's indicators. */
 export async function renderShareImage({ type, date, exchange, stocks }: Input): Promise<Blob> {
   await document.fonts.ready;
   const style = getComputedStyle(document.body);
@@ -222,7 +222,7 @@ export async function renderShareImage({ type, date, exchange, stocks }: Input):
   ctx.fillText("Study these chart patterns yourself", PAD, footY);
   ctx.fillStyle = C.ink2;
   ctx.font = font(24, 500);
-  const lead = "LuxBro's TradingView indicators  ·  ";
+  const lead = "LuxBoom's TradingView indicators  ·  ";
   ctx.fillText(lead, PAD, footY + 42);
   const leadW = ctx.measureText(lead).width;
   ctx.fillStyle = C.purple;

@@ -41,7 +41,7 @@ export default async function WelcomePage() {
           ) : !me.tradingview ? (
             <>
               <h1>Complete your profile</h1>
-              <p className="login-sub">Add your TradingView username so LuxBro can give you access.</p>
+              <p className="login-sub">Add your TradingView username so LuxBoom can give you access.</p>
               <ProfileForm action={completeProfile} name={me.name} tradingview={me.tradingview} email={me.email} submitLabel="Continue" />
             </>
           ) : (

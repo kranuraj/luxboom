@@ -209,7 +209,7 @@ export async function changeUsername(_: MemberState, formData: FormData): Promis
     }
     // The old username no longer works, so sign them out everywhere.
     await endSessions(admin, id);
-    return { ok: true, message: `Username changed to ${username} (also their TradingView username). Password unchanged.`, username };
+    return { ok: true, message: `Username changed to ${username}. Password unchanged.`, username };
   });
 }
 

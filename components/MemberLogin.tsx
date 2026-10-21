@@ -174,7 +174,7 @@ export function AddMemberDrawer({ open, onClose, onCreated }: { open: boolean; o
               <div className="field">
                 <label htmlFor="m-user">Username</label>
                 <UsernameField id="m-user" />
-                <p className="field-hint">Their TradingView username. It&apos;s also their login.</p>
+                <p className="field-hint">What they type to sign in.</p>
               </div>
               <PasswordField id="m-pass" label="Temporary password" initial={generatePassword()} />
               <ExpiryField id="m-exp" />
@@ -220,7 +220,7 @@ export function LoginEditor({ id, username, expires, onChanged, onClose }: Edito
       <form action={nameAction} className="member-form">
         <input type="hidden" name="id" value={id} />
         <div className="field">
-          <label htmlFor={`u-${id}`}>Username (TradingView)</label>
+          <label htmlFor={`u-${id}`}>Username</label>
           <div className="input-row">
             <UsernameField id={`u-${id}`} value={username} />
             <button type="submit" className="button" disabled={namePending}>

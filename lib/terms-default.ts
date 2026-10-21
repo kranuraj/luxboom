@@ -4,25 +4,25 @@
 // Format: "## " starts a section, "- " a list item, a blank line a new paragraph, **text** is bold,
 // [text](https://…) or [text](/page) is a link.
 
-export const DEFAULT_TERMS_VERSION = 3;
+export const DEFAULT_TERMS_VERSION = 4;
 
-export const DEFAULT_TERMS_BODY = `**In short:** LuxBoom is a free educational tool. It is not investment advice, and LuxBro is not registered with SEBI. The data can be wrong or late. You make your own decisions and carry all the risk, and LuxBro is not liable for any loss. Your login is personal; don't share it or copy the data. The full terms below apply.
+export const DEFAULT_TERMS_BODY = `**In short:** LuxBoom is a free educational tool. It is not investment advice, and LuxBoom is not registered with SEBI. The data can be wrong or late. You make your own decisions and carry all the risk, and LuxBoom is not liable for any loss. Your login is personal; don't share it or copy the data. The full terms below apply.
 
 ## 1. Acceptance of these terms
 
-These Terms of use ("Terms") are an agreement between you and LuxBro ("LuxBro", "we", "us"), who runs LuxBoom (the "Service"). By clicking "I agree", signing in, or using the Service in any way, you confirm that you have read, understood and accept these Terms. If you do not agree, do not use the Service.
+These Terms of use ("Terms") are an agreement between you and LuxBoom ("LuxBoom", "we", "us"), which runs the LuxBoom screener (the "Service"). By clicking "I agree", signing in, or using the Service in any way, you confirm that you have read, understood and accept these Terms. If you do not agree, do not use the Service.
 
-You must be at least 18 years old and legally able to enter into a binding contract. You use the Service on your own behalf and not for anyone else.
+You must be at least 18 years old. You use the Service on your own behalf and not for anyone else.
 
 ## 2. What LuxBoom is
 
-LuxBoom is a free, invite-only screener that lists stocks on NSE and BSE whose price and volume data met certain technical conditions used in LuxBro's TradingView indicators, such as "Green Dot" and "GD Breakout", along with related figures (for example EMA order, volume, ADR %, RSI, deviation channel position and distance from the 52-week high).
+LuxBoom is a free, invite-only screener that lists stocks on NSE and BSE whose price and volume data met certain technical conditions used in LuxBoom's TradingView indicators, such as "Green Dot" and "GD Breakout", along with related figures (for example EMA order, volume, ADR %, RSI, deviation channel position and distance from the 52-week high).
 
 These are mechanical, rule-based observations about past price data. They are provided for education, research and learning about technical analysis only. They are not an opinion on the merits of any security.
 
 ## 3. Not investment advice; not SEBI-registered
 
-LuxBro and LuxBoom are **not registered with the Securities and Exchange Board of India (SEBI)** as an investment adviser under the SEBI (Investment Advisers) Regulations, 2013, as a research analyst under the SEBI (Research Analysts) Regulations, 2014, or as a stock broker, portfolio manager or in any other capacity.
+LuxBoom is **not registered with the Securities and Exchange Board of India (SEBI)** as an investment adviser under the SEBI (Investment Advisers) Regulations, 2013, as a research analyst under the SEBI (Research Analysts) Regulations, 2014, or as a stock broker, portfolio manager or in any other capacity.
 
 Nothing in the Service, in any share image, list, message, post or communication about it is, or should be read as, investment advice, a research report, a recommendation, a tip, a solicitation or an offer to buy, sell or hold any security or financial product. Stocks appear in LuxBoom only because they met a technical condition, never because anyone thinks you should trade them.
 
@@ -46,7 +46,7 @@ The Service may be slow, unavailable, changed, limited or discontinued at any ti
 
 ## 6. Your account
 
-Access is by invitation only. Your login is personal and non-transferable. Keep your password private, change any temporary password when asked, and tell LuxBro straight away if you think someone else has used your account. You are responsible for everything done through your login.
+Access is by invitation only. Your login is personal and non-transferable. Keep your password private, change any temporary password when asked, and tell LuxBoom straight away if you think someone else has used your account. You are responsible for everything done through your login.
 
 Access may be given for a limited period. When that period ends, or if access is removed, you can no longer use the Service.
 
@@ -65,17 +65,17 @@ You agree not to:
 
 ## 8. Screenshots and sharing
 
-Do not post, forward or broadcast LuxBoom lists, screenshots or images of current or recent signals in any public channel or group. Any image LuxBro publishes is an educational example only, not a recommendation, and you must not present it as one.
+Do not post, forward or broadcast LuxBoom lists, screenshots or images of current or recent signals in any public channel or group. Any image LuxBoom publishes is an educational example only, not a recommendation, and you must not present it as one.
 
 ## 9. Intellectual property
 
-The Service, its design, software, signal logic, indicators, text, graphics, logos and the LuxBoom and LuxBro names belong to LuxBro or its licensors and are protected by law. You get a limited, personal, revocable, non-exclusive, non-transferable licence to use the Service under these Terms. All other rights are reserved.
+The Service, its design, software, signal logic, indicators, text, graphics, logos and the LuxBoom name belong to LuxBoom or its licensors and are protected by law. You get a limited, personal, revocable, non-exclusive, non-transferable licence to use the Service under these Terms. All other rights are reserved.
 
 TradingView, NSE, BSE and other names are trademarks of their owners. LuxBoom is not affiliated with, endorsed or sponsored by TradingView, Inc., NSE, BSE, SEBI or any company whose stock appears in the Service. Links to third-party sites are for convenience; we are not responsible for their content, terms or availability.
 
 ## 10. Free service; no advisory relationship
 
-The Service is provided free of charge. Using it does not create any client, advisory, fiduciary, agency, partnership or employment relationship between you and LuxBro. We owe you no duty to monitor your use, to notify you of signals or changes, or to keep the Service running.
+The Service is provided free of charge. Using it does not create any client, advisory, fiduciary, agency, partnership or employment relationship between you and LuxBoom. We owe you no duty to monitor your use, to notify you of signals or changes, or to keep the Service running.
 
 ## 11. No warranties
 
@@ -83,17 +83,17 @@ The Service and all data are provided **"as is" and "as available"**, without wa
 
 ## 12. Limitation of liability
 
-To the fullest extent permitted by law, LuxBro and anyone who helps run the Service are not liable for any loss or damage of any kind, whether direct, indirect, incidental, special, consequential or exemplary, including trading or investment losses, lost profits, lost opportunities, lost data or business interruption, arising from or related to the Service, its data or signals, any share image, any delay or error, or your reliance on any of them, even if we were told such loss was possible.
+To the fullest extent permitted by law, LuxBoom and anyone who helps run the Service are not liable for any loss or damage of any kind, whether direct, indirect, incidental, special, consequential or exemplary, including trading or investment losses, lost profits, lost opportunities, lost data or business interruption, arising from or related to the Service, its data or signals, any share image, any delay or error, or your reliance on any of them, even if we were told such loss was possible.
 
 Where liability cannot be excluded by law, our total liability to you for all claims together is limited to ₹100 (one hundred rupees). Nothing in these Terms limits liability that cannot be limited under applicable law.
 
 ## 13. Indemnity
 
-You agree to indemnify and hold harmless LuxBro from any claim, loss, liability, penalty, cost or expense (including reasonable legal fees) arising from your use of the Service, your trades or investment decisions, content you share, your breach of these Terms, or your breach of any law or the rights of anyone else.
+You agree to indemnify and hold harmless LuxBoom from any claim, loss, liability, penalty, cost or expense (including reasonable legal fees) arising from your use of the Service, your trades or investment decisions, content you share, your breach of these Terms, or your breach of any law or the rights of anyone else.
 
 ## 14. Suspension and termination
 
-LuxBro may suspend, limit or end your access at any time, for any reason or none, with or without notice, including if we believe you have broken these Terms. You may stop using the Service at any time. Sections that by their nature should survive (including those on advice, risk, intellectual property, warranties, liability, indemnity and law) continue after your access ends.
+LuxBoom may suspend, limit or end your access at any time, for any reason or none, with or without notice, including if we believe you have broken these Terms. You may stop using the Service at any time. Sections that by their nature should survive (including those on advice, risk, intellectual property, warranties, liability, indemnity and law) continue after your access ends.
 
 ## 15. Privacy and cookies
 
@@ -108,14 +108,14 @@ We may change the Service or these Terms at any time. When the Terms change, the
 - **Force majeure.** We are not responsible for any failure or delay caused by events outside our reasonable control, including outages of exchanges, data sources, hosting, networks or power, or acts of government.
 - **Severability.** If any part of these Terms is found unenforceable, the rest remains in effect and that part is enforced to the greatest extent allowed.
 - **No waiver.** Not enforcing a right is not a waiver of it.
-- **Entire agreement.** These Terms are the whole agreement between you and LuxBro about the Service and replace any earlier understanding.
-- **Assignment.** You may not transfer your rights under these Terms. LuxBro may transfer them.
+- **Entire agreement.** These Terms are the whole agreement between you and LuxBoom about the Service and replace any earlier understanding.
+- **Assignment.** You may not transfer your rights under these Terms. LuxBoom may transfer them.
 
 ## 18. Governing law and disputes
 
-These Terms are governed by the laws of India. Any dispute arising from or relating to them or the Service is subject to the exclusive jurisdiction of the courts at Bengaluru, Karnataka.
+These Terms are governed by the laws of India. Any dispute arising from or relating to them or the Service is subject to the jurisdiction of the courts of India.
 
 ## 19. Contact and grievances
 
-For questions, requests about your personal data, or grievances about the Service, contact LuxBro through the [LuxBro TradingView profile](https://www.tradingview.com/u/luxbro/). We will acknowledge your message within 72 hours and aim to resolve it within 30 days. For data protection complaints you may also approach the Data Protection Board of India once it accepts complaints.
+For questions, requests about your personal data, or grievances about the Service, contact LuxBoom through [our TradingView profile](https://www.tradingview.com/u/luxbro/). We will acknowledge your message within 72 hours and aim to resolve it within 30 days. For data protection complaints you may also approach the Data Protection Board of India once it accepts complaints.
 `;

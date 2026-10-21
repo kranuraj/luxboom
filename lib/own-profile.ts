@@ -7,7 +7,7 @@ export type OwnProfile = {
   id: string;
   name: string;
   tradingview: string;
-  /** Set for members who sign in with a username (which is also their TradingView username). */
+  /** Set for members who sign in with a username. */
   username: string | null;
   email: string | null;
   isAdmin: boolean;

@@ -114,9 +114,9 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
               ? "Wrong email or password. No password set yet? Use the email link below, then set one in Your profile."
               : "Wrong username or password."
             : error.code === "email_not_confirmed"
-              ? "This account isn't confirmed yet. Ask LuxBro to check it."
+              ? "This account isn't confirmed yet. Ask the LuxBoom team to check it."
               : error.code === "email_provider_disabled"
-                ? "Sign-in with a password is switched off right now. Message LuxBro in the group."
+                ? "Sign-in with a password is switched off right now. Message the LuxBoom team in the group."
                 : "Couldn't sign in right now. Check your connection and try again.",
       );
       return;

@@ -31,7 +31,6 @@ function PersonRow({ person, demo, onChanged }: RowProps) {
   const today = todayIST();
   const realEmail = isMemberEmail(person.email) ? null : person.email;
   const title = person.full_name ?? (person.username ? person.username : realEmail ?? "No name yet");
-  const tv = person.tradingview_username;
 
   const handle = person.username ? `@${person.username}` : title;
 
@@ -71,14 +70,7 @@ function PersonRow({ person, demo, onChanged }: RowProps) {
           <div className="person-email">{person.full_name && person.username ? `@${person.username}` : realEmail}</div>
         ) : null}
         <div className="person-when">
-          {tv ? (
-            <a href={`https://www.tradingview.com/u/${encodeURIComponent(tv)}/`} target="_blank" rel="noopener noreferrer">
-              {tv === person.username ? "TradingView" : `TV: ${tv}`}
-            </a>
-          ) : (
-            "No TradingView username"
-          )}
-          {" · "}Joined {joined.format(new Date(person.created_at))}
+          Joined {joined.format(new Date(person.created_at))}
           {person.expires_at && (
             <span className={person.expires_at < today ? "expiry expired" : "expiry"}>
               {" · "}

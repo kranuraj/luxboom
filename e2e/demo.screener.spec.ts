@@ -106,17 +106,24 @@ test("a row links to its TradingView chart", async ({ page }) => {
 test("columns stay put when filters change the rows", async ({ page }) => {
   const columnEdges = () =>
     page.getByRole("columnheader").evaluateAll((ths) => ths.map((th) => Math.round(th.getBoundingClientRect().left)));
+  // The sample data changes with the date, so a filter can leave no rows (and no table) to compare.
+  const sameColumns = async (before: number[]) => {
+    const empty = page.getByText("No stocks match these filters.");
+    await expect.poll(async () => (await empty.count()) || (await columnEdges()).length).toBeGreaterThan(0);
+    if (await empty.count()) return;
+    await expect.poll(columnEdges).toEqual(before);
+  };
   for (const tab of ["GD Breakout", "Green Dot"]) {
     await page.getByRole("tab", { name: tab }).click();
     const before = await columnEdges();
     await page.getByRole("button", { name: "IPOs", exact: true }).click();
-    await expect.poll(columnEdges).toEqual(before);
+    await sameColumns(before);
     await page.getByRole("button", { name: "IPOs", exact: true }).click();
     await page.getByRole("button", { name: /^Channel/ }).click();
     await page.getByRole("menuitemradio", { name: "3", exact: true }).click();
-    await expect.poll(columnEdges).toEqual(before);
+    await sameColumns(before);
     await page.getByRole("searchbox", { name: "Search stocks" }).fill("TA");
-    await expect.poll(columnEdges).toEqual(before);
+    await sameColumns(before);
     await page.getByRole("searchbox", { name: "Search stocks" }).fill("");
     await page.getByRole("button", { name: /^Channel/ }).click();
     await page.getByRole("menuitemradio", { name: "All" }).click();

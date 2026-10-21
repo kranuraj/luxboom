@@ -3,7 +3,7 @@
 // domain. Nothing is ever sent there. Keep the domain fixed: changing it would lock members out.
 export const MEMBER_EMAIL_DOMAIN = "members.luxboom.app";
 
-/** The member's TradingView username, which is also their login: 2–40 letters, numbers, dots, dashes or underscores. */
+/** The member's login: 2–40 letters, numbers, dots, dashes or underscores. */
 export const USERNAME = /^[a-z0-9._-]{2,40}$/;
 export const PASSWORD_MIN = 8;
 
@@ -21,7 +21,7 @@ export const memberEmail = (username: string) => `${username}@${MEMBER_EMAIL_DOM
 export const isMemberEmail = (email: string | null | undefined) => Boolean(email?.endsWith(`@${MEMBER_EMAIL_DOMAIN}`));
 
 export function checkUsername(value: string): string | null {
-  return USERNAME.test(value) ? null : "Username: their TradingView username (letters, numbers, dots, dashes or underscores).";
+  return USERNAME.test(value) ? null : "Username: letters, numbers, dots, dashes or underscores, 2 to 40 characters.";
 }
 
 export function checkPassword(value: string): string | null {
