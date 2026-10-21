@@ -6,17 +6,19 @@ import { useCallback, useEffect, useState } from "react";
 import { ExchangesForm } from "@/app/admin/exchanges-form";
 import { LookbackForm } from "@/app/admin/lookback-form";
 import { AdminPeople } from "@/components/AdminPeople";
+import { AdminTerms } from "@/components/AdminTerms";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TopBar } from "@/components/TopBar";
 import { cache, loadMe, loadPeople, type Me } from "@/lib/client-data";
 import type { Person } from "@/lib/types";
 
-type Tab = "people" | "history" | "exchanges";
+type Tab = "people" | "history" | "exchanges" | "terms";
 
 const TABS: [Tab, string][] = [
   ["people", "People"],
   ["history", "History"],
   ["exchanges", "Exchanges"],
+  ["terms", "Terms"],
 ];
 
 // Loads in the browser, straight from the database, like the screener: no wait on the server.
@@ -40,6 +42,7 @@ export function AdminApp({ demo }: { demo: boolean }) {
 
   const refreshMe = useCallback(async () => {
     const m = await loadMe(demo);
+    if (m.termsOutdated) window.location.assign("/welcome");
     cache.me = m;
     setMe(m);
   }, [demo]);
@@ -123,6 +126,12 @@ export function AdminApp({ demo }: { demo: boolean }) {
               </p>
               {me ? <ExchangesForm exchanges={me.exchanges} demo={demo} onSaved={settingsSaved} /> : <div className="skeleton-row" />}
             </section>
+          )}
+
+          {tab === "terms" && (
+            <div id="admin-terms" role="tabpanel">
+              <AdminTerms demo={demo} people={people} />
+            </div>
           )}
         </div>
         <SiteFooter />

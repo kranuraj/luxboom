@@ -2655,3 +2655,176 @@ input {
 .terms-gate-actions .button {
   width: auto;
 }
+
+/* ───────── Terms text from the database ───────── */
+
+.terms-sections h2 {
+  margin: 26px 0 6px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.terms-sections h2:first-child {
+  margin-top: 0;
+}
+
+.terms-summary p + p {
+  margin-top: 8px;
+}
+
+/* ───────── Admin → Terms ───────── */
+
+.admin-terms {
+  display: grid;
+  gap: 20px;
+}
+
+.admin-terms .admin-panel {
+  min-width: 0;
+}
+
+.terms-admin-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.terms-admin-head h2 {
+  margin-bottom: 4px;
+}
+
+.terms-admin-pending {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.terms-admin-view {
+  display: inline-block;
+  margin: 10px 0 0;
+}
+
+.terms-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 12px 0;
+}
+
+@media (min-width: 960px) {
+  .terms-editor {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.terms-editor textarea {
+  width: 100%;
+  min-height: 460px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  resize: vertical;
+  background: #fff;
+}
+
+.terms-editor textarea:focus {
+  outline: none;
+  border-color: var(--ink);
+}
+
+.terms-preview {
+  max-height: 520px;
+  overflow-y: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--bg-sub);
+}
+
+.terms-preview p,
+.terms-preview ul {
+  font-size: 13.5px;
+}
+
+.terms-version-filter select {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: #fff;
+  font-size: 13px;
+}
+
+.terms-log-scroll {
+  overflow-x: auto;
+  margin-top: 4px;
+}
+
+.terms-log {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.terms-log th {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--rule-strong);
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.terms-log td {
+  padding: 10px;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+  color: var(--ink-2);
+}
+
+.terms-log .nowrap {
+  white-space: nowrap;
+}
+
+.terms-log .mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.terms-log-who {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.terms-log-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.log-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.log-pill.agreed {
+  background: var(--green-tint);
+  color: var(--green);
+}
+
+.log-pill.declined {
+  background: #fdeeee;
+  color: var(--danger);
+}

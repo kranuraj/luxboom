@@ -1,7 +1,6 @@
 import "server-only";
 import { isDemo } from "@/lib/config";
 import { displayLogin, isTempPassword } from "@/lib/members";
-import { TERMS_VERSION } from "@/lib/terms";
 import { createClient } from "@/lib/supabase/server";
 
 export type OwnProfile = {
@@ -16,8 +15,8 @@ export type OwnProfile = {
   canEdit: boolean;
   /** On a temporary password from the admin. */
   tempPassword: boolean;
-  /** Hasn't agreed to the current Terms of use yet. */
-  needsTerms: boolean;
+  /** The Terms of use version last agreed to (0 = never); null until the terms column exists. */
+  termsVersion: number | null;
 };
 
 const EMPTY: OwnProfile = {
@@ -29,7 +28,7 @@ const EMPTY: OwnProfile = {
   isAdmin: false,
   canEdit: false,
   tempPassword: false,
-  needsTerms: false,
+  termsVersion: null,
 };
 
 /** The signed-in member's details. The session is checked locally, then one database read. */
@@ -58,6 +57,6 @@ export async function readOwnProfile(): Promise<OwnProfile> {
     isAdmin: Boolean(p.is_admin),
     canEdit: "tradingview_username" in p,
     tempPassword: isTempPassword(claims.app_metadata, meta),
-    needsTerms: "terms_version" in p && (p.terms_version ?? 0) < TERMS_VERSION,
+    termsVersion: "terms_version" in p ? (p.terms_version ?? 0) : null,
   };
 }

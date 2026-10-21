@@ -31,6 +31,8 @@ export function ScreenerApp(props: Props) {
   const getMe = useCallback(() => {
     if (cache.me) return Promise.resolve(cache.me);
     meRef.current ??= loadMe(demo).then((m) => {
+      // New terms published: agree first (the set-up page shows them).
+      if (m.termsOutdated) window.location.assign("/welcome");
       cache.me = m;
       setMe(m);
       return m;

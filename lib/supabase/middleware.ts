@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/config";
 import { todayIST } from "@/lib/dates";
 import { isTempPassword } from "@/lib/members";
-import { TERMS_VERSION } from "@/lib/terms";
+import { DEFAULT_TERMS_VERSION } from "@/lib/terms-default";
 import { REMEMBER_COOKIE, withRemember } from "@/lib/remember";
 
 const PUBLIC_PATHS = ["/login", "/auth", "/terms"];
@@ -107,7 +107,12 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
       terms_version?: number | null;
     };
     // "*" keeps this to one query whichever optional columns the database has so far.
-    const { data: row, error } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
+    const [{ data: row, error }, { data: latest }] = await Promise.all([
+      supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
+      // The latest published Terms of use; before the terms table exists, the built-in version.
+      supabase.from("terms_documents").select("version").order("version", { ascending: false }).limit(1).maybeSingle(),
+    ]);
+    const termsVersion = (latest?.version as number | undefined) ?? DEFAULT_TERMS_VERSION;
     if (error) {
       // Couldn't check (a database hiccup). Let the page load; the database's own rules still decide
       // what this person can read. Admin pages stay closed.
@@ -124,7 +129,7 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
       // Set-up is needed for a missing TradingView username or terms not yet agreed (once the column exists).
       needsProfile:
         (hasDetailColumns && !profile?.tradingview_username) ||
-        Boolean(profile && "terms_version" in profile && (profile.terms_version ?? 0) < TERMS_VERSION),
+        Boolean(profile && "terms_version" in profile && (profile.terms_version ?? 0) < termsVersion),
       t: Date.now(),
     };
     // Only a settled, approved state is remembered; anything else is checked again next time.

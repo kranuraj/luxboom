@@ -9,7 +9,14 @@ import { createClient } from "@/lib/supabase/client";
 import type { Exchange, FeedMeta, Person, SignalRow, Viewer } from "@/lib/types";
 
 export type Feed = { rows: SignalRow[]; meta: FeedMeta | null; at: number };
-export type Me = { viewer: Viewer | null; isAdmin: boolean; lookbackDays: number; exchanges: Exchange[] };
+export type Me = {
+  viewer: Viewer | null;
+  isAdmin: boolean;
+  lookbackDays: number;
+  exchanges: Exchange[];
+  /** A newer Terms of use has been published since this person last agreed. */
+  termsOutdated: boolean;
+};
 
 // Kept for the life of the browser tab, so moving between pages (admin → screener) is instant.
 export const cache: { me?: Me; feeds: Partial<Record<Exchange, Feed>>; people?: Person[] } = { feeds: {} };
@@ -19,7 +26,13 @@ export const FRESH_MS = 2 * 60 * 1000;
 
 export async function loadMe(demo: boolean): Promise<Me> {
   if (demo) {
-    return { viewer: { id: "demo", name: "Demo", email: null }, isAdmin: true, lookbackDays: DEFAULT_LOOKBACK_DAYS, exchanges: parseExchanges(null) };
+    return {
+      viewer: { id: "demo", name: "Demo", email: null },
+      isAdmin: true,
+      lookbackDays: DEFAULT_LOOKBACK_DAYS,
+      exchanges: parseExchanges(null),
+      termsOutdated: false,
+    };
   }
 
   const supabase = createClient();
@@ -27,26 +40,22 @@ export async function loadMe(demo: boolean): Promise<Me> {
   const { data: session } = await supabase.auth.getSession();
   const user = session.session?.user;
 
-  const profileQuery = async () => {
-    if (!user) return null;
-    const full = await supabase.from("profiles").select("is_admin, full_name").eq("id", user.id).maybeSingle();
-    if (!full.error) return full.data as { is_admin: boolean; full_name: string | null } | null;
-    const basic = await supabase.from("profiles").select("is_admin").eq("id", user.id).maybeSingle();
-    return basic.data ? { is_admin: Boolean(basic.data.is_admin), full_name: null } : null;
-  };
-
-  const [profile, settings] = await Promise.all([
-    profileQuery(),
+  type Profile = { is_admin?: boolean; full_name?: string | null; terms_version?: number | null };
+  const [profile, settings, latestTerms] = await Promise.all([
+    user ? supabase.from("profiles").select("*").eq("id", user.id).maybeSingle().then((r) => r.data as Profile | null) : null,
     supabase.from("settings").select("key, value").in("key", ["lookback_days", "exchanges"]),
+    supabase.from("terms_documents").select("version").order("version", { ascending: false }).limit(1).maybeSingle(),
   ]);
 
   const setting = (key: string) => settings.data?.find((s) => s.key === key)?.value;
   const days = Number(setting("lookback_days"));
+  const latest = latestTerms.data?.version as number | undefined;
   return {
     viewer: user ? { id: user.id, name: profile?.full_name ?? null, email: displayLogin(user.email) } : null,
     isAdmin: Boolean(profile?.is_admin),
     lookbackDays: Number.isFinite(days) && days > 0 ? days : DEFAULT_LOOKBACK_DAYS,
     exchanges: parseExchanges(setting("exchanges")),
+    termsOutdated: Boolean(profile && latest != null && "terms_version" in profile && (profile.terms_version ?? 0) < latest),
   };
 }
 

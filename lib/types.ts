@@ -63,4 +63,6 @@ export type Person = {
   status: "pending" | "approved" | "removed";
   is_admin: boolean;
   created_at: string;
+  /** Terms of use version last agreed to (null if never). */
+  terms_version?: number | null;
 };

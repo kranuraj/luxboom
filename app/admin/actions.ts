@@ -5,6 +5,7 @@ import { ALL_EXCHANGES, isDemo } from "@/lib/config";
 import { checkPassword, checkUsername, memberEmail, normalizeUsername } from "@/lib/members";
 import { todayIST } from "@/lib/dates";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { DEFAULT_TERMS_BODY, DEFAULT_TERMS_VERSION } from "@/lib/terms-default";
 import { createClient } from "@/lib/supabase/server";
 
 type Status = "pending" | "approved" | "removed";
@@ -212,4 +213,32 @@ export async function resetPassword(_: MemberState, formData: FormData): Promise
     await endSessions(admin, id);
     return { ok: true, message: "Temporary password set. They'll choose their own at next sign-in.", password };
   });
+}
+
+const TERMS_MAX = 60_000;
+
+/** Publishes new Terms of use as the next version; everyone is asked to agree again. */
+export async function publishTerms(_: unknown, formData: FormData): Promise<{ ok: boolean; message: string; version?: number }> {
+  const body = String(formData.get("body") ?? "").replace(/\r\n?/g, "\n").trim();
+  if (body.length < 200) return { ok: false, message: "The terms look too short. Paste the full text." };
+  if (body.length > TERMS_MAX) return { ok: false, message: "The terms are too long." };
+  try {
+    const supabase = await requireAdmin();
+    const { data: me } = await supabase.auth.getUser();
+    const admin = createAdminClient();
+    let { data: latest } = await admin.from("terms_documents").select("version, body").order("version", { ascending: false }).limit(1).maybeSingle();
+    if (!latest) {
+      // Store the built-in version first, so members who agreed to it are asked again.
+      await admin.from("terms_documents").upsert({ version: DEFAULT_TERMS_VERSION, body: DEFAULT_TERMS_BODY }, { onConflict: "version", ignoreDuplicates: true });
+      latest = { version: DEFAULT_TERMS_VERSION, body: DEFAULT_TERMS_BODY };
+    }
+    if (latest.body.trim() === body) return { ok: false, message: "Nothing changed: these are the current terms." };
+    const version = latest.version + 1;
+    const { error } = await admin.from("terms_documents").insert({ version, body, created_by: me.user?.id ?? null });
+    if (error) return { ok: false, message: error.code === "23505" ? "Someone just published a version. Reload and try again." : "Couldn't publish. Try again." };
+    revalidatePath("/terms");
+    return { ok: true, message: `Published version ${version}. Members will be asked to agree on their next visit.`, version };
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
 }

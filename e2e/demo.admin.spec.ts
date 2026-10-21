@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 
 test("People, History and Exchanges tabs each show their panel", async ({ page }) => {
   const tabs = page.getByRole("tablist", { name: "Admin" });
-  await expect(tabs.getByRole("tab")).toHaveText(["People", "History", "Exchanges"]);
+  await expect(tabs.getByRole("tab")).toHaveText(["People", "History", "Exchanges", "Terms"]);
 
   await expect(page.getByRole("tablist", { name: "People" })).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Search people" })).toBeVisible();
@@ -34,4 +34,14 @@ test("people list groups members and searches by username", async ({ page }) => 
 test("admin actions are switched off in demo mode", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Add member" })).toBeDisabled();
   await expect(page.getByText("Demo mode: sample people, actions are off.")).toBeVisible();
+});
+
+test("Terms tab shows the current version, who still has to agree, and the agreement log", async ({ page }) => {
+  await page.getByRole("tablist", { name: "Admin" }).getByRole("tab", { name: "Terms" }).click();
+  await expect(page.getByRole("heading", { name: /Terms of use · version \d+/ })).toBeVisible();
+  await expect(page.getByText(/members have agreed to this version/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Agreement log" })).toBeVisible();
+  await expect(page.getByText("No one has answered the terms yet.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit terms" })).toBeDisabled();
+  await expect(page.getByRole("link", { name: "View the public terms page" })).toHaveAttribute("href", "/terms");
 });
