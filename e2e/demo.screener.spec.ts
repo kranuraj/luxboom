@@ -65,13 +65,13 @@ test("channel menu offers <4, 4, 3 and All, filters, and closes", async ({ page 
 });
 
 test("filter chips toggle on and off", async ({ page }) => {
-  for (const name of ["Stacked EMAs", "Recent IPOs", "This week"]) {
+  for (const name of ["Stacked EMAs", "IPOs", "This week"]) {
     const chip = page.getByRole("button", { name, exact: true });
     await chip.click();
     await expect(chip).toHaveAttribute("aria-pressed", "true");
   }
-  await page.getByRole("button", { name: "Recent IPOs", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Recent IPOs", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "IPOs", exact: true }).click();
+  await expect(page.getByRole("button", { name: "IPOs", exact: true })).toHaveAttribute("aria-pressed", "false");
 });
 
 test("exchange switch moves between NSE and BSE", async ({ page }) => {

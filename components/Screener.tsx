@@ -250,7 +250,7 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
               setLimit(PAGE);
             }}
           >
-            Recent IPOs
+            IPOs
           </button>
           <ChannelFilter
             zone={zone}
@@ -338,7 +338,9 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
                             <th colSpan={tab === "breakout" ? 12 : 10} scope="colgroup" role="rowheader">
                               <span className="group-label">
                                 <span className="stamp">{dayLabel(row.date, today)}</span>
-                                <span>{groupSizes.get(row.date)}</span>
+                                <span className={tab === "dot" ? "group-count dot" : "group-count breakout"}>
+                                  {groupSizes.get(row.date)} {groupSizes.get(row.date) === 1 ? "stock" : "stocks"}
+                                </span>
                                 {canShare && (
                                   <button
                                     type="button"

@@ -2269,3 +2269,27 @@ input {
   margin: 0;
   padding-left: 48px;
 }
+
+/* How many stocks a date has, as a small pill in the tab's colour. */
+.group-row th .group-label .group-count {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.group-count.dot {
+  background: var(--green-tint);
+  color: var(--green);
+}
+
+.group-count.breakout {
+  background: var(--purple-tint);
+  color: #7b1f8c;
+}
