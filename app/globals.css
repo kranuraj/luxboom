@@ -172,16 +172,27 @@ input {
     padding: 0 11px;
   }
 
-  .clock-updated {
+  /* The exchange switch takes whatever room is left, so nothing overlaps. */
+  .topbar-inner {
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .topbar .clock {
+    height: 26px;
+    padding: 0 7px;
+    gap: 4px;
+  }
+
+  .topbar .clock-count {
+    font-size: 11.5px;
+  }
+
+  .clock .clock-long {
     display: none;
   }
 
-  .clock-label {
-    font-size: 10px;
-  }
-
-  .clock-count {
-    font-size: 13px;
+  .clock .clock-short {
+    display: inline;
   }
 
   .menu > summary {
@@ -321,49 +332,31 @@ input {
   background: var(--bg-sub);
 }
 
-/* ───────── Update clock ───────── */
+/* ───────── Update clock: an icon and the countdown, nothing else ───────── */
 
 .clock {
-  display: grid;
-  grid-template-columns: auto;
-  justify-items: end;
-  line-height: 1.2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--bg-sub);
+  color: var(--ink-3);
   white-space: nowrap;
 }
 
-.clock-label {
-  font-size: 11px;
-  color: var(--ink-3);
+.clock-short {
+  display: none;
 }
 
 .clock-count {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 600;
-  letter-spacing: 0.01em;
-  color: var(--ink);
-}
-
-.clock-updated {
-  font-size: 11px;
-  color: var(--ink-3);
-}
-
-@media (min-width: 520px) {
-  .clock {
-    grid-template-columns: auto auto;
-    column-gap: 6px;
-    align-items: baseline;
-  }
-
-  .clock-label {
-    font-size: 12px;
-  }
-
-  .clock-updated {
-    grid-column: 1 / -1;
-  }
+  letter-spacing: 0;
+  color: var(--ink-2);
 }
 
 /* Account avatar: the member's initial on their own colour. */
@@ -2160,4 +2153,23 @@ input {
     max-height: 92dvh;
     border-radius: 18px 18px 0 0;
   }
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 16px;
+  font-size: 14px;
+  color: var(--ink-2);
+  cursor: pointer;
+  user-select: none;
+}
+
+.check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
 }

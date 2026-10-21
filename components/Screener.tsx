@@ -32,9 +32,11 @@ type Props = {
   today: string;
   session: string | null;
   lookbackDays: number;
+  /** Admins can turn a day's list into a share image. */
+  canShare: boolean;
 };
 
-export function Screener({ rows, today, session, lookbackDays }: Props) {
+export function Screener({ rows, today, session, lookbackDays, canShare }: Props) {
   const [tab, setTab] = useState<SignalType>("dot");
   const [query, setQuery] = useState("");
   const [stackedOnly, setStackedOnly] = useState(false);
@@ -307,15 +309,17 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
                               <span className="group-label">
                                 <span className="stamp">{dayLabel(row.date, today)}</span>
                                 <span>{groupSizes.get(row.date)}</span>
-                                <button
-                                  type="button"
-                                  className="group-share"
-                                  onClick={() => shareDay(row.date, row.exchange)}
-                                  aria-label={`Share ${dayLabel(row.date, today)} as an image`}
-                                >
-                                  <Share2 size={13} strokeWidth={2} aria-hidden="true" />
-                                  Share
-                                </button>
+                                {canShare && (
+                                  <button
+                                    type="button"
+                                    className="group-share"
+                                    onClick={() => shareDay(row.date, row.exchange)}
+                                    aria-label={`Share ${dayLabel(row.date, today)} as an image`}
+                                  >
+                                    <Share2 size={13} strokeWidth={2} aria-hidden="true" />
+                                    Share
+                                  </button>
+                                )}
                               </span>
                             </th>
                           </tr>
@@ -387,7 +391,7 @@ export function Screener({ rows, today, session, lookbackDays }: Props) {
           </div>
         )}
       </div>
-      <ShareDialog request={sharing} onClose={closeShare} />
+      {canShare && <ShareDialog request={sharing} onClose={closeShare} />}
     </>
   );
 }

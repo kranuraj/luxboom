@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/config";
 import { todayIST } from "@/lib/dates";
+import { REMEMBER_COOKIE, withRemember } from "@/lib/remember";
 
 const PUBLIC_PATHS = ["/login", "/auth"];
 export const ACCESS_COOKIE = "lb_access";
@@ -27,6 +28,7 @@ function readAccess(request: NextRequest, userId: string): Access | null {
 // This is navigation only; the database's security rules decide what each person can actually read or change.
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
+  const remember = request.cookies.get(REMEMBER_COOKIE)?.value !== "0";
 
   const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {
@@ -36,7 +38,7 @@ export async function updateSession(request: NextRequest) {
       setAll(cookiesToSet) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
         response = NextResponse.next({ request });
-        cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+        cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, withRemember(options, remember)));
       },
     },
   });

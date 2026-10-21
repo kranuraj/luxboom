@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { loginEmail } from "@/lib/members";
+import { REMEMBER_COOKIE } from "@/lib/remember";
 import { createClient } from "@/lib/supabase/client";
 
 export function LoginForm({ linkError }: { linkError: boolean }) {
@@ -10,6 +11,7 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
   );
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(
     linkError ? "That sign-in link has expired. Request a new one." : "",
@@ -89,6 +91,11 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
     e.preventDefault();
     setPending(true);
     setError("");
+    // Decides how long the sign-in cookies last (see lib/remember.ts). Unticked, this cookie
+    // itself ends with the browser session too.
+    document.cookie = remember
+      ? `${REMEMBER_COOKIE}=1; path=/; max-age=34560000; samesite=lax; secure`
+      : `${REMEMBER_COOKIE}=0; path=/; samesite=lax; secure`;
     const { error } = await createClient().auth.signInWithPassword({
       email: loginEmail(username),
       password,
@@ -133,6 +140,10 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
           onChange={(e) => setPassword(e.target.value)}
         />
       </div>
+      <label className="check">
+        <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+        <span>Remember me on this device</span>
+      </label>
       <button
         type="submit"
         className="button primary"

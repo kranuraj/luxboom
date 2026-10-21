@@ -147,7 +147,13 @@ export function ScreenerApp(props: Props) {
           </p>
         )}
         {feed ? (
-          <Screener rows={feed.rows} today={today} session={session} lookbackDays={me?.lookbackDays ?? DEFAULT_LOOKBACK_DAYS} />
+          <Screener
+            rows={feed.rows}
+            today={today}
+            session={session}
+            lookbackDays={me?.lookbackDays ?? DEFAULT_LOOKBACK_DAYS}
+            canShare={Boolean(me?.isAdmin)}
+          />
         ) : (
           <div className="loading" aria-busy="true" aria-live="polite">
             <span className="sr-only">Loading {exchange} stocks</span>
