@@ -101,3 +101,23 @@ test("a row links to its TradingView chart", async ({ page }) => {
   await expect(link).toHaveAttribute("href", /^https:\/\/www\.tradingview\.com\/chart\/\?symbol=NSE%3A/);
   await expect(link).toHaveAttribute("rel", /noopener/);
 });
+
+test("columns stay put when filters change the rows", async ({ page }) => {
+  const columnEdges = () =>
+    page.getByRole("columnheader").evaluateAll((ths) => ths.map((th) => Math.round(th.getBoundingClientRect().left)));
+  for (const tab of ["Purple Diamond", "Green Dot"]) {
+    await page.getByRole("tab", { name: tab }).click();
+    const before = await columnEdges();
+    await page.getByRole("button", { name: "IPOs", exact: true }).click();
+    expect(await columnEdges()).toEqual(before);
+    await page.getByRole("button", { name: "IPOs", exact: true }).click();
+    await page.getByRole("button", { name: /^Channel/ }).click();
+    await page.getByRole("menuitemradio", { name: "3", exact: true }).click();
+    expect(await columnEdges()).toEqual(before);
+    await page.getByRole("searchbox", { name: "Search stocks" }).fill("TA");
+    expect(await columnEdges()).toEqual(before);
+    await page.getByRole("searchbox", { name: "Search stocks" }).fill("");
+    await page.getByRole("button", { name: /^Channel/ }).click();
+    await page.getByRole("menuitemradio", { name: "All" }).click();
+  }
+});

@@ -302,10 +302,25 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
         ) : (
           <div className="table-frame" data-scrolled={edges.scrolled} data-end={edges.end}>
             <div className="table-scroll" ref={scroller} onScroll={measure}>
-              <table className="list" role="table">
+              <table className="list" role="table" data-tab={tab}>
                 <caption className="sr-only">
                   {tab === "dot" ? "Green Dot stocks" : "Purple Diamond stocks"}, {filtered.length} results
                 </caption>
+                {/* Fixed column widths, so filtering never makes the columns jump. */}
+                <colgroup>
+                  <col className="col-mark" />
+                  <col className="col-stock" />
+                  <col className="col-date" />
+                  {tab === "breakout" && <col className="col-date" />}
+                  <col className="col-ltp" />
+                  <col className="col-ema" />
+                  <col className="col-vol" />
+                  {tab === "breakout" && <col className="col-delta" />}
+                  <col className="col-adr" />
+                  <col className="col-rsi" />
+                  <col className="col-high" />
+                  <col className="col-open" />
+                </colgroup>
                 <thead className="results-head">
                   <tr role="row">
                     <th scope="col" role="columnheader">

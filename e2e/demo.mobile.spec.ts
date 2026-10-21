@@ -26,3 +26,18 @@ test("top bar fits: logo, exchange switch, countdown and account", async ({ page
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   }
 });
+
+test("columns stay put when filters change the rows", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("tbody .symbol").first()).toBeVisible();
+  const widths = () => page.getByRole("columnheader").evaluateAll((ths) => ths.map((th) => Math.round(th.getBoundingClientRect().width)));
+  const before = await widths();
+  // Filters that keep some rows on screen (an empty result hides the table).
+  await page.getByRole("button", { name: /^Channel/ }).click();
+  await page.getByRole("menuitemradio", { name: "3", exact: true }).click();
+  await expect(page.locator("tbody .symbol").first()).toBeVisible();
+  expect(await widths()).toEqual(before);
+  await page.getByRole("searchbox", { name: "Search stocks" }).fill("A");
+  await expect(page.locator("tbody .symbol").first()).toBeVisible();
+  expect(await widths()).toEqual(before);
+});

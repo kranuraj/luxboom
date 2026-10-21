@@ -2294,3 +2294,71 @@ input {
   background: var(--purple-tint);
   color: #7b1f8c;
 }
+
+/* ───────── Table columns: fixed widths, so filters never move them ───────── */
+
+.list {
+  table-layout: fixed;
+}
+
+.col-mark { width: 34px; }
+.col-date { width: 92px; }
+.col-ltp { width: 100px; }
+.col-ema { width: 156px; }
+.col-vol { width: 80px; }
+.col-delta { width: 80px; }
+.col-adr { width: 80px; }
+.col-rsi { width: 64px; }
+.col-high { width: 92px; }
+.col-open { width: 32px; }
+/* .col-stock takes the rest. */
+
+.c-stock {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.c-stock .company {
+  max-width: 100%;
+}
+
+/* Tablets: keep the columns readable and let the table scroll. */
+@media (min-width: 760px) and (max-width: 959px) {
+  .list {
+    min-width: 960px;
+  }
+}
+
+/* Phones: a fixed total width inside the sideways scroller. */
+@media (max-width: 759px) {
+  .list[data-tab="breakout"] { width: 880px; min-width: 0; }
+  .list[data-tab="dot"] { width: 736px; min-width: 0; }
+
+  .col-mark { width: 32px; }
+  .col-stock { width: 150px; }
+  .col-date { width: 80px; }
+  .col-ltp { width: 84px; }
+  .col-ema { width: 132px; }
+  .col-vol { width: 62px; }
+  .col-delta { width: 64px; }
+  .col-adr { width: 66px; }
+  .col-rsi { width: 54px; }
+  .col-high { width: 76px; }
+  .col-open { width: 0; }
+
+  .c-stock .company-short {
+    max-width: 100%;
+  }
+}
+
+/* Fully reversed EMAs (200 › 50 › 20 › 10): the light-red mirror of the stacked green. */
+.ema.reversed span {
+  background: #fdeeee;
+  border-color: #f4d3d5;
+  color: var(--danger);
+}
+
+.ema.reversed .ema-sep {
+  color: var(--danger);
+}
