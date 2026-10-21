@@ -2,6 +2,9 @@
 
 import type { Exchange, SignalType } from "@/lib/types";
 
+const DISCLAIMER_PARAGRAPH =
+  "Disclaimer: for education only. This is not investment advice, research or a recommendation to buy, sell or hold any security. These stocks are listed only because they met a mechanical technical condition. LuxBro and LuxBoom are not registered with SEBI. Data may be delayed or wrong. Trading involves risk of loss; do your own research.";
+
 export type ShareStock = { symbol: string; ipo: boolean; shade: "dark" | "light" };
 
 type Input = { type: SignalType; date: string; exchange: Exchange; stocks: ShareStock[] };
@@ -86,7 +89,20 @@ export async function renderShareImage({ type, date, exchange, stocks }: Input):
   const listBottom = listTop + rows * rowH;
   const rule3 = listBottom + 32;
   const footY = rule3 + 64;
-  const H = footY + 180;
+
+  // The disclaimer paragraph at the foot, wrapped to the width; measured first so the image fits it.
+  const measure = document.createElement("canvas").getContext("2d")!;
+  measure.font = font(19, 500);
+  const words = DISCLAIMER_PARAGRAPH.split(" ");
+  const lines: string[] = [];
+  for (const word of words) {
+    const last = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
+    if (lines.length && measure.measureText(last).width <= W - PAD * 2) lines[lines.length - 1] = last;
+    else lines.push(word);
+  }
+  const lineH = 28;
+  const discTop = footY + 100;
+  const H = discTop + lines.length * lineH + 64;
 
   const canvas = document.createElement("canvas");
   canvas.width = W;
@@ -220,12 +236,14 @@ export async function renderShareImage({ type, date, exchange, stocks }: Input):
     while (ctx.measureText(text).width > W - PAD * 2 && px > 12) ctx.font = font(--px, 500);
     ctx.fillText(text, PAD, y);
   };
+  rule(discTop - 40);
   ctx.fillStyle = C.ink3;
-  fitText("Educational example only. Not investment advice or a recommendation. Not registered with SEBI.", 19, H - 74);
+  ctx.font = font(19, 500);
+  lines.forEach((line, i) => ctx.fillText(line, PAD, discTop + i * lineH));
   const made = new Date();
   const madeDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(made);
   const madeTime = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }).format(made);
-  fitText(`Data: Yahoo Finance, may be delayed  ·  made ${madeDate} ${madeTime} IST`, 17, H - 44);
+  fitText(`Data: Yahoo Finance, may be delayed  ·  made ${madeDate} ${madeTime} IST`, 17, H - 36);
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn't make the image."))), "image/png"));
 }
