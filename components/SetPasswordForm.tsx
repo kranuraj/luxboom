@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { changeOwnPassword } from "@/app/profile/actions";
 import { finishSetup } from "@/app/welcome/actions";
 import { checkPassword, PASSWORD_MIN } from "@/lib/members";
 import { createClient } from "@/lib/supabase/client";
@@ -19,10 +20,10 @@ export function SetPasswordForm({ username }: { username: string | null }) {
     setPending(true);
     setError("");
     const supabase = createClient();
-    const { error } = await supabase.auth.updateUser({ password, data: { temp_password: false } });
-    if (error) {
+    const result = await changeOwnPassword(password);
+    if (!result.ok) {
       setPending(false);
-      setError(/different|same/i.test(error.message) ? "Choose a new password, not the temporary one." : "Couldn't save your password. Try again.");
+      setError(result.message);
       return;
     }
     // A fresh session carries the cleared flag, so the next page lets them in.

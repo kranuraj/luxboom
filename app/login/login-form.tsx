@@ -102,10 +102,17 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
     });
     if (error) {
       setPending(false);
+      // Say what actually went wrong, so a missing password isn't mistaken for a typo.
       setError(
         error.status === 429
           ? "Too many attempts. Wait a few minutes and try again."
-          : "Wrong username or password.",
+          : error.code === "invalid_credentials"
+            ? username.includes("@")
+              ? "Wrong email or password. No password set yet? Use the email link below, then set one in Your profile."
+              : "Wrong username or password."
+            : error.code === "email_not_confirmed"
+              ? "This account isn't confirmed yet. Ask LuxBro to check it."
+              : `Couldn't sign in: ${error.message}`,
       );
       return;
     }

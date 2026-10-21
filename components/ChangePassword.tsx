@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { changeOwnPassword } from "@/app/profile/actions";
 import { checkPassword, PASSWORD_MIN } from "@/lib/members";
-import { createClient } from "@/lib/supabase/client";
 
 export function ChangePassword({ disabled }: { disabled?: boolean }) {
   const [password, setPassword] = useState("");
@@ -15,15 +15,13 @@ export function ChangePassword({ disabled }: { disabled?: boolean }) {
     const problem = checkPassword(password) ?? (password === confirm ? null : "The two passwords don't match.");
     if (problem) return setState({ ok: false, message: problem });
     setPending(true);
-    const { error } = await createClient().auth.updateUser({ password });
+    const result = await changeOwnPassword(password);
     setPending(false);
-    if (error) {
-      setState({ ok: false, message: /different|same/i.test(error.message) ? "Choose a password you haven't used here." : "Couldn't change the password. Try again." });
-      return;
+    setState(result);
+    if (result.ok) {
+      setPassword("");
+      setConfirm("");
     }
-    setPassword("");
-    setConfirm("");
-    setState({ ok: true, message: "Password changed. Use it next time you sign in." });
   };
 
   return (
