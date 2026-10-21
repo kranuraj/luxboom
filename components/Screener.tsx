@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ArrowUpRight, ChevronDown, Search, Share2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpRight, Search, Share2 } from "lucide-react";
 import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
+import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
 import { DiamondMark } from "@/components/Marks";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { addDays, dayLabel, daysBetween, shortDate } from "@/lib/dates";
@@ -11,24 +12,6 @@ import type { SignalRow, SignalType } from "@/lib/types";
 
 type SortKey = "date" | "dotDate" | "symbol" | "days" | "close" | "rvol" | "delta" | "adr" | "rsi";
 type Range = "all" | "session" | "week";
-/** Deviation channel zones from the indicator: 3 sits just under the middle line, 4 is the bottom zone. */
-type Zone = "any" | "4" | "3" | "34";
-
-const ZONES: [Zone, string][] = [
-  ["any", "Any channel"],
-  ["4", "Channel 4 (bottom)"],
-  ["3", "Channel 3"],
-  ["34", "Channel 3 or 4"],
-];
-
-/** Whether a signal's close sat in the chosen zone: 0 to −1 deviations is zone 3, −1 to −2 zone 4. */
-function inZone(dev: number | null, zone: Zone) {
-  if (zone === "any") return true;
-  if (dev == null) return false;
-  const low = zone === "3" ? -1 : -2;
-  const high = zone === "4" ? -1 : 0;
-  return dev >= low && dev < high;
-}
 
 const PAGE = 150;
 // Stocks listed within this many days count as recent IPOs.
@@ -268,23 +251,13 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
           >
             Recent IPOs
           </button>
-          <label className={zone === "any" ? "chip chip-select" : "chip chip-select active"} title="Where the signal day's close sat in the indicator's deviation channel">
-            <span className="sr-only">Deviation channel</span>
-            <select
-              value={zone}
-              onChange={(e) => {
-                setZone(e.target.value as Zone);
-                setLimit(PAGE);
-              }}
-            >
-              {ZONES.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />
-          </label>
+          <ChannelFilter
+            zone={zone}
+            onChange={(z) => {
+              setZone(z);
+              setLimit(PAGE);
+            }}
+          />
           <span className="chip-sep" aria-hidden="true" />
           {(
             [
@@ -348,7 +321,7 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
                     <SortHead k="rvol" label="Volume" right />
                     {tab === "breakout" && (
                       <>
-                        <SortHead k="delta" label="Δ" right />
+                        <SortHead k="delta" label="Delta" right />
                         <SortHead k="adr" label="ADR %" right />
                         <SortHead k="rsi" label="RSI" right />
                       </>

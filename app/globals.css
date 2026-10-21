@@ -2204,37 +2204,74 @@ input {
   font-weight: 650;
 }
 
-/* Deviation channel filter: a chip that opens a list; filled when a channel is picked. */
-.chip-select {
-  position: relative;
+/* Channel filter: a chip with a small floating menu. */
+.chip-menu {
   gap: 4px;
   padding-right: 11px;
-  cursor: pointer;
 }
 
-.chip-select select {
-  appearance: none;
-  -webkit-appearance: none;
-  margin: 0;
-  padding: 0;
+.chip-popover {
+  position: fixed;
+  z-index: 40;
+  width: 220px;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px -12px rgba(14, 17, 22, 0.28), 0 2px 6px -2px rgba(14, 17, 22, 0.08);
+}
+
+.chip-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
   border: 0;
-  background: transparent;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  outline: none;
-}
-
-.chip-select select option {
+  border-radius: var(--radius-sm);
+  background: none;
+  text-align: left;
+  font-size: 13px;
   color: var(--ink);
 }
 
-.chip-select:focus-within {
-  border-color: var(--ink);
+.chip-option:hover,
+.chip-option[aria-checked="true"] {
+  background: var(--bg-sub);
 }
 
-.chip-select.active {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: #fff;
+.chip-option-label {
+  min-width: 28px;
+  font-family: var(--font-mono);
+  font-weight: 650;
+}
+
+.chip-option-hint {
+  flex: 1;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.chip-option-clear {
+  margin-top: 4px;
+  border-top: 1px solid var(--rule);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+/* Date, count and Share sit on one centred line. */
+.group-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.group-row th .group-label span + span {
+  margin-left: 0;
+}
+
+.group-row th .group-share {
+  margin-left: 2px;
+  vertical-align: 0;
 }
