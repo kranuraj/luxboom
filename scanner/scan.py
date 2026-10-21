@@ -25,6 +25,8 @@ import pandas as pd
 import requests
 import yfinance as yf
 
+import themes as theme_math
+
 
 
 def _load_engine():
@@ -432,6 +434,66 @@ def already_confirmed(exchange: str, latest_bar: str) -> bool:
     return meta.get("status") == "confirmed" and updated.strftime("%Y-%m-%d %H:%M") >= f"{latest_bar} 15:35"
 
 
+def load_themes() -> list[dict]:
+    """Theme baskets from Admin → Themes; none if the table isn't set up yet."""
+    try:
+        r = requests.get(
+            f"{SUPABASE_URL}/rest/v1/themes?select=id,name,symbols,position&order=position,name",
+            headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"},
+            timeout=30,
+        )
+        if r.status_code >= 400:
+            log(f"Themes not loaded ({r.status_code}); run supabase/themes.sql to set them up.")
+            return []
+        return [t for t in r.json() if t.get("symbols")]
+    except Exception as e:  # noqa: BLE001
+        log(f"Themes not loaded: {e}")
+        return []
+
+
+def theme_stock(sym: str, name: str, df: pd.DataFrame) -> theme_math.StockData:
+    closes = [to_float(v) for v in df["Close"]]
+    return theme_math.StockData(
+        symbol=sym,
+        name=name,
+        dates=[pd.Timestamp(d).strftime("%Y-%m-%d") for d in df.index],
+        closes=closes,
+        highs=[to_float(v) for v in df["High"]],
+        volumes=[to_float(v) for v in df["Volume"]],
+        ema_order=ema_order(closes),
+        rsi=rounded(rsi(closes), 1),
+    )
+
+
+def write_themes(themes: list[dict], data: dict, rows: list[dict], as_of: str, status: str) -> None:
+    """Works out and stores the Themes tab readings. A failure here never fails the scan."""
+    for r in rows:
+        d = data.get(r["symbol"])
+        if d:
+            (d.dot_dates if r["signal_type"] == "green_dot" else d.breakout_dates).append(r["signal_date"])
+    nifty = download(["^NSEI"], "").get("^NSEI")
+    if nifty is None:
+        annotate("warning", "Themes: couldn't download Nifty 50; theme readings not updated.")
+        return
+    feed = theme_math.build_feed(
+        themes, data, [to_float(v) for v in nifty["Close"]], datetime.now(timezone.utc).isoformat(), as_of, status
+    )
+    if not feed["themes"]:
+        annotate("warning", "Themes: no theme had any stock data; readings not updated.")
+        return
+    upsert = {"Prefer": "resolution=merge-duplicates,return=minimal"}
+    sb("POST", "theme_feed", json={"exchange": "NSE", "updated_at": feed["updatedAt"], "data": feed}, headers=upsert)
+    sb("POST", "theme_history", json={"day": as_of, "exchange": "NSE", "data": theme_math.history_entry(feed)}, headers=upsert)
+    rising = sorted(feed["themes"], key=lambda t: -((t["score"] - t["scoreW"]) if t["scoreW"] is not None else -999))[:3]
+    missing = sorted({s for t in feed["themes"] for s in t["missing"]})
+    annotate(
+        "notice",
+        f"Themes: {len(feed['themes'])} themes. Strongest: {', '.join(t['name'] for t in feed['themes'][:3])}. "
+        f"Rising fastest: {', '.join(f'{t['name']} ({t['score'] - (t['scoreW'] or 0):+d})' for t in rising)}."
+        + (f" Not found on NSE: {', '.join(missing)}." if missing else ""),
+    )
+
+
 def main() -> int:
     exchange = (sys.argv[1] if len(sys.argv) > 1 else "NSE").upper()
     if exchange not in YAHOO_SUFFIX:
@@ -453,6 +515,11 @@ def main() -> int:
     run_at = datetime.now(timezone.utc).isoformat()
     log(f"{len(symbols)} {exchange} stocks to scan")
 
+    # Themes tab (NSE only): keep the candles of every stock in a theme basket.
+    themes = load_themes() if exchange == "NSE" else []
+    theme_symbols = {s for t in themes for s in t["symbols"]}
+    theme_data: dict[str, theme_math.StockData] = {}
+
     rows: list[dict] = []
     latest_bar = ""
     scanned: set[str] = set()
@@ -463,6 +530,8 @@ def main() -> int:
             try:
                 rows.extend(scan_symbol(exchange, sym, names[sym], listed[sym], df, since, run_at, now.date()))
                 scanned.add(sym)
+                if sym in theme_symbols:
+                    theme_data[sym] = theme_stock(sym, names[sym], df)
                 latest_bar = max(latest_bar, pd.Timestamp(df.index[-1]).strftime("%Y-%m-%d"))
             except Exception as e:  # noqa: BLE001
                 log(f"{sym}: {e}")
@@ -516,6 +585,12 @@ def main() -> int:
         json={"exchange": exchange, "updated_at": datetime.now(timezone.utc).isoformat(), "status": "confirmed" if closed else "provisional"},
         headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
     )
+
+    if themes:
+        try:
+            write_themes(themes, theme_data, rows, latest_bar, "confirmed" if closed else "provisional")
+        except Exception as e:  # noqa: BLE001
+            annotate("warning", f"Themes: readings not updated ({type(e).__name__}: {e}).")
 
     # Channel report: how many signals got a position, how they spread over the zones, and a read-back
     # from the database to confirm the values were stored.

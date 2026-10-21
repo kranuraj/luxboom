@@ -1,0 +1,281 @@
+"""Theme readings for the Themes tab: which baskets of NSE stocks are gaining or losing strength.
+
+Pure functions over price lists, so they can be tested without downloading anything. scan.py
+collects each theme stock's candles during the NSE scan and calls build_feed() at the end.
+
+Every figure is worked out "as of" three points (now, 5 sessions ago, 21 sessions ago) from the
+same history, so rank changes are available from the very first run.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from statistics import median
+
+PERIODS = {"d": 1, "w": 5, "m": 21, "q": 63}
+SIGNAL_WINDOW = 10  # sessions in which a Green Dot / GD Breakout counts towards a theme
+HIGH_WINDOW = 5  # sessions in which a new 52-week high counts
+STRONG = 55  # score at or above this is "strong" (Leading / Fading)
+
+# What the strength score is made of; each part is ranked against the other themes (0..1).
+WEIGHTS = {"rs_m": 0.30, "rs_w": 0.15, "breadth50": 0.20, "stacked": 0.10, "signals": 0.15, "highs": 0.10}
+
+
+@dataclass
+class StockData:
+    symbol: str
+    name: str
+    dates: list[str]
+    closes: list[float]
+    highs: list[float]
+    volumes: list[float]
+    ema_order: str | None = None
+    rsi: float | None = None
+    # Dates (YYYY-MM-DD) of this stock's signals within the screener's history window.
+    dot_dates: list[str] = field(default_factory=list)
+    breakout_dates: list[str] = field(default_factory=list)
+
+
+def ema(values: list[float], length: int) -> float | None:
+    """The latest EMA, seeded with the SMA of the first `length` values (as in Pine)."""
+    clean = [v for v in values if v is not None and math.isfinite(v)]
+    if len(clean) < length:
+        return None
+    prev = sum(clean[:length]) / length
+    alpha = 2.0 / (length + 1)
+    for v in clean[length:]:
+        prev = alpha * v + (1 - alpha) * prev
+    return prev
+
+
+def pct(now: float, then: float) -> float | None:
+    if not then or not math.isfinite(now) or not math.isfinite(then) or then <= 0:
+        return None
+    return (now / then - 1) * 100
+
+
+def returns(closes: list[float]) -> dict[str, float | None]:
+    out: dict[str, float | None] = {}
+    for key, n in PERIODS.items():
+        out[key] = pct(closes[-1], closes[-1 - n]) if len(closes) > n else None
+    return out
+
+
+def mean(values) -> float | None:
+    vals = [v for v in values if v is not None and math.isfinite(v)]
+    return sum(vals) / len(vals) if vals else None
+
+
+def stock_reading(s: StockData, back: int) -> dict | None:
+    """One stock's figures as of `back` sessions ago (0 = latest)."""
+    n = len(s.closes) - back
+    if n < 22:
+        return None
+    closes, highs, volumes, dates = s.closes[:n], s.highs[:n], s.volumes[:n], s.dates[:n]
+    last = closes[-1]
+    e10, e20, e50, e200 = (ema(closes, k) for k in (10, 20, 50, 200))
+    window_start = dates[max(0, n - SIGNAL_WINDOW)]
+    in_window = lambda ds: max((d for d in ds if window_start <= d <= dates[-1]), default=None)  # noqa: E731
+    year = highs[-252:]
+    recent_high = max(highs[-HIGH_WINDOW:])
+    prior_high = max(year[:-HIGH_WINDOW]) if len(year) > HIGH_WINDOW else None
+    vol5 = mean(volumes[-5:])
+    vol50 = mean(volumes[-50:])
+    return {
+        "ret": returns(closes),
+        "above20": e20 is not None and last > e20,
+        "above50": e50 is not None and last > e50,
+        "stacked": None not in (e10, e20, e50, e200) and e10 > e20 > e50 > e200,
+        "newHigh": prior_high is not None and len(year) >= 200 and recent_high >= prior_high,
+        "volRatio": round(vol5 / vol50, 2) if vol5 and vol50 else None,
+        "dot": in_window(s.dot_dates),
+        "breakout": in_window(s.breakout_dates),
+        "close": last,
+    }
+
+
+def percentiles(values: list[float | None]) -> list[float]:
+    """Each value's rank among the others, 0 (lowest) to 1 (highest); missing values count as 0."""
+    present = sorted(v for v in values if v is not None)
+    if len(present) <= 1:
+        return [0.5 if v is not None else 0.0 for v in values]
+    out = []
+    for v in values:
+        if v is None:
+            out.append(0.0)
+            continue
+        below = sum(1 for p in present if p < v)
+        equal = sum(1 for p in present if p == v)
+        out.append((below + (equal - 1) / 2) / (len(present) - 1))
+    return out
+
+
+def theme_reading(stocks: list[dict], nifty: dict[str, float | None]) -> dict:
+    count = len(stocks)
+    share = lambda key: round(100 * sum(1 for s in stocks if s[key]) / count) if count else 0  # noqa: E731
+    ret = {k: mean(s["ret"].get(k) for s in stocks) for k in PERIODS}
+    rs = {k: (ret[k] - nifty[k]) if ret[k] is not None and nifty.get(k) is not None else None for k in PERIODS}
+    vols = [s["volRatio"] for s in stocks if s["volRatio"] is not None]
+    dots = sum(1 for s in stocks if s["dot"])
+    breakouts = sum(1 for s in stocks if s["breakout"])
+    return {
+        "ret": ret,
+        "rs": rs,
+        "breadth20": share("above20"),
+        "breadth50": share("above50"),
+        "stacked": share("stacked"),
+        "newHighs": share("newHigh"),
+        "volRatio": round(median(vols), 2) if vols else None,
+        "dots": dots,
+        "breakouts": breakouts,
+        # Signals per stock, so big and small baskets compare fairly.
+        "signalDensity": (dots + breakouts) / count if count else None,
+    }
+
+
+def scores(readings: list[dict]) -> list[float]:
+    """Strength 0–100 per theme, relative to the other themes."""
+    parts = {
+        "rs_m": percentiles([r["rs"]["m"] for r in readings]),
+        "rs_w": percentiles([r["rs"]["w"] for r in readings]),
+        "breadth50": percentiles([r["breadth50"] for r in readings]),
+        "stacked": percentiles([r["stacked"] for r in readings]),
+        "signals": percentiles([r["signalDensity"] for r in readings]),
+        "highs": percentiles([r["newHighs"] for r in readings]),
+    }
+    return [round(100 * sum(WEIGHTS[k] * parts[k][i] for k in WEIGHTS)) for i in range(len(readings))]
+
+
+def ranks(values: list[float]) -> list[int]:
+    order = sorted(range(len(values)), key=lambda i: -values[i])
+    out = [0] * len(values)
+    for position, i in enumerate(order, start=1):
+        out[i] = position
+    return out
+
+
+def state(score: float, before: float | None) -> str:
+    rising = before is None or score >= before
+    if score >= STRONG:
+        return "leading" if rising else "fading"
+    return "emerging" if before is not None and score > before else "lagging"
+
+
+def rounded(v: float | None, places: int = 2) -> float | None:
+    return round(v, places) if v is not None and math.isfinite(v) else None
+
+
+def build_feed(
+    themes: list[dict], data: dict[str, StockData], nifty_closes: list[float], updated_at: str, as_of: str, status: str
+) -> dict:
+    """The ThemeFeed document (see lib/themes.ts). `themes` rows: {id, name, symbols}."""
+    nifty = {back: returns(nifty_closes[: len(nifty_closes) - back]) if len(nifty_closes) > back + 1 else {} for back in (0, 5, 21)}
+    usable = []
+    for t in themes:
+        symbols = list(dict.fromkeys(t.get("symbols") or []))
+        present = [s for s in symbols if s in data]
+        if present:
+            usable.append((t, symbols, present))
+
+    by_back: dict[int, list[dict]] = {}
+    stock_now: dict[str, dict] = {}
+    for back in (0, 5, 21):
+        rows = []
+        for _, _, present in usable:
+            pairs = [(s, stock_reading(data[s], back)) for s in present]
+            readings = [r for _, r in pairs if r]
+            if back == 0:
+                stock_now.update({s: r for s, r in pairs if r})
+            rows.append(theme_reading(readings, {k: nifty[back].get(k) for k in PERIODS}) if readings else None)
+        by_back[back] = rows
+
+    # Score each point in time over the themes that have readings then.
+    results: dict[int, list[float | None]] = {}
+    rank_at: dict[int, list[int | None]] = {}
+    for back, rows in by_back.items():
+        idx = [i for i, r in enumerate(rows) if r]
+        sc = scores([rows[i] for i in idx])
+        rk = ranks(sc)
+        results[back] = [None] * len(rows)
+        rank_at[back] = [None] * len(rows)
+        for j, i in enumerate(idx):
+            results[back][i] = sc[j]
+            rank_at[back][i] = rk[j]
+
+    out = []
+    for i, (t, symbols, present) in enumerate(usable):
+        now = by_back[0][i]
+        if not now or results[0][i] is None:
+            continue
+        stocks = []
+        for s in present:
+            r = stock_now.get(s)
+            if not r:
+                continue
+            d = data[s]
+            stocks.append(
+                {
+                    "symbol": s,
+                    "name": d.name,
+                    "close": rounded(r["close"]),
+                    "ret": {k: rounded(v) for k, v in r["ret"].items()},
+                    "above20": r["above20"],
+                    "above50": r["above50"],
+                    "emaOrder": d.ema_order,
+                    "rsi": rounded(d.rsi, 1),
+                    "dot": r["dot"],
+                    "breakout": r["breakout"],
+                    "newHigh": r["newHigh"],
+                    "volRatio": r["volRatio"],
+                }
+            )
+        stocks.sort(key=lambda x: -(x["ret"].get("w") or -1e9))
+        score = results[0][i]
+        score_w = results[5][i]
+        out.append(
+            {
+                "id": t["id"],
+                "name": t["name"],
+                "count": len(stocks),
+                "size": len(symbols),
+                "missing": [s for s in symbols if s not in data],
+                "ret": {k: rounded(v) for k, v in now["ret"].items()},
+                "rs": {k: rounded(v) for k, v in now["rs"].items()},
+                "breadth20": now["breadth20"],
+                "breadth50": now["breadth50"],
+                "stacked": now["stacked"],
+                "newHighs": now["newHighs"],
+                "volRatio": now["volRatio"],
+                "dots": now["dots"],
+                "breakouts": now["breakouts"],
+                "score": score,
+                "scoreW": score_w,
+                "scoreM": results[21][i],
+                "rank": rank_at[0][i],
+                "rankW": rank_at[5][i],
+                "rankM": rank_at[21][i],
+                "state": state(score, score_w),
+                "stocks": stocks,
+            }
+        )
+    out.sort(key=lambda x: x["rank"])
+    return {
+        "exchange": "NSE",
+        "updatedAt": updated_at,
+        "asOf": as_of,
+        "status": status,
+        "nifty": {"ret": {k: rounded(v) for k, v in nifty[0].items()}},
+        "themes": out,
+    }
+
+
+def history_entry(feed: dict) -> dict:
+    """The compact daily record kept in theme_history."""
+    return {
+        "asOf": feed["asOf"],
+        "themes": [
+            {"id": t["id"], "name": t["name"], "score": t["score"], "rank": t["rank"], "state": t["state"], "ret": t["ret"], "rs": t["rs"], "breadth50": t["breadth50"]}
+            for t in feed["themes"]
+        ],
+    }
