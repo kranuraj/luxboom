@@ -102,7 +102,7 @@ export function ShareDialog({ request, onClose }: { request: ShareRequest | null
           {canCopy && (
             <button type="button" className={canShare ? "button" : "button primary"} onClick={copy} disabled={!image}>
               {status === "copied" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-              {status === "copied" ? "Copied" : "Copy image"}
+              <span aria-live="polite">{status === "copied" ? "Copied" : "Copy image"}</span>
             </button>
           )}
           {image && (

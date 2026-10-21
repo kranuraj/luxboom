@@ -1,10 +1,10 @@
-// The built-in terms (version 3). Published versions live in the database and are
+// The built-in terms (version 6). Published versions live in the database and are
 // edited in Admin → Terms; this text is stored as its version when nothing as new is stored yet.
 //
 // Format: "## " starts a section, "- " a list item, a blank line a new paragraph, **text** is bold,
 // [text](https://…) or [text](/page) is a link.
 
-export const DEFAULT_TERMS_VERSION = 5;
+export const DEFAULT_TERMS_VERSION = 6;
 
 export const DEFAULT_TERMS_BODY = `**In short:** LuxBoom is a free educational tool. It is not investment advice, and LuxBoom is not registered with SEBI. The data can be wrong or late. You make your own decisions and carry all the risk, and LuxBoom is not liable for any loss. Your login is personal; don't share it or copy the data. The full terms below apply.
 
@@ -55,7 +55,7 @@ Access may be given for a limited period. When that period ends, or if access is
 You agree not to:
 
 - share, sell, rent or lend your login, or let anyone else use the Service through it;
-- copy, scrape, download in bulk, republish, resell or redistribute the Service or its data, other than the share images described below;
+- copy, scrape, download in bulk, republish, resell or redistribute the Service or its data;
 - reverse engineer, decompile, or try to work out the rules, formulas or code behind the signals or indicators;
 - use bots, scripts or automated tools to access the Service, or put an unreasonable load on it;
 - try to get around access controls, security, or limits, or access data that isn't meant for you;

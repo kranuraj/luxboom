@@ -3,7 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { DiamondMark, Wordmark } from "@/components/Marks";
 import { SiteFooter } from "@/components/SiteFooter";
 
-export const metadata = { title: "How to read LuxBoom · LuxBoom" };
+export const metadata = { title: "Help · LuxBoom" };
 
 const COLUMNS: [string, string][] = [
   ["Stock", "The NSE or BSE symbol and company name. Tap a row to open its chart on TradingView."],
@@ -66,15 +66,15 @@ export default function HelpPage() {
             ))}
           </dl>
           <p>
-            <strong className="metric-hot">Green bold numbers</strong> are strong readings: volume 2× or more, ADR above 4%, and RSI 55
+            <strong className="metric-hot">Green bold numbers</strong> mark high readings: volume 2× or more, ADR above 4%, and RSI 55
             or higher.
           </p>
 
           <h2 id="filters">The filters</h2>
           <p>
             <strong>Stacked EMAs</strong> keeps only stocks whose EMAs are in the 10 › 20 › 50 › 200 order. <strong>IPOs</strong> keeps
-            stocks listed in the last 6 months; they also carry an IPO tag. The day chips limit the list to the whole history, this week
-            or the latest trading day.
+            stocks listed in the last 6 months; they also carry an IPO tag. The day chips limit the list to the full history window (90 days unless changed),
+            this week or the latest trading day.
           </p>
           <p>
             <strong>Channel</strong> filters by where the signal day closed in a 128-day linear regression channel, measured in standard

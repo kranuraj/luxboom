@@ -5,7 +5,8 @@ import { changeOwnPassword } from "@/app/profile/actions";
 import { checkPassword, PASSWORD_MIN } from "@/lib/members";
 import { createClient } from "@/lib/supabase/client";
 
-export function ChangePassword({ disabled }: { disabled?: boolean }) {
+/** showLinkHint: only the admin signs in by email link, so only they can skip the current password. */
+export function ChangePassword({ disabled, showLinkHint }: { disabled?: boolean; showLinkHint?: boolean }) {
   const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -37,7 +38,7 @@ export function ChangePassword({ disabled }: { disabled?: boolean }) {
       <div className="field">
         <label htmlFor="current-password">Current password</label>
         <input id="current-password" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} disabled={disabled} />
-        <p className="field-hint">Signed in with an email link in the last few minutes? You can leave this empty.</p>
+        {showLinkHint && <p className="field-hint">Signed in with an email link in the last few minutes? You can leave this empty.</p>}
       </div>
       <div className="field-pair">
       <div className="field">

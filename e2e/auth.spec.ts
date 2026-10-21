@@ -73,7 +73,7 @@ test.describe("sign in", () => {
     await page.getByLabel("Username or email").fill("  Ravi.K ");
     await page.getByLabel("Password").fill("not-the-password");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.locator("form").getByRole("alert")).toHaveText("Wrong username or password.");
+    await expect(page.locator("form").getByRole("alert")).toHaveText(/^Wrong username or password\. Forgot it\?/);
     expect(seen.find((s) => s.path.endsWith("/token"))?.body.email).toBe("ravi.k@members.luxboom.app");
   });
 
@@ -90,7 +90,7 @@ test.describe("sign in", () => {
     await page.getByLabel("Username or email").fill("someone");
     await page.getByLabel("Password").fill("whatever-123");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.locator("form").getByRole("alert")).toHaveText("Sign-in with a password is switched off right now. Message the LuxBoom team in the group.");
+    await expect(page.locator("form").getByRole("alert")).toHaveText("Sign-in with a password is switched off right now. Message the LuxBoom team on TradingView.");
   });
 
   test("remember me keeps the sign-in for months", async ({ page, context }) => {

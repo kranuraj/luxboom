@@ -7,7 +7,7 @@ import { checkPassword, isMemberEmail, isTempPassword } from "@/lib/members";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-export type PasswordState = { ok: boolean; message: string };
+export type PasswordState = { ok: boolean; message: string; signInAgain?: boolean };
 
 const FRESH_LINK_MS = 10 * 60 * 1000;
 
@@ -52,6 +52,17 @@ export async function changeOwnPassword(password: string, currentPassword = ""):
   if (error) {
     console.error("changeOwnPassword:", error.message);
     if (/reauthenticat/i.test(error.code ?? error.message)) {
+      // An old session on a temporary password: they've proved who they are by being signed in with
+      // it, so set the password with the server key (this signs every device out) and ask them to
+      // sign in with the new one.
+      if (temp) {
+        const { error: adminError } = await createAdminClient().auth.admin.updateUserById(user.id, {
+          password,
+          app_metadata: { ...user.app_metadata, temp_password: false },
+        });
+        if (!adminError) return { ok: true, message: "Password saved. Sign in with your new password.", signInAgain: true };
+        console.error("changeOwnPassword admin:", adminError.message);
+      }
       return { ok: false, message: "For your security, sign out and sign in again, then change your password." };
     }
     if (/same_password|different from the old/i.test(error.code ?? error.message)) {

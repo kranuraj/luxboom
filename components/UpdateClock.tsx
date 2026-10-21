@@ -39,7 +39,7 @@ export function freshnessNote(meta: FeedMeta | null) {
 }
 
 const HOUR = 3_600_000;
-const STALE_WEEKDAY_HOURS = 30;
+const STALE_WEEKDAY_HOURS = 48; // over a weekday holiday too
 
 /** Hours between two times that fall on weekdays in India (weekends don't make data stale). */
 function weekdayHours(fromMs: number, toMs: number) {

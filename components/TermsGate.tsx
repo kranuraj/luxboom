@@ -82,7 +82,7 @@ export function TermsGate({ terms, updated }: { terms: Terms; updated: boolean }
             {updated ? "Please read the new version in full. " : "Please read the full terms. "}You can agree once you reach the end.
           </p>
         </div>
-        <div className="terms-gate-body terms" ref={body} onScroll={check} tabIndex={0}>
+        <div className="terms-gate-body terms" ref={body} onScroll={check} tabIndex={0} aria-label="Terms of use text">
           <TermsContent terms={terms} withContents={false} />
         </div>
         <div className="terms-gate-actions">

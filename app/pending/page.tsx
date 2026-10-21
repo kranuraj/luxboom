@@ -16,10 +16,12 @@ export default async function PendingPage() {
   let expired = false;
   if (!isDemo) {
     const supabase = await createClient();
-    const { data } = await supabase.auth.getUser();
-    email = displayLogin(data.user?.email);
-    if (data.user) {
-      const { data: profile } = await supabase.from("profiles").select("*").eq("id", data.user.id).maybeSingle();
+    // From the sign-in token, which still works after an admin ended this member's sessions.
+    const { data } = await supabase.auth.getClaims();
+    const claims = data?.claims;
+    email = displayLogin(claims?.email as string | undefined);
+    if (claims?.sub) {
+      const { data: profile } = await supabase.from("profiles").select("*").eq("id", claims.sub).maybeSingle();
       removed = profile?.status === "removed";
       expired = !removed && typeof profile?.expires_at === "string" && profile.expires_at < todayIST();
     }
@@ -37,10 +39,10 @@ export default async function PendingPage() {
           <h1>{removed ? "Access removed" : expired ? "Access ended" : "You're on the list"}</h1>
           <p className="login-sub">
             {expired
-              ? "Your LuxBoom access period has ended. Message the LuxBoom team to extend it."
+              ? "Your LuxBoom access period has ended. Message the LuxBoom team on TradingView to extend it."
               : removed
-                ? "Your access to LuxBoom has been removed. Message the LuxBoom team if you think this is a mistake."
-                : `The LuxBoom team will approve ${email ?? "your account"} soon. Message the LuxBoom team if you're waiting, then check again.`}
+                ? "Your access to LuxBoom has been removed. Message the LuxBoom team on TradingView if you think this is a mistake."
+                : `${email ?? "Your account"} is waiting for approval by the LuxBoom team. You can check again at any time.`}
           </p>
           <form action={signOut} className="pending-actions">
             {!removed && !expired && <CheckAgain />}

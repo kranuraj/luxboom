@@ -71,7 +71,7 @@ function ShareCard({ username, password, expires, onDone }: { username?: string;
     site,
     username && `Username: ${username}`,
     password && `Temporary password: ${password}`,
-    expires && `Access until: ${expires}`,
+    expires && `Access until: ${new Date(`${expires}T00:00:00+05:30`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}`,
     password && `You'll choose your own password when you first sign in.`,
   ]
     .filter(Boolean)

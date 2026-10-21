@@ -112,11 +112,11 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
           : error.code === "invalid_credentials"
             ? !isMemberEmail(loginEmail(username))
               ? "Wrong email or password. No password set yet? Use the email link below, then set one in Your profile."
-              : "Wrong username or password."
+              : "Wrong username or password. Forgot it? Message the LuxBoom team on TradingView for a new temporary password."
             : error.code === "email_not_confirmed"
-              ? "This account isn't confirmed yet. Ask the LuxBoom team to check it."
+              ? "This account isn't confirmed yet. Message the LuxBoom team on TradingView."
               : error.code === "email_provider_disabled"
-                ? "Sign-in with a password is switched off right now. Message the LuxBoom team in the group."
+                ? "Sign-in with a password is switched off right now. Message the LuxBoom team on TradingView."
                 : "Couldn't sign in right now. Check your connection and try again.",
       );
       return;

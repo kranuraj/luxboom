@@ -108,6 +108,9 @@ export function ScreenerApp(props: Props) {
   };
 
   const reload = () => {
+    // Re-read settings and terms too, in case the admin changed them since this tab opened.
+    cache.me = undefined;
+    meRef.current = null;
     dropOther();
     void load(exchange);
   };

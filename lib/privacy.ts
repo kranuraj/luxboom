@@ -66,5 +66,5 @@ Data is encrypted in transit, access to the database is limited by strict rules,
 
 ## 10. Changes to this notice
 
-If we change how we use your data, we will update this page and its date. Important changes will be shown to you when you next sign in.
+If we change how we use your data, we will update this page and its date. Important changes will also be reflected in the Terms of use, which you will be asked to agree to again.
 `;

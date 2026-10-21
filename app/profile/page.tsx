@@ -40,7 +40,7 @@ export default async function ProfilePage() {
           </section>
           <section className="profile-card" aria-labelledby="password-title">
             <h2 id="password-title">Password</h2>
-            <ChangePassword disabled={isDemo} />
+            <ChangePassword disabled={isDemo} showLinkHint={me.isAdmin} />
           </section>
         </div>
         <SiteFooter />

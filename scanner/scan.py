@@ -490,7 +490,7 @@ def main() -> int:
         and latest_bar < now.date().isoformat()
         and already_confirmed(exchange, latest_bar)
     ):
-        annotate("notice", f"{exchange}: no trading today (latest candle {latest_bar}); data already final, nothing written.")
+        annotate("notice", f"{exchange}: no candle for today yet (latest {latest_bar}; before the open or a market holiday); data already final, nothing written.")
         return 0
 
     # Write the new results first, then remove rows this run didn't produce (older signals, or

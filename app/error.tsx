@@ -19,7 +19,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
       <main className="login-main">
         <div className="login-card">
           <h1>Something went wrong</h1>
-          <p className="login-sub">LuxBoom couldn&apos;t load this page. Try again, and if it keeps happening, message the LuxBoom team.</p>
+          <p className="login-sub">LuxBoom couldn&apos;t load this page. Try again, and if it keeps happening, message the LuxBoom team on TradingView.</p>
           <div className="pending-actions">
             <button type="button" className="button primary" onClick={reset}>
               Try again

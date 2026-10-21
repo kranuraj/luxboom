@@ -10,8 +10,8 @@ export const metadata = { title: "Sign in · LuxBoom" };
 
 const INDICATORS_URL = "https://www.tradingview.com/u/luxbro/#published-scripts";
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; password?: string }> }) {
+  const { error, password } = await searchParams;
   return (
     <div className="login">
       <header className="login-top">
@@ -32,7 +32,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               </Link>
             </>
           ) : (
-            <LoginForm linkError={error === "link"} />
+            <>
+              {password === "saved" && (
+                <p className="notice" role="status">
+                  Password saved. Sign in with your new password.
+                </p>
+              )}
+              <LoginForm linkError={error === "link"} />
+            </>
           )}
 
           <section className="login-indicators" aria-labelledby="indicators-title">

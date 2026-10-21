@@ -1567,6 +1567,7 @@ input {
 }
 
 .field-hint {
+  margin: 0;
   font-size: 12px;
   color: var(--ink-3);
 }
@@ -2104,6 +2105,22 @@ input {
 .login-indicators a:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.welcome-signout {
+  display: flex;
+  justify-content: center;
+}
+
+.welcome-signout .text-link {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink-3);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
 .pending-actions {

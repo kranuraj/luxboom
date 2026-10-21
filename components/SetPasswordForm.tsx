@@ -25,11 +25,13 @@ export function SetPasswordForm({ username }: { username: string | null }) {
         setError(result.message);
         return;
       }
-      // A fresh session carries the cleared flag, so the next page lets them in.
-      const { error: refreshError } = await createClient().auth.refreshSession();
+      // A fresh session carries the cleared flag, so the next page lets them in. If that isn't
+      // possible, sign out and let them sign in with the new password.
+      const supabase = createClient();
+      const { error: refreshError } = result.signInAgain ? { error: true } : await supabase.auth.refreshSession();
       if (refreshError) {
-        setPending(false);
-        setError("Your password is saved. Sign in again with it to continue.");
+        await supabase.auth.signOut().catch(() => undefined);
+        window.location.assign("/login?password=saved");
         return;
       }
       window.location.assign("/");
