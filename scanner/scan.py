@@ -230,11 +230,45 @@ def listing_date(df: pd.DataFrame, exchange_listing: str | None, today) -> str |
     return first if first >= window_start else None
 
 
+def adr_pct(highs: list[float], lows: list[float], length: int = 14) -> float | None:
+    """The indicator's ADR %: average of high ÷ low over the last `length` completed days, minus 1.
+
+    Like the Pine table (adrPctCalc()[1]), today's bar is left out.
+    """
+    days = [(h, l) for h, l in zip(highs[-length - 1 : -1], lows[-length - 1 : -1]) if math.isfinite(h) and math.isfinite(l) and l > 0]
+    if len(days) < length:
+        return None
+    return (sum(h / l for h, l in days) / length - 1) * 100
+
+
+def rsi(closes: list[float], length: int = 14) -> float | None:
+    """Same as Pine's ta.rsi: Wilder's smoothing, seeded with the simple average of the first `length` changes."""
+    values = [c for c in closes if math.isfinite(c)]
+    if len(values) <= length:
+        return None
+    changes = [b - a for a, b in zip(values, values[1:])]
+    up = sum(max(c, 0) for c in changes[:length]) / length
+    down = sum(max(-c, 0) for c in changes[:length]) / length
+    for c in changes[length:]:
+        up = (up * (length - 1) + max(c, 0)) / length
+        down = (down * (length - 1) + max(-c, 0)) / length
+    if down == 0:
+        return 100.0
+    if up == 0:
+        return 0.0
+    return 100 - 100 / (1 + up / down)
+
+
+def rounded(value: float | None, places: int = 2) -> float | None:
+    return round(value, places) if value is not None and math.isfinite(value) else None
+
+
 def scan_symbol(
     exchange: str, symbol: str, name: str, listed: str | None, df: pd.DataFrame, since: str, run_at: str, today
 ) -> list[dict]:
     opens = [to_float(v) for v in df["Open"]]
     highs = [to_float(v) for v in df["High"]]
+    lows = [to_float(v) for v in df["Low"]]
     closes = [to_float(v) for v in df["Close"]]
     volumes = [to_float(v) for v in df["Volume"]]
     dates = [pd.Timestamp(d).strftime("%Y-%m-%d") for d in df.index]
@@ -242,6 +276,8 @@ def scan_symbol(
     order = ema_order(closes)
     last_close = closes[-1]
     listed_on = listing_date(df, listed, today)
+    adr = rounded(adr_pct(highs, lows))
+    rsi_now = rounded(rsi(closes))
     rows = []
     for s in find_signals(opens, highs, closes, volumes):
         date = dates[s.index]
@@ -259,11 +295,18 @@ def scan_symbol(
                 "ema_order": order,
                 "close": round(last_close, 2) if math.isfinite(last_close) else None,
                 "rvol": round(s.rvol, 2) if s.rvol is not None and math.isfinite(s.rvol) else None,
+                # Close on the green dot day, for the move since then (Δ on the website).
+                "dot_close": rounded(closes[s.dot_index]),
+                "adr_pct": adr,
+                "rsi": rsi_now,
                 "listed_on": listed_on,
                 "scanned_at": run_at,
             }
         )
     return rows
+
+
+NEWER_COLUMNS = ("dot_close", "adr_pct", "rsi")
 
 
 def main() -> int:
@@ -311,7 +354,17 @@ def main() -> int:
     # Write the new results first, then remove rows this run didn't produce (older signals, or
     # intraday signals that disappeared by the close). If a write fails, the previous data stays.
     for start in range(0, len(rows), 500):
-        sb("POST", "signals", json=rows[start : start + 500], headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+        chunk = rows[start : start + 500]
+        try:
+            sb("POST", "signals", json=chunk, headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+        except RuntimeError as e:
+            # Database not updated yet for the newer columns: save the rest and say so.
+            if not any(col in str(e) for col in NEWER_COLUMNS):
+                raise
+            if start == 0:
+                annotate("warning", "Run supabase/signal-metrics.sql to store Δ, ADR % and RSI; saved without them.")
+            chunk = [{k: v for k, v in r.items() if k not in NEWER_COLUMNS} for r in chunk]
+            sb("POST", "signals", json=chunk, headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
     stale = quote(f'(scanned_at.lt."{run_at}",scanned_at.is.null)', safe="(),.")
     sb("DELETE", f"signals?exchange=eq.{exchange}&or={stale}")
 

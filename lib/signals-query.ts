@@ -17,6 +17,9 @@ type SignalRecord = {
   close: number | null;
   rvol: number | null;
   listed_on?: string | null;
+  dot_close?: number | null;
+  adr_pct?: number | null;
+  rsi?: number | null;
 };
 
 function toRow(exchange: Exchange, r: SignalRecord): SignalRow {
@@ -34,6 +37,9 @@ function toRow(exchange: Exchange, r: SignalRecord): SignalRow {
     close: Number(r.close ?? 0),
     rvol: Number(r.rvol ?? 0),
     listedOn: r.listed_on ?? null,
+    dotClose: r.dot_close == null ? null : Number(r.dot_close),
+    adrPct: r.adr_pct == null ? null : Number(r.adr_pct),
+    rsi: r.rsi == null ? null : Number(r.rsi),
   };
 }
 
@@ -71,8 +77,9 @@ export async function fetchExchange(
 ): Promise<{ rows: SignalRow[]; meta: FeedMeta | null }> {
   const metaQuery = supabase.from("feed_meta").select("updated_at, status").eq("exchange", exchange).maybeSingle();
 
-  // Older databases may not have listed_on yet; fall back without it.
-  let result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on`);
+  // Older databases may not have the newer columns yet; fall back step by step.
+  let result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi`);
+  if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on`);
   if (result.error) result = await readPages(supabase, exchange, since, BASE_COLUMNS);
 
   const { data: meta } = await metaQuery;

@@ -119,6 +119,8 @@ export function sampleRows(exchange: Exchange, lookbackDays: number): SignalRow[
       const shade = rand() < 0.45 ? "dark" : "light";
       const emaOrder = ORDERS[Math.floor(rand() * ORDERS.length)];
       const close = Math.round(base * (0.9 + rand() * 0.2) * 10) / 10;
+      const adrPct = Math.round((1.5 + rand() * 5) * 100) / 100;
+      const rsi = Math.round((38 + rand() * 40) * 100) / 100;
       rows.push({
         id: `${exchange}-${symbol}-dot-${date}`,
         exchange,
@@ -132,6 +134,9 @@ export function sampleRows(exchange: Exchange, lookbackDays: number): SignalRow[
         close,
         rvol: Math.round((0.6 + rand() * 2.2) * 10) / 10,
         listedOn: listedOn(symbol),
+        dotClose: close,
+        adrPct,
+        rsi,
       });
 
       // Some green dots break out a few sessions later.
@@ -151,6 +156,9 @@ export function sampleRows(exchange: Exchange, lookbackDays: number): SignalRow[
           close: Math.round(close * (1.02 + rand() * 0.05) * 10) / 10,
           rvol: Math.round((1.2 + rand() * 2.4) * 10) / 10,
           listedOn: listedOn(symbol),
+          dotClose: close,
+          adrPct,
+          rsi: Math.min(85, rsi + 6),
         });
       }
     }

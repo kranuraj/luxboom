@@ -9,7 +9,7 @@ import { addDays, dayLabel, daysBetween, shortDate } from "@/lib/dates";
 import { isStacked } from "@/lib/ema";
 import type { SignalRow, SignalType } from "@/lib/types";
 
-type SortKey = "date" | "dotDate" | "symbol" | "days" | "close" | "rvol";
+type SortKey = "date" | "dotDate" | "symbol" | "days" | "close" | "rvol" | "delta" | "adr" | "rsi";
 type Range = "all" | "session" | "week";
 
 const PAGE = 150;
@@ -22,6 +22,19 @@ function shortName(name: string) {
   const n = name.replace(/\s+(limited|ltd\.?)$/i, "").trim();
   return n.length > 20 ? `${n.slice(0, 19).trimEnd()}…` : n;
 }
+
+/** Move from the green dot day's close to the latest close, in %. */
+function delta(row: SignalRow) {
+  return row.dotClose ? ((row.close - row.dotClose) / row.dotClose) * 100 : null;
+}
+
+/** Sorts numbers with missing values always last. */
+function byNumber(x: number | null, y: number | null, dir: number) {
+  if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
+  return (x - y) * dir;
+}
+
+const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(1)}%`;
 
 function tvUrl(row: SignalRow) {
   return `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(`${row.exchange}:${row.symbol}`)}`;
@@ -83,6 +96,9 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
       symbol: (a, b) => a.symbol.localeCompare(b.symbol) * dir,
       close: (a, b) => (a.close - b.close) * dir,
       rvol: (a, b) => (a.rvol - b.rvol) * dir,
+      delta: (a, b) => byNumber(delta(a), delta(b), dir),
+      adr: (a, b) => byNumber(a.adrPct, b.adrPct, dir),
+      rsi: (a, b) => byNumber(a.rsi, b.rsi, dir),
     };
     return list.sort(by[sort.key]);
   }, [rows, tab, stackedOnly, ipoOnly, range, q, sort, session, today]);
@@ -286,12 +302,19 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
                     <SortHead k="symbol" label="Stock" />
                     {tab === "breakout" && <SortHead k="dotDate" label="Green dot" />}
                     <SortHead k="date" label={tab === "dot" ? "Green dot" : "Breakout"} />
-                    <SortHead k="days" label="Days" right />
+                    {tab === "dot" ? <SortHead k="days" label="Days" right /> : <SortHead k="close" label="LTP" right />}
                     <th scope="col" role="columnheader">
                       EMA order
                     </th>
-                    <SortHead k="close" label="Close" right />
+                    {tab === "dot" && <SortHead k="close" label="Close" right />}
                     <SortHead k="rvol" label="Volume" right />
+                    {tab === "breakout" && (
+                      <>
+                        <SortHead k="delta" label="Δ" right />
+                        <SortHead k="adr" label="ADR %" right />
+                        <SortHead k="rsi" label="RSI" right />
+                      </>
+                    )}
                     <th scope="col" role="columnheader">
                       <span className="sr-only">Open chart</span>
                     </th>
@@ -305,7 +328,7 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
                       <Fragment key={row.id}>
                         {newGroup && (
                           <tr className="group-row" role="row">
-                            <th colSpan={tab === "breakout" ? 9 : 8} scope="colgroup" role="rowheader">
+                            <th colSpan={tab === "breakout" ? 11 : 8} scope="colgroup" role="rowheader">
                               <span className="group-label">
                                 <span className="stamp">{dayLabel(row.date, today)}</span>
                                 <span>{groupSizes.get(row.date)}</span>
@@ -362,14 +385,22 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
                             </td>
                           )}
                           <td role="cell" className="c-date">
-                            <span className="stamp">{dayLabel(row.date, today)}</span>
+                            {/* A breakout today stands out in purple. */}
+                            <span className={row.type === "breakout" && row.date === today ? "stamp today-breakout" : "stamp"}>
+                              {dayLabel(row.date, today)}
+                            </span>
                           </td>
-                          <td role="cell" className="c-days">{days}d</td>
+                          {row.type === "dot" ? (
+                            <td role="cell" className="c-days">{days}d</td>
+                          ) : (
+                            <td role="cell" className="c-close">₹{price.format(row.close)}</td>
+                          )}
                           <td role="cell" className="c-ema">
                             <EmaOrder order={row.emaOrder} />
                           </td>
-                          <td role="cell" className="c-close">₹{price.format(row.close)}</td>
+                          {row.type === "dot" && <td role="cell" className="c-close">₹{price.format(row.close)}</td>}
                           <td role="cell" className={row.rvol >= 1.5 ? "c-vol vol-hot" : "c-vol"}>{row.rvol.toFixed(1)}×</td>
+                          {row.type === "breakout" && <MetricCells row={row} />}
                           <td role="cell" className="c-open">
                             <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" />
                           </td>
@@ -392,6 +423,24 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
         )}
       </div>
       {canShare && <ShareDialog request={sharing} onClose={closeShare} />}
+    </>
+  );
+}
+
+/** Δ, ADR % and RSI cells for the Purple Diamond table. ADR above 4% and RSI above 55 are highlighted, as in the indicator. */
+function MetricCells({ row }: { row: SignalRow }) {
+  const d = delta(row);
+  return (
+    <>
+      <td role="cell" className={d == null ? "c-num" : d > 0 ? "c-num up" : d < 0 ? "c-num down" : "c-num"}>
+        {d == null ? "—" : signed(d)}
+      </td>
+      <td role="cell" className={row.adrPct != null && row.adrPct > 4 ? "c-num vol-hot" : "c-num"}>
+        {row.adrPct == null ? "—" : `${row.adrPct.toFixed(2)}%`}
+      </td>
+      <td role="cell" className={row.rsi != null && row.rsi > 55 ? "c-num vol-hot" : "c-num"}>
+        {row.rsi == null ? "—" : row.rsi.toFixed(1)}
+      </td>
     </>
   );
 }

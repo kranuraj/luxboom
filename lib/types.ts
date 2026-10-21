@@ -19,6 +19,12 @@ export type SignalRow = {
   rvol: number;
   /** Listing date when the stock listed within the last two years (recent IPOs), else null. */
   listedOn: string | null;
+  /** Close on the green dot day; Δ is the move from there to the latest close. */
+  dotClose: number | null;
+  /** ADR %, the indicator's average daily range (last 14 completed days). */
+  adrPct: number | null;
+  /** RSI 14 on the latest day. */
+  rsi: number | null;
 };
 
 export type FeedMeta = {

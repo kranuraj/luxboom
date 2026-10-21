@@ -953,7 +953,8 @@ input {
 
   .c-days,
   .c-close,
-  .c-vol {
+  .c-vol,
+  .c-num {
     text-align: right;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -1148,7 +1149,8 @@ input {
 
   .c-days,
   .c-close,
-  .c-vol {
+  .c-vol,
+  .c-num {
     text-align: right;
   }
 
@@ -1164,7 +1166,7 @@ input {
   }
 
   .results-head th:nth-last-child(2),
-  .row td.c-vol {
+  .row td:nth-last-child(2) {
     padding-right: var(--gutter);
   }
 
@@ -2172,4 +2174,20 @@ input {
   margin: 0;
   accent-color: var(--ink);
   cursor: pointer;
+}
+
+/* Purple Diamond table: Δ in green or red, a breakout today in purple. */
+.c-num.up {
+  color: var(--green);
+  font-weight: 600;
+}
+
+.c-num.down {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.stamp.today-breakout {
+  color: var(--purple);
+  font-weight: 650;
 }
