@@ -1908,3 +1908,158 @@ input {
     transition: none;
   }
 }
+
+/* ───────── Login: card over a growth landscape ───────── */
+
+.login {
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: linear-gradient(180deg, #ffffff 0%, #f7faf7 55%, #eef6ee 100%);
+  --art-h: clamp(190px, 38vh, 440px);
+}
+
+.login-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 64px;
+}
+
+.login-top .wordmark {
+  justify-self: auto;
+}
+
+.login-main {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(12px, 5vh, 56px) var(--gutter) calc(var(--art-h) * 0.55);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 28px 24px 22px;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px -28px rgba(14, 17, 22, 0.28), 0 2px 8px -4px rgba(14, 17, 22, 0.08);
+}
+
+.login-card h1 {
+  margin: 0 0 6px;
+  font-size: 24px;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  font-weight: 650;
+}
+
+.login-sub {
+  margin: 0 0 22px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-3);
+  text-wrap: pretty;
+}
+
+.login-card .button {
+  width: 100%;
+}
+
+/* The one main action on the page gets the solid fill. */
+.login-card .button.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  box-shadow: none;
+  color: #fff;
+}
+
+.login-card .button.primary:hover:not(:disabled) {
+  background: #262b33;
+}
+
+.login-indicators {
+  margin: 22px -24px -22px;
+  padding: 18px 24px 20px;
+  border-top: 1px solid var(--rule);
+  border-radius: 0 0 16px 16px;
+  background: var(--bg-sub);
+}
+
+.login-indicators h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.login-indicators p {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.login-indicators a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--purple);
+  text-decoration: none;
+}
+
+.login-indicators a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.login-art {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  height: var(--art-h);
+  pointer-events: none;
+}
+
+.login-art-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Phones: frame the stretch of the landscape from the green dot to the purple diamond. */
+@media (max-width: 759px) {
+  .login {
+    --art-h: 240px;
+  }
+
+  .login-art-svg {
+    width: 820px;
+    margin-left: calc(50% - 512px);
+  }
+
+  .login-card {
+    padding: 24px 20px 20px;
+  }
+
+  .login-indicators {
+    margin: 20px -20px -20px;
+    padding: 16px 20px 18px;
+  }
+}
