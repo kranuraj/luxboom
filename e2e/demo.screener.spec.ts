@@ -11,8 +11,8 @@ test.beforeEach(async ({ page }) => {
   await expect(stockRows(page).first()).toBeVisible();
 });
 
-test("opens on Purple Diamond with its columns", async ({ page }) => {
-  await expect(page.getByRole("tab", { name: "Purple Diamond" })).toHaveAttribute("aria-selected", "true");
+test("opens on GD Breakout with its columns", async ({ page }) => {
+  await expect(page.getByRole("tab", { name: "GD Breakout" })).toHaveAttribute("aria-selected", "true");
   expect(await headers(page)).toEqual(["Stock", "Green dot", "Breakout", "LTP", "EMA order", "Volume", "Delta", "ADR %", "RSI", "52W High"]);
 });
 
@@ -91,7 +91,7 @@ test("Share makes an image of the day's stocks", async ({ page }) => {
   const image = dialog.getByRole("img");
   await expect(image).toBeVisible();
   expect(await image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1080);
-  await expect(dialog.getByRole("link", { name: "Download" })).toHaveAttribute("download", /^luxboom-nse-purple-diamond-\d{4}-\d{2}-\d{2}\.png$/);
+  await expect(dialog.getByRole("link", { name: "Download" })).toHaveAttribute("download", /^luxboom-nse-gd-breakout-\d{4}-\d{2}-\d{2}\.png$/);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });
@@ -105,7 +105,7 @@ test("a row links to its TradingView chart", async ({ page }) => {
 test("columns stay put when filters change the rows", async ({ page }) => {
   const columnEdges = () =>
     page.getByRole("columnheader").evaluateAll((ths) => ths.map((th) => Math.round(th.getBoundingClientRect().left)));
-  for (const tab of ["Purple Diamond", "Green Dot"]) {
+  for (const tab of ["GD Breakout", "Green Dot"]) {
     await page.getByRole("tab", { name: tab }).click();
     const before = await columnEdges();
     await page.getByRole("button", { name: "IPOs", exact: true }).click();
@@ -119,5 +119,41 @@ test("columns stay put when filters change the rows", async ({ page }) => {
     await page.getByRole("searchbox", { name: "Search stocks" }).fill("");
     await page.getByRole("button", { name: /^Channel/ }).click();
     await page.getByRole("menuitemradio", { name: "All" }).click();
+  }
+});
+
+test("headers are plain labels, not sort buttons", async ({ page }) => {
+  await expect(page.getByRole("columnheader").getByRole("button")).toHaveCount(0);
+});
+
+test("sticky date row meets the header with no seam", async ({ page }) => {
+  await page.mouse.wheel(0, 900);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+  const gap = await page.evaluate(() => {
+    const head = document.querySelector(".results-head th")!.getBoundingClientRect();
+    // The date row currently stuck under the header.
+    const stuck = [...document.querySelectorAll(".group-row th")]
+      .map((th) => th.getBoundingClientRect())
+      .find((r) => r.top <= head.bottom + 1 && r.bottom > head.bottom);
+    return stuck ? Math.round((stuck.top - head.bottom) * 10) / 10 : null;
+  });
+  expect(gap).not.toBeNull();
+  expect(gap!).toBeLessThanOrEqual(0);
+});
+
+for (const path of ["/", "/admin", "/login", "/terms"]) {
+  test(`footer on ${path} links to the Terms of use`, async ({ page }) => {
+    await page.goto(path);
+    const footer = page.locator("footer.footer");
+    await expect(footer).toContainText("not investment advice");
+    await expect(footer.getByRole("link", { name: "Terms of use" })).toHaveAttribute("href", "/terms");
+  });
+}
+
+test("terms page explains the essentials", async ({ page }) => {
+  await page.goto("/terms");
+  await expect(page.getByRole("heading", { name: "Terms of use", level: 1 })).toBeVisible();
+  for (const heading of ["Education only", "Not a SEBI-registered adviser", "Your decisions, your risk", "No liability"]) {
+    await expect(page.getByRole("heading", { name: new RegExp(heading) })).toBeVisible();
   }
 });

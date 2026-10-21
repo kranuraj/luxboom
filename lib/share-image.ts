@@ -129,7 +129,7 @@ export async function renderShareImage({ type, date, exchange, stocks }: Input):
   }
   ctx.fillStyle = C.ink;
   ctx.font = font(62, 700);
-  ctx.fillText(isDot ? "Green Dot" : "Purple Diamond", PAD + 50, titleY);
+  ctx.fillText(isDot ? "Green Dot" : "GD Breakout", PAD + 50, titleY);
   ctx.fillStyle = C.ink3;
   ctx.font = font(28, 500);
   ctx.fillText(longDate(date), PAD, dateY);
@@ -203,7 +203,7 @@ export async function renderShareImage({ type, date, exchange, stocks }: Input):
 
   ctx.fillStyle = C.ink3;
   ctx.font = font(19, 500);
-  ctx.fillText("Signals at the daily close. For education, not investment advice.", PAD, H - 48);
+  ctx.fillText("For education only. Not investment advice. Not a SEBI-registered adviser.", PAD, H - 48);
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn't make the image."))), "image/png"));
 }

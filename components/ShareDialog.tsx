@@ -44,7 +44,7 @@ export function ShareDialog({ request, onClose }: { request: ShareRequest | null
 
   if (!request) return null;
 
-  const kind = request.type === "dot" ? "green-dot" : "purple-diamond";
+  const kind = request.type === "dot" ? "green-dot" : "gd-breakout";
   const fileName = `luxboom-${request.exchange.toLowerCase()}-${kind}-${request.date}.png`;
   const file = image ? new File([image.blob], fileName, { type: "image/png" }) : null;
   const canShare = Boolean(file && typeof navigator !== "undefined" && navigator.canShare?.({ files: [file] }));
@@ -83,7 +83,7 @@ export function ShareDialog({ request, onClose }: { request: ShareRequest | null
         <div className="share-preview">
           {image ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={image.url} alt={`${request.type === "dot" ? "Green Dot" : "Purple Diamond"} stocks for ${request.date}`} />
+            <img src={image.url} alt={`${request.type === "dot" ? "Green Dot" : "GD Breakout"} stocks for ${request.date}`} />
           ) : (
             <div className="skeleton-row share-skeleton" aria-busy="true" />
           )}

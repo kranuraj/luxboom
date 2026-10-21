@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { loginEmail } from "@/lib/members";
 import { REMEMBER_COOKIE } from "@/lib/remember";
@@ -158,6 +159,9 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
       >
         {pending ? "Signing in…" : "Sign in"}
       </button>
+      <p className="login-terms">
+        By signing in you agree to the <Link href="/terms">Terms of use</Link>.
+      </p>
       {error && (
         <p className="form-msg error" role="alert">
           {error}

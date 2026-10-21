@@ -612,7 +612,7 @@ input {
   top: 60px;
   z-index: 5;
   padding: 10px 0;
-  background: rgba(255, 255, 255, 0.96);
+  background: #fff;
   text-align: left;
   font-size: 12px;
   font-weight: 600;
@@ -640,22 +640,6 @@ input {
 
 .row td {
   padding: 0;
-}
-
-.sort {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-}
-
-.sort:hover,
-.sort[data-active="true"] {
-  color: var(--ink);
 }
 
 .table-frame {
@@ -885,7 +869,7 @@ input {
   }
 
   .group-row th {
-    top: 100px;
+    top: 99px; /* overlaps the header by 1px so nothing shows through the seam */
     padding: 10px 12px;
   }
 
@@ -2192,7 +2176,7 @@ input {
   cursor: pointer;
 }
 
-/* Purple Diamond table: Δ in green or red, a breakout today in purple. */
+/* GD Breakout table: Delta in green or red, a breakout today in purple. */
 .c-num.up {
   color: var(--green);
   font-weight: 600;
@@ -2361,4 +2345,122 @@ input {
 
 .ema.reversed .ema-sep {
   color: var(--danger);
+}
+
+/* ───────── Footer, terms ───────── */
+
+.footer-links {
+  display: inline-flex;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.footer a {
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.footer a:hover {
+  color: var(--ink);
+}
+
+/* Login: the footer sits under the card, above the artwork. */
+.login-main {
+  flex-direction: column;
+  align-items: center;
+}
+
+.login-footer {
+  width: 100%;
+  max-width: 400px;
+  padding: 16px 4px 0;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  font-size: 11.5px;
+}
+
+.login-terms {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+.login-terms a,
+.terms-check a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Set-up and waiting pages: the login layout without the artwork. */
+.login.plain .login-main {
+  padding-bottom: 32px;
+}
+
+.terms-check {
+  align-items: flex-start;
+  line-height: 1.45;
+}
+
+.terms-check input {
+  margin-top: 2px;
+  flex: none;
+}
+
+.terms-page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+}
+
+.terms {
+  flex: 1;
+  max-width: 720px;
+  padding-top: 8px;
+  padding-bottom: 24px;
+}
+
+.terms h1 {
+  margin: 16px 0 6px;
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+.terms-meta {
+  margin: 0 0 28px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.terms section + section {
+  margin-top: 22px;
+}
+
+.terms h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.terms p {
+  margin: 0;
+  max-width: 68ch;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.terms-page .footer {
+  width: 100%;
+}
+
+.terms .terms-meta {
+  margin: 0 0 28px;
+  font-size: 13px;
+  color: var(--ink-3);
 }

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { isDemo } from "@/lib/config";
 import { checkProfile } from "@/lib/profile-rules";
 import { createClient } from "@/lib/supabase/server";
+import { TERMS_VERSION } from "@/lib/terms";
 
 export type ProfileState = { ok: boolean; message: string } | null;
 
@@ -35,4 +36,14 @@ export async function updateProfile(_: ProfileState, formData: FormData): Promis
 export async function finishSetup() {
   (await cookies()).delete("lb_access");
   redirect("/");
+}
+
+/** Records that the signed-in person agreed to the current Terms of use. */
+export async function acceptTerms(): Promise<{ ok: boolean; message: string }> {
+  if (isDemo) return { ok: true, message: "Agreed." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("accept_terms", { p_version: TERMS_VERSION });
+  if (error) return { ok: false, message: "Couldn't save that. Try again in a moment." };
+  (await cookies()).delete("lb_access");
+  return { ok: true, message: "Agreed." };
 }

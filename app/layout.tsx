@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "LuxBoom",
-  description: "Green Dot and Purple Diamond stocks on NSE and BSE, updated through the day.",
+  description: "Green Dot and GD Breakout stocks on NSE and BSE, updated through the day.",
   robots: { index: false, follow: false },
 };
 

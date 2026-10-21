@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ArrowUpRight, Search, Share2 } from "lucide-react";
+import { ArrowUpRight, Search, Share2 } from "lucide-react";
 import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
@@ -10,7 +10,6 @@ import { addDays, dayLabel, shortDate } from "@/lib/dates";
 import { isStacked } from "@/lib/ema";
 import type { SignalRow, SignalType } from "@/lib/types";
 
-type SortKey = "date" | "dotDate" | "symbol" | "close" | "rvol" | "delta" | "adr" | "rsi" | "high52";
 type Range = "all" | "session" | "week";
 
 const PAGE = 150;
@@ -29,12 +28,6 @@ function delta(row: SignalRow) {
   return row.dotClose ? ((row.close - row.dotClose) / row.dotClose) * 100 : null;
 }
 
-/** Sorts numbers with missing values always last. */
-function byNumber(x: number | null, y: number | null, dir: number) {
-  if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
-  return (x - y) * dir;
-}
-
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(1)}%`;
 
 function tvUrl(row: SignalRow) {
@@ -51,14 +44,13 @@ type Props = {
 };
 
 export function Screener({ rows, today, session, lookbackDays, canShare }: Props) {
-  // Purple Diamond opens first.
+  // GD Breakout opens first.
   const [tab, setTab] = useState<SignalType>("breakout");
   const [query, setQuery] = useState("");
   const [stackedOnly, setStackedOnly] = useState(false);
   const [ipoOnly, setIpoOnly] = useState(false);
   const [zone, setZone] = useState<Zone>("any");
   const [range, setRange] = useState<Range>("all");
-  const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "date", dir: "desc" });
   const [limit, setLimit] = useState(PAGE);
   const [sharing, setSharing] = useState<ShareRequest | null>(null);
   const closeShare = useCallback(() => setSharing(null), []);
@@ -89,23 +81,9 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
       return true;
     });
 
-    const dir = sort.dir === "asc" ? 1 : -1;
-    const by: Record<SortKey, (a: SignalRow, b: SignalRow) => number> = {
-      date: (a, b) => (a.date === b.date ? a.symbol.localeCompare(b.symbol) : a.date < b.date ? -dir : dir),
-      dotDate: (a, b) => {
-        const x = a.dotDate ?? "", y = b.dotDate ?? "";
-        return x === y ? a.symbol.localeCompare(b.symbol) : x < y ? -dir : dir;
-      },
-      symbol: (a, b) => a.symbol.localeCompare(b.symbol) * dir,
-      close: (a, b) => (a.close - b.close) * dir,
-      rvol: (a, b) => (a.rvol - b.rvol) * dir,
-      delta: (a, b) => byNumber(delta(a), delta(b), dir),
-      adr: (a, b) => byNumber(a.adrPct, b.adrPct, dir),
-      rsi: (a, b) => byNumber(a.rsi, b.rsi, dir),
-      high52: (a, b) => byNumber(a.fromHigh52, b.fromHigh52, dir),
-    };
-    return list.sort(by[sort.key]);
-  }, [rows, tab, stackedOnly, ipoOnly, zone, range, q, sort, session, today]);
+    // Newest date first, then A–Z within a date.
+    return list.sort((a, b) => (a.date === b.date ? a.symbol.localeCompare(b.symbol) : a.date < b.date ? 1 : -1));
+  }, [rows, tab, stackedOnly, ipoOnly, zone, range, q, session, today]);
 
   const visible = filtered.slice(0, limit);
 
@@ -117,7 +95,6 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
     ro.observe(el);
     return () => ro.disconnect();
   }, [measure, tab, visible.length]);
-  const grouped = sort.key === "date";
   const groupSizes = useMemo(() => {
     const m = new Map<string, number>();
     filtered.forEach((r) => m.set(r.date, (m.get(r.date) ?? 0) + 1));
@@ -139,15 +116,6 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
         .map((r) => ({ symbol: r.symbol, ipo: Boolean(r.listedOn && r.listedOn >= ipoSince), shade: r.shade })),
     });
 
-  const toggleSort = (key: SortKey) => {
-    setLimit(PAGE);
-    setSort((s) =>
-      s.key === key
-        ? { key, dir: s.dir === "asc" ? "desc" : "asc" }
-        : { key, dir: key === "symbol" ? "asc" : "desc" },
-    );
-  };
-
   const clearFilters = () => {
     setQuery("");
     setStackedOnly(false);
@@ -159,22 +127,11 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
 
   const sessionChip = session ? (session === today ? "Today" : shortDate(session)) : "Latest";
 
-  const SortHead = ({ k, label, right }: { k: SortKey; label: string; right?: boolean }) => {
-    const active = sort.key === k;
-    return (
-      <th
-        className={right ? "right" : undefined}
-        aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
-        scope="col"
-        role="columnheader"
-      >
-        <button type="button" className="sort" data-active={active} onClick={() => toggleSort(k)}>
-          {label}
-          {active && (sort.dir === "asc" ? <ArrowUp size={13} aria-hidden="true" /> : <ArrowDown size={13} aria-hidden="true" />)}
-        </button>
-      </th>
-    );
-  };
+  const Head = ({ label, right }: { label: string; right?: boolean }) => (
+    <th className={right ? "right" : undefined} scope="col" role="columnheader">
+      {label}
+    </th>
+  );
 
   return (
     <>
@@ -205,7 +162,7 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
           }}
         >
           <DiamondMark size={11} />
-          Purple Diamond
+          GD Breakout
         </button>
       </div>
 
@@ -291,7 +248,7 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
                 ? "No stocks match these filters."
                 : tab === "dot"
                   ? `No green dots in the last ${lookbackDays} days.`
-                  : `No purple diamonds in the last ${lookbackDays} days.`}
+                  : `No GD breakouts in the last ${lookbackDays} days.`}
             </p>
             {filtersActive && (
               <button type="button" className="button" onClick={clearFilters}>
@@ -304,7 +261,7 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
             <div className="table-scroll" ref={scroller} onScroll={measure}>
               <table className="list" role="table" data-tab={tab}>
                 <caption className="sr-only">
-                  {tab === "dot" ? "Green Dot stocks" : "Purple Diamond stocks"}, {filtered.length} results
+                  {tab === "dot" ? "Green Dot stocks" : "GD Breakout stocks"}, {filtered.length} results
                 </caption>
                 {/* Fixed column widths, so filtering never makes the columns jump. */}
                 <colgroup>
@@ -326,18 +283,18 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
                     <th scope="col" role="columnheader">
                       <span className="sr-only">Signal</span>
                     </th>
-                    <SortHead k="symbol" label="Stock" />
-                    {tab === "breakout" && <SortHead k="dotDate" label="Green dot" />}
-                    <SortHead k="date" label={tab === "dot" ? "Green dot" : "Breakout"} />
-                    <SortHead k="close" label="LTP" right />
+                    <Head label="Stock" />
+                    {tab === "breakout" && <Head label="Green dot" />}
+                    <Head label={tab === "dot" ? "Green dot" : "Breakout"} />
+                    <Head label="LTP" right />
                     <th scope="col" role="columnheader">
                       EMA order
                     </th>
-                    <SortHead k="rvol" label="Volume" right />
-                    {tab === "breakout" && <SortHead k="delta" label="Delta" right />}
-                    <SortHead k="adr" label="ADR %" right />
-                    <SortHead k="rsi" label="RSI" right />
-                    <SortHead k="high52" label="52W High" right />
+                    <Head label="Volume" right />
+                    {tab === "breakout" && <Head label="Delta" right />}
+                    <Head label="ADR %" right />
+                    <Head label="RSI" right />
+                    <Head label="52W High" right />
                     <th scope="col" role="columnheader">
                       <span className="sr-only">Open chart</span>
                     </th>
@@ -345,7 +302,7 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
                 </thead>
                 <tbody>
                   {visible.map((row, i) => {
-                    const newGroup = grouped && (i === 0 || visible[i - 1].date !== row.date);
+                    const newGroup = (i === 0 || visible[i - 1].date !== row.date);
                     return (
                       <Fragment key={row.id}>
                         {newGroup && (
@@ -446,7 +403,7 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
   );
 }
 
-/** Delta (Purple Diamond only), ADR %, RSI and distance from the 52-week high. Strong readings (volume ≥ 2×, ADR above 4%, RSI 55+) are green. */
+/** Delta (GD Breakout only), ADR %, RSI and distance from the 52-week high. Strong readings (volume ≥ 2×, ADR above 4%, RSI 55+) are green. */
 function MetricCells({ row }: { row: SignalRow }) {
   const d = delta(row);
   return (

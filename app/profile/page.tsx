@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { ChangePassword } from "@/components/ChangePassword";
 import { ProfileForm } from "@/components/ProfileForm";
+import { SiteFooter } from "@/components/SiteFooter";
 import { TopBar } from "@/components/TopBar";
 import { updateProfile } from "@/app/welcome/actions";
 import { isDemo } from "@/lib/config";
@@ -39,6 +40,7 @@ export default async function ProfilePage() {
           <h2 id="password-title" className="section-title">Password</h2>
           <ChangePassword disabled={isDemo} />
         </section>
+        <SiteFooter />
       </main>
     </>
   );

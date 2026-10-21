@@ -1,6 +1,6 @@
 # LuxBoom screener
 
-A free, invite-only web screener for LuxBoom signals on NSE and BSE. Members see Green Dot and Purple Diamond stocks, newest first, with the EMA order (10, 20, 50, 200) for each one.
+A free, invite-only web screener for LuxBoom signals on NSE and BSE. Members see Green Dot and GD Breakout stocks, newest first, with the EMA order (10, 20, 50, 200) for each one.
 
 Built with Next.js, Supabase and Vercel, all on free plans.
 

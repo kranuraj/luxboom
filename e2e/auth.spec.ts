@@ -37,6 +37,11 @@ test.describe("page protection", () => {
     });
   }
 
+  test("the Terms of use are open to everyone", async ({ request }) => {
+    const res = await request.get("/terms", { maxRedirects: 0 });
+    expect(res.status()).toBe(200);
+  });
+
   test("a forged access cookie doesn't get a signed-out visitor in", async ({ request }) => {
     const forged = encodeURIComponent(JSON.stringify({ u: "anyone", approved: true, admin: true, needsProfile: false, t: Date.now() }));
     const res = await request.get("/admin", { maxRedirects: 0, headers: { cookie: `lb_access=${forged}` } });
@@ -57,6 +62,10 @@ test.describe("sign in", () => {
     await expect(page.getByLabel("Remember me on this device")).toBeChecked();
     await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeDisabled();
     await expect(page.getByRole("link", { name: /View on TradingView/ })).toHaveAttribute("href", "https://www.tradingview.com/u/luxbro/#published-scripts");
+  });
+
+  test("signing in means agreeing to the Terms of use", async ({ page }) => {
+    await expect(page.locator("form").getByRole("link", { name: "Terms of use" })).toHaveAttribute("href", "/terms");
   });
 
   test("a username signs in as its member address, lowercased", async ({ page }) => {

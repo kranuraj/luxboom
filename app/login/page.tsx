@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { GrowthArt } from "@/components/GrowthArt";
 import { Wordmark } from "@/components/Marks";
+import { SiteFooter } from "@/components/SiteFooter";
 import { isDemo } from "@/lib/config";
 import { LoginForm } from "./login-form";
 
@@ -43,6 +44,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             </a>
           </section>
         </div>
+        <SiteFooter className="login-footer" />
       </main>
 
       <div className="login-art">

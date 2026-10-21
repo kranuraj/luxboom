@@ -1,5 +1,6 @@
 import { signOut } from "@/app/actions";
 import { Wordmark } from "@/components/Marks";
+import { SiteFooter } from "@/components/SiteFooter";
 import { createClient } from "@/lib/supabase/server";
 import { isDemo } from "@/lib/config";
 import { todayIST } from "@/lib/dates";
@@ -24,18 +25,16 @@ export default async function PendingPage() {
   }
 
   return (
-    <div className="auth">
-      <header className="auth-board">
-        <div className="wrap">
-          <span className="wordmark">
-            <Wordmark />
-          </span>
-        </div>
+    <div className="login plain">
+      <header className="login-top">
+        <span className="wordmark">
+          <Wordmark />
+        </span>
       </header>
-      <main className="auth-main">
-        <div className="auth-card">
+      <main className="login-main">
+        <div className="login-card">
           <h1>{removed ? "Access removed" : expired ? "Access ended" : "You're on the list"}</h1>
-          <p>
+          <p className="login-sub">
             {expired
               ? "Your LuxBoom access period has ended. Message LuxBro in the group to extend it."
               : removed
@@ -49,6 +48,7 @@ export default async function PendingPage() {
           </form>
         </div>
       </main>
+      <SiteFooter className="wrap" />
     </div>
   );
 }

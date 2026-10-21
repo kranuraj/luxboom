@@ -3,6 +3,7 @@
 import { Info } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Screener } from "@/components/Screener";
+import { SiteFooter } from "@/components/SiteFooter";
 import { TopBar } from "@/components/TopBar";
 import { freshnessNote, UpdateClock } from "@/components/UpdateClock";
 import { cache, FRESH_MS, loadFeed, loadMe, type Feed, type Me } from "@/lib/client-data";
@@ -162,10 +163,7 @@ export function ScreenerApp(props: Props) {
             ))}
           </div>
         )}
-        <footer className="footer">
-          <span>Signals confirm at the daily close. Not investment advice.</span>
-          <span>© LuxBro</span>
-        </footer>
+        <SiteFooter />
       </main>
     </>
   );

@@ -3,9 +3,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/config";
 import { todayIST } from "@/lib/dates";
 import { isTempPassword } from "@/lib/members";
+import { TERMS_VERSION } from "@/lib/terms";
 import { REMEMBER_COOKIE, withRemember } from "@/lib/remember";
 
-const PUBLIC_PATHS = ["/login", "/auth"];
+const PUBLIC_PATHS = ["/login", "/auth", "/terms"];
 export const ACCESS_COOKIE = "lb_access";
 // How long a member's approval state is remembered before it is checked again.
 const ACCESS_TTL_MS = 10 * 60 * 1000;
@@ -51,7 +52,7 @@ async function writeAccess(response: NextResponse, access: Access) {
 }
 
 // Refreshes the session cookie and routes members by access state:
-// signed out → /login, missing details or a temporary password → /welcome,
+// signed out → /login, missing details, terms not agreed or a temporary password → /welcome,
 // waiting for approval or past the expiry date → /pending, admin pages → admins only.
 // This is navigation only; the database's security rules decide what each person can actually read or change.
 export async function updateSession(request: NextRequest, requestHeaders: Headers) {
@@ -98,7 +99,13 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
   const live = path.startsWith("/admin") || path.startsWith("/welcome") || path.startsWith("/pending");
   let access = live ? null : await readAccess(request, userId);
   if (!access) {
-    type Profile = { status: string; is_admin: boolean; tradingview_username?: string | null; expires_at?: string | null };
+    type Profile = {
+      status: string;
+      is_admin: boolean;
+      tradingview_username?: string | null;
+      expires_at?: string | null;
+      terms_version?: number | null;
+    };
     // "*" keeps this to one query whichever optional columns the database has so far.
     const { data: row, error } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
     if (error) {
@@ -114,7 +121,10 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
         Boolean(profile?.is_admin) ||
         (profile?.status === "approved" && (!profile.expires_at || profile.expires_at >= todayIST())),
       admin: Boolean(profile?.is_admin),
-      needsProfile: hasDetailColumns && !profile?.tradingview_username,
+      // Set-up is needed for a missing TradingView username or terms not yet agreed (once the column exists).
+      needsProfile:
+        (hasDetailColumns && !profile?.tradingview_username) ||
+        Boolean(profile && "terms_version" in profile && (profile.terms_version ?? 0) < TERMS_VERSION),
       t: Date.now(),
     };
     // Only a settled, approved state is remembered; anything else is checked again next time.

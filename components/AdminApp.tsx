@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ExchangesForm } from "@/app/admin/exchanges-form";
 import { LookbackForm } from "@/app/admin/lookback-form";
 import { AdminPeople } from "@/components/AdminPeople";
+import { SiteFooter } from "@/components/SiteFooter";
 import { TopBar } from "@/components/TopBar";
 import { cache, loadMe, loadPeople, type Me } from "@/lib/client-data";
 import type { Person } from "@/lib/types";
@@ -124,6 +125,7 @@ export function AdminApp({ demo }: { demo: boolean }) {
             </section>
           )}
         </div>
+        <SiteFooter />
       </main>
     </>
   );
