@@ -116,7 +116,7 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
   return (
     <form onSubmit={signIn}>
       <div className="field">
-        <label htmlFor="username">Username</label>
+        <label htmlFor="username">Username or email</label>
         <input
           id="username"
           type="text"
