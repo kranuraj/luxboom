@@ -19,6 +19,9 @@
   --purple-tint: #f6eaf8;
   --sample-tint: #fff5df;
   --sample-ink: #7a5300;
+  --ipo-tint: #fff6d6;
+  --ipo-rule: #f0dc9a;
+  --ipo-ink: #7f5400;
   --danger: #b22833;
 
   --radius: 10px;
@@ -426,18 +429,20 @@ input {
   }
 }
 
+/* Recent IPO tag: soft yellow so it stands out without shouting. */
 .ipo {
   display: inline-flex;
   align-items: center;
-  height: 18px;
-  padding: 0 6px;
+  height: 16px;
+  padding: 0 5px;
   margin-left: 8px;
   border-radius: 5px;
-  border: 1px solid var(--rule-strong);
-  font-size: 10.5px;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  color: var(--ink-2);
+  border: 1px solid var(--ipo-rule);
+  background: var(--ipo-tint);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--ipo-ink);
   vertical-align: 2px;
 }
 
@@ -533,7 +538,7 @@ input {
 
 .search input {
   width: 100%;
-  height: 44px;
+  height: 40px; /* same as the filter chips */
   padding: 0 12px 0 38px;
   border: 1px solid var(--rule);
   border-radius: var(--radius);
@@ -1138,10 +1143,8 @@ input {
   }
 
   .ipo {
-    height: 16px;
     padding: 0 4px;
     margin-left: 6px;
-    font-size: 9.5px;
     vertical-align: 1px;
   }
 
@@ -1218,6 +1221,10 @@ input {
   .chip {
     height: 36px;
     padding: 0 13px;
+  }
+
+  .filters .search input {
+    height: 36px;
   }
 
   .skeleton-row {
