@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ProfileForm } from "@/components/ProfileForm";
 import { Wordmark } from "@/components/Marks";
 import { SetPasswordForm } from "@/components/SetPasswordForm";
@@ -16,6 +16,8 @@ export const metadata = { title: "Welcome · LuxBoom" };
 export default async function WelcomePage() {
   const [me, terms] = await Promise.all([readOwnProfile(), getCurrentTerms()]);
   const needsTerms = me.termsVersion !== null && me.termsVersion < terms.version;
+  // Nothing left to set up: straight to the screener, no extra "all set" step.
+  if (!needsTerms && !me.tempPassword && me.tradingview) redirect("/");
   return (
     <div className="login plain">
       <header className="login-top">
@@ -38,19 +40,11 @@ export default async function WelcomePage() {
               <p className="login-sub">Choose your own password to replace the temporary one you were given.</p>
               <SetPasswordForm username={me.username} />
             </>
-          ) : !me.tradingview ? (
+          ) : (
             <>
               <h1>Complete your profile</h1>
               <p className="login-sub">Add a username to finish setting up.</p>
               <ProfileForm action={completeProfile} name={me.name} tradingview={me.tradingview} email={me.email} submitLabel="Continue" />
-            </>
-          ) : (
-            <>
-              <h1>All set</h1>
-              <p className="login-sub">You&apos;re ready to use LuxBoom.</p>
-              <Link href="/" className="button primary">
-                Open the screener
-              </Link>
             </>
           )}
         </div>
