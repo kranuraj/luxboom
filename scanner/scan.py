@@ -15,6 +15,7 @@ import os
 import sys
 import time
 import types
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -293,6 +294,29 @@ def channel_position(fit: tuple[float, float, float] | None, closes: list[float]
     return (closes[index] - (latest + slope * back)) / sd
 
 
+def from_high52(highs: list[float], close: float, length: int = 252) -> float | None:
+    """The indicator's "% from 52-week high": latest close against the highest high of the last 252 sessions,
+    today included (all of them when there are fewer). −10 means 10% below the high."""
+    window = [h for h in highs[-length:] if math.isfinite(h)]
+    if not window or not math.isfinite(close):
+        return None
+    high = max(window)
+    return (close - high) / high * 100 if high > 0 else None
+
+
+def channel_zone(dev: float | None) -> str | None:
+    """Zone name for a channel position, as on the website's filter."""
+    if dev is None:
+        return None
+    if dev < -2:
+        return "<4"
+    if dev < -1:
+        return "4"
+    if dev < 0:
+        return "3"
+    return "upper"
+
+
 def rounded(value: float | None, places: int = 2) -> float | None:
     return round(value, places) if value is not None and math.isfinite(value) else None
 
@@ -313,6 +337,7 @@ def scan_symbol(
     adr = rounded(adr_pct(highs, lows))
     rsi_now = rounded(rsi(closes))
     fit = channel(closes)
+    high52 = rounded(from_high52(highs, last_close))
     rows = []
     for s in find_signals(opens, highs, closes, volumes):
         date = dates[s.index]
@@ -336,6 +361,7 @@ def scan_symbol(
                 "rsi": rsi_now,
                 # Signal day's close in the deviation channel: −1 to −2 is zone 4, 0 to −1 zone 3.
                 "channel_dev": rounded(channel_position(fit, closes, s.index), 3),
+                "from_high52": high52,
                 "listed_on": listed_on,
                 "scanned_at": run_at,
             }
@@ -343,7 +369,7 @@ def scan_symbol(
     return rows
 
 
-NEWER_COLUMNS = ("dot_close", "adr_pct", "rsi", "channel_dev")
+NEWER_COLUMNS = ("dot_close", "adr_pct", "rsi", "channel_dev", "from_high52")
 
 
 def main() -> int:
@@ -395,12 +421,13 @@ def main() -> int:
         try:
             sb("POST", "signals", json=chunk, headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
         except RuntimeError as e:
-            # Database not updated yet for the newer columns: save the rest and say so.
-            if not any(col in str(e) for col in NEWER_COLUMNS):
+            # The database is missing one of the newer columns: save without just that one and say so.
+            missing = {col for col in NEWER_COLUMNS if col in str(e)}
+            if not missing:
                 raise
-            if start == 0:
-                annotate("warning", "Run supabase/signal-metrics.sql to store Δ, ADR %, RSI and the channel; saved without them.")
-            chunk = [{k: v for k, v in r.items() if k not in NEWER_COLUMNS} for r in chunk]
+            annotate("warning", f"Run supabase/signal-metrics.sql: column {', '.join(sorted(missing))} is missing; saved without it.")
+            chunk = [{k: v for k, v in r.items() if k not in missing} for r in chunk]
+            rows = [{k: v for k, v in r.items() if k not in missing} for r in rows]
             sb("POST", "signals", json=chunk, headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
     stale = quote(f'(scanned_at.lt."{run_at}",scanned_at.is.null)', safe="(),.")
     sb("DELETE", f"signals?exchange=eq.{exchange}&or={stale}")
@@ -412,6 +439,25 @@ def main() -> int:
         "feed_meta",
         json={"exchange": exchange, "updated_at": datetime.now(timezone.utc).isoformat(), "status": "confirmed" if closed else "provisional"},
         headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
+    )
+
+    # Channel report: how many signals got a position, how they spread over the zones, and a read-back
+    # from the database to confirm the values were stored.
+    placed = [r for r in rows if r.get("channel_dev") is not None]
+    spread = {
+        kind: Counter(channel_zone(r["channel_dev"]) for r in placed if r["signal_type"] == kind)
+        for kind in ("green_dot", "breakout")
+    }
+    stored = sb(
+        "GET",
+        f"signals?exchange=eq.{exchange}&channel_dev=not.is.null&select=symbol",
+        headers={"Prefer": "count=exact", "Range": "0-0"},
+    ).headers.get("content-range", "?/?").split("/")[-1]
+    fmt = lambda c: f"<4 {c['<4']}, 4 {c['4']}, 3 {c['3']}, upper {c['upper']}"  # noqa: E731
+    annotate(
+        "notice",
+        f"{exchange} channel: {len(placed)}/{len(rows)} signals placed, {stored} stored. "
+        f"Green dots: {fmt(spread['green_dot'])}. Breakouts: {fmt(spread['breakout'])}.",
     )
 
     dots = sum(r["signal_type"] == "green_dot" for r in rows)

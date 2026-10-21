@@ -138,6 +138,7 @@ export function sampleRows(exchange: Exchange, lookbackDays: number): SignalRow[
         adrPct,
         rsi,
         channelDev: Math.round((rand() * 4 - 2.4) * 1000) / 1000,
+        fromHigh52: -Math.round(rand() * 3500) / 100,
       });
 
       // Some green dots break out a few sessions later.
@@ -161,6 +162,7 @@ export function sampleRows(exchange: Exchange, lookbackDays: number): SignalRow[
           adrPct,
           rsi: Math.min(85, rsi + 6),
           channelDev: Math.round((rand() * 4 - 2.2) * 1000) / 1000,
+          fromHigh52: -Math.round(rand() * 2500) / 100,
         });
       }
     }

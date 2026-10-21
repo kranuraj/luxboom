@@ -27,6 +27,8 @@ export type SignalRow = {
   rsi: number | null;
   /** The signal day's close in the indicator's deviation channel, in deviations from its middle line. */
   channelDev: number | null;
+  /** Latest close against the 52-week high, in % (−10 = 10% below it). */
+  fromHigh52: number | null;
 };
 
 export type FeedMeta = {

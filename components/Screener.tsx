@@ -10,7 +10,7 @@ import { addDays, dayLabel, shortDate } from "@/lib/dates";
 import { isStacked } from "@/lib/ema";
 import type { SignalRow, SignalType } from "@/lib/types";
 
-type SortKey = "date" | "dotDate" | "symbol" | "close" | "rvol" | "delta" | "adr" | "rsi";
+type SortKey = "date" | "dotDate" | "symbol" | "close" | "rvol" | "delta" | "adr" | "rsi" | "high52";
 type Range = "all" | "session" | "week";
 
 const PAGE = 150;
@@ -102,6 +102,7 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
       delta: (a, b) => byNumber(delta(a), delta(b), dir),
       adr: (a, b) => byNumber(a.adrPct, b.adrPct, dir),
       rsi: (a, b) => byNumber(a.rsi, b.rsi, dir),
+      high52: (a, b) => byNumber(a.fromHigh52, b.fromHigh52, dir),
     };
     return list.sort(by[sort.key]);
   }, [rows, tab, stackedOnly, ipoOnly, zone, range, q, sort, session, today]);
@@ -318,9 +319,10 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
                       EMA order
                     </th>
                     <SortHead k="rvol" label="Volume" right />
-                    <SortHead k="delta" label="Delta" right />
+                    {tab === "breakout" && <SortHead k="delta" label="Delta" right />}
                     <SortHead k="adr" label="ADR %" right />
                     <SortHead k="rsi" label="RSI" right />
+                    <SortHead k="high52" label="52W High" right />
                     <th scope="col" role="columnheader">
                       <span className="sr-only">Open chart</span>
                     </th>
@@ -333,7 +335,7 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
                       <Fragment key={row.id}>
                         {newGroup && (
                           <tr className="group-row" role="row">
-                            <th colSpan={tab === "breakout" ? 11 : 10} scope="colgroup" role="rowheader">
+                            <th colSpan={tab === "breakout" ? 12 : 10} scope="colgroup" role="rowheader">
                               <span className="group-label">
                                 <span className="stamp">{dayLabel(row.date, today)}</span>
                                 <span>{groupSizes.get(row.date)}</span>
@@ -427,19 +429,24 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
   );
 }
 
-/** Delta, ADR % and RSI cells. ADR above 4% and RSI above 55 are highlighted, as in the indicator. */
+/** Delta (Purple Diamond only), ADR %, RSI and distance from the 52-week high. ADR above 4% and RSI above 55 are highlighted, as in the indicator. */
 function MetricCells({ row }: { row: SignalRow }) {
   const d = delta(row);
   return (
     <>
-      <td role="cell" className={d == null ? "c-num" : d > 0 ? "c-num up" : d < 0 ? "c-num down" : "c-num"}>
-        {d == null ? "—" : signed(d)}
-      </td>
+      {row.type === "breakout" && (
+        <td role="cell" className={d == null ? "c-num" : d > 0 ? "c-num up" : d < 0 ? "c-num down" : "c-num"}>
+          {d == null ? "—" : signed(d)}
+        </td>
+      )}
       <td role="cell" className={row.adrPct != null && row.adrPct > 4 ? "c-num vol-hot" : "c-num"}>
         {row.adrPct == null ? "—" : `${row.adrPct.toFixed(2)}%`}
       </td>
       <td role="cell" className={row.rsi != null && row.rsi > 55 ? "c-num vol-hot" : "c-num"}>
         {row.rsi == null ? "—" : row.rsi.toFixed(1)}
+      </td>
+      <td role="cell" className="c-num">
+        {row.fromHigh52 == null ? "—" : row.fromHigh52 > -0.05 ? "At high" : signed(row.fromHigh52)}
       </td>
     </>
   );
