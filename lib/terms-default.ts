@@ -4,7 +4,7 @@
 // Format: "## " starts a section, "- " a list item, a blank line a new paragraph, **text** is bold,
 // [text](https://…) or [text](/page) is a link.
 
-export const DEFAULT_TERMS_VERSION = 4;
+export const DEFAULT_TERMS_VERSION = 5;
 
 export const DEFAULT_TERMS_BODY = `**In short:** LuxBoom is a free educational tool. It is not investment advice, and LuxBoom is not registered with SEBI. The data can be wrong or late. You make your own decisions and carry all the risk, and LuxBoom is not liable for any loss. Your login is personal; don't share it or copy the data. The full terms below apply.
 
@@ -93,7 +93,7 @@ You agree to indemnify and hold harmless LuxBoom from any claim, loss, liability
 
 ## 14. Suspension and termination
 
-LuxBoom may suspend, limit or end your access at any time, for any reason or none, with or without notice, including if we believe you have broken these Terms. You may stop using the Service at any time. Sections that by their nature should survive (including those on advice, risk, intellectual property, warranties, liability, indemnity and law) continue after your access ends.
+LuxBoom may suspend, limit or end your access at any time, for any reason or none, with or without notice, including if we believe you have broken these Terms. You may stop using the Service at any time. Sections that by their nature should survive (including those on advice, risk, intellectual property, warranties, liability, and indemnity) continue after your access ends.
 
 ## 15. Privacy and cookies
 
@@ -111,11 +111,7 @@ We may change the Service or these Terms at any time. When the Terms change, the
 - **Entire agreement.** These Terms are the whole agreement between you and LuxBoom about the Service and replace any earlier understanding.
 - **Assignment.** You may not transfer your rights under these Terms. LuxBoom may transfer them.
 
-## 18. Governing law and disputes
-
-These Terms are governed by the laws of India. Any dispute arising from or relating to them or the Service is subject to the jurisdiction of the courts of India.
-
-## 19. Contact and grievances
+## 18. Contact and grievances
 
 For questions, requests about your personal data, or grievances about the Service, contact LuxBoom through [our TradingView profile](https://www.tradingview.com/u/luxbro/). We will acknowledge your message within 72 hours and aim to resolve it within 30 days. For data protection complaints you may also approach the Data Protection Board of India once it accepts complaints.
 `;

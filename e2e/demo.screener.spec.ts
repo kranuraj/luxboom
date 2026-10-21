@@ -162,7 +162,7 @@ test("terms page explains the essentials, with no footer of its own", async ({ p
   await page.goto("/terms");
   await expect(page.locator("footer.footer")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Terms of use", level: 1 })).toBeVisible();
-  for (const heading of ["Not investment advice; not SEBI-registered", "Risk disclosure", "Limitation of liability", "Governing law and disputes"]) {
+  for (const heading of ["Not investment advice; not SEBI-registered", "Risk disclosure", "Limitation of liability", "Contact and grievances"]) {
     await expect(page.getByRole("heading", { name: new RegExp(heading) })).toBeVisible();
   }
 });
