@@ -403,7 +403,7 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
                           <td role="cell" className="c-ema">
                             <EmaOrder order={row.emaOrder} />
                           </td>
-                          <td role="cell" className={row.rvol >= 1.5 ? "c-vol vol-hot" : "c-vol"}>{row.rvol.toFixed(1)}×</td>
+                          <td role="cell" className={row.rvol >= 2 ? "c-vol metric-hot" : "c-vol"}>{row.rvol.toFixed(1)}×</td>
                           <MetricCells row={row} />
                           <td role="cell" className="c-open">
                             <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -431,7 +431,7 @@ export function Screener({ rows, today, session, lookbackDays, canShare }: Props
   );
 }
 
-/** Delta (Purple Diamond only), ADR %, RSI and distance from the 52-week high. ADR above 4% and RSI above 55 are highlighted, as in the indicator. */
+/** Delta (Purple Diamond only), ADR %, RSI and distance from the 52-week high. Strong readings (volume ≥ 2×, ADR above 4%, RSI 55+) are green. */
 function MetricCells({ row }: { row: SignalRow }) {
   const d = delta(row);
   return (
@@ -441,10 +441,10 @@ function MetricCells({ row }: { row: SignalRow }) {
           {d == null ? "—" : signed(d)}
         </td>
       )}
-      <td role="cell" className={row.adrPct != null && row.adrPct > 4 ? "c-num vol-hot" : "c-num"}>
+      <td role="cell" className={row.adrPct != null && row.adrPct > 4 ? "c-num metric-hot" : "c-num"}>
         {row.adrPct == null ? "—" : `${row.adrPct.toFixed(2)}%`}
       </td>
-      <td role="cell" className={row.rsi != null && row.rsi > 55 ? "c-num vol-hot" : "c-num"}>
+      <td role="cell" className={row.rsi != null && row.rsi >= 55 ? "c-num metric-hot" : "c-num"}>
         {row.rsi == null ? "—" : row.rsi.toFixed(1)}
       </td>
       <td role="cell" className="c-num">

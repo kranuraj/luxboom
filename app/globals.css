@@ -682,9 +682,10 @@ input {
   display: none;
 }
 
-.vol-hot {
-  color: var(--ink);
-  font-weight: 600;
+/* A strong reading: volume 2× or more, ADR above 4%, RSI 55 or more. */
+.metric-hot {
+  color: var(--green);
+  font-weight: 650;
 }
 
 /* EMA order cells */
