@@ -6,10 +6,11 @@ import { useEffect, useRef, useState } from "react";
 /** Deviation channel zones from the indicator: 3 sits just under the middle line, 4 is the bottom zone. */
 export type Zone = "any" | "below4" | "4" | "3";
 
-const OPTIONS: [Exclude<Zone, "any">, string, string][] = [
-  ["below4", "< 4", "Below the channel"],
-  ["4", "4", "Bottom zone"],
-  ["3", "3", "Under the middle line"],
+// "< 4" is below the channel, 4 the bottom zone, 3 just under the middle line.
+const OPTIONS: [Exclude<Zone, "any">, string][] = [
+  ["below4", "<4"],
+  ["4", "4"],
+  ["3", "3"],
 ];
 
 /** Whether a signal's close sat in the zone, in deviations from the middle line: 3 is 0 to −1, 4 is −1 to −2, below 4 is under −2. */
@@ -34,7 +35,7 @@ export function ChannelFilter({ zone, onChange }: { zone: Zone; onChange: (zone:
   const place = () => {
     const r = button.current?.getBoundingClientRect();
     if (!r) return;
-    const width = 220;
+    const width = 120;
     setPos({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)) });
   };
 
@@ -87,18 +88,12 @@ export function ChannelFilter({ zone, onChange }: { zone: Zone; onChange: (zone:
       </button>
       {open && (
         <div ref={menu} className="chip-popover" role="menu" style={{ top: pos.top, left: pos.left }}>
-          {OPTIONS.map(([value, label, hint]) => (
-            <button key={value} type="button" role="menuitemradio" aria-checked={zone === value} className="chip-option" onClick={() => pick(zone === value ? "any" : value)}>
+          {[...OPTIONS, ["any", "All"] as const].map(([value, label]) => (
+            <button key={value} type="button" role="menuitemradio" aria-checked={zone === value} className="chip-option" onClick={() => pick(value)}>
               <span className="chip-option-label">{label}</span>
-              <span className="chip-option-hint">{hint}</span>
-              {zone === value && <Check size={15} strokeWidth={2} aria-hidden="true" />}
+              {zone === value && <Check size={14} strokeWidth={2} aria-hidden="true" />}
             </button>
           ))}
-          {zone !== "any" && (
-            <button type="button" role="menuitem" className="chip-option chip-option-clear" onClick={() => pick("any")}>
-              Any channel
-            </button>
-          )}
         </div>
       )}
     </>

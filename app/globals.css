@@ -2213,7 +2213,7 @@ input {
 .chip-popover {
   position: fixed;
   z-index: 40;
-  width: 220px;
+  width: 120px;
   padding: 6px;
   background: #fff;
   border: 1px solid var(--rule);
@@ -2241,23 +2241,8 @@ input {
 }
 
 .chip-option-label {
-  min-width: 28px;
-  font-family: var(--font-mono);
-  font-weight: 650;
-}
-
-.chip-option-hint {
   flex: 1;
-  color: var(--ink-3);
-  font-size: 12px;
-}
-
-.chip-option-clear {
-  margin-top: 4px;
-  border-top: 1px solid var(--rule);
-  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
-  color: var(--ink-3);
-  font-size: 12px;
+  font-weight: 600;
 }
 
 /* Date, count and Share sit on one centred line. */
