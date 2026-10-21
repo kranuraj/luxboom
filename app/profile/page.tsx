@@ -22,24 +22,27 @@ export default async function ProfilePage() {
           Back to screener
         </Link>
         <h1>Your profile</h1>
-        <div className="profile-page">
-          {me.canEdit ? (
-            <ProfileForm
-              action={updateProfile}
-              name={me.name}
-              tradingview={me.tradingview}
-              email={me.email}
-              submitLabel="Save profile"
-              lockedTradingview={Boolean(me.username)}
-            />
-          ) : (
-            <p className="admin-hint">Profile details aren&apos;t available yet.</p>
-          )}
+        <div className="profile-grid">
+          <section className="profile-card" aria-labelledby="details-title">
+            <h2 id="details-title">Details</h2>
+            {me.canEdit ? (
+              <ProfileForm
+                action={updateProfile}
+                name={me.name}
+                tradingview={me.tradingview}
+                email={me.email}
+                submitLabel="Save profile"
+                lockedTradingview={Boolean(me.username)}
+              />
+            ) : (
+              <p className="admin-hint">Profile details aren&apos;t available yet.</p>
+            )}
+          </section>
+          <section className="profile-card" aria-labelledby="password-title">
+            <h2 id="password-title">Password</h2>
+            <ChangePassword disabled={isDemo} />
+          </section>
         </div>
-        <section className="profile-page" aria-labelledby="password-title">
-          <h2 id="password-title" className="section-title">Password</h2>
-          <ChangePassword disabled={isDemo} />
-        </section>
         <SiteFooter />
       </main>
     </>

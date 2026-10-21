@@ -275,8 +275,6 @@ input {
   display: none;
 }
 
-
-
 .menu-panel {
   position: absolute;
   right: 0;
@@ -862,7 +860,6 @@ input {
   :root {
     --gutter: 28px;
   }
-
 
   .search {
     flex: 0 1 320px;
@@ -1729,6 +1726,51 @@ input {
   margin-top: 20px;
 }
 
+/* Your profile: details and password side by side on wide screens, stacked on phones. */
+.profile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 20px;
+}
+
+@media (min-width: 860px) {
+  .profile-grid {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+  }
+}
+
+.profile-card {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.profile-card h2 {
+  margin: 0 0 16px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.profile-card .field:last-of-type {
+  margin-bottom: 16px;
+}
+
+.field-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 12px;
+}
+
+@media (min-width: 560px) {
+  .field-pair {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
 .admin-panel code {
   font-family: var(--font-mono);
   font-size: 0.9em;
@@ -2062,21 +2104,6 @@ input {
 .login-indicators a:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-.login-indicators .login-affiliation {
-  margin: 8px 0 0;
-  font-size: 11px;
-  color: var(--ink-3);
-}
-
-.login-invite {
-  margin: 14px 0 0;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--ink-3);
-  text-align: center;
-  text-wrap: pretty;
 }
 
 .pending-actions {

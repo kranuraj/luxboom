@@ -20,6 +20,7 @@
     "server-only": "0.0.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.10.2",
     "@playwright/test": "1.56.1",
     "@types/node": "22.18.8",
     "@types/react": "19.1.17",

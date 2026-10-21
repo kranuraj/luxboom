@@ -11,7 +11,7 @@ import { completeProfile } from "./actions";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Welcome · LuxBoom" };
 
-// One set-up step at a time: a new password (with the terms), a TradingView username for older
+// One set-up step at a time: a new password (with the terms), a username for older
 // accounts, or agreeing to the terms (first visit, or after they change).
 export default async function WelcomePage() {
   const [me, terms] = await Promise.all([readOwnProfile(), getCurrentTerms()]);
@@ -41,7 +41,7 @@ export default async function WelcomePage() {
           ) : !me.tradingview ? (
             <>
               <h1>Complete your profile</h1>
-              <p className="login-sub">Add your TradingView username so LuxBoom can give you access.</p>
+              <p className="login-sub">Add a username to finish setting up.</p>
               <ProfileForm action={completeProfile} name={me.name} tradingview={me.tradingview} email={me.email} submitLabel="Continue" />
             </>
           ) : (

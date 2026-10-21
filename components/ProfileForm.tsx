@@ -33,7 +33,7 @@ export function ProfileForm({ action, name, tradingview, email, submitLabel, dis
         </div>
       ) : (
         <div className="field">
-          <label htmlFor="tradingview">TradingView username</label>
+          <label htmlFor="tradingview">Username</label>
           <input
             id="tradingview"
             name="tradingview"
@@ -49,7 +49,7 @@ export function ProfileForm({ action, name, tradingview, email, submitLabel, dis
             aria-describedby="tradingview-hint"
           />
           <span className="field-hint" id="tradingview-hint">
-            LuxBoom uses this to share the invite-only indicators with you on TradingView.
+            Letters, numbers, dots, dashes or underscores.
           </span>
         </div>
       )}

@@ -32,20 +32,15 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               </Link>
             </>
           ) : (
-            <>
-              <LoginForm linkError={error === "link"} />
-              <p className="login-invite">Invite-only. Forgot your password or need a login? Message the LuxBoom team.</p>
-            </>
+            <LoginForm linkError={error === "link"} />
           )}
 
           <section className="login-indicators" aria-labelledby="indicators-title">
             <h2 id="indicators-title">Best with LuxBoom indicators</h2>
-            <p>Built to go with LuxBoom&apos;s TradingView indicators.</p>
             <a href={INDICATORS_URL} target="_blank" rel="noopener noreferrer">
               View on TradingView
               <ArrowUpRight size={14} strokeWidth={2} aria-hidden="true" />
             </a>
-            <p className="login-affiliation">Not affiliated with TradingView, Inc.</p>
           </section>
         </div>
         <SiteFooter className="login-footer" />

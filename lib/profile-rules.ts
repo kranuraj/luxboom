@@ -6,7 +6,7 @@ export function checkProfile(formData: FormData): { error: string } | { name: st
   const tradingview = String(formData.get("tradingview") ?? "").trim().replace(/^@/, "");
   if (name.length === 1) return { error: "Enter your full name, or leave it empty." };
   if (!TV_USERNAME.test(tradingview)) {
-    return { error: "Enter your TradingView username: letters, numbers, dots, dashes or underscores, no spaces." };
+    return { error: "Enter a username: letters, numbers, dots, dashes or underscores, no spaces." };
   }
   return { name, tradingview };
 }

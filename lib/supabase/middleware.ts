@@ -128,7 +128,7 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
         Boolean(profile?.is_admin) ||
         (profile?.status === "approved" && (!profile.expires_at || profile.expires_at >= todayIST())),
       admin: Boolean(profile?.is_admin),
-      // Set-up is needed for a missing TradingView username or terms not yet agreed (once the column exists).
+      // Set-up is needed for a missing username or terms not yet agreed (once the column exists).
       needsProfile:
         (hasDetailColumns && !profile?.tradingview_username) ||
         Boolean(profile && "terms_version" in profile && (profile.terms_version ?? 0) < termsVersion),

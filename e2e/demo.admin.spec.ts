@@ -11,7 +11,7 @@ test("People, History and Exchanges tabs each show their panel", async ({ page }
   const tabs = page.getByRole("tablist", { name: "Admin" });
   await expect(tabs.getByRole("tab")).toHaveText(["People", "History", "Exchanges", "Terms"]);
 
-  await expect(page.getByRole("tablist", { name: "People" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "People" })).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Search people" })).toBeVisible();
 
   await tabs.getByRole("tab", { name: "History" }).click();
@@ -24,8 +24,8 @@ test("People, History and Exchanges tabs each show their panel", async ({ page }
 });
 
 test("people list groups members and searches by username", async ({ page }) => {
-  const people = page.getByRole("tablist", { name: "People" });
-  await people.getByRole("tab", { name: /Members/ }).click();
+  const people = page.getByRole("group", { name: "People" });
+  await people.getByRole("button", { name: /Members/ }).click();
   await expect(page.getByText("vikramswing", { exact: true })).toBeVisible();
   await page.getByRole("searchbox", { name: "Search people" }).fill("no-one-here");
   await expect(page.getByText("No one matches that search.")).toBeVisible();

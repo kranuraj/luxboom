@@ -39,14 +39,16 @@ export function ChangePassword({ disabled }: { disabled?: boolean }) {
         <input id="current-password" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} disabled={disabled} />
         <p className="field-hint">Signed in with an email link in the last few minutes? You can leave this empty.</p>
       </div>
+      <div className="field-pair">
       <div className="field">
         <label htmlFor="new-password">New password</label>
         <input id="new-password" type="password" required minLength={PASSWORD_MIN} maxLength={72} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={disabled} />
         <p className="field-hint">At least {PASSWORD_MIN} characters.</p>
       </div>
       <div className="field">
-        <label htmlFor="confirm-password">Type it again</label>
+        <label htmlFor="confirm-password">Confirm new password</label>
         <input id="confirm-password" type="password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} disabled={disabled} />
+      </div>
       </div>
       <button type="submit" className="button primary" disabled={pending || disabled}>
         {pending ? "Saving…" : "Change password"}

@@ -149,9 +149,9 @@ export function AdminPeople({ people, demo, onChanged }: { people: Person[]; dem
   return (
     <section className="admin-panel" aria-label="People">
       <div className="admin-tools">
-        <div className="segmented" role="tablist" aria-label="People">
+        <div className="segmented" role="group" aria-label="People">
           {labels.map(([value, label]) => (
-            <button key={value} type="button" role="tab" aria-selected={view === value} aria-pressed={view === value} onClick={() => setView(value)}>
+            <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)}>
               {label} <span className="seg-count">{groups[value].length}</span>
             </button>
           ))}
