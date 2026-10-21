@@ -3,7 +3,7 @@
 import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { isDemo, supabaseAnonKey, supabaseUrl } from "@/lib/config";
-import { checkPassword, isTempPassword } from "@/lib/members";
+import { checkPassword, isMemberEmail, isTempPassword } from "@/lib/members";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -37,7 +37,8 @@ export async function changeOwnPassword(password: string, currentPassword = ""):
   if (!user || !user.email || !claims) return { ok: false, message: "Your session ended. Sign in again, then change your password." };
 
   const temp = isTempPassword(user.app_metadata);
-  if (!temp && !signedInByLinkJustNow(claims.amr)) {
+  // Members never sign in by email link, so the link shortcut is only for the admin's email.
+  if (!temp && (isMemberEmail(user.email) || !signedInByLinkJustNow(claims.amr))) {
     if (!currentPassword) return { ok: false, message: "Enter your current password." };
     // Checked with a throwaway client that keeps no session.
     const check = createPlainClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: false, autoRefreshToken: false } });

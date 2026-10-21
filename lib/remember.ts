@@ -5,9 +5,14 @@ export const REMEMBER_COOKIE = "lb_remember";
 
 type CookieOptions = { maxAge?: number; expires?: Date | string | number; [key: string]: unknown };
 
+// Sign-in cookies only travel over HTTPS (local development runs on plain http).
+const SECURE = process.env.NODE_ENV !== "development";
+
 /** Cookie options for a sign-in cookie, honouring the member's choice. Deletions are left alone. */
 export function withRemember<T extends CookieOptions | undefined>(options: T, remember: boolean): T {
-  if (remember || !options || options.maxAge === 0) return options;
-  const { maxAge: _maxAge, expires: _expires, ...rest } = options; // eslint-disable-line @typescript-eslint/no-unused-vars
+  if (!options) return options;
+  const secured = (SECURE ? { ...options, secure: true } : options) as T & CookieOptions;
+  if (remember || secured.maxAge === 0) return secured;
+  const { maxAge: _maxAge, expires: _expires, ...rest } = secured; // eslint-disable-line @typescript-eslint/no-unused-vars
   return rest as T;
 }

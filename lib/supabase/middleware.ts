@@ -80,7 +80,7 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
   const tempPassword = isTempPassword(data?.claims?.app_metadata);
 
   const path = request.nextUrl.pathname;
-  const isPublic = PUBLIC_PATHS.some((p) => path.startsWith(p));
+  const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
 
   const redirect = (to: string) => {
     const url = request.nextUrl.clone();
