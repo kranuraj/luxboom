@@ -113,21 +113,28 @@ test("Ignition filter, badge and signal timeline", async ({ page }) => {
   await expect(page.locator(".stock-fit").first()).toBeVisible();
 });
 
-test("Rotation map opens in a drawer with the four quadrants, filters and sharing", async ({ page }) => {
+test("Timeline opens in a drawer with state bars, strength change, sorting and sharing", async ({ page }) => {
   await page.goto("/?tab=themes");
-  await page.getByRole("button", { name: "Rotation map" }).click();
-  const drawer = page.getByRole("dialog", { name: "Rotation map" });
+  await page.getByRole("button", { name: "Timeline" }).click();
+  const drawer = page.getByRole("dialog", { name: "Theme timeline" });
   await expect(drawer).toBeVisible();
-  await expect(drawer.getByRole("img", { name: /Rotation map of \d+ themes/ })).toBeVisible();
-  for (const state of ["Emerging", "Leading", "Fading", "Lagging"]) {
-    await expect(drawer.getByRole("region", { name: state })).toBeVisible();
-  }
-  const first = drawer.locator(".rotation-list button").first();
-  await first.click();
-  await expect(first).toHaveAttribute("aria-pressed", "true");
+  const table = drawer.getByRole("table", { name: /Theme timeline, \d+ themes/ });
+  await expect(table).toBeVisible();
+  await expect(drawer.locator(".timeline-bar").first()).toBeVisible();
+  // Rising: biggest strength gain first.
+  const changes = await drawer.locator(".timeline-change").evaluateAll((els) =>
+    els.map((e) => {
+      const t = e.textContent ?? "";
+      const n = Number(t.replace(/[^0-9]/g, "")) || 0;
+      return t.includes("▼") ? -n : n;
+    }),
+  );
+  expect(changes).toEqual([...changes].sort((a, b) => b - a));
   await drawer.getByRole("group", { name: "Show" }).getByRole("button", { name: "Leading & Emerging" }).click();
-  await expect(drawer.getByRole("region", { name: "Lagging" }).getByText("None")).toBeVisible();
   await expect(drawer.getByRole("button", { name: /Share image/ })).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Tapping a theme opens it in the list.
+  const name = await drawer.locator(".timeline-name button").first().textContent();
+  await drawer.locator(".timeline-name button").first().click();
   await expect(drawer).toBeHidden();
+  await expect(page.locator(".theme-item[data-open='true'] .theme-name-line").first()).toContainText(name ?? "");
 });

@@ -1,10 +1,10 @@
 "use client";
 
-import { ChevronDown, Flame, Info, Orbit } from "lucide-react";
+import { ChartGantt, ChevronDown, Flame, Info } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { DiamondMark } from "@/components/Marks";
-import { RotationDrawer } from "@/components/RotationMap";
+import { TimelineDrawer } from "@/components/ThemeTimeline";
 import { shortDate } from "@/lib/dates";
 import { parseOrder } from "@/lib/ema";
 import { fetchThemes } from "@/lib/themes-query";
@@ -71,6 +71,17 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
   const [ignitionOnly, setIgnitionOnly] = useState(false);
   const [rotationOpen, setRotationOpen] = useState(false);
   const closeRotation = useCallback(() => setRotationOpen(false), []);
+  // From the timeline: open that theme in the list and bring it into view.
+  const pickTheme = useCallback((id: number) => {
+    setRotationOpen(false);
+    setIgnitionOnly(false);
+    setOpen((s) => new Set(s).add(id));
+    window.setTimeout(() => {
+      const el = document.getElementById(`theme-${id}`);
+      el?.scrollIntoView({ behavior: "smooth", block: "start" });
+      el?.querySelector<HTMLButtonElement>(".theme-row")?.focus({ preventScroll: true });
+    }, 300);
+  }, []);
   const states = useRef<HTMLDetailsElement>(null);
 
   // The States panel closes when you tap anywhere else.
@@ -254,8 +265,8 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
           </div>
         </details>
         <button type="button" className="theme-map-button" onClick={() => setRotationOpen(true)} aria-haspopup="dialog">
-          <Orbit size={14} strokeWidth={1.75} aria-hidden="true" />
-          Rotation map
+          <ChartGantt size={14} strokeWidth={1.75} aria-hidden="true" />
+          Timeline
         </button>
         {exchange !== "NSE" && <p className="theme-note">Themes use NSE stocks.</p>}
       </div>
@@ -288,7 +299,7 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
           />
         ))}
       </ul>
-      <RotationDrawer open={rotationOpen} onClose={closeRotation} feed={feed} canShare={isAdmin} />
+      <TimelineDrawer open={rotationOpen} onClose={closeRotation} feed={feed} canShare={isAdmin} onPick={pickTheme} />
       <p className="theme-foot">
         Theme strength compares each theme with the others (0–100), from 1-month and 1-week strength against Nifty 50, how many
         stocks are above their 50-day EMA, stacked EMAs, recent LuxBoom signals and new 52-week highs. For study, not a
@@ -355,7 +366,7 @@ function ThemeRow({
   const change = t.scoreW == null ? null : t.score - t.scoreW;
 
   return (
-    <li className="theme-item" data-open={open}>
+    <li className="theme-item" data-open={open} id={`theme-${t.id}`}>
       <button type="button" className="theme-row" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
         <span className="theme-name">
           <span className="theme-name-line">

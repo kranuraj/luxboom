@@ -96,20 +96,39 @@ function timelineOf(stocks: ThemeStock[], days: string[], extra: () => number) {
   return { timeline, ignition: { on, since, dots, breakouts } };
 }
 
-/** Five weekly points ending at the theme's current position, turning clockwise as themes usually do. */
-function trailOf(x: number, y: number, days: string[], wobble: () => number): TrailPoint[] {
+/**
+ * Twenty daily points ending at the theme's current position, turning clockwise as themes usually do:
+ * five weekly anchors, filled in day by day.
+ */
+function trailOf(x: number, y: number, score: number, days: string[], wobble: () => number): TrailPoint[] {
   // Scale the axes alike so the turn looks natural, then step back in time anticlockwise.
   const sx = 4;
   const sy = 12;
   const angle = Math.atan2(y / sy, x / sx);
   const radius = Math.max(0.6, Math.hypot(x / sx, y / sy));
-  const points: TrailPoint[] = [];
-  for (let k = 4; k >= 0; k--) {
+  const anchors = [4, 3, 2, 1, 0].map((k) => {
     const a = angle + k * (0.32 + wobble() * 0.1);
     const r = radius * (1 + k * 0.08 + wobble() * 0.08);
-    points.push({ d: days[days.length - 1 - k * 5] ?? days[0], x: round(Math.cos(a) * r * sx), y: Math.round(Math.sin(a) * r * sy) });
+    return k === 0 ? { x, y } : { x: Math.cos(a) * r * sx, y: Math.sin(a) * r * sy };
+  });
+  const points: TrailPoint[] = [];
+  const n = days.length;
+  for (let i = 0; i < n; i++) {
+    const pos = (i / (n - 1)) * 4;
+    const k = Math.min(3, Math.floor(pos));
+    const f = pos - k;
+    const px = anchors[k].x + (anchors[k + 1].x - anchors[k].x) * f + (i < n - 1 ? wobble() * 0.4 : 0);
+    const py = Math.round(anchors[k].y + (anchors[k + 1].y - anchors[k].y) * f + (i < n - 1 ? wobble() * 3 : 0));
+    const pxr = i === n - 1 ? x : round(px);
+    const pyr = i === n - 1 ? y : py;
+    points.push({
+      d: days[i],
+      x: pxr,
+      y: pyr,
+      v: Math.max(2, Math.min(98, Math.round(score - (n - 1 - i) * (y / 5) * 0.2))),
+      s: stateOf(pxr, pyr),
+    });
   }
-  points[4] = { ...points[4], x, y };
   return points;
 }
 
@@ -219,7 +238,7 @@ export function sampleThemes(): ThemeFeed {
     rankW: week[i],
     rankM: month[i],
     state: stateOf(t.rs.m ?? 0, t.score - t.scoreW),
-    trail: trailOf(t.rs.m ?? 0, t.score - t.scoreW, days, () => rand() - 0.5),
+    trail: trailOf(t.rs.m ?? 0, t.score - t.scoreW, t.score, days, () => rand() - 0.5),
   }));
 
   return {

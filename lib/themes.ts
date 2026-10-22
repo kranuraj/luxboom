@@ -42,7 +42,9 @@ export type ThemeStock = {
   fit?: number;
 };
 
-export type TrailPoint = { d: string; x: number; y: number };
+/** One session on the theme timeline: x = 1-month return vs Nifty (%), y = change in strength over the
+ *  week before, v = strength that day, s = state that day (v and s in readings since the timeline). */
+export type TrailPoint = { d: string; x: number; y: number; v?: number; s?: ThemeState };
 
 export type FitChecks = { ema: boolean; rsi: boolean; adr: boolean; vol: boolean };
 
@@ -86,8 +88,8 @@ export type Theme = {
   /** The last 20 sessions of signals, oldest first. */
   timeline?: SignalDay[];
   ignition?: Ignition;
-  /** Rotation map: one point a week for the last 5 weeks, oldest first. x = 1-month return vs Nifty (%),
-   *  y = change in strength over the week before (score points). The last point is the current state. */
+  /** Theme timeline: one point per session for the last 20 sessions, oldest first (weekly in older readings).
+   *  The last point is the current state. */
   trail?: TrailPoint[];
   stocks: ThemeStock[];
 };

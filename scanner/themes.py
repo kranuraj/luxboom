@@ -29,8 +29,8 @@ IGNITION_DOTS = 3  # Green Dots within the window, or
 IGNITION_BREAKOUTS = 2  # GD Breakouts within the window
 TIMELINE = 20  # sessions of signal history shown per theme
 
-# Rotation map: one point a week for the last 5 weeks. Each point needs the score a week before it.
-TRAIL = (20, 15, 10, 5, 0)
+# Theme timeline: the state on each of the last 20 sessions. Each day needs the score a week before it.
+TRAIL = tuple(range(19, -1, -1))
 BACKS = sorted({0, 5, 21, *TRAIL, *(b + 5 for b in TRAIL)})
 
 # What the strength score is made of; each part is ranked against the other themes (0..1).
@@ -310,7 +310,15 @@ def build_feed(
             then, before = by_back[b][i], results[b + 5][i]
             if then is None or results[b][i] is None or before is None or then["rs"]["m"] is None or len(calendar) <= b:
                 continue
-            trail.append({"d": calendar[-1 - b], "x": rounded(then["rs"]["m"]), "y": results[b][i] - before})
+            trail.append(
+                {
+                    "d": calendar[-1 - b],
+                    "x": rounded(then["rs"]["m"]),
+                    "y": results[b][i] - before,
+                    "v": results[b][i],
+                    "s": state(then["rs"]["m"], results[b][i], before),
+                }
+            )
         out.append(
             {
                 "id": t["id"],
