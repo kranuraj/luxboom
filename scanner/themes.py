@@ -29,6 +29,10 @@ IGNITION_DOTS = 3  # Green Dots within the window, or
 IGNITION_BREAKOUTS = 2  # GD Breakouts within the window
 TIMELINE = 20  # sessions of signal history shown per theme
 
+# Rotation map: one point a week for the last 5 weeks. Each point needs the score a week before it.
+TRAIL = (20, 15, 10, 5, 0)
+BACKS = sorted({0, 5, 21, *TRAIL, *(b + 5 for b in TRAIL)})
+
 # What the strength score is made of; each part is ranked against the other themes (0..1).
 WEIGHTS = {"rs_m": 0.30, "rs_w": 0.15, "breadth50": 0.20, "stacked": 0.10, "signals": 0.15, "highs": 0.10}
 
@@ -230,7 +234,7 @@ def build_feed(
     themes: list[dict], data: dict[str, StockData], nifty_closes: list[float], updated_at: str, as_of: str, status: str
 ) -> dict:
     """The ThemeFeed document (see lib/themes.ts). `themes` rows: {id, name, symbols}."""
-    nifty = {back: returns(nifty_closes[: len(nifty_closes) - back]) if len(nifty_closes) > back + 1 else {} for back in (0, 5, 21)}
+    nifty = {back: returns(nifty_closes[: len(nifty_closes) - back]) if len(nifty_closes) > back + 1 else {} for back in BACKS}
     usable = []
     for t in themes:
         symbols = list(dict.fromkeys(t.get("symbols") or []))
@@ -240,7 +244,7 @@ def build_feed(
 
     by_back: dict[int, list[dict]] = {}
     stock_now: dict[str, dict] = {}
-    for back in (0, 5, 21):
+    for back in BACKS:
         rows = []
         for _, _, present in usable:
             pairs = [(s, stock_reading(data[s], back)) for s in present]
@@ -300,6 +304,13 @@ def build_feed(
         score = results[0][i]
         score_w = results[5][i]
         timeline, ignition = signal_timeline([data[s] for s in present if s in stock_now])
+        calendar = max((data[s].dates for s in present), key=len)
+        trail = []
+        for b in TRAIL:
+            then, before = by_back[b][i], results[b + 5][i]
+            if then is None or results[b][i] is None or before is None or then["rs"]["m"] is None or len(calendar) <= b:
+                continue
+            trail.append({"d": calendar[-1 - b], "x": rounded(then["rs"]["m"]), "y": results[b][i] - before})
         out.append(
             {
                 "id": t["id"],
@@ -324,6 +335,7 @@ def build_feed(
                 "rankM": rank_at[21][i],
                 "state": state(now["rs"]["m"], score, score_w),
                 "fit": sum(1 for x in stocks if x["fit"] >= FIT_MIN),
+                "trail": trail,
                 "timeline": timeline,
                 "ignition": ignition,
                 "stocks": stocks,

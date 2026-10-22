@@ -112,3 +112,22 @@ test("Ignition filter, badge and signal timeline", async ({ page }) => {
   await expect(timeline.locator(".signal-bars li")).toHaveCount(20);
   await expect(page.locator(".stock-fit").first()).toBeVisible();
 });
+
+test("Rotation map opens in a drawer with the four quadrants, filters and sharing", async ({ page }) => {
+  await page.goto("/?tab=themes");
+  await page.getByRole("button", { name: "Rotation map" }).click();
+  const drawer = page.getByRole("dialog", { name: "Rotation map" });
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("img", { name: /Rotation map of \d+ themes/ })).toBeVisible();
+  for (const state of ["Emerging", "Leading", "Fading", "Lagging"]) {
+    await expect(drawer.getByRole("region", { name: state })).toBeVisible();
+  }
+  const first = drawer.locator(".rotation-list button").first();
+  await first.click();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await drawer.getByRole("group", { name: "Show" }).getByRole("button", { name: "Leading & Emerging" }).click();
+  await expect(drawer.getByRole("region", { name: "Lagging" }).getByText("None")).toBeVisible();
+  await expect(drawer.getByRole("button", { name: /Share image/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+});

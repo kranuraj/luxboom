@@ -42,6 +42,8 @@ export type ThemeStock = {
   fit?: number;
 };
 
+export type TrailPoint = { d: string; x: number; y: number };
+
 export type FitChecks = { ema: boolean; rsi: boolean; adr: boolean; vol: boolean };
 
 /** Green Dots and GD Breakouts on one session across a theme's stocks. */
@@ -84,6 +86,9 @@ export type Theme = {
   /** The last 20 sessions of signals, oldest first. */
   timeline?: SignalDay[];
   ignition?: Ignition;
+  /** Rotation map: one point a week for the last 5 weeks, oldest first. x = 1-month return vs Nifty (%),
+   *  y = change in strength over the week before (score points). The last point is the current state. */
+  trail?: TrailPoint[];
   stocks: ThemeStock[];
 };
 
