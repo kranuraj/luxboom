@@ -173,10 +173,7 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
             </button>
           ))}
         </div>
-        <div className="chips theme-sorts" role="group" aria-labelledby="theme-sort-label">
-          <span className="theme-sort-label" id="theme-sort-label">
-            Sort
-          </span>
+        <div className="chips theme-sorts" role="group" aria-label="Sort by">
           {SORTS.map(([value, label, hint]) => (
             <button key={value} type="button" className="chip" aria-pressed={sort === value} title={hint} onClick={() => setSort(value)}>
               {label}

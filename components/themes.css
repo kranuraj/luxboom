@@ -59,12 +59,6 @@
   }
 }
 
-.theme-sort-label {
-  flex: none;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-3);
-}
 
 .theme-context {
   display: flex;
