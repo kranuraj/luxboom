@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, Info } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { DiamondMark } from "@/components/Marks";
 import { shortDate } from "@/lib/dates";
@@ -64,6 +64,17 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
   const [period, setPeriod] = useState<ThemePeriod>("w");
   const [sort, setSort] = useState<Sort>("score");
   const [open, setOpen] = useState<Set<number>>(() => new Set());
+  const states = useRef<HTMLDetailsElement>(null);
+
+  // The States panel closes when you tap anywhere else.
+  useEffect(() => {
+    const close = (e: PointerEvent) => {
+      const el = states.current;
+      if (el?.open && !el.contains(e.target as Node)) el.open = false;
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, []);
 
   useEffect(() => {
     if (memory.feed !== undefined && memory.at && Date.now() - memory.at < FRESH_MS) return;
@@ -166,14 +177,30 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
             {" · "}As of {shortDate(feed.asOf)}, {feed.status === "confirmed" ? "after the close" : "intraday, may change"}
           </span>
         </p>
-        <ul className="theme-legend" aria-label="Theme states">
-          {STATES.map((s) => (
-            <li key={s} title={STATE_HINT[s]}>
-              <span className={`state-pill state-${s}`}>{STATE_LABEL[s]}</span>
-              <span className="theme-legend-hint">{STATE_HINT[s]}</span>
-            </li>
-          ))}
-        </ul>
+        {/* The four states, tucked behind a small button to save space. */}
+        <details
+          ref={states}
+          className="theme-states"
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && e.currentTarget.open) {
+              e.currentTarget.open = false;
+              e.currentTarget.querySelector("summary")?.focus();
+            }
+          }}
+        >
+          <summary title="What the states mean">
+            <Info size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>States</span>
+          </summary>
+          <ul className="theme-legend" aria-label="Theme states">
+            {STATES.map((s) => (
+              <li key={s}>
+                <span className={`state-pill state-${s}`}>{STATE_LABEL[s]}</span>
+                <span className="theme-legend-hint">{STATE_HINT[s]}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
         {exchange !== "NSE" && <p className="theme-note">Themes use NSE stocks.</p>}
       </div>
 
@@ -336,6 +363,43 @@ function ThemeRow({
 
       {open && (
         <div className="theme-panel" id={panelId} role="region" aria-label={`${t.name} stocks`}>
+          {/* Phones: the figures that don't fit in the row. */}
+          <dl className="theme-panel-stats">
+            <div>
+              <dt>Score</dt>
+              <dd>
+                {t.score}
+                {change != null && change !== 0 && (
+                  <span className={change > 0 ? "theme-score-change up" : "theme-score-change down"}> {signedNum(change, 0)}</span>
+                )}
+              </dd>
+            </div>
+            {rs != null && (
+              <div>
+                <dt>vs Nifty</dt>
+                <dd className={`tone-${tone(rs)}`}>{signedNum(rs)}</dd>
+              </div>
+            )}
+            <div>
+              <dt>&gt; 50 EMA</dt>
+              <dd>{t.breadth50}%</dd>
+            </div>
+            <div>
+              <dt>Signals</dt>
+              <dd className="theme-panel-signals">
+                <span className="mark-dot dark" aria-hidden="true" />
+                {t.dots}
+                <span className="sr-only"> green dots, </span>
+                <DiamondMark size={10} />
+                {t.breakouts}
+                <span className="sr-only"> GD breakouts</span>
+              </dd>
+            </div>
+            <div>
+              <dt>Stocks</dt>
+              <dd>{t.count}</dd>
+            </div>
+          </dl>
           <ThemeStocks theme={t} period={period} periodLabel={periodLabel} />
           {isAdmin && t.missing.length > 0 && (
             <p className="theme-missing">

@@ -103,7 +103,7 @@ export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo,
               )}
               <Link href="/help" className="menu-item">
                 <CircleHelp size={16} strokeWidth={1.75} />
-                How to read LuxBoom
+                Help
               </Link>
               {isAdmin && (
                 <Link href="/admin" className="menu-item">

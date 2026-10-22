@@ -205,10 +205,9 @@ export function Screener({ rows, today, session, lookbackDays, canShare, showThe
             </button>
           ))}
         </div>
-        <Link className="help-link" href="/help" aria-label="How to read this">
-          <CircleHelp size={14} strokeWidth={1.75} aria-hidden="true" />
-          <span className="help-long">How to read this</span>
-          <span className="help-short">Help</span>
+        <Link className="help-link" href="/help" aria-label="Help" title="Help">
+          <CircleHelp size={16} strokeWidth={1.75} aria-hidden="true" />
+          <span className="help-text">Help</span>
         </Link>
       </div>
 

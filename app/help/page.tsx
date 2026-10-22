@@ -52,7 +52,7 @@ export default function HelpPage() {
           <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
           Back to LuxBoom
         </Link>
-        <h1>How to read LuxBoom</h1>
+        <h1>Help</h1>
         <p className="terms-meta">A quick guide to the signals, columns and filters.</p>
 
         <div className="terms-sections">

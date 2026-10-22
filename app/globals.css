@@ -484,17 +484,15 @@ input {
   white-space: nowrap;
 }
 
-.help-link .help-short {
-  display: none;
-}
-
+/* Phones: just the icon, still a full-size tap target. */
 @media (max-width: 559px) {
-  .help-link .help-long {
-    display: none;
+  .help-link {
+    justify-content: center;
+    min-width: 44px;
   }
 
-  .help-link .help-short {
-    display: inline;
+  .help-link .help-text {
+    display: none;
   }
 }
 

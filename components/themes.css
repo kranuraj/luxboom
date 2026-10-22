@@ -27,8 +27,10 @@
 }
 
 .theme-context {
-  display: grid;
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
   padding: 2px 0 14px;
   border-bottom: 1px solid var(--rule);
 }
@@ -53,30 +55,74 @@
 }
 
 .theme-note {
+  flex-basis: 100%;
   margin: 0;
   font-size: 12px;
   color: var(--ink-3);
 }
 
+.theme-states {
+  position: relative;
+}
+
+.theme-states summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--ink-3);
+  cursor: pointer;
+  list-style: none;
+}
+
+.theme-states summary::-webkit-details-marker {
+  display: none;
+}
+
+.theme-states summary:hover,
+.theme-states[open] summary {
+  color: var(--ink);
+  border-color: var(--rule-strong);
+}
+
+.theme-states summary:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
 .theme-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  left: 0;
+  display: grid;
+  gap: 10px;
+  width: min(360px, calc(100vw - 32px));
   margin: 0;
-  padding: 0;
+  padding: 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgb(14 17 22 / 0.12);
   list-style: none;
 }
 
 .theme-legend li {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   font-size: 12px;
-  color: var(--ink-3);
+  line-height: 1.4;
+  color: var(--ink-2);
 }
 
-.theme-legend-hint {
-  display: none;
+.theme-legend .state-pill {
+  justify-self: start;
 }
 
 /* Colours */
@@ -511,12 +557,6 @@
   }
 }
 
-@media (min-width: 960px) {
-  .theme-legend-hint {
-    display: inline;
-  }
-}
-
 /* Tablets and phones: three lines per theme. */
 @media (max-width: 959px) {
   .theme-head {
@@ -590,6 +630,92 @@
 
 }
 
+.theme-panel-stats {
+  display: none;
+}
+
+/* Phones: two clean lines per theme (name and move; state, rank and bar). The rest is in the open view. */
+@media (max-width: 639px) {
+  .theme-row {
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "name name name return chevron"
+      "state rank move move chevron";
+    row-gap: 8px;
+    column-gap: 10px;
+    padding: 14px 2px;
+  }
+
+  .theme-name {
+    font-size: 15px;
+  }
+
+  .theme-count,
+  .theme-rs,
+  .theme-breadth,
+  .theme-signals,
+  .theme-score {
+    display: none;
+  }
+
+  .theme-return {
+    min-width: 0;
+    align-self: center;
+  }
+
+  .theme-ret {
+    font-size: 15px;
+  }
+
+  .theme-rank {
+    align-self: center;
+  }
+
+  .theme-move {
+    align-self: center;
+  }
+
+  .theme-chevron {
+    align-self: center;
+  }
+
+  .theme-panel-stats {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-sub);
+  }
+
+  .theme-panel-stats div {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .theme-panel-stats dt {
+    font-size: 11px;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+
+  .theme-panel-stats dd {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .theme-panel-signals {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .theme-bar-fill,
   .theme-chevron,
@@ -598,20 +724,16 @@
   }
 }
 
-/* Three tabs on a phone: tighter gaps, and the Help link shows only its icon (it keeps its label for screen readers). */
+/* Three tabs on a phone: enough room between them to read easily. */
 @media (max-width: 559px) {
   .signal-tabs:has(#tab-themes) {
-    gap: 14px;
-  }
-
-  .signal-tabs:has(#tab-themes) .help-short {
-    display: none;
+    gap: 24px;
   }
 }
 
 @media (max-width: 400px) {
   .signal-tabs:has(#tab-themes) {
-    gap: 10px;
+    gap: 20px;
   }
 
   .signal-tabs:has(#tab-themes) .tab > svg,

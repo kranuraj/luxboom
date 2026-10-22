@@ -69,3 +69,14 @@ test("arrow keys reach the Themes tab", async ({ page }) => {
   await expect(page.getByRole("tab", { name: "Themes" })).toBeFocused();
   await expect(page.getByRole("tab", { name: "Themes" })).toHaveAttribute("aria-selected", "true");
 });
+
+test("the state explanations sit behind a States button", async ({ page }) => {
+  await page.goto("/?tab=themes");
+  const legend = page.getByRole("list", { name: "Theme states" });
+  await expect(legend).toBeHidden();
+  await page.getByText("States", { exact: true }).click();
+  await expect(legend).toBeVisible();
+  await expect(legend.getByText("Behind Nifty over the month, but gaining strength this week")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(legend).toBeHidden();
+});
