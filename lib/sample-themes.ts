@@ -1,5 +1,5 @@
 import { addDays, todayIST } from "@/lib/dates";
-import type { PeriodValues, Theme, ThemeFeed, ThemeState, ThemeStock } from "@/lib/themes";
+import { FIT_MIN, type PeriodValues, type SignalDay, type Theme, type ThemeFeed, type ThemeState, type ThemeStock } from "@/lib/themes";
 
 // Demo-mode theme readings: made-up but plausible, and the same on every load (seeded random),
 // so the screenshots and tests stay stable. Only the dates follow today.
@@ -49,6 +49,53 @@ function lastWeekday(ymd: string) {
 }
 
 /** Ahead of / behind Nifty over 1 month, and strength rising / falling over the last week. */
+/** The last `n` weekdays up to `ymd`, oldest first. */
+function sessions(ymd: string, n: number) {
+  const out: string[] = [];
+  let d = ymd;
+  while (out.length < n) {
+    out.unshift(d);
+    d = lastWeekday(addDays(d, -1));
+  }
+  return out;
+}
+
+/** Signals per session (a signal on a weekend counts on the Friday before), and whether they cluster. */
+function timelineOf(stocks: ThemeStock[], days: string[], extra: () => number) {
+  const timeline: SignalDay[] = days.map((d) => ({ d, dots: 0, breakouts: 0 }));
+  const at = (date: string) => {
+    const session = lastWeekday(date);
+    return timeline.find((t) => t.d === session);
+  };
+  for (const s of stocks) {
+    if (s.dot) at(s.dot)!.dots += 1;
+    if (s.breakout) at(s.breakout)!.breakouts += 1;
+  }
+  // Older signals, so the timeline has some history before the latest week.
+  for (const t of timeline.slice(0, -5)) {
+    t.dots += extra();
+    t.breakouts += extra() > 0 && extra() > 0 ? 1 : 0;
+  }
+  const window = timeline.slice(-5);
+  const dots = window.reduce((n, t) => n + t.dots, 0);
+  const breakouts = window.reduce((n, t) => n + t.breakouts, 0);
+  const on = dots >= 3 || breakouts >= 2;
+  let since: string | null = null;
+  if (on) {
+    let d = 0;
+    let b = 0;
+    for (const t of window) {
+      d += t.dots;
+      b += t.breakouts;
+      if (d >= 3 || b >= 2) {
+        since = t.d;
+        break;
+      }
+    }
+  }
+  return { timeline, ignition: { on, since, dots, breakouts } };
+}
+
 function stateOf(rsMonth: number, change: number): ThemeState {
   if (rsMonth > 0) return change >= 0 ? "leading" : "fading";
   return change > 0 ? "emerging" : "lagging";
@@ -67,6 +114,7 @@ export function sampleThemes(): ThemeFeed {
   const asOf = lastWeekday(todayIST());
   const nifty: PeriodValues = { d: 0.42, w: 1.1, m: 2.3, q: 4.8 };
   const spread = (scale: number) => (rand() - 0.5) * 2 * scale;
+  const days = sessions(asOf, 20);
 
   const drafts = BASKETS.map(([name, list], i) => {
     // Each theme gets a trend now and a trend a month ago, so some are turning up and some down.
@@ -88,7 +136,11 @@ export function sampleThemes(): ThemeFeed {
       };
       const above50 = tilt > -0.15;
       const stacked = tilt > 0.35;
-      const recent = (days: number) => addDays(asOf, -Math.floor(rand() * days));
+      const recent = (span: number) => addDays(asOf, -Math.floor(rand() * span));
+      const rsi = round(50 + tilt * 18 + spread(6), 1);
+      const adr = round(2.2 + Math.max(0, tilt) * 3 + rand() * 1.8);
+      const rvol = round(0.7 + Math.max(0, tilt) * 1.8 + rand() * 0.9);
+      const checks = { ema: stacked, rsi: rsi >= 55, adr: adr > 4, vol: rvol >= 2 };
       return {
         symbol,
         name: stockName,
@@ -97,14 +149,19 @@ export function sampleThemes(): ThemeFeed {
         above20: tilt > -0.3,
         above50,
         emaOrder: stacked ? "10,20,50,200" : tilt < -0.55 ? "200,50,20,10" : above50 ? "10,20,200,50" : "20,10,50,200",
-        rsi: round(50 + tilt * 18 + spread(6), 1),
-        dot: rand() < 0.12 + Math.max(0, trend) * 0.25 ? recent(9) : null,
-        breakout: rand() < 0.06 + Math.max(0, trend) * 0.2 ? recent(6) : null,
+        rsi,
+        dot: rand() < 0.06 + Math.max(0, trend) * 0.16 ? recent(9) : null,
+        breakout: rand() < 0.03 + Math.max(0, trend) * 0.12 ? recent(6) : null,
         newHigh: tilt > 0.6 && rand() < 0.6,
         volRatio: round(0.8 + Math.max(0, tilt) * 1.2 + rand() * 0.4),
+        adr,
+        rvol,
+        checks,
+        fit: Object.values(checks).filter(Boolean).length,
       };
     });
     const n = stocks.length;
+    const signals = timelineOf(stocks, days, () => (rand() < 0.08 + Math.max(0, before) * 0.12 ? 1 : 0));
     const rs: PeriodValues = Object.fromEntries(
       (["d", "w", "m", "q"] as const).map((p) => [p, round((ret[p] ?? 0) - (nifty[p] ?? 0))]),
     );
@@ -129,6 +186,9 @@ export function sampleThemes(): ThemeFeed {
       score,
       scoreW,
       scoreM,
+      fit: stocks.filter((s) => (s.fit ?? 0) >= FIT_MIN).length,
+      timeline: signals.timeline,
+      ignition: signals.ignition,
       stocks,
     };
   });

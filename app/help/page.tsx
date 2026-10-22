@@ -36,7 +36,9 @@ const THEMES: [string, string][] = [
   ["Breadth", "The share of the theme's stocks trading above their 50-day EMA. A move that many stocks join tends to be broader than one carried by a few."],
   ["Signals", "How many of the theme's stocks printed a Green Dot (●) or a GD Breakout (◆) in the last 10 sessions."],
   ["States", "Leading: ahead of Nifty 50 over the last month and still gaining strength this week. Fading: ahead over the month but losing strength this week. Emerging: behind over the month but gaining strength this week, often the earliest sign of a turn. Lagging: behind and not gaining strength."],
-  ["Sort", "Strongest orders by score; Rising puts the themes whose strength grew most over the last week first; Move orders by the period's return. Tap a theme to see its stocks."],
+  ["Fit", "How many of the theme's stocks pass at least 3 of the 4 LuxBoom checks: EMAs stacked 10 › 20 › 50 › 200, RSI 55 or higher, ADR above 4%, and volume 2× its 21-day average or more. Open a theme to see which checks each stock passes."],
+  ["Ignition", "A cluster of LuxBoom signals: 3 or more Green Dots, or 2 or more GD Breakouts, across the theme's stocks in the last 5 sessions. The opened theme shows a 20-session signal timeline. The Ignition chip shows only these themes."],
+  ["Sort", "Strongest orders by score; Rising puts the themes whose strength grew most over the last week first; Fit puts the themes with the largest share of stocks passing the checklist first; Move orders by the period's return. Tap a theme to see its stocks."],
 ];
 
 export default function HelpPage() {

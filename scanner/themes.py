@@ -17,6 +17,18 @@ PERIODS = {"d": 1, "w": 5, "m": 21, "q": 63}
 SIGNAL_WINDOW = 10  # sessions in which a Green Dot / GD Breakout counts towards a theme
 HIGH_WINDOW = 5  # sessions in which a new 52-week high counts
 
+# LuxBoom fit: the screener's own checklist, applied to every stock in a theme.
+FIT_RSI = 55  # RSI 14 at or above
+FIT_ADR = 4  # ADR % above
+FIT_VOL = 2  # latest volume ÷ the previous 21 sessions' average, at or above
+FIT_MIN = 3  # checks (of 4) a stock needs to count as a fit
+
+# Ignition: a cluster of LuxBoom signals in one theme.
+IGNITION_WINDOW = 5  # sessions
+IGNITION_DOTS = 3  # Green Dots within the window, or
+IGNITION_BREAKOUTS = 2  # GD Breakouts within the window
+TIMELINE = 20  # sessions of signal history shown per theme
+
 # What the strength score is made of; each part is ranked against the other themes (0..1).
 WEIGHTS = {"rs_m": 0.30, "rs_w": 0.15, "breadth50": 0.20, "stacked": 0.10, "signals": 0.15, "highs": 0.10}
 
@@ -31,6 +43,7 @@ class StockData:
     volumes: list[float]
     ema_order: str | None = None
     rsi: float | None = None
+    adr: float | None = None
     # Dates (YYYY-MM-DD) of this stock's signals within the screener's history window.
     dot_dates: list[str] = field(default_factory=list)
     breakout_dates: list[str] = field(default_factory=list)
@@ -92,6 +105,51 @@ def stock_reading(s: StockData, back: int) -> dict | None:
         "breakout": in_window(s.breakout_dates),
         "close": last,
     }
+
+
+def latest_rvol(s: StockData) -> float | None:
+    """Latest volume ÷ the previous 21 sessions' average (as the screener's volume column)."""
+    prior = mean(s.volumes[-22:-1])
+    return s.volumes[-1] / prior if prior and s.volumes and math.isfinite(s.volumes[-1]) else None
+
+
+def fit_checks(s: StockData, stacked: bool) -> dict[str, bool]:
+    """The four checklist items for a stock's latest day."""
+    rvol = latest_rvol(s)
+    return {
+        "ema": bool(stacked),
+        "rsi": s.rsi is not None and s.rsi >= FIT_RSI,
+        "adr": s.adr is not None and s.adr > FIT_ADR,
+        "vol": rvol is not None and rvol >= FIT_VOL,
+    }
+
+
+def signal_timeline(stocks: list[StockData]) -> tuple[list[dict], dict]:
+    """Green Dots and GD Breakouts per session over the last TIMELINE sessions, and whether they
+    cluster into an Ignition (and the day it first did)."""
+    calendar = max((s.dates for s in stocks), key=len, default=[])[-TIMELINE:]
+    timeline = [
+        {
+            "d": d,
+            "dots": sum(1 for s in stocks if d in s.dot_dates),
+            "breakouts": sum(1 for s in stocks if d in s.breakout_dates),
+        }
+        for d in calendar
+    ]
+    window = timeline[-IGNITION_WINDOW:]
+    dots = sum(t["dots"] for t in window)
+    breakouts = sum(t["breakouts"] for t in window)
+    lit = dots >= IGNITION_DOTS or breakouts >= IGNITION_BREAKOUTS
+    since = None
+    if lit:
+        run_d = run_b = 0
+        for t in window:
+            run_d += t["dots"]
+            run_b += t["breakouts"]
+            if run_d >= IGNITION_DOTS or run_b >= IGNITION_BREAKOUTS:
+                since = t["d"]
+                break
+    return timeline, {"on": lit, "since": since, "dots": dots, "breakouts": breakouts}
 
 
 def percentiles(values: list[float | None]) -> list[float]:
@@ -216,6 +274,8 @@ def build_feed(
             if not r:
                 continue
             d = data[s]
+            checks = fit_checks(d, r["stacked"])
+            rvol = latest_rvol(d)
             stocks.append(
                 {
                     "symbol": s,
@@ -230,11 +290,16 @@ def build_feed(
                     "breakout": r["breakout"],
                     "newHigh": r["newHigh"],
                     "volRatio": r["volRatio"],
+                    "adr": rounded(d.adr, 2),
+                    "rvol": rounded(rvol, 2),
+                    "checks": checks,
+                    "fit": sum(checks.values()),
                 }
             )
         stocks.sort(key=lambda x: -(x["ret"].get("w") or -1e9))
         score = results[0][i]
         score_w = results[5][i]
+        timeline, ignition = signal_timeline([data[s] for s in present if s in stock_now])
         out.append(
             {
                 "id": t["id"],
@@ -258,6 +323,9 @@ def build_feed(
                 "rankW": rank_at[5][i],
                 "rankM": rank_at[21][i],
                 "state": state(now["rs"]["m"], score, score_w),
+                "fit": sum(1 for x in stocks if x["fit"] >= FIT_MIN),
+                "timeline": timeline,
+                "ignition": ignition,
                 "stocks": stocks,
             }
         )

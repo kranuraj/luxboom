@@ -34,7 +34,21 @@ export type ThemeStock = {
   newHigh: boolean;
   /** Last 5 sessions' average volume ÷ the 50-session average. */
   volRatio: number | null;
+  /** ADR % and latest volume ÷ the previous 21 sessions' average (readings since the fit was added). */
+  adr?: number | null;
+  rvol?: number | null;
+  /** The LuxBoom checklist: stacked EMAs, RSI ≥ 55, ADR > 4%, volume ≥ 2×; and how many pass (0–4). */
+  checks?: FitChecks;
+  fit?: number;
 };
+
+export type FitChecks = { ema: boolean; rsi: boolean; adr: boolean; vol: boolean };
+
+/** Green Dots and GD Breakouts on one session across a theme's stocks. */
+export type SignalDay = { d: string; dots: number; breakouts: number };
+
+/** A cluster of signals: 3+ Green Dots or 2+ GD Breakouts within 5 sessions. */
+export type Ignition = { on: boolean; since: string | null; dots: number; breakouts: number };
 
 export type Theme = {
   id: number;
@@ -65,6 +79,11 @@ export type Theme = {
   rankW: number | null;
   rankM: number | null;
   state: ThemeState;
+  /** Stocks passing at least FIT_MIN of the four checks. */
+  fit?: number;
+  /** The last 20 sessions of signals, oldest first. */
+  timeline?: SignalDay[];
+  ignition?: Ignition;
   stocks: ThemeStock[];
 };
 
@@ -91,3 +110,12 @@ export const STATE_HINT: Record<ThemeState, string> = {
   fading: "Ahead of Nifty over the month, but losing strength this week",
   lagging: "Behind Nifty over the month and not gaining strength",
 };
+
+/** The LuxBoom checklist applied to theme stocks (keep in step with scanner/themes.py). */
+export const FIT_MIN = 3;
+export const FIT_CHECKS: [keyof FitChecks, string, string][] = [
+  ["ema", "EMA", "EMAs stacked 10 › 20 › 50 › 200"],
+  ["rsi", "RSI", "RSI 55 or higher"],
+  ["adr", "ADR", "ADR above 4%"],
+  ["vol", "Vol", "Volume 2× its 21-day average or more"],
+];

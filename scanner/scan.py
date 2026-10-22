@@ -453,15 +453,17 @@ def load_themes() -> list[dict]:
 
 def theme_stock(sym: str, name: str, df: pd.DataFrame) -> theme_math.StockData:
     closes = [to_float(v) for v in df["Close"]]
+    highs = [to_float(v) for v in df["High"]]
     return theme_math.StockData(
         symbol=sym,
         name=name,
         dates=[pd.Timestamp(d).strftime("%Y-%m-%d") for d in df.index],
         closes=closes,
-        highs=[to_float(v) for v in df["High"]],
+        highs=highs,
         volumes=[to_float(v) for v in df["Volume"]],
         ema_order=ema_order(closes),
         rsi=rounded(rsi(closes), 1),
+        adr=adr_pct(highs, [to_float(v) for v in df["Low"]]),
     )
 
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Info } from "lucide-react";
+import { ChevronDown, Flame, Info } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { DiamondMark } from "@/components/Marks";
@@ -8,6 +8,8 @@ import { shortDate } from "@/lib/dates";
 import { parseOrder } from "@/lib/ema";
 import { fetchThemes } from "@/lib/themes-query";
 import {
+  FIT_CHECKS,
+  FIT_MIN,
   STATE_HINT,
   STATE_LABEL,
   THEME_PERIODS,
@@ -19,11 +21,12 @@ import {
 } from "@/lib/themes";
 import "./themes.css";
 
-type Sort = "score" | "rising" | "move";
+type Sort = "score" | "rising" | "fit" | "move";
 
 const SORTS: [Sort, string, string][] = [
   ["score", "Strongest", "Highest theme strength first"],
   ["rising", "Rising", "Biggest gain in strength over the last week first"],
+  ["fit", "Fit", "Most stocks passing the LuxBoom checklist first"],
   ["move", "Move", "Biggest move over the chosen period first"],
 ];
 
@@ -64,6 +67,7 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
   const [period, setPeriod] = useState<ThemePeriod>("w");
   const [sort, setSort] = useState<Sort>("score");
   const [open, setOpen] = useState<Set<number>>(() => new Set());
+  const [ignitionOnly, setIgnitionOnly] = useState(false);
   const states = useRef<HTMLDetailsElement>(null);
 
   // The States panel closes when you tap anywhere else.
@@ -95,14 +99,18 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
     };
   }, [demo]);
 
+  const lit = useMemo(() => (feed?.themes ?? []).filter((t) => t.ignition?.on).length, [feed]);
+
   const themes = useMemo(() => {
-    const list = [...(feed?.themes ?? [])];
+    const list = (feed?.themes ?? []).filter((t) => !ignitionOnly || t.ignition?.on);
     const rising = (t: Theme) => t.score - (t.scoreW ?? t.score);
+    const fitShare = (t: Theme) => (t.count ? (t.fit ?? 0) / t.count : 0);
     if (sort === "score") list.sort((a, b) => a.rank - b.rank);
     else if (sort === "rising") list.sort((a, b) => rising(b) - rising(a) || a.rank - b.rank);
+    else if (sort === "fit") list.sort((a, b) => fitShare(b) - fitShare(a) || (b.fit ?? 0) - (a.fit ?? 0) || a.rank - b.rank);
     else list.sort((a, b) => (b.ret[period] ?? -Infinity) - (a.ret[period] ?? -Infinity));
     return list;
-  }, [feed, sort, period]);
+  }, [feed, sort, period, ignitionOnly]);
 
   // Bars are scaled to the biggest move in view, so the strongest theme fills its half.
   const scale = useMemo(() => Math.max(0.01, ...themes.map((t) => Math.abs(t.ret[period] ?? 0))), [themes, period]);
@@ -180,6 +188,19 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
             </button>
           ))}
         </div>
+        <div className="chips theme-sorts" role="group" aria-label="Filter">
+          <button
+            type="button"
+            className="chip ignition-chip"
+            aria-pressed={ignitionOnly}
+            title="Only themes with a cluster of LuxBoom signals: 3+ Green Dots or 2+ GD Breakouts in 5 sessions"
+            onClick={() => setIgnitionOnly((v) => !v)}
+          >
+            <Flame size={14} strokeWidth={2} aria-hidden="true" />
+            Ignition
+            <span className="ignition-chip-count">{lit}</span>
+          </button>
+        </div>
       </div>
 
       <div className="theme-context">
@@ -201,18 +222,33 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
             }
           }}
         >
-          <summary title="What the states mean">
+          <summary title="What states, Fit and Ignition mean">
             <Info size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>States</span>
+            <span>Guide</span>
           </summary>
-          <ul className="theme-legend" aria-label="Theme states">
-            {STATES.map((s) => (
-              <li key={s}>
-                <span className={`state-pill state-${s}`}>{STATE_LABEL[s]}</span>
-                <span className="theme-legend-hint">{STATE_HINT[s]}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="theme-guide">
+            <ul className="theme-legend" aria-label="Theme states">
+              {STATES.map((s) => (
+                <li key={s}>
+                  <span className={`state-pill state-${s}`}>{STATE_LABEL[s]}</span>
+                  <span className="theme-legend-hint">{STATE_HINT[s]}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="theme-guide-item">
+              <span className="fit-pill">Fit</span>
+              <span>
+                Stocks passing at least {FIT_MIN} of the LuxBoom checks: EMAs stacked, RSI 55+, ADR above 4%, volume 2× average.
+              </span>
+            </div>
+            <div className="theme-guide-item">
+              <span className="ignition-badge">
+                <Flame size={12} strokeWidth={2.25} aria-hidden="true" />
+                Ignition
+              </span>
+              <span>3 or more Green Dots, or 2 or more GD Breakouts, across the theme in the last 5 sessions.</span>
+            </div>
+          </div>
         </details>
         {exchange !== "NSE" && <p className="theme-note">Themes use NSE stocks.</p>}
       </div>
@@ -225,10 +261,12 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
         <span className="right">Return</span>
         <span className="right">Breadth</span>
         <span className="center">Signals</span>
+        <span className="center">Fit</span>
         <span className="right">Score</span>
         <span />
       </div>
 
+      {themes.length === 0 && <p className="theme-none">No theme has an Ignition right now.</p>}
       <ul className="theme-list" aria-label={`Themes, ${SORTS.find(([s]) => s === sort)?.[1].toLowerCase()} first`}>
         {themes.map((t) => (
           <ThemeRow
@@ -246,7 +284,7 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
       <p className="theme-foot">
         Theme strength compares each theme with the others (0–100), from 1-month and 1-week strength against Nifty 50, how many
         stocks are above their 50-day EMA, stacked EMAs, recent LuxBoom signals and new 52-week highs. For study, not a
-        recommendation.
+        recommendation. Fit and Ignition use the LuxBoom checklist and signals; they don&apos;t change the strength score.
       </p>
     </div>
   );
@@ -312,8 +350,14 @@ function ThemeRow({
     <li className="theme-item" data-open={open}>
       <button type="button" className="theme-row" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
         <span className="theme-name">
-          {t.name}
-          <span className="theme-count">{t.count} stocks</span>
+          <span className="theme-name-line">
+            {t.name}
+            {t.ignition?.on && <IgnitionBadge ignition={t.ignition} compact />}
+          </span>
+          <span className="theme-count">
+            {t.count} stocks
+            {t.ignition?.on && <IgnitionBadge ignition={t.ignition} />}
+          </span>
         </span>
         <span className="theme-state">
           <span className={`state-pill state-${t.state}`} title={STATE_HINT[t.state]}>
@@ -357,6 +401,7 @@ function ThemeRow({
             <span className="sr-only"> GD breakouts</span>
           </span>
         </span>
+        <FitMeter theme={t} />
         <span
           className="theme-score"
           title={change == null ? `Strength ${t.score} of 100` : `Strength ${t.score} of 100, ${signedNum(change, 0)} over the last week`}
@@ -408,11 +453,16 @@ function ThemeRow({
                 <span className="sr-only"> GD breakouts</span>
               </dd>
             </div>
-            <div>
-              <dt>Stocks</dt>
-              <dd>{t.count}</dd>
-            </div>
+            {t.fit != null && (
+              <div>
+                <dt>Fit</dt>
+                <dd>
+                  {t.fit}/{t.count}
+                </dd>
+              </div>
+            )}
           </dl>
+          {t.timeline && t.timeline.length > 0 && <SignalTimeline timeline={t.timeline} ignition={t.ignition} />}
           <ThemeStocks theme={t} period={period} periodLabel={periodLabel} />
           {isAdmin && t.missing.length > 0 && (
             <p className="theme-missing">
@@ -443,6 +493,7 @@ function ThemeStocks({ theme, period, periodLabel }: { theme: Theme; period: The
             <th scope="col" className="right">
               {periodLabel}
             </th>
+            <th scope="col">Fit</th>
             <th scope="col">EMA order</th>
             <th scope="col" className="right">
               RSI
@@ -474,6 +525,9 @@ function StockRow({ stock: s, period }: { stock: ThemeStock; period: ThemePeriod
         <span className="theme-company">{s.name}</span>
       </td>
       <td className={`right num tone-${tone(ret)}`}>{pct(ret, 1)}</td>
+      <td>
+        <StockFit stock={s} />
+      </td>
       <td>
         <EmaOrder order={parseOrder(s.emaOrder)} />
       </td>
@@ -508,5 +562,103 @@ function StockRow({ stock: s, period }: { stock: ThemeStock; period: ThemePeriod
         </span>
       </td>
     </tr>
+  );
+}
+
+/** `compact`: the flame alone, beside the name on phones (the full badge sits on the stock-count line). */
+function IgnitionBadge({ ignition, compact = false }: { ignition: NonNullable<Theme["ignition"]>; compact?: boolean }) {
+  const parts = [ignition.dots && `${ignition.dots} Green Dot${ignition.dots === 1 ? "" : "s"}`, ignition.breakouts && `${ignition.breakouts} GD Breakout${ignition.breakouts === 1 ? "" : "s"}`]
+    .filter(Boolean)
+    .join(" and ");
+  const title = `Ignition: ${parts} in the last 5 sessions${ignition.since ? `, since ${shortDate(ignition.since)}` : ""}`;
+  return (
+    <span className={compact ? "ignition-badge compact" : "ignition-badge"} title={title}>
+      <Flame size={12} strokeWidth={2.25} aria-hidden="true" />
+      {!compact && <span className="ignition-word">Ignition</span>}
+      <span className="sr-only">. {title}</span>
+    </span>
+  );
+}
+
+/** How many of the theme's stocks pass the checklist, as "4/12" over a small meter. */
+function FitMeter({ theme: t }: { theme: Theme }) {
+  if (t.fit == null) return <span className="theme-fit theme-dash">–</span>;
+  const share = t.count ? t.fit / t.count : 0;
+  const title = `${t.fit} of ${t.count} stocks pass at least ${FIT_MIN} of the 4 LuxBoom checks`;
+  return (
+    <span className={share >= 0.5 ? "theme-fit strong" : t.fit > 0 ? "theme-fit some" : "theme-fit none"} title={title}>
+      <span className="theme-fit-num" aria-hidden="true">
+        {t.fit}
+        <span className="theme-fit-of">/{t.count}</span>
+      </span>
+      <span className="theme-fit-meter" aria-hidden="true">
+        <span style={{ width: `${Math.round(share * 100)}%` }} />
+      </span>
+      <span className="sr-only">Fit: {title}</span>
+    </span>
+  );
+}
+
+/** The four checks for one stock, as small squares that fill when passed. */
+function StockFit({ stock: s }: { stock: ThemeStock }) {
+  if (!s.checks) return <span className="theme-dash">–</span>;
+  const checks = s.checks;
+  const passed = FIT_CHECKS.filter(([k]) => checks[k]).map(([, , hint]) => hint);
+  const failed = FIT_CHECKS.filter(([k]) => !checks[k]).map(([, , hint]) => hint);
+  const title = [passed.length ? `Passes: ${passed.join("; ")}` : "", failed.length ? `Misses: ${failed.join("; ")}` : ""].filter(Boolean).join(". ");
+  return (
+    <span className={(s.fit ?? 0) >= FIT_MIN ? "stock-fit is-fit" : "stock-fit"} title={title}>
+      {FIT_CHECKS.map(([k, label]) => (
+        <span key={k} className={checks[k] ? "stock-fit-box on" : "stock-fit-box"} aria-hidden="true">
+          {label}
+        </span>
+      ))}
+      <span className="sr-only">
+        {s.fit ?? 0} of 4 checks. {title}
+      </span>
+    </span>
+  );
+}
+
+/** Green Dots and GD Breakouts per session over the last 20 sessions, with the Ignition window marked. */
+function SignalTimeline({ timeline, ignition }: { timeline: NonNullable<Theme["timeline"]>; ignition: Theme["ignition"] }) {
+  const max = Math.max(1, ...timeline.map((t) => t.dots + t.breakouts));
+  const total = timeline.reduce((n, t) => n + t.dots + t.breakouts, 0);
+  const windowStart = timeline.length - 5;
+  return (
+    <figure className="signal-timeline">
+      <figcaption>
+        <span>Signals, last {timeline.length} sessions</span>
+        {ignition?.on ? (
+          <span className="signal-timeline-note">
+            <Flame size={12} strokeWidth={2.25} aria-hidden="true" />
+            Ignition{ignition.since ? ` since ${shortDate(ignition.since)}` : ""}
+          </span>
+        ) : (
+          <span className="signal-timeline-quiet">{total ? `${total} in all` : "None yet"}</span>
+        )}
+      </figcaption>
+      <ol className="signal-bars">
+        {timeline.map((t, i) => {
+          const label = `${shortDate(t.d)}: ${t.dots} Green Dot${t.dots === 1 ? "" : "s"}, ${t.breakouts} GD Breakout${t.breakouts === 1 ? "" : "s"}`;
+          return (
+            <li key={t.d} className={i >= windowStart ? "in-window" : undefined} title={label}>
+              <span className="signal-bar">
+                {t.breakouts > 0 && <span className="seg breakout" style={{ height: `${(t.breakouts / max) * 100}%` }} />}
+                {t.dots > 0 && <span className="seg dot" style={{ height: `${(t.dots / max) * 100}%` }} />}
+              </span>
+              <span className="sr-only">{label}</span>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="signal-axis" aria-hidden="true">
+        <span>{shortDate(timeline[0].d)}</span>
+        <span className="signal-legend">
+          <span className="mark-dot dark" /> Green Dot <DiamondMark size={9} /> GD Breakout
+        </span>
+        <span>{shortDate(timeline[timeline.length - 1].d)}</span>
+      </div>
+    </figure>
   );
 }

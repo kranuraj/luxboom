@@ -128,21 +128,288 @@
   outline-offset: 2px;
 }
 
-.theme-legend {
+.theme-guide {
   position: absolute;
   z-index: 20;
   top: calc(100% + 6px);
   left: 0;
   display: grid;
-  gap: 10px;
-  width: min(360px, calc(100vw - 32px));
-  margin: 0;
+  gap: 12px;
+  width: min(380px, calc(100vw - 32px));
   padding: 14px;
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   background: var(--bg);
   box-shadow: 0 8px 24px rgb(14 17 22 / 0.12);
+}
+
+.theme-legend {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--rule);
   list-style: none;
+}
+
+.theme-guide-item {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+.theme-guide-item > :first-child {
+  justify-self: start;
+}
+
+.fit-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--green-tint);
+  color: #1d6522;
+  font-size: 11.5px;
+  font-weight: 650;
+}
+
+/* Ignition: a warm, compact badge beside the theme name. */
+.ignition-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #fff1dc;
+  color: #a4510b;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.ignition-chip svg {
+  color: #d9730d;
+}
+
+.ignition-chip[aria-pressed="true"] svg {
+  color: #ffb020;
+}
+
+.ignition-chip-count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--bg-sub);
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 18px;
+  text-align: center;
+}
+
+.ignition-chip[aria-pressed="true"] .ignition-chip-count {
+  background: rgb(255 255 255 / 0.2);
+  color: inherit;
+}
+
+.theme-none {
+  margin: 0;
+  padding: 24px 12px;
+  font-size: 14px;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+.theme-name-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ignition-badge.compact {
+  display: none;
+}
+
+.theme-count .ignition-badge {
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+
+/* Fit: "4/12" over a thin meter. */
+.theme-fit {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.theme-fit-num {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.theme-fit-of {
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+.theme-fit-meter {
+  position: relative;
+  width: 44px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-sub);
+}
+
+.theme-fit-meter span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--green-light);
+}
+
+.theme-fit.strong .theme-fit-meter span {
+  background: var(--green);
+}
+
+.theme-fit.none .theme-fit-num {
+  color: var(--ink-3);
+}
+
+/* A stock's four checks: small labelled boxes that fill green when passed. */
+.stock-fit {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.stock-fit-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.stock-fit-box.on {
+  border-color: transparent;
+  background: var(--green-tint);
+  color: #1d6522;
+}
+
+.stock-fit.is-fit .stock-fit-box.on {
+  background: var(--green);
+  color: #fff;
+}
+
+/* Signal timeline in an opened theme. */
+.signal-timeline {
+  margin: 0 0 14px;
+  padding: 12px 14px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.signal-timeline figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.signal-timeline-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #a4510b;
+}
+
+.signal-timeline-quiet {
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+.signal-bars {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  align-items: end;
+  gap: 3px;
+  height: 46px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.signal-bars li {
+  height: 100%;
+  border-radius: 3px;
+}
+
+.signal-bars li.in-window {
+  background: #fff6ea;
+}
+
+.signal-bar {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+}
+
+.signal-bar .seg {
+  display: block;
+  min-height: 3px;
+}
+
+.signal-bar .seg.dot {
+  background: var(--green);
+  border-radius: 2px 2px 0 0;
+}
+
+.signal-bar .seg.breakout {
+  order: -1;
+  background: var(--purple);
+  border-radius: 2px 2px 0 0;
+}
+
+.signal-bar .seg.breakout + .seg.dot {
+  border-radius: 0;
+}
+
+.signal-axis {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.signal-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .theme-legend li {
@@ -210,7 +477,7 @@
 .theme-row {
   display: grid;
   grid-template-columns:
-    minmax(150px, 1.5fr) 92px 64px minmax(140px, 3fr) 92px 104px 76px 64px 20px;
+    minmax(170px, 1.6fr) 92px 64px minmax(130px, 2.6fr) 92px 104px 76px 70px 64px 20px;
   align-items: center;
   column-gap: 12px;
 }
@@ -586,7 +853,7 @@
   .theme-head,
   .theme-row {
     grid-template-columns:
-      minmax(130px, 1.4fr) 86px 56px minmax(110px, 2.4fr) 86px 96px 70px 56px 18px;
+      minmax(150px, 1.5fr) 86px 56px minmax(100px, 2.2fr) 86px 96px 70px 64px 56px 18px;
     column-gap: 10px;
   }
 }
@@ -602,7 +869,7 @@
     grid-template-areas:
       "name state rank chevron"
       "move move return return"
-      "breadth signals score score";
+      "breadth signals fit score";
     row-gap: 8px;
     column-gap: 10px;
     padding: 12px 4px;
@@ -641,6 +908,11 @@
   .theme-signals {
     grid-area: signals;
     justify-content: flex-start;
+  }
+
+  .theme-fit {
+    grid-area: fit;
+    justify-self: end;
   }
 
   .theme-score {
@@ -688,7 +960,18 @@
   .theme-rs,
   .theme-breadth,
   .theme-signals,
+  .theme-fit,
   .theme-score {
+    display: none;
+  }
+
+  /* Phones: the flame beside the name; the count line (and its badge) is hidden. */
+  .theme-name-line .ignition-badge.compact {
+    display: inline-flex;
+    padding: 0 5px;
+  }
+
+  .signal-legend {
     display: none;
   }
 

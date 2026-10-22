@@ -70,13 +70,45 @@ test("arrow keys reach the Themes tab", async ({ page }) => {
   await expect(page.getByRole("tab", { name: "Themes" })).toHaveAttribute("aria-selected", "true");
 });
 
-test("the state explanations sit behind a States button", async ({ page }) => {
+test("states, Fit and Ignition are explained behind a Guide button", async ({ page }) => {
   await page.goto("/?tab=themes");
   const legend = page.getByRole("list", { name: "Theme states" });
   await expect(legend).toBeHidden();
-  await page.getByText("States", { exact: true }).click();
+  await page.getByText("Guide", { exact: true }).click();
   await expect(legend).toBeVisible();
   await expect(legend.getByText("Behind Nifty over the month, but gaining strength this week")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(legend).toBeHidden();
+});
+
+test("Fit shows how many stocks pass the LuxBoom checks, and sorts", async ({ page }) => {
+  await page.goto("/?tab=themes");
+  await expect(page.locator(".theme-fit").first()).toHaveText(/\d+\/\d+/);
+  await page.getByRole("group", { name: "Sort by" }).getByRole("button", { name: "Fit" }).click();
+  const shares = await page.locator(".theme-row").evaluateAll((rows) =>
+    rows.map((r) => {
+      const m = r.querySelector(".theme-fit-num")?.textContent?.match(/(\d+)\/(\d+)/);
+      return m ? Number(m[1]) / Number(m[2]) : 0;
+    }),
+  );
+  expect(shares).toEqual([...shares].sort((a, b) => b - a));
+});
+
+test("Ignition filter, badge and signal timeline", async ({ page }) => {
+  await page.goto("/?tab=themes");
+  const chip = page.getByRole("group", { name: "Filter" }).getByRole("button", { name: /Ignition/ });
+  const count = Number(await chip.locator(".ignition-chip-count").textContent());
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  if (count === 0) {
+    await expect(page.getByText("No theme has an Ignition right now.")).toBeVisible();
+    return;
+  }
+  await expect(page.locator(".theme-row")).toHaveCount(count);
+  await expect(page.locator(".theme-row .theme-count .ignition-badge")).toHaveCount(count);
+  await page.locator(".theme-row").first().click();
+  const timeline = page.locator(".signal-timeline");
+  await expect(timeline).toBeVisible();
+  await expect(timeline.locator(".signal-bars li")).toHaveCount(20);
+  await expect(page.locator(".stock-fit").first()).toBeVisible();
 });
