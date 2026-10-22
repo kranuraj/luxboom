@@ -152,8 +152,24 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
       <div className="filters theme-filters">
         <div className="chips" role="group" aria-label="Period">
           {THEME_PERIODS.map(([value, label]) => (
-            <button key={value} type="button" className="chip" aria-pressed={period === value} onClick={() => setPeriod(value)}>
-              {label}
+            <button
+              key={value}
+              type="button"
+              className="chip"
+              aria-pressed={period === value}
+              aria-label={value === "d" ? "Today" : undefined}
+              onClick={() => setPeriod(value)}
+            >
+              {value === "d" ? (
+                <>
+                  <span className="period-long">{label}</span>
+                  <span className="period-short" aria-hidden="true">
+                    T
+                  </span>
+                </>
+              ) : (
+                label
+              )}
             </button>
           ))}
         </div>

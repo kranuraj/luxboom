@@ -19,6 +19,46 @@
   }
 }
 
+.period-short {
+  display: none;
+}
+
+/* Phones: periods and sorts on one line that scrolls sideways; "Today" becomes "T". */
+@media (max-width: 759px) {
+  .theme-filters {
+    flex-wrap: nowrap;
+    gap: 8px;
+    overflow-x: auto;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 14px var(--gutter);
+    scrollbar-width: none;
+  }
+
+  .theme-filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .theme-filters .chips {
+    flex: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .theme-sorts {
+    padding-left: 10px;
+    border-left: 1px solid var(--rule);
+  }
+
+  .period-long {
+    display: none;
+  }
+
+  .period-short {
+    display: inline;
+  }
+}
+
 .theme-sort-label {
   flex: none;
   font-size: 12px;
