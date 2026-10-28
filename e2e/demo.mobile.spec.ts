@@ -36,8 +36,8 @@ test("columns stay put when filters change the rows", async ({ page }) => {
   await page.getByRole("button", { name: /^Channel/ }).click();
   await page.getByRole("menuitemradio", { name: "3", exact: true }).click();
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
-  expect(await widths()).toEqual(before);
+  await expect.poll(widths).toEqual(before);
   await page.getByRole("searchbox", { name: "Search stocks" }).fill("A");
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
-  expect(await widths()).toEqual(before);
+  await expect.poll(widths).toEqual(before);
 });

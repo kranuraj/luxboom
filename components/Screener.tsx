@@ -1,19 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, CircleHelp, Layers, Search, Share2 } from "lucide-react";
+import { ArrowUpRight, CircleHelp, Search, Share2 } from "lucide-react";
 import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
-import { DiamondMark } from "@/components/Marks";
+import { DiamondMark, HexMark, StarMark } from "@/components/Marks";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
+import { RsScreener } from "@/components/RsScreener";
 import { Themes } from "@/components/Themes";
 import { addDays, dayLabel, shortDate } from "@/lib/dates";
 import { isStacked } from "@/lib/ema";
-import type { SignalRow, SignalType } from "@/lib/types";
+import { DEFAULT_RS_BENCHMARK } from "@/lib/rs";
+import type { Exchange, SignalRow, SignalType } from "@/lib/types";
 
 type Range = "all" | "session" | "week";
-type Tab = SignalType | "themes";
+type Tab = SignalType | "themes" | "rs";
 
 const PAGE = 150;
 const SIGNAL_TABS: [Tab, string][] = [
@@ -21,13 +23,15 @@ const SIGNAL_TABS: [Tab, string][] = [
   ["breakout", "GD Breakout"],
 ];
 const THEMES_TAB: [Tab, string] = ["themes", "Themes"];
+const RS_TAB: [Tab, string] = ["rs", "RS"];
 
-/** The tab named in the address (?tab=dot / themes), if it's one this person can see. */
-function tabFromUrl(showThemes: boolean): Tab {
+/** The tab named in the address (?tab=dot / themes / rs), if it's one this person can see. */
+function tabFromUrl(showThemes: boolean, showRs: boolean): Tab {
   if (typeof window === "undefined") return "breakout";
   const t = new URLSearchParams(window.location.search).get("tab");
   if (t === "dot") return "dot";
   if (t === "themes" && showThemes) return "themes";
+  if (t === "rs" && showRs) return "rs";
   return "breakout";
 }
 // Stocks listed within this many days count as recent IPOs.
@@ -60,15 +64,30 @@ type Props = {
   canShare: boolean;
   /** The Themes tab: admins always, members once the admin switches it on. */
   showThemes?: boolean;
+  /** The RS tab (LuxRS), on the same terms; and its benchmark's name. */
+  showRs?: boolean;
+  rsBenchmarkName?: string;
   isAdmin?: boolean;
   demo?: boolean;
   exchange?: string;
 };
 
-export function Screener({ rows, today, session, lookbackDays, canShare, showThemes = false, isAdmin = false, demo = false, exchange = "NSE" }: Props) {
-  const TABS = showThemes ? [...SIGNAL_TABS, THEMES_TAB] : SIGNAL_TABS;
+export function Screener({
+  rows,
+  today,
+  session,
+  lookbackDays,
+  canShare,
+  showThemes = false,
+  showRs = false,
+  rsBenchmarkName = DEFAULT_RS_BENCHMARK.name,
+  isAdmin = false,
+  demo = false,
+  exchange = "NSE",
+}: Props) {
+  const TABS = [...SIGNAL_TABS, ...(showThemes ? [THEMES_TAB] : []), ...(showRs ? [RS_TAB] : [])];
   // GD Breakout opens first, unless the address names another tab.
-  const [tab, setTab] = useState<Tab>(() => tabFromUrl(showThemes));
+  const [tab, setTab] = useState<Tab>(() => tabFromUrl(showThemes, showRs));
   const [query, setQuery] = useState("");
   const [stackedOnly, setStackedOnly] = useState(false);
   const [ipoOnly, setIpoOnly] = useState(false);
@@ -197,7 +216,9 @@ export function Screener({ rows, today, session, lookbackDays, canShare, showThe
               {value === "dot" ? (
                 <span className="mark-dot dark" aria-hidden="true" />
               ) : value === "themes" ? (
-                <Layers size={13} strokeWidth={2} aria-hidden="true" />
+                <HexMark size={11} />
+              ) : value === "rs" ? (
+                <StarMark size={12} />
               ) : (
                 <DiamondMark size={11} />
               )}
@@ -214,6 +235,10 @@ export function Screener({ rows, today, session, lookbackDays, canShare, showThe
       {tab === "themes" ? (
         <div id="results" role="tabpanel" aria-labelledby="tab-themes">
           <Themes demo={demo} isAdmin={isAdmin} exchange={exchange} />
+        </div>
+      ) : tab === "rs" ? (
+        <div id="results" role="tabpanel" aria-labelledby="tab-rs">
+          <RsScreener exchange={exchange as Exchange} today={today} demo={demo} benchmarkName={rsBenchmarkName} canShare={canShare} />
         </div>
       ) : (
       <>

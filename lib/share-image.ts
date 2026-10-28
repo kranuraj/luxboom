@@ -7,7 +7,7 @@ const DISCLAIMER_PARAGRAPH =
 
 export type ShareStock = { symbol: string; ipo: boolean; shade: "dark" | "light" };
 
-type Input = { type: SignalType; date: string; exchange: Exchange; stocks: ShareStock[] };
+type Input = { type: SignalType | "rs"; date: string; exchange: Exchange; stocks: ShareStock[]; title?: string };
 
 const W = 1080;
 const PAD = 72;
@@ -59,7 +59,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 /** A share-ready PNG: the day's stocks for one signal (names only, no prices or performance), with a note about LuxBoom's indicators. */
-export async function renderShareImage({ type, date, exchange, stocks }: Input): Promise<Blob> {
+export async function renderShareImage({ type, date, exchange, stocks, title }: Input): Promise<Blob> {
   await document.fonts.ready;
   const style = getComputedStyle(document.body);
   const sans = style.fontFamily || "system-ui, sans-serif";
@@ -135,7 +135,20 @@ export async function renderShareImage({ type, date, exchange, stocks }: Input):
 
   // Title on the left, the count as a figure on the right.
   const isDot = type === "dot";
-  if (isDot) {
+  if (type === "rs") {
+    // A solid blue star, as on the RS tab.
+    const cx = PAD + 15;
+    const cy = titleY - 22;
+    ctx.fillStyle = "#2563eb";
+    ctx.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const r = k % 2 === 0 ? 19 : 8;
+      const a = -Math.PI / 2 + (k * Math.PI) / 5;
+      ctx.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
+    }
+    ctx.closePath();
+    ctx.fill();
+  } else if (isDot) {
     ctx.fillStyle = C.green;
     ctx.beginPath();
     ctx.arc(PAD + 15, titleY - 22, 15, 0, Math.PI * 2);
@@ -145,7 +158,7 @@ export async function renderShareImage({ type, date, exchange, stocks }: Input):
   }
   ctx.fillStyle = C.ink;
   ctx.font = font(62, 700);
-  ctx.fillText(isDot ? "Green Dot" : "GD Breakout", PAD + 50, titleY);
+  ctx.fillText(title ?? (isDot ? "Green Dot" : "GD Breakout"), PAD + 50, titleY);
   ctx.fillStyle = C.ink3;
   ctx.font = font(28, 500);
   ctx.fillText(longDate(date), PAD, dateY);

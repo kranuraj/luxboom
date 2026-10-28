@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ExchangesForm } from "@/app/admin/exchanges-form";
 import { LookbackForm } from "@/app/admin/lookback-form";
 import { AdminPeople } from "@/components/AdminPeople";
+import { AdminRs } from "@/components/AdminRs";
 import { AdminTerms } from "@/components/AdminTerms";
 import { AdminThemes } from "@/components/AdminThemes";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -13,7 +14,7 @@ import { TopBar } from "@/components/TopBar";
 import { cache, loadMe, loadPeople, type Me } from "@/lib/client-data";
 import type { Person } from "@/lib/types";
 
-type Tab = "people" | "history" | "exchanges" | "terms" | "themes";
+type Tab = "people" | "history" | "exchanges" | "terms" | "themes" | "rs";
 
 const TABS: [Tab, string][] = [
   ["people", "People"],
@@ -21,6 +22,7 @@ const TABS: [Tab, string][] = [
   ["exchanges", "Exchanges"],
   ["terms", "Terms"],
   ["themes", "Themes"],
+  ["rs", "RS"],
 ];
 
 // Loads in the browser, straight from the database, like the screener: no wait on the server.
@@ -139,6 +141,16 @@ export function AdminApp({ demo }: { demo: boolean }) {
           {tab === "themes" && (
             <div id="admin-themes" role="tabpanel">
               <AdminThemes demo={demo} visible={me?.themesVisible ?? false} onSettingsSaved={settingsSaved} />
+            </div>
+          )}
+
+          {tab === "rs" && (
+            <div id="admin-rs" role="tabpanel">
+              {me ? (
+                <AdminRs demo={demo} visible={me.rsVisible} benchmark={me.rsBenchmark} onSettingsSaved={settingsSaved} />
+              ) : (
+                <div className="skeleton-row" />
+              )}
             </div>
           )}
         </div>

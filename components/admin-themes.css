@@ -192,3 +192,69 @@
     flex: none;
   }
 }
+
+/* Admin → RS */
+.rs-benchmark-form {
+  display: grid;
+  gap: 14px;
+  max-width: 520px;
+}
+
+.rs-benchmark-options {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rs-benchmark-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.rs-benchmark-option:has(input:checked) {
+  border-color: var(--ink);
+}
+
+.rs-benchmark-option input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
+  flex: none;
+}
+
+.rs-benchmark-symbol {
+  display: block;
+  margin-top: 1px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+.rs-benchmark-other {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rs-benchmark-form .button {
+  justify-self: start;
+}
+
+@media (max-width: 559px) {
+  .rs-benchmark-other {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

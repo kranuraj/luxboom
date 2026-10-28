@@ -4,6 +4,7 @@ import { DEFAULT_LOOKBACK_DAYS, parseExchanges } from "@/lib/config";
 import { addDays, todayIST } from "@/lib/dates";
 import { sampleMeta, samplePeople, sampleRows } from "@/lib/sample";
 import { displayLogin } from "@/lib/members";
+import { DEFAULT_RS_BENCHMARK } from "@/lib/rs";
 import { fetchExchange } from "@/lib/signals-query";
 import { createClient } from "@/lib/supabase/client";
 import type { Exchange, FeedMeta, Person, SignalRow, Viewer } from "@/lib/types";
@@ -18,6 +19,9 @@ export type Me = {
   termsOutdated: boolean;
   /** Members see the Themes tab (admins always do). */
   themesVisible: boolean;
+  /** Members see the RS tab (admins always do), and the RS benchmark. */
+  rsVisible: boolean;
+  rsBenchmark: { symbol: string; name: string };
 };
 
 // Kept for the life of the browser tab, so moving between pages (admin → screener) is instant.
@@ -35,6 +39,8 @@ export async function loadMe(demo: boolean): Promise<Me> {
       exchanges: parseExchanges(null),
       termsOutdated: false,
       themesVisible: true,
+      rsVisible: true,
+      rsBenchmark: DEFAULT_RS_BENCHMARK,
     };
   }
 
@@ -46,7 +52,7 @@ export async function loadMe(demo: boolean): Promise<Me> {
   type Profile = { is_admin?: boolean; full_name?: string | null; terms_version?: number | null };
   const [profileResult, settings, latestTerms] = await Promise.all([
     user ? supabase.from("profiles").select("*").eq("id", user.id).maybeSingle() : null,
-    supabase.from("settings").select("key, value").in("key", ["lookback_days", "exchanges", "themes_visible"]),
+    supabase.from("settings").select("key, value").in("key", ["lookback_days", "exchanges", "themes_visible", "rs_visible", "rs_benchmark"]),
     supabase.from("terms_documents").select("version").order("version", { ascending: false }).limit(1).maybeSingle(),
   ]);
   // A failed read would otherwise be remembered as "not an admin, default settings" for the whole visit.
@@ -64,7 +70,14 @@ export async function loadMe(demo: boolean): Promise<Me> {
     exchanges: parseExchanges(setting("exchanges")),
     termsOutdated: Boolean(profile && latest != null && "terms_version" in profile && (profile.terms_version ?? 0) < latest),
     themesVisible: setting("themes_visible") === true,
+    rsVisible: setting("rs_visible") === true,
+    rsBenchmark: parseBenchmark(setting("rs_benchmark")),
   };
+}
+
+function parseBenchmark(value: unknown): { symbol: string; name: string } {
+  const v = value as { symbol?: unknown; name?: unknown } | null | undefined;
+  return v && typeof v.symbol === "string" && typeof v.name === "string" ? { symbol: v.symbol, name: v.name } : DEFAULT_RS_BENCHMARK;
 }
 
 export async function loadFeed(demo: boolean, exchange: Exchange, lookbackDays: number): Promise<Feed> {

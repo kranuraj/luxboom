@@ -1,0 +1,625 @@
+"use client";
+
+import { ArrowUpRight, Check, ChevronDown, Info, Search, Share2 } from "lucide-react";
+import { Fragment, type KeyboardEvent as ReactKeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { EmaOrder } from "@/components/EmaOrder";
+import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
+import { dayLabel, shortDate } from "@/lib/dates";
+import {
+  DEFAULT_RS_FILTERS,
+  MS_OPTIONS,
+  RS_FLAGS,
+  TS_OPTIONS,
+  trendSymbol,
+  type RsFilters,
+  type RsFlag,
+  type RsRow,
+  type ScoreFilter,
+} from "@/lib/rs";
+import { fetchRs, type RsResult } from "@/lib/rs-query";
+import type { Exchange } from "@/lib/types";
+import "./rs.css";
+
+const PAGE = 100;
+const price = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+
+// Results kept for the life of the tab, per exchange and filter set, so going back is instant.
+const memory = new Map<string, { result: RsResult; at: number }>();
+const FRESH_MS = 2 * 60 * 1000;
+
+function signedPct(n: number | null | undefined, places = 1) {
+  if (n == null) return "—";
+  const r = Number(n.toFixed(places));
+  return `${r > 0 ? "+" : r < 0 ? "−" : ""}${Math.abs(r).toFixed(places)}%`;
+}
+
+/** Bullish above 10, bearish below −10, neutral between, as in the indicator's table. */
+const scoreTone = (n: number | null) => (n == null ? "flat" : n > 10 ? "up" : n < -10 ? "down" : "flat");
+
+function shortName(name: string) {
+  const n = name.replace(/\s+(limited|ltd\.?)$/i, "").trim();
+  return n.length > 20 ? `${n.slice(0, 19).trimEnd()}…` : n;
+}
+
+function tvUrl(row: RsRow) {
+  return `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(`${row.exchange}:${row.symbol}`)}`;
+}
+
+/** "TS ≥ 20", "TS 10–20", or null when any. */
+function scoreLabel(prefix: string, f: ScoreFilter) {
+  if (f.mode === "any") return null;
+  return f.mode === "min" ? `${prefix} ≥ ${f.min}` : `${prefix} ${f.min}–${f.max}`;
+}
+
+const sameFilter = (a: ScoreFilter, b: ScoreFilter) => JSON.stringify(a) === JSON.stringify(b);
+
+type Props = {
+  exchange: Exchange;
+  today: string;
+  demo: boolean;
+  /** Shown until the first readings arrive. */
+  benchmarkName: string;
+  /** Share images are for the admin, like the screener's. */
+  canShare?: boolean;
+};
+
+export function RsScreener({ exchange, today, demo, benchmarkName, canShare = false }: Props) {
+  const [sharing, setSharing] = useState<ShareRequest | null>(null);
+  const closeShare = useCallback(() => setSharing(null), []);
+  const [filters, setFilters] = useState<RsFilters>(DEFAULT_RS_FILTERS);
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(PAGE);
+  const key = `${exchange}|${JSON.stringify(filters)}`;
+  const [result, setResult] = useState<RsResult | undefined>(() => memory.get(key)?.result);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const q = useDeferredValue(query.trim().toUpperCase());
+
+  useEffect(() => {
+    const cached = memory.get(key);
+    if (cached) setResult(cached.result);
+    if (cached && Date.now() - cached.at < FRESH_MS) return;
+    let live = true;
+    setLoading(true);
+    fetchRs(exchange, filters, demo).then(
+      (r) => {
+        memory.set(key, { result: r, at: Date.now() });
+        if (!live) return;
+        setResult(r);
+        setError(null);
+        setLoading(false);
+      },
+      () => {
+        if (!live) return;
+        setError(`Couldn't load the RS readings for ${exchange}. Check your connection and try again.`);
+        setLoading(false);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [key, exchange, filters, demo]);
+
+  const update = (next: Partial<RsFilters>) => {
+    setFilters((f) => ({ ...f, ...next }));
+    setLimit(PAGE);
+  };
+  const toggleFlag = (flag: RsFlag) =>
+    update({ flags: filters.flags.includes(flag) ? filters.flags.filter((f) => f !== flag) : [...filters.flags, flag] });
+
+  const isDefault =
+    sameFilter(filters.ts, DEFAULT_RS_FILTERS.ts) &&
+    sameFilter(filters.ms, DEFAULT_RS_FILTERS.ms) &&
+    filters.flags.length === DEFAULT_RS_FILTERS.flags.length &&
+    DEFAULT_RS_FILTERS.flags.every((f) => filters.flags.includes(f));
+  const reset = () => {
+    setFilters(DEFAULT_RS_FILTERS);
+    setQuery("");
+    setLimit(PAGE);
+  };
+
+  const filtered = useMemo(
+    () => (result?.rows ?? []).filter((r) => !q || r.symbol.includes(q) || r.name.toUpperCase().includes(q)),
+    [result, q],
+  );
+  const visible = filtered.slice(0, limit);
+  const groupSizes = useMemo(() => {
+    const m = new Map<string, number>();
+    filtered.forEach((r) => m.set(r.day, (m.get(r.day) ?? 0) + 1));
+    return m;
+  }, [filtered]);
+
+  // Share a day's list as an image, titled after the conditions in use.
+  const shareDay = (day: string) => {
+    const names = RS_FLAGS.filter(([f]) => filters.flags.includes(f)).map(([, , hint]) => hint.split(":")[0]);
+    const title = names.length === 1 ? names[0] : "RS screener";
+    setSharing({
+      type: "rs",
+      date: day,
+      exchange,
+      title,
+      stocks: filtered.filter((r) => r.day === day).map((r) => ({ symbol: r.symbol, ipo: false, shade: "dark" as const })),
+    });
+  };
+
+  // Sideways-scroll edges on phones, as in the screener.
+  const scroller = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ scrolled: false, end: true });
+  const measure = useCallback(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const scrolled = el.scrollLeft > 2;
+    const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
+    setEdges((e) => (e.scrolled === scrolled && e.end === end ? e : { scrolled, end }));
+  }, []);
+  useEffect(() => {
+    measure();
+    const el = scroller.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [measure, visible.length]);
+
+  const meta = result?.meta ?? null;
+  const latest = meta?.asOf ?? filtered[0]?.day ?? null;
+  const latestCount = latest ? (groupSizes.get(latest) ?? 0) : 0;
+
+  return (
+    <div className="rs">
+      {canShare && <ShareDialog request={sharing} onClose={closeShare} />}
+      <div className="filters rs-filters">
+        <label className="search">
+          <span className="sr-only">Search stocks</span>
+          <Search size={17} strokeWidth={1.75} aria-hidden="true" />
+          <input
+            type="search"
+            inputMode="search"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            placeholder="Search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setLimit(PAGE);
+            }}
+          />
+        </label>
+
+        <div className="chips rs-chips" role="group" aria-label="RS filters">
+          <ScoreMenu label="Trend Score" short="TS" options={TS_OPTIONS} value={filters.ts} onChange={(ts) => update({ ts })} />
+          <ScoreMenu label="Momentum Score" short="MS" options={MS_OPTIONS} value={filters.ms} onChange={(ms) => update({ ms })} />
+          <span className="chip-sep" aria-hidden="true" />
+          {RS_FLAGS.map(([flag, label, hint]) => {
+            const on = filters.flags.includes(flag);
+            return (
+              <button key={flag} type="button" className="chip rs-flag" aria-pressed={on} title={hint} aria-label={hint.split(":")[0]} onClick={() => toggleFlag(flag)}>
+                <span className="rs-check" aria-hidden="true">
+                  {on && <Check size={11} strokeWidth={3} />}
+                </span>
+                {label}
+              </button>
+            );
+          })}
+          {!isDefault && (
+            <button type="button" className="chip rs-clear" onClick={reset}>
+              Reset
+            </button>
+          )}
+        </div>
+      </div>
+
+      <p className="rs-context">
+        <span>
+          vs <strong>{meta?.benchmarkName ?? benchmarkName}</strong>
+        </span>
+        {latest && (
+          <span>
+            As of {shortDate(latest)}, {meta?.status === "confirmed" ? "after the close" : "intraday, may change"}
+          </span>
+        )}
+        {latest && (
+          <span>
+            <strong>{latestCount}</strong> {latestCount === 1 ? "stock" : "stocks"} {latest === today ? "today" : `on ${shortDate(latest)}`}
+          </span>
+        )}
+      </p>
+
+      {error && (
+        <p className="notice" role="alert">
+          <Info size={15} strokeWidth={1.75} aria-hidden="true" />
+          {error}
+        </p>
+      )}
+
+      <div id="rs-results" aria-live="polite" aria-busy={loading}>
+        {result === undefined ? (
+          error ? null : (
+            <div className="loading" aria-busy="true">
+              <span className="sr-only">Loading RS readings</span>
+              {Array.from({ length: 8 }, (_, i) => (
+                <div key={i} className="skeleton-row" />
+              ))}
+            </div>
+          )
+        ) : !meta && result.rows.length === 0 ? (
+          <div className="empty">
+            <p>RS readings for {exchange} appear after the next scan.</p>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="empty">
+            <p>No stocks match these filters.</p>
+            {!isDefault || q ? (
+              <button type="button" className="button" onClick={reset}>
+                Reset filters
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          <div className={loading ? "table-frame rs-frame is-loading" : "table-frame rs-frame"} data-scrolled={edges.scrolled} data-end={edges.end}>
+            <div className="table-scroll" ref={scroller} onScroll={measure}>
+              <table className="list" role="table" data-tab="rs">
+                <caption className="sr-only">RS screener results, {filtered.length} rows over the last sessions</caption>
+                <colgroup>
+                  <col className="col-mark" />
+                  <col className="col-stock" />
+                  <col className="col-rs-ltp" />
+                  <col className="col-rs-score" />
+                  <col className="col-rs-ms" />
+                  <col className="col-rs-flag" />
+                  <col className="col-rs-flag" />
+                  <col className="col-rs-bg" />
+                  <col className="col-rs-day" />
+                  <col className="col-rs-high" />
+                  <col className="col-rs-ema" />
+                  <col className="col-rs-vol" />
+                  <col className="col-rs-rsi" />
+                  <col className="col-open" />
+                </colgroup>
+                <thead className="results-head">
+                  <tr role="row">
+                    <th scope="col" role="columnheader">
+                      <span className="sr-only">RS line</span>
+                    </th>
+                    <th scope="col" role="columnheader">
+                      Stock
+                    </th>
+                    <th scope="col" role="columnheader" className="right">
+                      LTP
+                    </th>
+                    <th scope="col" role="columnheader" className="right" title="Trend Score, −100 to +100">
+                      Trend
+                    </th>
+                    <th scope="col" role="columnheader" className="right" title="Momentum Score, (RSI − 50) × 2">
+                      Mom.
+                    </th>
+                    <th scope="col" role="columnheader" className="center" title="RS line at a new 52-week high">
+                      RS NH
+                    </th>
+                    <th scope="col" role="columnheader" className="center" title="RS line new high before price">
+                      RS &gt; P
+                    </th>
+                    <th scope="col" role="columnheader" title="Trend background">
+                      Background
+                    </th>
+                    <th scope="col" role="columnheader" className="right" title="Stock % change / benchmark % change that day">
+                      Day vs mkt
+                    </th>
+                    <th scope="col" role="columnheader" className="right">
+                      52W High
+                    </th>
+                    <th scope="col" role="columnheader">
+                      EMA order
+                    </th>
+                    <th scope="col" role="columnheader" className="right">
+                      Vol
+                    </th>
+                    <th scope="col" role="columnheader" className="right">
+                      RSI
+                    </th>
+                    <th scope="col" role="columnheader">
+                      <span className="sr-only">Open chart</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((row, i) => {
+                    const newGroup = i === 0 || visible[i - 1].day !== row.day;
+                    return (
+                      <Fragment key={`${row.symbol}-${row.day}`}>
+                        {newGroup && (
+                          <tr className="group-row" role="row">
+                            <th colSpan={14} scope="colgroup" role="rowheader">
+                              <span className="group-label">
+                                <span className="stamp">{dayLabel(row.day, today, true)}</span>
+                                <span className="group-count rs">
+                                  {groupSizes.get(row.day)} {groupSizes.get(row.day) === 1 ? "stock" : "stocks"}
+                                </span>
+                                {canShare && (
+                                  <button
+                                    type="button"
+                                    className="group-share"
+                                    onClick={() => shareDay(row.day)}
+                                    aria-label={`Share ${dayLabel(row.day, today, true)} as an image`}
+                                  >
+                                    <Share2 size={13} strokeWidth={2} aria-hidden="true" />
+                                    Share
+                                  </button>
+                                )}
+                              </span>
+                            </th>
+                          </tr>
+                        )}
+                        <RsRowView row={row} />
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {result?.truncated && (
+          <p className="rs-note">Showing the first {result.rows.length.toLocaleString("en-IN")} matches. Add a filter to narrow the list.</p>
+        )}
+        {filtered.length > limit && (
+          <div className="more">
+            <button type="button" className="button" onClick={() => setLimit((l) => l + PAGE)}>
+              Show more ({filtered.length - limit} left)
+            </button>
+          </div>
+        )}
+      </div>
+
+      <p className="rs-foot">
+        LuxRS: the RS line is the stock against {meta?.benchmarkName ?? benchmarkName}, adjusted by its distance from the 52-week high.
+        Trend Score blends RSI, EMA trends, Bollinger position and the day&apos;s move against the benchmark. Each condition shows on the
+        session it happened. For study, not a recommendation.
+      </p>
+    </div>
+  );
+}
+
+function RsRowView({ row }: { row: RsRow }) {
+  const rel = row.dayChange != null && row.marketChange != null ? row.dayChange - row.marketChange : null;
+  return (
+    <tr className="row" role="row" onClick={() => window.open(tvUrl(row), "_blank", "noopener")}>
+      <td role="cell" className="c-mark">
+        {row.rsBefore ? (
+          <span className="rs-mark before" title="RS line new high before price" />
+        ) : row.rsNh ? (
+          <span className="rs-mark" title="RS line new high" />
+        ) : null}
+      </td>
+      <td role="cell" className="c-stock">
+        <a className="symbol" href={tvUrl(row)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+          {row.symbol}
+        </a>
+        {row.name !== row.symbol && (
+          <>
+            <span className="company">{row.name}</span>
+            <span className="company-short" title={row.name}>
+              {shortName(row.name)}
+            </span>
+          </>
+        )}
+      </td>
+      <td role="cell" className="c-close">
+        {row.ltp == null ? "—" : `₹${price.format(row.ltp)}`}
+      </td>
+      <td role="cell" className={`c-num rs-score ${scoreTone(row.ts)}`}>
+        {row.ts == null ? (
+          "—"
+        ) : (
+          <>
+            <span className="rs-sym" aria-hidden="true">
+              {trendSymbol(row.ts)}
+            </span>
+            {row.ts.toFixed(1)}
+          </>
+        )}
+      </td>
+      <td role="cell" className={`c-num rs-score ${scoreTone(row.ms)}`}>
+        {row.ms == null ? "—" : row.ms.toFixed(1)}
+      </td>
+      <td role="cell" className="c-num center">
+        <Tick on={row.rsNh} label="RS line new high" />
+      </td>
+      <td role="cell" className="c-num center">
+        <Tick on={row.rsBefore} label="RS new high before price" />
+      </td>
+      <td role="cell">
+        {row.bgStarted ? (
+          <span className="rs-bg started" title="Bullish background started this session">
+            Started
+          </span>
+        ) : row.bg ? (
+          <span className="rs-bg" title="Bullish background (Trend Score above 20)">
+            Bullish
+          </span>
+        ) : (
+          <span className="rs-dash">—</span>
+        )}
+        {row.strongBull && (
+          <span className="rs-event strong" title="Trend Score crossed above 60">
+            60↑
+          </span>
+        )}
+        {row.trendUp && !row.strongBull && (
+          <span className="rs-event" title="Trend Score crossed above 0">
+            0↑
+          </span>
+        )}
+      </td>
+      <td role="cell" className={rel == null ? "c-num" : rel > 0 ? "c-num up" : rel < 0 ? "c-num down" : "c-num"}>
+        {signedPct(row.dayChange)}
+        <span className="rs-mkt"> / {signedPct(row.marketChange)}</span>
+      </td>
+      <td role="cell" className="c-num">
+        {row.fromHigh52 == null ? "—" : row.fromHigh52 > -0.05 ? "At high" : signedPct(row.fromHigh52)}
+      </td>
+      <td role="cell" className="c-ema">
+        <EmaOrder order={row.emaOrder} />
+      </td>
+      <td role="cell" className={row.rvol != null && row.rvol >= 2 ? "c-vol metric-hot" : "c-vol"}>
+        {row.rvol == null ? "—" : `${row.rvol.toFixed(1)}×`}
+      </td>
+      <td role="cell" className={row.rsi != null && row.rsi >= 55 ? "c-num metric-hot" : "c-num"}>
+        {row.rsi == null ? "—" : row.rsi.toFixed(1)}
+      </td>
+      <td role="cell" className="c-open">
+        <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" />
+      </td>
+    </tr>
+  );
+}
+
+function Tick({ on, label }: { on: boolean; label: string }) {
+  return on ? (
+    <span className="rs-tick" title={label}>
+      <Check size={14} strokeWidth={2.75} aria-hidden="true" />
+      <span className="sr-only">Yes</span>
+    </span>
+  ) : (
+    <span className="rs-dash">
+      <span aria-hidden="true">—</span>
+      <span className="sr-only">No</span>
+    </span>
+  );
+}
+
+/** A Trend Score / Momentum Score chip with a small floating menu, like the screener's Channel chip. */
+function ScoreMenu({
+  label,
+  short,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  short: string;
+  options: [string, ScoreFilter][];
+  value: ScoreFilter;
+  onChange: (f: ScoreFilter) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState({ top: 0, left: 0 });
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const width = 168;
+
+  const place = () => {
+    const r = button.current?.getBoundingClientRect();
+    if (!r) return;
+    setPos({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)) });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent) {
+        if (e.key === "Escape") {
+          setOpen(false);
+          button.current?.focus();
+        }
+        return;
+      }
+      const t = e.target as Node;
+      if (!menu.current?.contains(t) && !button.current?.contains(t)) setOpen(false);
+    };
+    const shut = () => setOpen(false);
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    window.addEventListener("resize", shut);
+    window.addEventListener("scroll", shut, true);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+      window.removeEventListener("resize", shut);
+      window.removeEventListener("scroll", shut, true);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (open) menu.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+  }, [open]);
+
+  const pick = (f: ScoreFilter) => {
+    onChange(f);
+    setOpen(false);
+    button.current?.focus();
+  };
+
+  const onMenuKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []);
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    const go = (n: number) => {
+      e.preventDefault();
+      items[(n + items.length) % items.length]?.focus();
+    };
+    if (e.key === "ArrowDown") go(i + 1);
+    else if (e.key === "ArrowUp") go(i - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(items.length - 1);
+    else if (e.key === "Tab") setOpen(false);
+  };
+
+  const active = scoreLabel(short, value);
+  const thresholds = options.filter(([, f]) => f.mode !== "between");
+  const ranges = options.filter(([, f]) => f.mode === "between");
+
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="chip chip-menu"
+        data-active={value.mode !== "any"}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={active ? `${label}: ${options.find(([, f]) => sameFilter(f, value))?.[0]}` : label}
+        onClick={() => {
+          place();
+          setOpen((o) => !o);
+        }}
+      >
+        {active ?? short}
+        <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />
+      </button>
+      {open && (
+        <div
+          ref={menu}
+          className="chip-popover rs-popover"
+          role="menu"
+          aria-label={label}
+          style={{ top: pos.top, left: pos.left, width }}
+          onKeyDown={onMenuKey}
+        >
+          <p className="rs-popover-title" aria-hidden="true">
+            Threshold
+          </p>
+          {thresholds.map(([text, f]) => (
+            <Option key={text} text={text} checked={sameFilter(f, value)} onPick={() => pick(f)} />
+          ))}
+          <p className="rs-popover-title" aria-hidden="true">
+            Between
+          </p>
+          {ranges.map(([text, f]) => (
+            <Option key={text} text={text} checked={sameFilter(f, value)} onPick={() => pick(f)} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Option({ text, checked, onPick }: { text: string; checked: boolean; onPick: () => void }) {
+  return (
+    <button type="button" role="menuitemradio" aria-checked={checked} className="chip-option" tabIndex={-1} onClick={onPick}>
+      <span className="chip-option-label">{text}</span>
+      {checked && <Check size={14} strokeWidth={2} aria-hidden="true" />}
+    </button>
+  );
+}

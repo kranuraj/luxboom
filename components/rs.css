@@ -1,0 +1,309 @@
+/* ───────── RS tab (LuxRS) ───────── */
+
+.rs {
+  padding-bottom: 8px;
+}
+
+.rs-chips {
+  align-items: center;
+}
+
+/* One line: a compact search, then the chips (scrolling sideways if the screen is narrow). */
+@media (min-width: 760px) {
+  .rs-filters {
+    flex-wrap: nowrap;
+  }
+
+  .rs-filters .search {
+    flex: 0 0 170px;
+  }
+
+  .rs-filters .rs-chips {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+/* Flag chips: a small check box inside, filled when the condition is on. */
+.rs-flag {
+  gap: 7px;
+  padding-left: 11px;
+}
+
+.rs-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid var(--rule-strong);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  flex: none;
+}
+
+.rs-flag[aria-pressed="true"] .rs-check {
+  border-color: #fff;
+}
+
+.rs-clear {
+  border-style: dashed;
+  color: var(--ink-3);
+}
+
+.rs-popover {
+  max-height: min(420px, 70vh);
+  overflow-y: auto;
+}
+
+.rs-popover-title {
+  margin: 6px 10px 2px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.rs-popover-title:first-child {
+  margin-top: 2px;
+}
+
+.rs-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.rs-context strong {
+  font-weight: 650;
+  color: var(--ink-2);
+}
+
+.rs-frame.is-loading {
+  opacity: 0.55;
+  transition: opacity 160ms var(--ease-out);
+}
+
+/* Group count pill in a neutral blue-ink, the RS tab's colour. */
+.group-count.rs {
+  background: #e8eefb;
+  color: #2f4f9e;
+}
+
+/* The mark column: a dot for an RS new high, a ring for one before price. */
+.rs-mark {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--green-light);
+}
+
+.rs-mark.before {
+  width: 11px;
+  height: 11px;
+  background: var(--green);
+  box-shadow: 0 0 0 3px var(--green-tint);
+}
+
+.rs-score {
+  font-weight: 600;
+}
+
+.rs-score.up {
+  color: var(--green);
+}
+
+.rs-score.down {
+  color: var(--danger);
+}
+
+.rs-score.flat {
+  color: var(--ink-3);
+}
+
+.rs-sym {
+  margin-right: 4px;
+  font-size: 9px;
+  letter-spacing: -1px;
+  vertical-align: 1px;
+}
+
+.list td.center,
+.list th.center {
+  text-align: center;
+}
+
+.rs-tick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--green-tint);
+  color: var(--green);
+}
+
+.rs-dash {
+  color: var(--ink-3);
+}
+
+.rs-bg {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--green-tint);
+  color: #1d6522;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.rs-bg.started {
+  background: var(--green);
+  color: #fff;
+}
+
+.rs-event {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--bg-sub);
+  color: var(--ink-2);
+  font-size: 10.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.rs-event.strong {
+  background: #e8eefb;
+  color: #2f4f9e;
+}
+
+.rs-mkt {
+  font-weight: 450;
+  color: var(--ink-3);
+}
+
+.rs-note,
+.rs-foot {
+  margin: 14px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+/* Fixed columns, so filtering never moves them (Stock takes the rest). */
+.col-rs-ltp { width: 84px; }
+.col-rs-score { width: 72px; }
+.col-rs-ms { width: 58px; }
+.col-rs-flag { width: 50px; }
+.col-rs-bg { width: 100px; }
+.col-rs-day { width: 108px; }
+.col-rs-high { width: 72px; }
+.col-rs-ema { width: 132px; }
+.col-rs-vol { width: 52px; }
+.col-rs-rsi { width: 50px; }
+
+/* Tablets and small laptops: the fixed columns plus room for Stock; narrower screens scroll. */
+@media (min-width: 760px) and (max-width: 1119px) {
+  .list[data-tab="rs"] {
+    min-width: 1060px;
+  }
+}
+
+/* Large screens: a little less padding so every column fits the page. */
+@media (min-width: 1120px) {
+  .list[data-tab="rs"] .row td,
+  .list[data-tab="rs"] .results-head th {
+    padding: 0 8px;
+  }
+
+  .list[data-tab="rs"] .row td.c-mark {
+    padding: 0 0 0 10px !important;
+  }
+}
+
+/* Phones: a fixed total width inside the sideways scroller, stock pinned on the left. */
+@media (max-width: 759px) {
+  .list[data-tab="rs"] {
+    width: 1040px;
+    min-width: 0;
+  }
+
+  .col-rs-ltp { width: 84px; }
+  .col-rs-score { width: 72px; }
+  .col-rs-ms { width: 58px; }
+  .col-rs-flag { width: 54px; }
+  .col-rs-bg { width: 108px; }
+  .col-rs-day { width: 112px; }
+  .col-rs-high { width: 72px; }
+  .col-rs-ema { width: 128px; }
+  .col-rs-vol { width: 54px; }
+  .col-rs-rsi { width: 50px; }
+
+  /* One scrolling line of chips, like the Themes tab. */
+  .rs-filters .rs-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 0 var(--gutter);
+    scrollbar-width: none;
+  }
+
+  .rs-filters .rs-chips::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Four tabs on a phone: tighter, icons go, and the row may scroll as a last resort.
+   (Doubled class beats the three-tab spacing in themes.css.) */
+@media (max-width: 559px) {
+  .tabs.signal-tabs:has(#tab-rs) {
+    gap: 16px;
+  }
+
+  .tabs.signal-tabs:has(#tab-rs) .tab > svg,
+  .tabs.signal-tabs:has(#tab-rs) .tab > .mark-dot {
+    display: none;
+  }
+
+  .signal-tabs:has(#tab-rs) .tablist {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .signal-tabs:has(#tab-rs) .tablist::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (max-width: 400px) {
+  .tabs.signal-tabs:has(#tab-rs) {
+    gap: 12px;
+  }
+}
+
+/* The smallest phones: just enough room for all four tabs and the help icon. */
+@media (max-width: 380px) {
+  .tabs.signal-tabs:has(#tab-rs) {
+    gap: 10px;
+  }
+
+  .signal-tabs:has(#tab-rs) .help-link {
+    min-width: 36px;
+  }
+}

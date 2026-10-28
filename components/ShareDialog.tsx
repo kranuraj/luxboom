@@ -7,7 +7,7 @@ import { renderShareImage, type ShareStock } from "@/lib/share-image";
 import { useModalFocus } from "@/lib/use-modal-focus";
 import type { Exchange, SignalType } from "@/lib/types";
 
-export type ShareRequest = { type: SignalType; date: string; exchange: Exchange; stocks: ShareStock[] };
+export type ShareRequest = { type: SignalType | "rs"; date: string; exchange: Exchange; stocks: ShareStock[]; title?: string };
 
 /** Preview of the day's share image, with share, copy and download. */
 export function ShareDialog({ request, onClose }: { request: ShareRequest | null; onClose: () => void }) {
@@ -48,7 +48,7 @@ export function ShareDialog({ request, onClose }: { request: ShareRequest | null
 
   if (!request) return null;
 
-  const kind = request.type === "dot" ? "green-dot" : "gd-breakout";
+  const kind = request.type === "rs" ? "rs" : request.type === "dot" ? "green-dot" : "gd-breakout";
   const fileName = `luxboom-${request.exchange.toLowerCase()}-${kind}-${request.date}.png`;
   const file = image ? new File([image.blob], fileName, { type: "image/png" }) : null;
   const canShare = Boolean(file && typeof navigator !== "undefined" && navigator.canShare?.({ files: [file] }));
@@ -87,7 +87,7 @@ export function ShareDialog({ request, onClose }: { request: ShareRequest | null
         <div className="share-preview">
           {image ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={image.url} alt={`${request.type === "dot" ? "Green Dot" : "GD Breakout"} stocks for ${shortDate(request.date)}`} />
+            <img src={image.url} alt={`${request.title ?? (request.type === "dot" ? "Green Dot" : "GD Breakout")} stocks for ${shortDate(request.date)}`} />
           ) : (
             <div className="skeleton-row share-skeleton" aria-busy="true" />
           )}
