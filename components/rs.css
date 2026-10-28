@@ -8,11 +8,22 @@
   align-items: center;
 }
 
-/* Wider screens: the chips wrap onto a second line rather than run off the page. */
+/* One line: a compact search, then the chips (scrolling sideways if the screen is narrow). */
 @media (min-width: 760px) {
+  .rs-filters {
+    flex-wrap: nowrap;
+  }
+
+  .rs-filters .search {
+    flex: 0 0 170px;
+  }
+
   .rs-filters .rs-chips {
-    flex-wrap: wrap;
-    row-gap: 8px;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
   }
 }
 

@@ -70,13 +70,14 @@ export const MS_OPTIONS: [string, ScoreFilter][] = [
 /** The yes/no conditions, each a checkbox. */
 export type RsFlag = "rsNh" | "rsBefore" | "bgStarted" | "bg" | "trendUp" | "strongBull";
 
+/** [flag, chip label, full name (tooltip and screen readers)] */
 export const RS_FLAGS: [RsFlag, string, string][] = [
-  ["rsNh", "RS line new high", "The RS line made a new 52-week high"],
-  ["rsBefore", "RS new high before price", "The RS line made a new 52-week high while price did not"],
-  ["bgStarted", "Bullish background started", "The Trend Score crossed above 20 (the background turned green)"],
-  ["bg", "Bullish background", "The Trend Score is above 20 (green background)"],
-  ["trendUp", "Trend turned up", "The Trend Score crossed above 0"],
-  ["strongBull", "Strong bullish", "The Trend Score crossed above 60"],
+  ["rsNh", "RS line new high", "RS line new high: the RS line made a new 52-week high"],
+  ["rsBefore", "RS > P", "RS new high before price: the RS line made a new 52-week high while price did not"],
+  ["bgStarted", "BG ↑", "Bullish background started: the Trend Score crossed above 20"],
+  ["bg", "BG", "Bullish background: the Trend Score is above 20"],
+  ["trendUp", "TS ↑0", "Trend turned up: the Trend Score crossed above 0"],
+  ["strongBull", "TS ↑60", "Strong bullish: the Trend Score crossed above 60"],
 ];
 
 /** Database column for each flag. */

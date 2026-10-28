@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowUpRight, Check, ChevronDown, Info, Search } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, Info, Search, Share2 } from "lucide-react";
 import { Fragment, type KeyboardEvent as ReactKeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
+import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { dayLabel, shortDate } from "@/lib/dates";
 import {
   DEFAULT_RS_FILTERS,
@@ -58,9 +59,13 @@ type Props = {
   demo: boolean;
   /** Shown until the first readings arrive. */
   benchmarkName: string;
+  /** Share images are for the admin, like the screener's. */
+  canShare?: boolean;
 };
 
-export function RsScreener({ exchange, today, demo, benchmarkName }: Props) {
+export function RsScreener({ exchange, today, demo, benchmarkName, canShare = false }: Props) {
+  const [sharing, setSharing] = useState<ShareRequest | null>(null);
+  const closeShare = useCallback(() => setSharing(null), []);
   const [filters, setFilters] = useState<RsFilters>(DEFAULT_RS_FILTERS);
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
@@ -124,6 +129,19 @@ export function RsScreener({ exchange, today, demo, benchmarkName }: Props) {
     return m;
   }, [filtered]);
 
+  // Share a day's list as an image, titled after the conditions in use.
+  const shareDay = (day: string) => {
+    const names = RS_FLAGS.filter(([f]) => filters.flags.includes(f)).map(([, , hint]) => hint.split(":")[0]);
+    const title = names.length === 1 ? names[0] : "RS screener";
+    setSharing({
+      type: "rs",
+      date: day,
+      exchange,
+      title,
+      stocks: filtered.filter((r) => r.day === day).map((r) => ({ symbol: r.symbol, ipo: false, shade: "dark" as const })),
+    });
+  };
+
   // Sideways-scroll edges on phones, as in the screener.
   const scroller = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ scrolled: false, end: true });
@@ -149,6 +167,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName }: Props) {
 
   return (
     <div className="rs">
+      {canShare && <ShareDialog request={sharing} onClose={closeShare} />}
       <div className="filters rs-filters">
         <label className="search">
           <span className="sr-only">Search stocks</span>
@@ -159,7 +178,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName }: Props) {
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
-            placeholder="Search symbol or company"
+            placeholder="Search"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -175,7 +194,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName }: Props) {
           {RS_FLAGS.map(([flag, label, hint]) => {
             const on = filters.flags.includes(flag);
             return (
-              <button key={flag} type="button" className="chip rs-flag" aria-pressed={on} title={hint} onClick={() => toggleFlag(flag)}>
+              <button key={flag} type="button" className="chip rs-flag" aria-pressed={on} title={hint} aria-label={hint.split(":")[0]} onClick={() => toggleFlag(flag)}>
                 <span className="rs-check" aria-hidden="true">
                   {on && <Check size={11} strokeWidth={3} />}
                 </span>
@@ -317,6 +336,17 @@ export function RsScreener({ exchange, today, demo, benchmarkName }: Props) {
                                 <span className="group-count rs">
                                   {groupSizes.get(row.day)} {groupSizes.get(row.day) === 1 ? "stock" : "stocks"}
                                 </span>
+                                {canShare && (
+                                  <button
+                                    type="button"
+                                    className="group-share"
+                                    onClick={() => shareDay(row.day)}
+                                    aria-label={`Share ${dayLabel(row.day, today, true)} as an image`}
+                                  >
+                                    <Share2 size={13} strokeWidth={2} aria-hidden="true" />
+                                    Share
+                                  </button>
+                                )}
                               </span>
                             </th>
                           </tr>
@@ -555,7 +585,7 @@ function ScoreMenu({
           setOpen((o) => !o);
         }}
       >
-        {active ?? label}
+        {active ?? short}
         <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />
       </button>
       {open && (

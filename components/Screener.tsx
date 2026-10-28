@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, CircleHelp, Layers, Search, Share2, TrendingUp } from "lucide-react";
+import { ArrowUpRight, CircleHelp, Search, Share2 } from "lucide-react";
 import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
-import { DiamondMark } from "@/components/Marks";
+import { DiamondMark, HexMark, StarMark } from "@/components/Marks";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { RsScreener } from "@/components/RsScreener";
 import { Themes } from "@/components/Themes";
@@ -216,9 +216,9 @@ export function Screener({
               {value === "dot" ? (
                 <span className="mark-dot dark" aria-hidden="true" />
               ) : value === "themes" ? (
-                <Layers size={13} strokeWidth={2} aria-hidden="true" />
+                <HexMark size={11} />
               ) : value === "rs" ? (
-                <TrendingUp size={13} strokeWidth={2} aria-hidden="true" />
+                <StarMark size={12} />
               ) : (
                 <DiamondMark size={11} />
               )}
@@ -238,7 +238,7 @@ export function Screener({
         </div>
       ) : tab === "rs" ? (
         <div id="results" role="tabpanel" aria-labelledby="tab-rs">
-          <RsScreener exchange={exchange as Exchange} today={today} demo={demo} benchmarkName={rsBenchmarkName} />
+          <RsScreener exchange={exchange as Exchange} today={today} demo={demo} benchmarkName={rsBenchmarkName} canShare={canShare} />
         </div>
       ) : (
       <>
