@@ -1,0 +1,114 @@
+// The RS tab (LuxRS): what the scanner writes to rs_daily (scanner/rs.py) and the site reads.
+import type { Exchange } from "@/lib/types";
+
+/** One stock on one session. */
+export type RsRow = {
+  exchange: Exchange;
+  symbol: string;
+  name: string;
+  /** YYYY-MM-DD (IST trading day). */
+  day: string;
+  /** Trend Score (smoothed), −100 to +100, and Momentum Score, (RSI − 50) × 2. */
+  ts: number | null;
+  ms: number | null;
+  /** RS line at a new 52-week high; and doing so while price isn't at a new 52-week high. */
+  rsNh: boolean;
+  rsBefore: boolean;
+  /** Bullish background (Trend Score above 20), and the day it started. */
+  bg: boolean;
+  bgStarted: boolean;
+  /** Trend Score crossed above 0 / above 60 that day (upward crosses only). */
+  trendUp: boolean;
+  strongBull: boolean;
+  close: number | null;
+  /** Stock and benchmark % change that day. */
+  dayChange: number | null;
+  marketChange: number | null;
+  fromHigh52: number | null;
+  rvol: number | null;
+  rsi: number | null;
+  /** EMAs by value, highest first. */
+  emaOrder: number[];
+  /** Latest close. */
+  ltp: number | null;
+};
+
+export type RsMeta = {
+  updatedAt: string;
+  status: "provisional" | "confirmed";
+  benchmark: string | null;
+  benchmarkName: string | null;
+  asOf: string | null;
+};
+
+/** Trend Score / Momentum Score filters, as in the indicator's Pine Screener inputs. */
+export type ScoreFilter = { mode: "any" } | { mode: "min"; min: number } | { mode: "between"; min: number; max: number };
+
+export const TS_OPTIONS: [string, ScoreFilter][] = [
+  ["Any", { mode: "any" }],
+  ["10 and above", { mode: "min", min: 10 }],
+  ["20 and above", { mode: "min", min: 20 }],
+  ["30 and above", { mode: "min", min: 30 }],
+  ["10 to 20", { mode: "between", min: 10, max: 20 }],
+  ["10 to 30", { mode: "between", min: 10, max: 30 }],
+  ["20 to 30", { mode: "between", min: 20, max: 30 }],
+];
+
+export const MS_OPTIONS: [string, ScoreFilter][] = [
+  ["Any", { mode: "any" }],
+  ["0 and above", { mode: "min", min: 0 }],
+  ["20 and above", { mode: "min", min: 20 }],
+  ["40 and above", { mode: "min", min: 40 }],
+  ["60 and above", { mode: "min", min: 60 }],
+  ["80 and above", { mode: "min", min: 80 }],
+  ["0 to 20", { mode: "between", min: 0, max: 20 }],
+  ["20 to 40", { mode: "between", min: 20, max: 40 }],
+  ["40 to 60", { mode: "between", min: 40, max: 60 }],
+  ["60 to 80", { mode: "between", min: 60, max: 80 }],
+];
+
+/** The yes/no conditions, each a checkbox. */
+export type RsFlag = "rsNh" | "rsBefore" | "bgStarted" | "bg" | "trendUp" | "strongBull";
+
+export const RS_FLAGS: [RsFlag, string, string][] = [
+  ["rsNh", "RS line new high", "The RS line made a new 52-week high"],
+  ["rsBefore", "RS new high before price", "The RS line made a new 52-week high while price did not"],
+  ["bgStarted", "Bullish background started", "The Trend Score crossed above 20 (the background turned green)"],
+  ["bg", "Bullish background", "The Trend Score is above 20 (green background)"],
+  ["trendUp", "Trend turned up", "The Trend Score crossed above 0"],
+  ["strongBull", "Strong bullish", "The Trend Score crossed above 60"],
+];
+
+/** Database column for each flag. */
+export const FLAG_COLUMN: Record<RsFlag, string> = {
+  rsNh: "rs_nh",
+  rsBefore: "rs_before",
+  bgStarted: "bg_started",
+  bg: "bg",
+  trendUp: "trend_up",
+  strongBull: "strong_bull",
+};
+
+export type RsFilters = {
+  ts: ScoreFilter;
+  ms: ScoreFilter;
+  flags: RsFlag[];
+};
+
+/** Default view: RS line new high. */
+export const DEFAULT_RS_FILTERS: RsFilters = { ts: { mode: "any" }, ms: { mode: "any" }, flags: ["rsNh"] };
+
+/** Benchmarks offered in Admin; any Yahoo Finance index symbol can also be typed in. */
+export const RS_BENCHMARKS: { symbol: string; name: string }[] = [
+  { symbol: "^CRSLDX", name: "Nifty 500" },
+  { symbol: "^NSEI", name: "Nifty 50" },
+  { symbol: "^CNX100", name: "Nifty 100" },
+  { symbol: "^CNX200", name: "Nifty 200" },
+];
+export const DEFAULT_RS_BENCHMARK = RS_BENCHMARKS[0];
+
+/** Trend symbols from the indicator's table. */
+export function trendSymbol(ts: number | null) {
+  if (ts == null) return "";
+  return ts > 30 ? "▲▲" : ts > 10 ? "▲" : ts < -30 ? "▼▼" : ts < -10 ? "▼" : "●";
+}

@@ -25,6 +25,7 @@ import pandas as pd
 import requests
 import yfinance as yf
 
+import rs as luxrs
 import themes as theme_math
 
 
@@ -56,7 +57,12 @@ IST = timezone(timedelta(hours=5, minutes=30))
 BATCH = 100
 # The scan needs this many daily candles before the first possible green dot (26-day EMA + 9-day average).
 MIN_CANDLES = 35
-HISTORY_DAYS = 730
+HISTORY_DAYS = 730  # recent-IPO window
+# Three years of candles: LuxRS needs a full 52-week window of RS values, each over a 52-week window.
+DOWNLOAD_PERIOD = "3y"
+# Exchanges that get the RS tab (LuxRS) readings; add "BSE" to switch it on there.
+RS_EXCHANGES = {"NSE"}
+DEFAULT_RS_BENCHMARK = {"symbol": "^CRSLDX", "name": "Nifty 500"}
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
 EQUITY_LIST_URLS = [
     "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv",
@@ -184,7 +190,7 @@ def download(symbols: list[str], suffix: str) -> dict[str, pd.DataFrame]:
         try:
             data = yf.download(
                 tickers,
-                period="2y",
+                period=DOWNLOAD_PERIOD,
                 interval="1d",
                 auto_adjust=False,
                 group_by="ticker",
@@ -496,6 +502,69 @@ def write_themes(themes: list[dict], data: dict, rows: list[dict], as_of: str, s
     )
 
 
+def rs_benchmark() -> tuple[dict, pd.Series | None]:
+    """The admin's RS benchmark and its daily closes; falls back to Nifty 500 if it can't be downloaded."""
+    chosen = DEFAULT_RS_BENCHMARK
+    try:
+        rows = sb("GET", "settings?key=eq.rs_benchmark&select=value").json()
+        value = rows[0]["value"] if rows else None
+        if isinstance(value, dict) and value.get("symbol"):
+            chosen = {"symbol": str(value["symbol"]), "name": str(value.get("name") or value["symbol"])}
+    except Exception as e:  # noqa: BLE001
+        log(f"RS benchmark setting not read ({e}); using Nifty 500.")
+    for pick in (chosen, DEFAULT_RS_BENCHMARK):
+        df = download([pick["symbol"]], "").get(pick["symbol"])
+        if df is not None:
+            if pick is not chosen:
+                annotate("warning", f"RS: couldn't download {chosen['symbol']}; using {pick['name']} instead.")
+            return pick, df["Close"]
+    annotate("warning", "RS: couldn't download a benchmark; RS readings not updated.")
+    return chosen, None
+
+
+def write_rs(exchange: str, rows: list[dict], scanned: set[str], universe: set[str], bench: dict, as_of: str, status: str) -> None:
+    """Stores the RS tab readings. A failure here never fails the scan."""
+    upsert = {"Prefer": "resolution=merge-duplicates,return=minimal"}
+    for start in range(0, len(rows), 1000):
+        sb("POST", "rs_daily", json=rows[start : start + 1000], headers=upsert)
+    days = sorted({r["day"] for r in rows})
+    if days:
+        cutoff = days[-luxrs.RS_DAYS] if len(days) >= luxrs.RS_DAYS else days[0]
+        sb("DELETE", f"rs_daily?exchange=eq.{exchange}&day=lt.{cutoff}")
+    # Stocks no longer listed go; a stock whose download failed keeps its previous rows.
+    stored = set()
+    offset = 0
+    while True:
+        page = sb("GET", f"rs_daily?exchange=eq.{exchange}&select=symbol&order=symbol&offset={offset}&limit=1000").json()
+        stored |= {r["symbol"] for r in page}
+        if len(page) < 1000:
+            break
+        offset += 1000
+    gone = sorted(stored - universe)
+    for start in range(0, len(gone), 150):
+        sb("DELETE", f"rs_daily?exchange=eq.{exchange}&symbol=in.{in_list(gone[start : start + 150])}")
+    sb(
+        "POST",
+        "rs_meta",
+        json={
+            "exchange": exchange,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "status": status,
+            "benchmark": bench["symbol"],
+            "benchmark_name": bench["name"],
+            "as_of": as_of,
+        },
+        headers=upsert,
+    )
+    today = [r for r in rows if r["day"] == as_of]
+    annotate(
+        "notice",
+        f"RS ({bench['name']}): {len(scanned)} stocks, {len(rows)} rows. Today: "
+        f"{sum(r['rs_nh'] for r in today)} RS new highs, {sum(r['rs_before'] for r in today)} before price, "
+        f"{sum(r['bg_started'] for r in today)} backgrounds started, {sum(r['strong_bull'] for r in today)} strong bullish.",
+    )
+
+
 def main() -> int:
     exchange = (sys.argv[1] if len(sys.argv) > 1 else "NSE").upper()
     if exchange not in YAHOO_SUFFIX:
@@ -522,6 +591,10 @@ def main() -> int:
     theme_symbols = {s for t in themes for s in t["symbols"]}
     theme_data: dict[str, theme_math.StockData] = {}
 
+    # RS tab: LuxRS readings for every stock, against the admin's benchmark.
+    rs_bench, rs_closes = rs_benchmark() if exchange in RS_EXCHANGES else (None, None)
+    rs_rows: list[dict] = []
+
     rows: list[dict] = []
     latest_bar = ""
     scanned: set[str] = set()
@@ -534,6 +607,9 @@ def main() -> int:
                 scanned.add(sym)
                 if sym in theme_symbols:
                     theme_data[sym] = theme_stock(sym, names[sym], df)
+                if rs_closes is not None:
+                    for r in luxrs.luxrs(df, rs_closes) or []:
+                        rs_rows.append({"exchange": exchange, "symbol": sym, "name": names[sym], "scanned_at": run_at, **r})
                 latest_bar = max(latest_bar, pd.Timestamp(df.index[-1]).strftime("%Y-%m-%d"))
             except Exception as e:  # noqa: BLE001
                 log(f"{sym}: {e}")
@@ -587,6 +663,12 @@ def main() -> int:
         json={"exchange": exchange, "updated_at": datetime.now(timezone.utc).isoformat(), "status": "confirmed" if closed else "provisional"},
         headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
     )
+
+    if rs_closes is not None and rs_rows:
+        try:
+            write_rs(exchange, rs_rows, scanned, set(symbols), rs_bench, latest_bar, "confirmed" if closed else "provisional")
+        except Exception as e:  # noqa: BLE001
+            annotate("warning", f"RS: readings not updated ({type(e).__name__}: {str(e)[:200]}). Run supabase/rs.sql if you haven't.")
 
     if themes:
         try:
