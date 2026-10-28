@@ -393,3 +393,36 @@ export async function setThemesVisible(visible: boolean): Promise<{ ok: boolean;
   revalidatePath("/");
   return { ok: true, message: visible ? "Members now see the Themes tab." : "Only admins see the Themes tab now." };
 }
+
+export type RsBenchmarkState = { ok: boolean; message: string } | null;
+
+/** The RS benchmark: a Yahoo Finance index symbol (e.g. ^CRSLDX for Nifty 500) and its name. Used from the next scan. */
+export async function saveRsBenchmark(_: RsBenchmarkState, formData: FormData): Promise<RsBenchmarkState> {
+  const symbol = String(formData.get("symbol") ?? "").trim();
+  const name = String(formData.get("name") ?? "").trim().replace(/\s+/g, " ");
+  if (!/^\^?[A-Za-z0-9._&-]{1,30}$/.test(symbol)) return { ok: false, message: "Enter a Yahoo Finance index symbol, such as ^CRSLDX." };
+  if (name.length < 1 || name.length > 40) return { ok: false, message: "Give the benchmark a name of up to 40 characters." };
+  try {
+    const supabase = await requireAdmin();
+    const { error } = await supabase.from("settings").upsert({ key: "rs_benchmark", value: { symbol, name } });
+    if (error) return { ok: false, message: "Couldn't save. Run supabase/rs.sql in Supabase first, then try again." };
+  } catch (e) {
+    return { ok: false, message: failure(e) };
+  }
+  revalidatePath("/admin");
+  revalidatePath("/");
+  return { ok: true, message: `RS benchmark set to ${name} (${symbol}). It applies from the next scan.` };
+}
+
+export async function setRsVisible(visible: boolean): Promise<{ ok: boolean; message: string }> {
+  try {
+    const supabase = await requireAdmin();
+    const { error } = await supabase.from("settings").upsert({ key: "rs_visible", value: Boolean(visible) });
+    if (error) return { ok: false, message: "Couldn't save. Run supabase/rs.sql in Supabase first, then try again." };
+  } catch (e) {
+    return { ok: false, message: failure(e) };
+  }
+  revalidatePath("/admin");
+  revalidatePath("/");
+  return { ok: true, message: visible ? "Members now see the RS tab." : "Only admins see the RS tab now." };
+}

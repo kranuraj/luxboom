@@ -184,6 +184,8 @@ export function ScreenerApp(props: Props) {
             lookbackDays={me?.lookbackDays ?? DEFAULT_LOOKBACK_DAYS}
             canShare={Boolean(me?.isAdmin)}
             showThemes={Boolean(me?.isAdmin || me?.themesVisible)}
+            showRs={Boolean(me?.isAdmin || me?.rsVisible)}
+            rsBenchmarkName={me?.rsBenchmark.name}
             isAdmin={Boolean(me?.isAdmin)}
             demo={demo}
             exchange={exchange}

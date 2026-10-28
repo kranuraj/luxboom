@@ -28,6 +28,18 @@ const CHANNEL: [string, string][] = [
   ["All", "No channel filter."],
 ];
 
+const RS: [string, string][] = [
+  ["RS line", "The stock's price divided by the benchmark (Nifty 500 unless the admin picks another index), multiplied by the stock's close as a share of its 52-week high close. It rises when the stock beats the market and sits near its highs."],
+  ["RS line new high", "The RS line closed above its highest level of the previous 52 weeks."],
+  ["RS new high before price", "The RS line made a new 52-week high while the price itself did not. Strength against the market often shows before the price breaks out."],
+  ["Trend Score", "−100 to +100. A blend of RSI (25%), EMA trend (35%: the 10/21 and 5/20 daily EMAs and the 3/10 weekly EMAs), position within the Bollinger Bands (20%) and the day's move against the benchmark (20%), smoothed with a 5-day EMA. Above 10 is bullish, above 30 strongly so."],
+  ["Momentum Score", "(RSI 14 − 50) × 2, so −100 to +100. Above 0 means RSI is above 50."],
+  ["Bullish background", "The Trend Score is above 20 (the indicator's green background). Started means it crossed above 20 that session."],
+  ["Trend turned up", "The Trend Score crossed above 0 that session."],
+  ["Strong bullish", "The Trend Score crossed above 60 that session."],
+  ["Filters", "Trend Score and Momentum Score take a threshold (for example 20 and above) or a range (for example 10 to 20). The ticked conditions must all be true on the same session. Results cover every NSE stock (BSE when switched on) for the last 10 sessions, newest first."],
+];
+
 const THEMES: [string, string][] = [
   ["Return", "The average move of the theme's stocks over the chosen period (Today, 1 week, 1 month or 3 months), each stock counted equally. The bar shows it against the other themes."],
   ["vs Nifty", "The theme's return minus Nifty 50's over the same period. Positive means the theme did better than the market."],
@@ -116,6 +128,21 @@ export default function HelpPage() {
             ))}
           </dl>
           <p>Theme readings update with each scan. They describe past price behaviour, for study, not a recommendation.</p>
+
+          <h2 id="rs">RS</h2>
+          <p>
+            The RS tab applies the LuxRS indicator to every stock on the exchange, not only those with a Green Dot, to find stocks
+            gaining strength against the market. By default it shows stocks whose RS line made a new 52-week high.
+          </p>
+          <dl className="help-list">
+            {RS.map(([term, text]) => (
+              <div key={term}>
+                <dt>{term}</dt>
+                <dd>{text}</dd>
+              </div>
+            ))}
+          </dl>
+          <p>RS readings update with each scan. They describe past price behaviour, for study, not a recommendation.</p>
 
           <h2 id="updates">When the data updates</h2>
           <p>
