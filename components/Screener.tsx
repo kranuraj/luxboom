@@ -5,6 +5,7 @@ import { ArrowUpRight, CircleHelp, Search, Share2 } from "lucide-react";
 import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
+import { TableLoader } from "@/components/TableLoader";
 import { DiamondMark, HexMark, StarMark } from "@/components/Marks";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { RsScreener } from "@/components/RsScreener";
@@ -70,6 +71,8 @@ type Props = {
   isAdmin?: boolean;
   demo?: boolean;
   exchange?: string;
+  /** The stock list is still loading: tabs and filters show, the table shows a loader. */
+  loading?: boolean;
 };
 
 export function Screener({
@@ -84,6 +87,7 @@ export function Screener({
   isAdmin = false,
   demo = false,
   exchange = "NSE",
+  loading = false,
 }: Props) {
   const TABS = [...SIGNAL_TABS, ...(showThemes ? [THEMES_TAB] : []), ...(showRs ? [RS_TAB] : [])];
   // GD Breakout opens first, unless the address names another tab.
@@ -317,7 +321,9 @@ export function Screener({
       </div>
 
       <div id="results" role="tabpanel" aria-labelledby={`tab-${tab}`} aria-live="polite">
-        {filtered.length === 0 ? (
+        {loading ? (
+          <TableLoader label={`Loading ${exchange} stocks`} />
+        ) : filtered.length === 0 ? (
           <div className="empty">
             <p>
               {filtersActive
@@ -503,3 +509,4 @@ function MetricCells({ row }: { row: SignalRow }) {
     </>
   );
 }
+

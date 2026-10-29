@@ -3,6 +3,7 @@
 import { ArrowUpRight, Check, ChevronDown, Info, Search, Share2 } from "lucide-react";
 import { Fragment, type KeyboardEvent as ReactKeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
+import { TableLoader } from "@/components/TableLoader";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { dayLabel, shortDate } from "@/lib/dates";
 import {
@@ -236,12 +237,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
       <div id="rs-results" aria-live="polite" aria-busy={loading}>
         {result === undefined ? (
           error ? null : (
-            <div className="loading" aria-busy="true">
-              <span className="sr-only">Loading RS readings</span>
-              {Array.from({ length: 8 }, (_, i) => (
-                <div key={i} className="skeleton-row" />
-              ))}
-            </div>
+            <TableLoader label="Loading RS readings" />
           )
         ) : !meta && result.rows.length === 0 ? (
           <div className="empty">

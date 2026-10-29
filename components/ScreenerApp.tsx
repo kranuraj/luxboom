@@ -3,6 +3,7 @@
 import { Info } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Screener } from "@/components/Screener";
+import { TableLoader } from "@/components/TableLoader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TopBar } from "@/components/TopBar";
 import { freshnessNote, StaleNotice, UpdateClock } from "@/components/UpdateClock";
@@ -176,9 +177,10 @@ export function ScreenerApp(props: Props) {
           </p>
         )}
         {!demo && !error && <StaleNotice meta={feed?.meta ?? null} />}
-        {feed ? (
+        {me || feed ? (
           <Screener
-            rows={feed.rows}
+            loading={!feed}
+            rows={feed?.rows ?? []}
             today={today}
             session={session}
             lookbackDays={me?.lookbackDays ?? DEFAULT_LOOKBACK_DAYS}
@@ -191,12 +193,7 @@ export function ScreenerApp(props: Props) {
             exchange={exchange}
           />
         ) : (
-          <div className="loading" aria-busy="true" aria-live="polite">
-            <span className="sr-only">Loading {exchange} stocks</span>
-            {Array.from({ length: 10 }, (_, i) => (
-              <div key={i} className="skeleton-row" />
-            ))}
-          </div>
+          <TableLoader label="Loading" />
         )}
         <SiteFooter />
       </main>

@@ -4,6 +4,7 @@ import { ChartGantt, ChevronDown, Flame, Info } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { DiamondMark } from "@/components/Marks";
+import { TableLoader } from "@/components/TableLoader";
 import { TimelineDrawer } from "@/components/ThemeTimeline";
 import { shortDate } from "@/lib/dates";
 import { parseOrder } from "@/lib/ema";
@@ -148,12 +149,7 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
 
   if (feed === undefined) {
     return (
-      <div className="loading" aria-busy="true" aria-live="polite">
-        <span className="sr-only">Loading themes</span>
-        {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} className="skeleton-row" />
-        ))}
-      </div>
+      <TableLoader label="Loading themes" />
     );
   }
 

@@ -3041,3 +3041,35 @@ input {
   background: #fdeeee;
   color: var(--danger);
 }
+
+/* Table loader: a thin spinning ring and a quiet label, in place of blank rows. */
+.table-loader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 220px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.table-loader-ring {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--rule);
+  border-top-color: var(--green);
+  border-radius: 50%;
+  animation: table-spin 0.8s linear infinite;
+}
+
+@keyframes table-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-loader-ring {
+    animation-duration: 2.4s;
+  }
+}
