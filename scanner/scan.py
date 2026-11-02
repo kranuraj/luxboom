@@ -68,6 +68,12 @@ EQUITY_LIST_URLS = [
     "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv",
     "https://archives.nseindia.com/content/equities/EQUITY_L.csv",
 ]
+# NSE's list of stocks with futures & options (market lots per expiry); refreshed every NSE scan.
+FNO_LIST_URLS = [
+    "https://nsearchives.nseindia.com/content/fo/fo_mktlots.csv",
+    "https://archives.nseindia.com/content/fo/fo_mktlots.csv",
+]
+FNO_MIN = 100  # fewer symbols than this means a bad download: keep the stored list
 BSE_LIST_URL = (
     "https://api.bseindia.com/BseIndiaAPI/api/ListofScripData/w"
     "?Group=&Scripcode=&industry=&segment=Equity&status=Active"
@@ -565,6 +571,41 @@ def write_rs(exchange: str, rows: list[dict], scanned: set[str], universe: set[s
     )
 
 
+def fno_symbols() -> set[str] | None:
+    """Stock symbols in NSE's F&O list (index rows such as NIFTY are left out), or None if unavailable."""
+    for url in FNO_LIST_URLS:
+        try:
+            r = requests.get(url, headers=HEADERS, timeout=30)
+            r.raise_for_status()
+            symbols = set()
+            for line in r.text.splitlines():
+                cells = [c.strip() for c in line.split(",")]
+                if len(cells) < 2 or not cells[1] or cells[1].upper() == "SYMBOL":
+                    continue
+                symbols.add(cells[1].upper())
+            if symbols:
+                return symbols
+        except Exception as e:  # noqa: BLE001
+            log(f"F&O list from {url} failed: {e}")
+    return None
+
+
+def write_fno(universe: set[str]) -> None:
+    """Replaces the stored F&O list. A failure here never fails the scan."""
+    symbols = fno_symbols()
+    if symbols is None:
+        annotate("warning", "FnO: couldn't download NSE's F&O list; keeping the stored list.")
+        return
+    stocks = sorted(symbols & universe)  # drops index rows (NIFTY, BANKNIFTY, …)
+    if len(stocks) < FNO_MIN:
+        annotate("warning", f"FnO: only {len(stocks)} F&O stocks found; keeping the stored list.")
+        return
+    now = datetime.now(timezone.utc).isoformat()
+    sb("POST", "fno_stocks", json=[{"symbol": s, "updated_at": now} for s in stocks], headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+    sb("DELETE", f"fno_stocks?updated_at=lt.{quote(now, safe='')}")
+    annotate("notice", f"FnO: {len(stocks)} F&O stocks.")
+
+
 def main() -> int:
     exchange = (sys.argv[1] if len(sys.argv) > 1 else "NSE").upper()
     if exchange not in YAHOO_SUFFIX:
@@ -663,6 +704,12 @@ def main() -> int:
         json={"exchange": exchange, "updated_at": datetime.now(timezone.utc).isoformat(), "status": "confirmed" if closed else "provisional"},
         headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
     )
+
+    if exchange == "NSE":
+        try:
+            write_fno(set(symbols))
+        except Exception as e:  # noqa: BLE001
+            annotate("warning", f"FnO: list not updated ({type(e).__name__}: {str(e)[:200]}). Run supabase/fno.sql if you haven't.")
 
     if rs_closes is not None and rs_rows:
         try:
