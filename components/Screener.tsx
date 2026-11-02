@@ -100,10 +100,11 @@ export function Screener({
   const [fnoOnly, setFnoOnly] = useState(false);
   const [fnoSet, setFnoSet] = useState<Set<string> | null>(null);
   const [fnoError, setFnoError] = useState(false);
+  // Read the list each time FnO is switched on (the loader keeps it for 30 minutes).
   useEffect(() => {
-    if (!fnoOnly || fnoSet) return;
+    if (!fnoOnly) return;
     loadFno(demo).then(setFnoSet, () => setFnoError(true));
-  }, [fnoOnly, fnoSet, demo]);
+  }, [fnoOnly, demo]);
   const fnoActive = fnoOnly && exchange === "NSE";
   const [zone, setZone] = useState<Zone>("any");
   const [range, setRange] = useState<Range>("all");
