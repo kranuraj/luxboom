@@ -76,16 +76,19 @@ export function rowPasses(r: RsRow, f: RsFilters) {
 export type RsResult = { rows: RsRow[]; meta: RsMeta | null; truncated: boolean };
 
 /** The exchange's RS readings that pass the filters, newest session first, filtered in the database. */
-export async function fetchRs(exchange: Exchange, filters: RsFilters, demo: boolean): Promise<RsResult> {
+/** `fno`: when given, only these symbols (the FnO filter). */
+export async function fetchRs(exchange: Exchange, filters: RsFilters, demo: boolean, fno: string[] | null = null): Promise<RsResult> {
   if (demo) {
     const { rows, meta } = sampleRs(exchange);
-    const passing = rows.filter((r) => rowPasses(r, filters));
+    const only = fno ? new Set(fno) : null;
+    const passing = rows.filter((r) => rowPasses(r, filters) && (!only || only.has(r.symbol)));
     return { rows: passing, meta, truncated: false };
   }
 
   const supabase = createClient();
   let query = supabase.from("rs_daily").select(COLUMNS).eq("exchange", exchange);
   for (const flag of filters.flags) query = query.eq(FLAG_COLUMN[flag], true);
+  if (fno) query = query.in("symbol", fno.length ? fno : ["-"]);
   for (const [column, f] of [
     ["ts", filters.ts],
     ["ms", filters.ms],

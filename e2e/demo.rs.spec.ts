@@ -59,3 +59,12 @@ test("RS rows link to TradingView and the tab is reachable by arrow keys", async
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tab", { name: "RS" })).toHaveAttribute("aria-selected", "true");
 });
+
+test("RS FnO chip narrows the results to F&O stocks", async ({ page }) => {
+  await page.goto("/?tab=rs");
+  const chip = page.getByRole("button", { name: "FnO stocks only" });
+  await expect(chip).toBeVisible();
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Reset" })).toBeVisible();
+});

@@ -6,6 +6,7 @@ import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect,
 import { EmaOrder } from "@/components/EmaOrder";
 import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
 import { TableLoader } from "@/components/TableLoader";
+import { loadFno } from "@/lib/fno";
 import { DiamondMark, HexMark, StarMark } from "@/components/Marks";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { RsScreener } from "@/components/RsScreener";
@@ -95,6 +96,15 @@ export function Screener({
   const [query, setQuery] = useState("");
   const [stackedOnly, setStackedOnly] = useState(false);
   const [ipoOnly, setIpoOnly] = useState(false);
+  // FnO: only NSE stocks with futures & options (list loaded when first switched on).
+  const [fnoOnly, setFnoOnly] = useState(false);
+  const [fnoSet, setFnoSet] = useState<Set<string> | null>(null);
+  const [fnoError, setFnoError] = useState(false);
+  useEffect(() => {
+    if (!fnoOnly || fnoSet) return;
+    loadFno(demo).then(setFnoSet, () => setFnoError(true));
+  }, [fnoOnly, fnoSet, demo]);
+  const fnoActive = fnoOnly && exchange === "NSE";
   const [zone, setZone] = useState<Zone>("any");
   const [range, setRange] = useState<Range>("all");
   const [limit, setLimit] = useState(PAGE);
@@ -120,6 +130,7 @@ export function Screener({
       if (r.type !== tab) return false;
       if (stackedOnly && !isStacked(r.emaOrder)) return false;
       if (ipoOnly && !(r.listedOn && r.listedOn >= ipoSince)) return false;
+      if (fnoActive && !fnoSet?.has(r.symbol)) return false;
       if (!inZone(r.channelDev, zone)) return false;
       if (range === "session" && r.date !== session) return false;
       if (range === "week" && r.date < weekStart) return false;
@@ -129,7 +140,7 @@ export function Screener({
 
     // Newest date first, then A–Z within a date.
     return list.sort((a, b) => (a.date === b.date ? a.symbol.localeCompare(b.symbol) : a.date < b.date ? 1 : -1));
-  }, [rows, tab, stackedOnly, ipoOnly, zone, range, q, session, today]);
+  }, [rows, tab, stackedOnly, ipoOnly, fnoActive, fnoSet, zone, range, q, session, today]);
 
   const visible = filtered.slice(0, limit);
 
@@ -147,7 +158,7 @@ export function Screener({
     return m;
   }, [filtered]);
 
-  const filtersActive = stackedOnly || ipoOnly || zone !== "any" || range !== "all" || q.length > 0;
+  const filtersActive = stackedOnly || ipoOnly || fnoActive || zone !== "any" || range !== "all" || q.length > 0;
   const ipoSince = addDays(today, -IPO_DAYS);
 
   // The day's stocks as currently filtered, for the share image (A–Z, all of them, not just the shown page).
@@ -166,6 +177,7 @@ export function Screener({
     setQuery("");
     setStackedOnly(false);
     setIpoOnly(false);
+    setFnoOnly(false);
     setZone("any");
     setRange("all");
     setLimit(PAGE);
@@ -289,6 +301,21 @@ export function Screener({
           >
             IPOs
           </button>
+          {exchange === "NSE" && (
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={fnoOnly}
+              title={fnoError ? "Couldn't load the F&O list. Try again in a moment." : "Only stocks with futures & options on NSE"}
+              onClick={() => {
+                setFnoError(false);
+                setFnoOnly((v) => !v);
+                setLimit(PAGE);
+              }}
+            >
+              FnO
+            </button>
+          )}
           <ChannelFilter
             zone={zone}
             onChange={(z) => {

@@ -17,6 +17,7 @@ import {
   type RsRow,
   type ScoreFilter,
 } from "@/lib/rs";
+import { loadFno } from "@/lib/fno";
 import { fetchRs, type RsResult } from "@/lib/rs-query";
 import type { Exchange } from "@/lib/types";
 import "./rs.css";
@@ -70,7 +71,10 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
   const [filters, setFilters] = useState<RsFilters>(DEFAULT_RS_FILTERS);
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
-  const key = `${exchange}|${JSON.stringify(filters)}`;
+  // FnO: only stocks with futures & options (NSE).
+  const [fnoOnly, setFnoOnly] = useState(false);
+  const fno = fnoOnly && exchange === "NSE";
+  const key = `${exchange}|${JSON.stringify(filters)}|${fno ? "fno" : "all"}`;
   const [result, setResult] = useState<RsResult | undefined>(() => memory.get(key)?.result);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +86,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
     if (cached && Date.now() - cached.at < FRESH_MS) return;
     let live = true;
     setLoading(true);
-    fetchRs(exchange, filters, demo).then(
+    (fno ? loadFno(demo).then((set) => fetchRs(exchange, filters, demo, [...set])) : fetchRs(exchange, filters, demo)).then(
       (r) => {
         memory.set(key, { result: r, at: Date.now() });
         if (!live) return;
@@ -99,7 +103,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
     return () => {
       live = false;
     };
-  }, [key, exchange, filters, demo]);
+  }, [key, exchange, filters, demo, fno]);
 
   const update = (next: Partial<RsFilters>) => {
     setFilters((f) => ({ ...f, ...next }));
@@ -112,9 +116,11 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
     sameFilter(filters.ts, DEFAULT_RS_FILTERS.ts) &&
     sameFilter(filters.ms, DEFAULT_RS_FILTERS.ms) &&
     filters.flags.length === DEFAULT_RS_FILTERS.flags.length &&
-    DEFAULT_RS_FILTERS.flags.every((f) => filters.flags.includes(f));
+    DEFAULT_RS_FILTERS.flags.every((f) => filters.flags.includes(f)) &&
+    !fnoOnly;
   const reset = () => {
     setFilters(DEFAULT_RS_FILTERS);
+    setFnoOnly(false);
     setQuery("");
     setLimit(PAGE);
   };
@@ -189,6 +195,24 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
         </label>
 
         <div className="chips rs-chips" role="group" aria-label="RS filters">
+          {exchange === "NSE" && (
+            <button
+              type="button"
+              className="chip rs-flag"
+              aria-pressed={fnoOnly}
+              title="FnO: only stocks with futures & options on NSE"
+              aria-label="FnO stocks only"
+              onClick={() => {
+                setFnoOnly((v) => !v);
+                setLimit(PAGE);
+              }}
+            >
+              <span className="rs-check" aria-hidden="true">
+                {fnoOnly && <Check size={11} strokeWidth={3} />}
+              </span>
+              FnO
+            </button>
+          )}
           <ScoreMenu label="Trend Score" short="TS" options={TS_OPTIONS} value={filters.ts} onChange={(ts) => update({ ts })} />
           <ScoreMenu label="Momentum Score" short="MS" options={MS_OPTIONS} value={filters.ms} onChange={(ms) => update({ ms })} />
           <span className="chip-sep" aria-hidden="true" />

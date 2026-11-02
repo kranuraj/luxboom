@@ -166,3 +166,13 @@ test("terms page explains the essentials, with no footer of its own", async ({ p
     await expect(page.getByRole("heading", { name: new RegExp(heading) })).toBeVisible();
   }
 });
+
+test("FnO keeps only stocks with futures & options", async ({ page }) => {
+  const total = await stockRows(page).count();
+  const chip = page.getByRole("button", { name: "FnO", exact: true });
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => stockRows(page).count()).toBeLessThan(total);
+  await chip.click();
+  await expect.poll(() => stockRows(page).count()).toBe(total);
+});
