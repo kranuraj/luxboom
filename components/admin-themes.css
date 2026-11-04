@@ -258,3 +258,46 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Admin → Security: three counters for the last 24 hours. */
+.security-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 4px 0 16px;
+}
+
+.security-summary div {
+  min-width: 132px;
+  padding: 10px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+}
+
+.security-summary div.warn {
+  border-color: #f2c4c7;
+  background: #fdf1f2;
+}
+
+.security-summary dt {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.security-summary dd {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.security-summary .warn dd {
+  color: var(--danger);
+}
+
+.security-summary-note {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
