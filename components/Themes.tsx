@@ -36,7 +36,7 @@ const SORTS: [Sort, string, string][] = [
 
 const STATES: ThemeState[] = ["emerging", "leading", "fading", "lagging"];
 
-const PERIOD_WORDS: Record<ThemePeriod, string> = { d: "today", w: "over 1 week", m: "over 1 month", q: "over 3 months" };
+const PERIOD_WORDS: Record<ThemePeriod, string> = { d: "today", t: "over 3 days", w: "over 1 week", m: "over 1 month", q: "over 3 months" };
 
 // Kept for the life of the browser tab, like the screener's feeds.
 const memory: { feed?: ThemeFeed | null; at?: number } = {};

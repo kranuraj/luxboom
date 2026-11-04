@@ -1,11 +1,12 @@
 // The Themes tab: what the scanner writes to theme_feed.data (scanner/themes.py) and the site reads.
 // Returns are in %, equal-weighted across a theme's stocks; "rs" is the theme's return minus Nifty 50's.
 
-export type ThemePeriod = "d" | "w" | "m" | "q";
+export type ThemePeriod = "d" | "t" | "w" | "m" | "q";
 
-/** Today, 1 week (5 sessions), 1 month (21) and 3 months (63). */
+/** Today, 3 days (3 sessions), 1 week (5), 1 month (21) and 3 months (63). */
 export const THEME_PERIODS: [ThemePeriod, string][] = [
   ["d", "Today"],
+  ["t", "3D"],
   ["w", "1W"],
   ["m", "1M"],
   ["q", "3M"],

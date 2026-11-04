@@ -148,7 +148,7 @@ function ranks(scores: number[]) {
 export function sampleThemes(): ThemeFeed {
   const rand = seeded(20261022);
   const asOf = lastWeekday(todayIST());
-  const nifty: PeriodValues = { d: 0.42, w: 1.1, m: 2.3, q: 4.8 };
+  const nifty: PeriodValues = { d: 0.42, t: 0.7, w: 1.1, m: 2.3, q: 4.8 };
   const spread = (scale: number) => (rand() - 0.5) * 2 * scale;
   const days = sessions(asOf, 20);
 
@@ -158,6 +158,7 @@ export function sampleThemes(): ThemeFeed {
     const before = spread(1);
     const ret: PeriodValues = {
       d: round(trend * 1.6 + spread(0.6)),
+      t: round(trend * 2.8 + spread(1)),
       w: round(trend * 4 + spread(1.5)),
       m: round(trend * 7 + before * 3 + spread(2)),
       q: round(before * 12 + trend * 5 + spread(3)),
@@ -166,6 +167,7 @@ export function sampleThemes(): ThemeFeed {
       const tilt = trend * 0.7 + spread(0.9);
       const r: PeriodValues = {
         d: round((ret.d ?? 0) + spread(1.2)),
+        t: round((ret.t ?? 0) + spread(2)),
         w: round((ret.w ?? 0) + spread(3)),
         m: round((ret.m ?? 0) + spread(5)),
         q: round((ret.q ?? 0) + spread(8)),
@@ -199,7 +201,7 @@ export function sampleThemes(): ThemeFeed {
     const n = stocks.length;
     const signals = timelineOf(stocks, days, () => (rand() < 0.08 + Math.max(0, before) * 0.12 ? 1 : 0));
     const rs: PeriodValues = Object.fromEntries(
-      (["d", "w", "m", "q"] as const).map((p) => [p, round((ret[p] ?? 0) - (nifty[p] ?? 0))]),
+      (["d", "t", "w", "m", "q"] as const).map((p) => [p, round((ret[p] ?? 0) - (nifty[p] ?? 0))]),
     );
     const score = Math.max(4, Math.min(97, Math.round(50 + trend * 38 + spread(6))));
     const scoreW = Math.max(3, Math.min(96, Math.round(score + spread(16) - before * 8)));

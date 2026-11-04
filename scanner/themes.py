@@ -13,7 +13,7 @@ import math
 from dataclasses import dataclass, field
 from statistics import median
 
-PERIODS = {"d": 1, "w": 5, "m": 21, "q": 63}
+PERIODS = {"d": 1, "t": 3, "w": 5, "m": 21, "q": 63}  # today, 3 days, 1 week, 1 month, 3 months
 SIGNAL_WINDOW = 10  # sessions in which a Green Dot / GD Breakout counts towards a theme
 HIGH_WINDOW = 5  # sessions in which a new 52-week high counts
 
