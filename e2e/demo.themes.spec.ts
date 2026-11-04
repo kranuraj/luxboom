@@ -144,3 +144,12 @@ test("Share makes an image of the themes list", async ({ page }) => {
   await page.getByRole("button", { name: "Share the themes as an image" }).click();
   await expect(page.getByRole("dialog").getByRole("img", { name: /^Themes, 1W/ })).toBeVisible();
 });
+
+test("3D period sits between Today and 1W", async ({ page }) => {
+  await page.goto("/?tab=themes");
+  const periods = page.getByRole("group", { name: "Period" }).getByRole("button");
+  await expect(periods).toHaveText(["TodayT", "3D", "1W", "1M", "3M"].map((t) => new RegExp(t === "TodayT" ? "^(Today|T)" : `^${t}$`)));
+  await periods.nth(1).click();
+  await expect(periods.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/Nifty 50 3D/)).toBeVisible();
+});
