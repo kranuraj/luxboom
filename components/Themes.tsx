@@ -1,11 +1,13 @@
 "use client";
 
-import { ChartGantt, ChevronDown, Flame, Info } from "lucide-react";
+import { ChartGantt, ChevronDown, Flame, Info, Share2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { DiamondMark } from "@/components/Marks";
 import { TableLoader } from "@/components/TableLoader";
+import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { TimelineDrawer } from "@/components/ThemeTimeline";
+import { renderThemesImage } from "@/lib/theme-share-image";
 import { shortDate } from "@/lib/dates";
 import { parseOrder } from "@/lib/ema";
 import { fetchThemes } from "@/lib/themes-query";
@@ -71,6 +73,8 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
   const [open, setOpen] = useState<Set<number>>(() => new Set());
   const [ignitionOnly, setIgnitionOnly] = useState(false);
   const [rotationOpen, setRotationOpen] = useState(false);
+  const [sharing, setSharing] = useState<ShareRequest | null>(null);
+  const closeShare = useCallback(() => setSharing(null), []);
   const closeRotation = useCallback(() => setRotationOpen(false), []);
   // From the timeline: open that theme in the list and bring it into view.
   const pickTheme = useCallback((id: number) => {
@@ -264,6 +268,30 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
           <ChartGantt size={14} strokeWidth={1.75} aria-hidden="true" />
           Timeline
         </button>
+        {isAdmin && themes.length > 0 && (
+          <button
+            type="button"
+            className="theme-map-button"
+            onClick={() => {
+              const sortLabel = SORTS.find(([s]) => s === sort)?.[1] ?? "";
+              const shown = themes;
+              setSharing({
+                type: "themes",
+                date: feed.asOf,
+                exchange: "NSE",
+                stocks: [],
+                fileName: `luxboom-themes-${periodLabel.toLowerCase()}-${feed.asOf}.png`,
+                alt: `Themes, ${periodLabel}, ${sortLabel}, as of ${shortDate(feed.asOf)}`,
+                render: () =>
+                  renderThemesImage({ themes: shown, period, periodLabel, sortLabel: `${sortLabel}${ignitionOnly ? " · Ignition" : ""}`, asOf: feed.asOf, nifty }),
+              });
+            }}
+            aria-label="Share the themes as an image"
+          >
+            <Share2 size={14} strokeWidth={1.75} aria-hidden="true" />
+            Share
+          </button>
+        )}
         {exchange !== "NSE" && <p className="theme-note">Themes use NSE stocks.</p>}
       </div>
 
@@ -295,6 +323,7 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
           />
         ))}
       </ul>
+      {isAdmin && <ShareDialog request={sharing} onClose={closeShare} />}
       <TimelineDrawer open={rotationOpen} onClose={closeRotation} feed={feed} canShare={isAdmin} onPick={pickTheme} />
       <p className="theme-foot">
         Theme strength compares each theme with the others (0–100), from 1-month and 1-week strength against Nifty 50, how many

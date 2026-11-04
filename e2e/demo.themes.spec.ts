@@ -138,3 +138,9 @@ test("Timeline opens in a drawer with state bars, strength change, sorting and s
   await expect(drawer).toBeHidden();
   await expect(page.locator(".theme-item[data-open='true'] .theme-name-line").first()).toContainText(name ?? "");
 });
+
+test("Share makes an image of the themes list", async ({ page }) => {
+  await page.goto("/?tab=themes");
+  await page.getByRole("button", { name: "Share the themes as an image" }).click();
+  await expect(page.getByRole("dialog").getByRole("img", { name: /^Themes, 1W/ })).toBeVisible();
+});
