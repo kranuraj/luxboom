@@ -7,6 +7,7 @@ import { checkProfile } from "@/lib/profile-rules";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "@/app/actions";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { rateLimit } from "@/lib/security";
 import { getCurrentTerms, getTermsVersion, termsFingerprint } from "@/lib/terms-store";
 
 export type ProfileState = { ok: boolean; message: string } | null;
@@ -56,6 +57,8 @@ async function recordTerms(answer: TermsAnswer, action: "accepted" | "declined")
   const [{ data }, { data: claimData }, terms] = await Promise.all([supabase.auth.getUser(), supabase.auth.getClaims(), getCurrentTerms()]);
   const user = data.user;
   if (!user) return { ok: false, message: "Your session ended. Sign in again." };
+  // At most 10 answers per 10 minutes per member.
+  if (!(await rateLimit("terms_answer", user.id, 10, 10))) return { ok: false, message: "Too many attempts. Wait a few minutes and try again." };
   // Server actions can be called directly, so nothing from the browser is trusted as typed.
   const sent = (answer ?? {}) as Partial<Record<keyof TermsAnswer, unknown>>;
   if (action === "accepted" && sent.version !== terms.version) {

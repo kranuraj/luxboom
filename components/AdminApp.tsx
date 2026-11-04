@@ -7,6 +7,7 @@ import { ExchangesForm } from "@/app/admin/exchanges-form";
 import { LookbackForm } from "@/app/admin/lookback-form";
 import { AdminPeople } from "@/components/AdminPeople";
 import { AdminRs } from "@/components/AdminRs";
+import { AdminSecurity } from "@/components/AdminSecurity";
 import { AdminTerms } from "@/components/AdminTerms";
 import { AdminThemes } from "@/components/AdminThemes";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -14,7 +15,7 @@ import { TopBar } from "@/components/TopBar";
 import { cache, loadMe, loadPeople, type Me } from "@/lib/client-data";
 import type { Person } from "@/lib/types";
 
-type Tab = "people" | "history" | "exchanges" | "terms" | "themes" | "rs";
+type Tab = "people" | "history" | "exchanges" | "terms" | "themes" | "rs" | "security";
 
 const TABS: [Tab, string][] = [
   ["people", "People"],
@@ -23,6 +24,7 @@ const TABS: [Tab, string][] = [
   ["terms", "Terms"],
   ["themes", "Themes"],
   ["rs", "RS"],
+  ["security", "Security"],
 ];
 
 // Loads in the browser, straight from the database, like the screener: no wait on the server.
@@ -151,6 +153,12 @@ export function AdminApp({ demo }: { demo: boolean }) {
               ) : (
                 <div className="skeleton-row" />
               )}
+            </div>
+          )}
+
+          {tab === "security" && (
+            <div id="admin-security" role="tabpanel">
+              <AdminSecurity demo={demo} />
             </div>
           )}
         </div>

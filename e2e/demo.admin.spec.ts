@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 
 test("People, History and Exchanges tabs each show their panel", async ({ page }) => {
   const tabs = page.getByRole("tablist", { name: "Admin" });
-  await expect(tabs.getByRole("tab")).toHaveText(["People", "History", "Exchanges", "Terms", "Themes", "RS"]);
+  await expect(tabs.getByRole("tab")).toHaveText(["People", "History", "Exchanges", "Terms", "Themes", "RS", "Security"]);
 
   await expect(page.getByRole("group", { name: "People" })).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Search people" })).toBeVisible();
@@ -59,4 +59,13 @@ test("Themes tab lists the baskets, the members switch, and missing symbols", as
   await page.getByRole("searchbox", { name: "Search themes" }).fill("irctc");
   await expect(list.getByText("Railways", { exact: true })).toBeVisible();
   await expect(list.getByText("Defence", { exact: true })).toHaveCount(0);
+});
+
+test("Security tab shows the 24-hour summary and the warnings log", async ({ page }) => {
+  await page.getByRole("tablist", { name: "Admin" }).getByRole("tab", { name: "Security" }).click();
+  await expect(page.getByRole("heading", { name: "Security", level: 2 })).toBeVisible();
+  await expect(page.getByText("Wrong passwords")).toBeVisible();
+  await expect(page.getByText("Rate limit hit").first()).toBeVisible();
+  await page.getByRole("button", { name: "Warnings only" }).click();
+  await expect(page.getByText("Password changed").first()).toBeVisible();
 });

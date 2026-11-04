@@ -3,9 +3,10 @@
 import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { isDemo, supabaseAnonKey, supabaseUrl } from "@/lib/config";
-import { checkPassword, isMemberEmail, isTempPassword } from "@/lib/members";
+import { checkPassword, displayLogin, isMemberEmail, isTempPassword } from "@/lib/members";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { logEvent, rateLimit } from "@/lib/security";
 
 export type PasswordState = { ok: boolean; message: string; signInAgain?: boolean };
 
@@ -36,6 +37,12 @@ export async function changeOwnPassword(password: string, currentPassword = ""):
   const claims = claimData?.claims;
   if (!user || !user.email || !claims) return { ok: false, message: "Your session ended. Sign in again, then change your password." };
 
+  // At most 5 password changes or checks per 10 minutes, so a borrowed session can't guess.
+  const who = { userId: user.id, username: displayLogin(user.email) };
+  if (!(await rateLimit("password_attempt", user.id, 5, 10, who.username))) {
+    return { ok: false, message: "Too many attempts. Wait 10 minutes and try again." };
+  }
+
   const temp = isTempPassword(user.app_metadata);
   // Members never sign in by email link, so the link shortcut is only for the admin's email.
   if (!temp && (isMemberEmail(user.email) || !signedInByLinkJustNow(claims.amr))) {
@@ -43,7 +50,10 @@ export async function changeOwnPassword(password: string, currentPassword = ""):
     // Checked with a throwaway client that keeps no session.
     const check = createPlainClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { error } = await check.auth.signInWithPassword({ email: user.email, password: currentPassword });
-    if (error) return { ok: false, message: "Your current password isn't right." };
+    if (error) {
+      await logEvent("password_wrong", who);
+      return { ok: false, message: "Your current password isn't right." };
+    }
   }
 
   // Set as the member themselves: Supabase then signs out every other session but keeps this one.
@@ -85,5 +95,6 @@ export async function changeOwnPassword(password: string, currentPassword = ""):
     console.error("changeOwnPassword:", (e as Error).message);
   }
   (await cookies()).delete("lb_access");
+  await logEvent("password_changed", who);
   return { ok: true, message: "Password saved. Other devices have been signed out." };
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { logEvent } from "@/lib/security";
 import { revalidatePath } from "next/cache";
 import { ALL_EXCHANGES, isDemo } from "@/lib/config";
 import { checkPassword, checkUsername, memberEmail, normalizeUsername } from "@/lib/members";
@@ -25,7 +26,10 @@ async function requireAdmin() {
   const { data } = await supabase.auth.getUser();
   if (!data.user) throw new ActionError("Your session ended. Sign in again.");
   const { data: me } = await supabase.from("profiles").select("is_admin").eq("id", data.user.id).maybeSingle();
-  if (!me?.is_admin) throw new ActionError("Admins only.");
+  if (!me?.is_admin) {
+    await logEvent("admin_denied", { userId: data.user.id }, "Admin action refused: not an admin");
+    throw new ActionError("Admins only.");
+  }
   return supabase;
 }
 
