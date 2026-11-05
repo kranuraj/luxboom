@@ -517,7 +517,7 @@ def _setups(self, sym, dates, idx, c, h, l, e10, e20, e50, rs_line, lux, breakou
                                   "trigger": round(float(h[touch]), 2) if touch is not None else None,
                                   "stop": round(float(dot_low), 2),
                                   "tags": self._rs_tags(last, rs_line, lux), "cal": int(idx[last]),
-                                  "rsi": self._rsi_at(last)})
+                                  "rsi": self._rsi_at(last), "zone": zone_of(channel_dev_at(c, di))})
             continue
         if dates[entry] < self.since:
             continue
@@ -560,7 +560,8 @@ def _setups(self, sym, dates, idx, c, h, l, e10, e20, e50, rs_line, lux, breakou
                               "touch": dates[touch], "entryDay": dates[entry], "entry": trade["entry"],
                               "close": round(float(c[last]), 2), "gain": round(trade["gain"], 1),
                               "stop": trade["stop"], "risk": round(risk, 1),
-                              "tags": trade["tags"], "cal": int(idx[last]), "rsi": self._rsi_at(entry)})
+                              "tags": trade["tags"], "cal": int(idx[last]), "rsi": self._rsi_at(entry),
+                              "zone": trade["facts"]["zone"]})
 
 
 def _rs_tags(self, i, rs_line, lux) -> dict:
@@ -687,7 +688,7 @@ def setup_result(collector: Collector, markets: list[str], strong_at, theme_name
     live = []
     for x in collector.live:
         theme, strong = theme_name_of(x["symbol"])
-        checks = {"rsi": (x.get("rsi") or 0) >= BEST_RSI, "rs": bool(x["tags"]["near"]), "market": market_now != "down"}
+        checks = {"rsi": (x.get("rsi") or 0) >= BEST_RSI, "rs": bool(x["tags"]["near"]), "market": market_now != "down", "channel": x.get("zone") == "upper"}
         live.append({**{k: v for k, v in x.items() if k != "cal"}, "theme": theme, "strong": strong, "checks": checks, "match": all(checks.values())})
     order = {"entry": 0, "bounce": 1, "retest": 2}
     live.sort(key=lambda x: (not x["match"], order[x["stage"]], -sum(x["checks"].values()), x["symbol"]))
@@ -733,12 +734,13 @@ def _rsi_at(self, i: int) -> float | None:
 Collector._rsi_at = _rsi_at
 
 # The strategy shown on Admin → Strategy ("best so far" from the combination search): the setup, with RSI 70+,
-# the RS line within 5% of its 52-week high, and the market not in a downtrend, all at the entry.
+# the RS line within 5% of its 52-week high, and the market not in a downtrend, all at the entry; and the Green Dot
+# in the upper half of the deviation channel (fitted as of the dot day).
 BEST_RSI = 70
 
 
 def is_best(t: dict, market: str) -> bool:
-    return bool(t["facts"]["rsi70"] and t["tags"]["near"] and market != "down")
+    return bool(t["facts"]["rsi70"] and t["tags"]["near"] and market != "down" and t["facts"].get("zone") == "upper")
 
 FACT_LABELS = {
     "strong": "Strong theme",

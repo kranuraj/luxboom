@@ -46,8 +46,8 @@ export function AdminStrategy({ demo }: { demo: boolean }) {
   const rsi = setup?.rules.rsi ?? 70;
   const all = setup?.live ?? [];
   const matches = all.filter((x) => x.match);
-  // Near misses: the setup is there and only one of the three checks fails.
-  const misses = all.filter((x) => !x.match && x.checks && Object.values(x.checks).filter(Boolean).length === 2);
+  // Near misses: the setup is there and only one check fails.
+  const misses = all.filter((x) => !x.match && x.checks && Object.values(x.checks).filter((v) => !v).length === 1);
   const shown = nearMiss ? [...matches, ...misses] : matches;
   const s = concept?.cells.all ?? null;
 
@@ -78,7 +78,8 @@ export function AdminStrategy({ demo }: { demo: boolean }) {
         <>
           <ol className="strategy-rules">
             <li>
-              <strong>Green Dot</strong>, then a green candle closes above its high (<strong>GD Breakout</strong>).
+              <strong>Green Dot</strong> in the <strong>upper half of the deviation channel</strong>, then a green candle closes
+              above its high (<strong>GD Breakout</strong>).
             </li>
             <li>
               Within {setup.rules.retestWithin} sessions, the low <strong>touches the 10 or 20 EMA</strong>.
@@ -176,6 +177,7 @@ export function AdminStrategy({ demo }: { demo: boolean }) {
                           <CheckMark on={x.checks?.rsi} label={`RSI ${x.rsi ?? "—"}`} />
                           <CheckMark on={x.checks?.rs} label="RS high" />
                           <CheckMark on={x.checks?.market} label="Market" />
+                          <CheckMark on={x.checks?.channel} label="Channel" />
                         </span>
                       </td>
                       <td>{x.theme ?? "—"}</td>
@@ -263,8 +265,9 @@ export function AdminStrategy({ demo }: { demo: boolean }) {
               every signal matters more than picking favourites.
             </p>
             <p>
-              Found by testing 1,159 combinations; kept because it made money in both halves of the record. RS line = price ÷
-              Nifty 50. Delisted stocks are missing from the history, so results look a little better than reality. Past results
+              Found by testing 1,159 combinations, then the channel check; each kept because it made money in both halves of the
+              record. Channel: where the Green Dot sat in the 128-candle deviation channel as drawn on its own day (today&apos;s
+              chart redraws the channel, so old dots can look lower than they were). RS line = price ÷ Nifty 50. Delisted stocks are missing from the history, so results look a little better than reality. Past results
               don&apos;t guarantee future ones; for study, not a recommendation.
             </p>
           </div>

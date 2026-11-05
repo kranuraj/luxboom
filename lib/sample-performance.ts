@@ -150,9 +150,9 @@ export function samplePerformance(): PerfFeed {
       base: { ...st(16.7, -0.25), hit10: 29, gain: 4.7, win: 27, stopped: 9 },
     },
     live: [
-      { symbol: "BEL", stage: "entry" as const, dot: "2026-10-14", breakout: "2026-10-21", touch: "2026-10-30", entryDay: "2026-11-03", entry: 312.4, gain: 3.1, stop: 291.2, risk: -6.8, close: 318.9, tags: { bg: true, near: true, before: false, rs: true }, theme: "Defence", strong: true, rsi: 72.4, checks: { rsi: true, rs: true, market: true }, match: true },
-      { symbol: "IRCON", stage: "bounce" as const, dot: "2026-10-17", breakout: "2026-10-27", touch: "2026-11-04", trigger: 214.6, stop: 198.3, close: 211.2, tags: { bg: true, near: true, before: true, rs: true }, theme: "Railways", strong: true, rsi: 71.0, checks: { rsi: true, rs: true, market: true }, match: true },
-      { symbol: "HINDUNILVR", stage: "retest" as const, dot: "2026-10-23", breakout: "2026-11-02", touch: null, trigger: null, stop: 2398, close: 2512, tags: { bg: false, near: true, before: false, rs: true }, theme: "FMCG", strong: true, rsi: 64.2, checks: { rsi: false, rs: true, market: true }, match: false },
+      { symbol: "BEL", stage: "entry" as const, dot: "2026-10-14", breakout: "2026-10-21", touch: "2026-10-30", entryDay: "2026-11-03", entry: 312.4, gain: 3.1, stop: 291.2, risk: -6.8, close: 318.9, tags: { bg: true, near: true, before: false, rs: true }, theme: "Defence", strong: true, rsi: 72.4, checks: { rsi: true, rs: true, market: true, channel: true }, match: true },
+      { symbol: "IRCON", stage: "bounce" as const, dot: "2026-10-17", breakout: "2026-10-27", touch: "2026-11-04", trigger: 214.6, stop: 198.3, close: 211.2, tags: { bg: true, near: true, before: true, rs: true }, theme: "Railways", strong: true, rsi: 71.0, checks: { rsi: true, rs: true, market: true, channel: true }, match: true },
+      { symbol: "HINDUNILVR", stage: "retest" as const, dot: "2026-10-23", breakout: "2026-11-02", touch: null, trigger: null, stop: 2398, close: 2512, tags: { bg: false, near: true, before: false, rs: true }, theme: "FMCG", strong: true, rsi: 64.2, checks: { rsi: false, rs: true, market: true, channel: true }, match: false },
     ],
   };
   return {

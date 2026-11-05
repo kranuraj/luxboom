@@ -138,7 +138,9 @@ export type SetupLive = {
   strong: boolean;
   /** RSI now (at the entry for an entry), the strategy's three checks, and whether all pass. */
   rsi?: number | null;
-  checks?: { rsi: boolean; rs: boolean; market: boolean };
+  checks?: { rsi: boolean; rs: boolean; market: boolean; channel?: boolean };
+  /** The Green Dot's deviation-channel zone on its day. */
+  zone?: string | null;
   match?: boolean;
 };
 
@@ -168,7 +170,7 @@ export type SetupFeed = {
   rules: { retestWithin: number; bounceWithin: number; rsNear: number; rsi?: number };
   /** Today's market state (the Themes tab banner). */
   market?: PerfMarket;
-  /** The best-so-far strategy: setup + RSI 70+ + RS line near its high, market not in a downtrend. */
+  /** The best-so-far strategy: setup + RSI 70+ + RS line near its high, market not in a downtrend, dot in the upper channel half. */
   concept?: {
     cells: Record<PerfMarket, SetupStats | null>;
     halves: { split: string; first: SetupStats | null; second: SetupStats | null };
