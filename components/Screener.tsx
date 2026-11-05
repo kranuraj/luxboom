@@ -92,7 +92,7 @@ export function Screener({
   exchange = "NSE",
   loading = false,
 }: Props) {
-  const TABS = [...SIGNAL_TABS, ...(showThemes ? [THEMES_TAB] : []), ...(showRs ? [RS_TAB] : [])];
+  const TABS = [...SIGNAL_TABS, ...(showRs ? [RS_TAB] : []), ...(showThemes ? [THEMES_TAB] : [])];
   // GD Breakout opens first, unless the address names another tab.
   const [tab, setTab] = useState<Tab>(() => tabFromUrl(showThemes, showRs));
   const [query, setQuery] = useState("");

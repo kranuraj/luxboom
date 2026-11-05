@@ -54,8 +54,8 @@ test("a filter set with no matches says so and offers Reset", async ({ page }) =
 test("RS rows link to TradingView and the tab is reachable by arrow keys", async ({ page }) => {
   await page.goto("/?tab=rs");
   await expect(rows(page).first().locator("a.symbol")).toHaveAttribute("href", /^https:\/\/www\.tradingview\.com\/chart\/\?symbol=NSE%3A/);
-  await page.goto("/?tab=themes");
-  await page.getByRole("tab", { name: "Themes" }).focus();
+  await page.goto("/");
+  await page.getByRole("tab", { name: "GD Breakout" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tab", { name: "RS" })).toHaveAttribute("aria-selected", "true");
 });

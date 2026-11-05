@@ -64,7 +64,8 @@ test("?tab=themes opens the Themes tab directly", async ({ page }) => {
 });
 
 test("arrow keys reach the Themes tab", async ({ page }) => {
-  await page.getByRole("tab", { name: "GD Breakout" }).focus();
+  await page.goto("/?tab=rs");
+  await page.getByRole("tab", { name: "RS" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tab", { name: "Themes" })).toBeFocused();
   await expect(page.getByRole("tab", { name: "Themes" })).toHaveAttribute("aria-selected", "true");
