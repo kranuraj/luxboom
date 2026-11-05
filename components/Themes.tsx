@@ -856,7 +856,7 @@ function SetupsDrawer({ open, onClose, setups }: { open: boolean; onClose: () =>
                     <th scope="col">Stock</th>
                     <th scope="col">Theme</th>
                     <th scope="col">Green Dot</th>
-                    <th scope="col">Fit</th>
+                    <th scope="col" className="setup-fit">Fit</th>
                     <th scope="col" className="right">
                       RSI
                     </th>
@@ -872,7 +872,7 @@ function SetupsDrawer({ open, onClose, setups }: { open: boolean; onClose: () =>
                         <a className="theme-symbol" href={tvUrl(s.symbol)} target="_blank" rel="noopener noreferrer" title={`Open ${s.symbol} on TradingView`}>
                           {s.symbol}
                         </a>
-                        <span className="theme-company">{s.name}</span>
+                        <span className="theme-company setup-company">{s.name}</span>
                       </td>
                       <td>
                         <span className="setup-theme">{theme.name}</span>
@@ -881,7 +881,7 @@ function SetupsDrawer({ open, onClose, setups }: { open: boolean; onClose: () =>
                       <td className="nowrap">
                         <span className="mark-dot dark" aria-hidden="true" /> {shortDate(s.dot!)}
                       </td>
-                      <td>
+                      <td className="setup-fit">
                         <StockFit stock={s} />
                       </td>
                       <td className={s.rsi != null && s.rsi >= 55 ? "right num metric-hot" : "right num"}>{s.rsi == null ? "—" : s.rsi.toFixed(1)}</td>

@@ -41,7 +41,7 @@ const RS: [string, string][] = [
 ];
 
 const THEMES: [string, string][] = [
-  ["Return", "The average move of the theme's stocks over the chosen period (Today, 1 week, 1 month or 3 months), each stock counted equally. The bar shows it against the other themes."],
+  ["Return", "The average move of the theme's stocks over the chosen period (Today, 3 days, 1 week, 1 month or 3 months), each stock counted equally. The bar shows it against the other themes."],
   ["vs Nifty", "The theme's return minus Nifty 50's over the same period. Positive means the theme did better than the market."],
   ["Score", "Theme strength from 0 to 100, compared with the other themes. It combines 1-month and 1-week strength against Nifty 50, the share of stocks above their 50-day EMA, stacked EMAs (10 › 20 › 50 › 200), LuxBoom signals in the last 10 sessions and new 52-week highs. The small number under it is the change over the last week."],
   ["Rank", "The theme's place by score, with the change since a week ago: ▲ moved up the table, ▼ moved down."],
@@ -50,6 +50,12 @@ const THEMES: [string, string][] = [
   ["States", "Leading: ahead of Nifty 50 over the last month and still gaining strength this week. Fading: ahead over the month but losing strength this week. Emerging: behind over the month but gaining strength this week, often the earliest sign of a turn. Lagging: behind and not gaining strength."],
   ["Fit", "How many of the theme's stocks pass at least 3 of the 4 LuxBoom checks: EMAs stacked 10 › 20 › 50 › 200, RSI 55 or higher, ADR above 4%, and volume 2× its 21-day average or more. Open a theme to see which checks each stock passes."],
   ["Ignition", "A cluster of LuxBoom signals: 3 or more Green Dots, or 2 or more GD Breakouts, across the theme's stocks in the last 5 sessions. The opened theme shows a 20-session signal timeline. The Ignition chip shows only these themes."],
+  ["Market", "The banner at the top: Uptrend when Nifty 50 is above its 50- and 200-day EMAs and at least half of NSE stocks are above their 50-day EMA; Downtrend when Nifty is below both and fewer than 40% are; Mixed otherwise."],
+  ["State age", "The number after the state, e.g. Leading · 20d, is how many sessions the theme has been in that state."],
+  ["Rank line", "The small line beside the rank is the theme's rank over the last 12 weeks; higher is a better rank, green when it has improved."],
+  ["Badges", "★ Leader: in the top 5 at each of the last three weekly readings. ⚡ Thrust: the share of stocks above their 20-day EMA went from under 30% to 60% or more within 10 sessions. ▲ Highs: more stocks at new 52-week highs than a week ago."],
+  ["Setups", "Stocks with a Green Dot in the last 10 sessions and no GD Breakout yet, inside Emerging or Leading themes; strongest themes first."],
+  ["In the screener", "On NSE, each stock shows its strongest theme as a small tag, coloured by the theme's state. The Strong themes chip keeps only stocks whose theme is Emerging or Leading."],
   ["Sort", "Strongest orders by score; Rising puts the themes whose strength grew most over the last week first; Fit puts the themes with the largest share of stocks passing the checklist first; Move orders by the period's return. Tap a theme to see its stocks."],
 ];
 

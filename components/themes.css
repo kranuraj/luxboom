@@ -1498,3 +1498,12 @@
 @media (max-width: 1119px) {
   .theme-row .rank-spark { width: 40px; }
 }
+/* Phones: the Setups table fits without scrolling sideways. */
+@media (max-width: 720px) {
+  .setups-table .setup-fit,
+  .setups-table .setup-company { display: none; }
+  .setups-table th, .setups-table td { padding-left: 6px; padding-right: 6px; }
+}
+@media (max-width: 720px) {
+  .setups-table { min-width: 0; width: 100%; }
+}
