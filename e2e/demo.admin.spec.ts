@@ -79,6 +79,17 @@ test("Admin → Performance shows strategy results by period and market", async 
   await page.getByRole("group", { name: "Strategy" }).getByRole("button", { name: "GD Breakout" }).click();
   await expect(table.getByRole("rowheader", { name: /within 5 days/ })).toBeVisible();
   await page.getByRole("group", { name: "Market" }).getByRole("button", { name: "Uptrend" }).click();
-  await expect(page.locator(".perf-read")).toContainText("uptrend");
+  await expect(page.locator(".perf-read").first()).toContainText("uptrend");
   await expect(page.locator(".perf-matrix")).toBeVisible();
+});
+
+test("Performance: verdicts, RS strategies and the monthly track record", async ({ page }) => {
+  await page.goto("/admin");
+  await page.getByRole("tab", { name: "Performance" }).click();
+  await expect(page.locator(".perf-verdict").first()).toBeVisible();
+  await page.getByRole("group", { name: "Strategy" }).getByRole("button", { name: "BG started" }).click();
+  await expect(page.locator(".perf-table").getByRole("rowheader", { name: /All signals/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Monthly track record" })).toBeVisible();
+  await expect(page.locator(".perf-months tbody tr").first()).toBeVisible();
+  await expect(page.getByText(/Working now\?/)).toBeVisible();
 });

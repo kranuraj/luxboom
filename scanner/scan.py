@@ -695,17 +695,19 @@ def main() -> int:
                         breadth["total"] += 1
                         breadth["above50"] += closes[-1] > e50
                         breadth["above200"] += e200 is not None and closes[-1] > e200
+                rs_series = luxrs.series(df, rs_closes) if rs_closes is not None else None
                 if perf_col is not None:
                     try:
                         perf_col.add(
                             sym,
                             [pd.Timestamp(d).strftime("%Y-%m-%d") for d in df.index],
                             *([to_float(v) for v in df[k]] for k in ("Open", "High", "Low", "Close", "Volume")),
+                            rs=rs_series,
                         )
                     except Exception as e:  # noqa: BLE001
                         log(f"{sym} performance: {e}")
-                if rs_closes is not None:
-                    for r in luxrs.luxrs(df, rs_closes) or []:
+                if rs_series is not None:
+                    for r in luxrs.rows(rs_series):
                         rs_rows.append({"exchange": exchange, "symbol": sym, "name": names[sym], "scanned_at": run_at, **r})
                 latest_bar = max(latest_bar, pd.Timestamp(df.index[-1]).strftime("%Y-%m-%d"))
             except Exception as e:  # noqa: BLE001

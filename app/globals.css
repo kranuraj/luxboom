@@ -3162,3 +3162,19 @@ input {
 .perf .tone-flat { color: var(--ink-3); }
 .perf-notes { margin-top: 20px; font-size: 12.5px; color: var(--ink-3); }
 .perf-notes p { margin: 0 0 8px; }
+.perf-verdict {
+  display: inline-block; padding: 1px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 650; white-space: nowrap;
+}
+.perf-verdict.edge { background: #e8f3e9; color: #1d6522; }
+.perf-verdict.mixed { background: #fff6d6; color: #7f5400; }
+.perf-verdict.none { background: #fdecee; color: #a3202c; }
+.perf-verdict.few { background: #f1f2f5; color: #626a78; }
+.perf-track-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; }
+.perf-track-head .perf-sub { margin: 0; }
+.perf-select select {
+  height: 34px; padding: 0 10px; border: 1px solid var(--rule); border-radius: var(--radius);
+  background: #fff; font-size: 13px; color: var(--ink);
+}
+.perf-track { max-height: 420px; overflow-y: auto; }
+.perf-months tr.few td, .perf-months tr.few th { color: var(--ink-3); }

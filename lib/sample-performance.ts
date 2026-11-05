@@ -1,4 +1,4 @@
-import type { PerfCells, PerfFeed, PerfSegment, PerfStats } from "@/lib/performance";
+import type { PerfCells, PerfFeed, PerfMonth, PerfSegment, PerfStats } from "@/lib/performance";
 import { PERF_COHORTS, PERF_HORIZONS } from "@/lib/performance";
 
 // Demo build: made-up performance numbers (the same on every load) so the page can be seen without Supabase.
@@ -21,6 +21,7 @@ function stats(rand: () => number, edge: number, period: string, scale: number, 
   const median = +(base + edge * span + (rand() - 0.5) * span).toFixed(1);
   return {
     n,
+    weeks: Math.min(100, Math.max(1, Math.round(n / 6))),
     hit: Math.round(Math.min(85, Math.max(25, 52 + edge * 8 + market * 10 + (rand() - 0.5) * 8))),
     beat: Math.round(Math.min(80, Math.max(20, 48 + edge * 9 + (rand() - 0.5) * 8))),
     median,
@@ -43,7 +44,35 @@ function cells(rand: () => number, edge: number, scale: number): PerfCells {
 
 export function samplePerformance(): PerfFeed {
   const rand = seeded(42);
-  const seg = (id: string, label: string, edge: number, scale = 1): PerfSegment => ({ id, label, cells: cells(rand, edge, scale) });
+  const months = (edge: number, scale: number): PerfMonth[] =>
+    Array.from({ length: 23 }, (_, k) => {
+      const d = new Date(Date.UTC(2024, 10 + k, 1));
+      const swing = Math.sin(k / 3) * 3;
+      const n = Math.max(1, Math.round((20 + rand() * 200) * scale));
+      return {
+        m: d.toISOString().slice(0, 7),
+        n,
+        hit: Math.round(Math.max(20, Math.min(85, 50 + edge * 6 + swing * 3 + (rand() - 0.5) * 10))),
+        beat: Math.round(Math.max(20, Math.min(85, 48 + edge * 7 + swing * 2 + (rand() - 0.5) * 10))),
+        median: +(edge * 1.5 + swing + (rand() - 0.5) * 3).toFixed(1),
+        edge: +(edge * 1.8 + swing * 0.6 + (rand() - 0.5) * 2).toFixed(1),
+      };
+    });
+  const seg = (id: string, label: string, edge: number, scale = 1): PerfSegment => ({
+    id,
+    label,
+    cells: cells(rand, edge, scale),
+    monthly: months(edge, scale),
+  });
+  const rsSegs = (k: number, edge: number): PerfSegment[] => [
+    seg("all", "All signals", edge, k),
+    seg("stacked", "Stacked EMAs", edge + 0.5, 0.4 * k),
+    seg("rsi", "RSI 55+", edge + 0.3, 0.5 * k),
+    seg("stackedRsi", "Stacked + RSI 55+", edge + 0.8, 0.3 * k),
+    seg("rsHigh", "RS line new high", edge + 0.9, 0.15 * k),
+    seg("strong", "In a strong theme", edge + 0.6, 0.08 * k),
+    seg("fno", "FnO stocks", edge + 0.1, 0.12 * k),
+  ];
   const common = (k: number): PerfSegment[] => [
     seg("all", "All signals", 0, k),
     seg("stacked", "Stacked EMAs", 0.6, 0.45 * k),
@@ -55,6 +84,10 @@ export function samplePerformance(): PerfFeed {
     seg("fno", "FnO stocks", 0.2, 0.12 * k),
     seg("ipo", "IPOs (first year)", -0.2, 0.05 * k),
     seg("dark", "Dark dot (below zero)", -0.3, 0.4 * k),
+    seg("bg", "Bullish background on", 0.7, 0.35 * k),
+    seg("stackedBg", "Stacked + bullish background", 1.1, 0.25 * k),
+    seg("rsHighStacked", "RS new high + stacked", 1.2, 0.1 * k),
+    seg("strongStacked", "Strong theme + stacked", 0.9, 0.05 * k),
   ];
   return {
     exchange: "NSE",
@@ -74,6 +107,11 @@ export function samplePerformance(): PerfFeed {
           seg("gapSlow", "Breakout 20+ days after", -0.2, 0.15),
         ],
       },
+      { id: "bgStart", label: "BG started", segments: rsSegs(0.7, 0.3) },
+      { id: "rsNh", label: "RS new high", segments: rsSegs(0.5, 0.6) },
+      { id: "rsBefore", label: "RS > P", segments: rsSegs(0.3, 0.8) },
+      { id: "ts0", label: "TS ↑0", segments: rsSegs(0.8, 0.1) },
+      { id: "ts60", label: "TS ↑60", segments: rsSegs(0.4, 0.4) },
       {
         id: "themes",
         label: "Themes",

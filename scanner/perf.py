@@ -83,7 +83,8 @@ class Collector:
         self.sigs: list[Sig] = []
         self.stock_cal: dict[str, tuple[np.ndarray, np.ndarray]] = {}
 
-    def add(self, sym: str, dates: list[str], o: list[float], h: list[float], l: list[float], c: list[float], v: list[float]) -> None:
+    def add(self, sym: str, dates: list[str], o: list[float], h: list[float], l: list[float], c: list[float], v: list[float], rs: dict | None = None) -> None:
+        """rs: rs.series() for this stock (bullish background etc.), or None."""
         idx = np.array([self.cal.get(d, -1) for d in dates])
         keep = idx >= 0
         if keep.sum() < MIN_BARS:
@@ -114,7 +115,14 @@ class Collector:
             np.add.at(self.base_n[key], at[good], 1)
 
         signals = [s for s in self.find_signals(o, h, c, v) if dates[s.index] >= self.since and s.index >= MIN_BARS]
-        if not signals:
+        # LuxRS readings on this stock's (kept) days.
+        lux = None
+        if rs:
+            at = {d: k for k, d in enumerate(rs["days"])}
+            pos = [at.get(d) for d in dates]
+            pick = lambda name: np.array([bool(rs[name][k]) if k is not None else False for k in pos])  # noqa: E731
+            lux = {name: pick(name) for name in ("bg", "bg_started", "rs_nh", "rs_before", "trend_up", "strong_bull")}
+        if not signals and lux is None:
             return
         e10, e20, e200 = ema_series(ca, 10), ema_series(ca, 20), ema_series(ca, 200)
         rsi = rsi_series(ca)
@@ -123,28 +131,56 @@ class Collector:
         rs_line = ca / self.nifty[idx]
         listed_recently = dates[0] > self.dates[0] and n < 260
 
-        for s in signals:
-            i = s.index
+        def tags_at(i: int, rvol: float | None) -> dict:
             stacked = not np.isnan(e200[i]) and e10[i] > e20[i] > e50[i] > e200[i]
             rsi_ok = not np.isnan(rsi[i]) and rsi[i] >= 55
             adr_win = ratio[max(0, i - 14) : i]
             adr = (np.nanmean(adr_win) - 1) * 100 if len(adr_win) >= 14 else None
-            fit = sum([stacked, rsi_ok, adr is not None and adr > 4, (s.rvol or 0) >= 2])
+            fit = sum([stacked, rsi_ok, adr is not None and adr > 4, (rvol or 0) >= 2])
             lo = max(0, i - 251)
             top = np.nanmax(rs_line[lo : i + 1])
             rs_high = i - lo >= 120 and np.nanmax(rs_line[max(lo, i - 4) : i + 1]) >= top
-            tags = {
+            return {
                 "stacked": stacked,
                 "rsi": rsi_ok,
                 "fit": fit >= 3,
                 "rsHigh": bool(rs_high),
                 "fno": sym in self.fno,
                 "ipo": listed_recently and i < 252,
-                "dark": s.shade == "dark",
-                "gap": i - s.dot_index,
+                "bg": None if lux is None else bool(lux["bg"][i]),
+                "dark": False,
+                "gap": 0,
                 "sym": sym,
             }
-            sig = Sig("dot" if s.kind == "green_dot" else "breakout", dates[i], int(idx[i]), tags)
+
+        events: list[tuple[str, int, dict]] = []
+        for s in signals:
+            t = tags_at(s.index, s.rvol)
+            t["dark"], t["gap"] = s.shade == "dark", s.index - s.dot_index
+            events.append(("dot" if s.kind == "green_dot" else "breakout", s.index, t))
+        if lux is not None:
+            # RS events; a new high counts once, not again within the next 5 sessions.
+            fresh = lambda a, i: a[i] and not a[max(0, i - 5) : i].any()  # noqa: E731
+            for i in range(MIN_BARS, n):
+                if dates[i] < self.since:
+                    continue
+                kinds = [
+                    k
+                    for k, on in (
+                        ("bgStart", lux["bg_started"][i]),
+                        ("rsNh", fresh(lux["rs_nh"], i)),
+                        ("rsBefore", fresh(lux["rs_before"], i)),
+                        ("ts0", lux["trend_up"][i]),
+                        ("ts60", lux["strong_bull"][i]),
+                    )
+                    if on
+                ]
+                if kinds:
+                    t = tags_at(i, None)
+                    events.extend((k, i, t) for k in kinds)
+
+        for kind, i, tags in events:
+            sig = Sig(kind, dates[i], int(idx[i]), tags)
             for key, hz in list(HORIZONS.items()) + [("now", None)]:
                 end = n - 1 if hz is None else i + hz
                 if end >= n or end <= i:
@@ -181,16 +217,19 @@ class Collector:
     def nifty_ret(self, start: int, end: int) -> float:
         return (self.nifty[end] / self.nifty[start] - 1) * 100
 
-    def stats(self, items: list[tuple[int, tuple]], key: str) -> dict | None:
-        """items: (start calendar index, (ret, end, gain, drop))."""
+    def stats(self, items: list[tuple], key: str) -> dict | None:
+        """items: (start calendar index, (ret, end, gain, drop)[, day])."""
         if not items:
             return None
+        weeks = len({date.fromisoformat(x[2]).isocalendar()[:2] for x in items if len(x) > 2})
+        items = [(x[0], x[1]) for x in items]
         rets = [r[0] for _, r in items]
         beat = sum(r[0] > self.nifty_ret(st, r[1]) for st, r in items)
         bs = [(self.base_sum[key][st], self.base_pos[key][st], self.base_n[key][st]) for st, _ in items]
         bs = [(s / n, p / n) for s, p, n in bs if n]
         return {
             "n": len(rets),
+            "weeks": weeks,
             "hit": round(100 * sum(r > 0 for r in rets) / len(rets)),
             "beat": round(100 * beat / len(rets)),
             "median": round(statistics.median(rets), 1),
@@ -210,9 +249,22 @@ class Collector:
             since = {}
             for label, days in COHORTS.items():
                 cut = (today - timedelta(days=days)).isoformat()
-                since[label] = self.stats([(st, r["now"]) for d, st, r in pool if d >= cut and "now" in r], "now")
-            horizon = {label: self.stats([(st, r[label]) for _, st, r in pool if label in r], label) for label in HORIZONS}
+                since[label] = self.stats([(st, r["now"], d) for d, st, r in pool if d >= cut and "now" in r], "now")
+            horizon = {label: self.stats([(st, r[label], d) for d, st, r in pool if label in r], label) for label in HORIZONS}
             out[m] = {"since": since, "horizon": horizon}
+        return out
+
+    def monthly(self, items: list[tuple[str, int, dict]]) -> list[dict]:
+        """Track record: each month's signals, measured 1 month later (months with a 1-month result)."""
+        by: dict[str, list] = {}
+        for d, st, r in items:
+            if "1M" in r:
+                by.setdefault(d[:7], []).append((st, r["1M"], d))
+        out = []
+        for m in sorted(by):
+            s = self.stats(by[m], "1M")
+            out.append({"m": m, "n": s["n"], "hit": s["hit"], "beat": s["beat"], "median": s["median"],
+                        "edge": round(s["mean"] - s["base"], 1) if s["base"] is not None else None})
         return out
 
     def result(self, today: date, as_of: str, updated_at: str, baskets: dict[int, list[str]], theme_history: list[dict], theme_closes: dict[str, tuple[list[str], list[float]]]) -> dict:
@@ -232,6 +284,20 @@ class Collector:
 
         def segs(kind: str) -> list[dict]:
             pool = [s for s in self.sigs if s.kind == kind]
+            if kind not in ("dot", "breakout"):
+                defs = [
+                    ("all", "All signals", lambda t: True),
+                    ("stacked", "Stacked EMAs", lambda t: t["stacked"]),
+                    ("rsi", "RSI 55+", lambda t: t["rsi"]),
+                    ("stackedRsi", "Stacked + RSI 55+", lambda t: t["stacked"] and t["rsi"]),
+                    ("strong", "In a strong theme", lambda t: t["strong"] is True),
+                    ("fno", "FnO stocks", lambda t: t["fno"]),
+                ]
+                if kind != "rsNh":
+                    defs.insert(4, ("rsHigh", "RS line new high", lambda t: t["rsHigh"]))
+                if kind != "bgStart":
+                    defs.insert(4, ("bg", "Bullish background on", lambda t: t["bg"] is True))
+                return build(pool, defs)
             defs = [
                 ("all", "All signals", lambda t: True),
                 ("stacked", "Stacked EMAs", lambda t: t["stacked"]),
@@ -243,6 +309,10 @@ class Collector:
                 ("fno", "FnO stocks", lambda t: t["fno"]),
                 ("ipo", "IPOs (first year)", lambda t: t["ipo"]),
                 ("dark", "Dark dot (below zero)", lambda t: t["dark"]),
+                ("bg", "Bullish background on", lambda t: t["bg"] is True),
+                ("stackedBg", "Stacked + bullish background", lambda t: t["stacked"] and t["bg"] is True),
+                ("rsHighStacked", "RS new high + stacked", lambda t: t["rsHigh"] and t["stacked"]),
+                ("strongStacked", "Strong theme + stacked", lambda t: t["strong"] is True and t["stacked"]),
             ]
             if kind == "breakout":
                 defs += [
@@ -250,10 +320,13 @@ class Collector:
                     ("gapMid", "Breakout 6–20 days after", lambda t: 5 < t["gap"] <= 20),
                     ("gapSlow", "Breakout 20+ days after", lambda t: t["gap"] > 20),
                 ]
+            return build(pool, defs)
+
+        def build(pool: list[Sig], defs: list) -> list[dict]:
             out = []
             for key, label, keep in defs:
                 items = [(s.day, s.cal, s.ret) for s in pool if keep(s.tags)]
-                out.append({"id": key, "label": label, "cells": self.cells(items, markets, today)})
+                out.append({"id": key, "label": label, "cells": self.cells(items, markets, today), "monthly": self.monthly(items)})
             return out
 
         return {
@@ -265,6 +338,11 @@ class Collector:
             "strategies": [
                 {"id": "dot", "label": "Green Dot", "segments": segs("dot")},
                 {"id": "breakout", "label": "GD Breakout", "segments": segs("breakout")},
+                {"id": "bgStart", "label": "BG started", "segments": segs("bgStart")},
+                {"id": "rsNh", "label": "RS new high", "segments": segs("rsNh")},
+                {"id": "rsBefore", "label": "RS > P", "segments": segs("rsBefore")},
+                {"id": "ts0", "label": "TS ↑0", "segments": segs("ts0")},
+                {"id": "ts60", "label": "TS ↑60", "segments": segs("ts60")},
                 {"id": "themes", "label": "Themes", "segments": self.theme_segments(theme_history, theme_closes, markets, today)},
             ],
         }
@@ -302,7 +380,7 @@ class Collector:
                         events[e].append((day, cal, ret))
                 prev[tid] = t
         labels = {"emerging": "Turned Emerging", "leading": "Turned Leading", "top5": "Entered the top 5", "jumper": "Rank jumper"}
-        return [{"id": k, "label": labels[k], "cells": self.cells(v, markets, today)} for k, v in events.items()]
+        return [{"id": k, "label": labels[k], "cells": self.cells(v, markets, today), "monthly": self.monthly(v)} for k, v in events.items()]
 
     def theme_returns(self, symbols: list[str], day: str, index: dict) -> dict:
         dates_of = self.dates_of
