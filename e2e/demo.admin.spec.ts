@@ -94,11 +94,14 @@ test("Performance: verdicts, RS strategies and the monthly track record", async 
   await expect(page.getByText(/Working now\?/)).toBeVisible();
 });
 
-test("Strategy: today's matches and which version wins", async ({ page }) => {
+test("Strategy shows the best-so-far rules, today's matches and the track record", async ({ page }) => {
   await page.goto("/admin");
   await page.getByRole("tab", { name: "Strategy" }).click();
-  await expect(page.getByRole("heading", { name: "Which version wins" })).toBeVisible();
-  await expect(page.getByRole("rowheader", { name: "Setup + strong theme + RS (any)" })).toBeVisible();
-  await page.getByRole("button", { name: "Strong theme + RS only" }).click();
-  await expect(page.locator(".setup-live tbody tr").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Strategy: best so far" })).toBeVisible();
+  await expect(page.locator(".strategy-rules li")).toHaveCount(5);
+  const rows = page.locator(".setup-live tbody tr");
+  await expect(rows).toHaveCount(2);
+  await page.getByRole("button", { name: "Show near misses" }).click();
+  await expect(rows).toHaveCount(3);
+  await expect(page.getByRole("heading", { name: "Track record" })).toBeVisible();
 });

@@ -1,25 +1,26 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
+import { Check, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { TableLoader } from "@/components/TableLoader";
 import { shortDate } from "@/lib/dates";
-import { PERF_MARKETS, type ComboStats, type PerfFeed, type PerfMarket, type SetupFeed, type SetupLive, type SetupResearch, type SetupStats } from "@/lib/performance";
+import { PERF_MARKETS, type PerfFeed, type SetupFeed, type SetupLive, type SetupStats } from "@/lib/performance";
 import { samplePerformance } from "@/lib/sample-performance";
 import { createClient } from "@/lib/supabase/client";
 
 const signed = (n: number | null | undefined, places = 1) =>
   n == null ? "—" : `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(places)}%`;
+const tone = (n: number | null | undefined) => (n == null || n === 0 ? "" : n > 0 ? " tone-up" : " tone-down");
 const tvUrl = (s: string) => `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(`NSE:${s}`)}`;
-const STAGE: Record<SetupLive["stage"], string> = { entry: "Bounce: entry", bounce: "At the retest", retest: "Waiting for retest" };
-const MIN_TRADES = 30;
+const STAGE: Record<SetupLive["stage"], string> = { entry: "Buy signal", bounce: "At the retest", retest: "Waiting for retest" };
+const MARKET_LABEL: Record<string, string> = { up: "Uptrend", mixed: "Mixed", down: "Downtrend", all: "Any" };
+const monthFmt = new Intl.DateTimeFormat("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
 
-/** Admin → Strategy: the owner's Green Dot → breakout → retest → bounce strategy, tested and live. */
+/** Admin → Strategy: the best-so-far strategy — its rules, today's matching stocks and its track record. */
 export function AdminStrategy({ demo }: { demo: boolean }) {
   const [feed, setFeed] = useState<PerfFeed | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
-  const [market, setMarket] = useState<PerfMarket>("all");
-  const [onlyBest, setOnlyBest] = useState(true);
+  const [nearMiss, setNearMiss] = useState(false);
 
   const load = useCallback(async () => {
     if (demo) {
@@ -41,18 +42,21 @@ export function AdminStrategy({ demo }: { demo: boolean }) {
   }, [load]);
 
   const setup: SetupFeed | undefined = feed?.setup;
-  const live = (setup?.live ?? []).filter((x) => !onlyBest || (x.strong && x.tags.rs));
-  const base = setup?.filters.find((f) => f.id === "all")?.cells[market] ?? null;
+  const concept = setup?.concept;
+  const rsi = setup?.rules.rsi ?? 70;
+  const all = setup?.live ?? [];
+  const matches = all.filter((x) => x.match);
+  // Near misses: the setup is there and only one of the three checks fails.
+  const misses = all.filter((x) => !x.match && x.checks && Object.values(x.checks).filter(Boolean).length === 2);
+  const shown = nearMiss ? [...matches, ...misses] : matches;
+  const s = concept?.cells.all ?? null;
 
   return (
     <section className="admin-panel perf" aria-labelledby="strategy-title">
       <div className="terms-admin-head">
         <div>
-          <h2 id="strategy-title">Strategy</h2>
-          <p className="admin-hint">
-            Green Dot → GD Breakout → retest of the 10/20 EMA → bounce. Tested over the last 2 years and matched on today&apos;s
-            stocks, rebuilt after every NSE scan. For testing: decide on the rules once the numbers are in.
-          </p>
+          <h2 id="strategy-title">Strategy: best so far</h2>
+          <p className="admin-hint">The best version found in 2 years of data, rebuilt and re-matched after every NSE scan.</p>
         </div>
         <button type="button" className="button" onClick={() => void load()}>
           <RefreshCw size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -68,34 +72,87 @@ export function AdminStrategy({ demo }: { demo: boolean }) {
 
       {feed === undefined ? (
         <TableLoader label="Loading the strategy" />
-      ) : !setup ? (
+      ) : !setup || !concept ? (
         !error && <p className="quiet">No readings yet. They appear after the next NSE scan.</p>
       ) : (
         <>
+          <ol className="strategy-rules">
+            <li>
+              <strong>Green Dot</strong>, then a green candle closes above its high (<strong>GD Breakout</strong>).
+            </li>
+            <li>
+              Within {setup.rules.retestWithin} sessions, the low <strong>touches the 10 or 20 EMA</strong>.
+            </li>
+            <li>
+              <strong>Buy</strong> at the close of the first candle that closes above the retest candle&apos;s high.
+            </li>
+            <li>
+              At the buy: <strong>RSI {rsi}+</strong>, <strong>RS line within {Math.round((1 - setup.rules.rsNear) * 100)}% of its 52-week high</strong>,
+              and the <strong>market not in a downtrend</strong>.
+            </li>
+            <li>
+              <strong>Stop:</strong> the Green Dot candle&apos;s low. <strong>Exit:</strong> the first close below the 20 EMA.
+            </li>
+          </ol>
+
+          {s && (
+            <dl className="strategy-stats" aria-label="How it did over 2 years">
+              <div>
+                <dt>Trades</dt>
+                <dd>{s.n.toLocaleString("en-IN")}</dd>
+                <span>{s.weeks} weeks</span>
+              </div>
+              <div>
+                <dt>Average at exit</dt>
+                <dd className={tone(s.avgExit)}>{signed(s.avgExit, 2)}</dd>
+                <span>every setup: {signed(concept.base?.avgExit, 2)}</span>
+              </div>
+              <div>
+                <dt>Reached +10%</dt>
+                <dd>{s.hit10}%</dd>
+                <span>+20%: {s.hit20}%</span>
+              </div>
+              <div>
+                <dt>Typical max gain</dt>
+                <dd>{signed(s.gain)}</dd>
+                <span>peak after {s.days} sessions</span>
+              </div>
+              <div>
+                <dt>Won / stopped</dt>
+                <dd>{s.win ?? "—"}%</dd>
+                <span>stopped {s.stopped ?? "—"}%</span>
+              </div>
+            </dl>
+          )}
+
           <div className="perf-track-head">
-            <h3 className="perf-sub">Today&apos;s matches</h3>
-            <button type="button" className="chip" aria-pressed={onlyBest} onClick={() => setOnlyBest((v) => !v)}>
-              Strong theme + RS only
+            <h3 className="perf-sub">
+              Today&apos;s matches <span className="strategy-count">{matches.length}</span>
+            </h3>
+            <button type="button" className="chip" aria-pressed={nearMiss} onClick={() => setNearMiss((v) => !v)} title="Also show setups where one check fails">
+              Show near misses
             </button>
           </div>
-          {live.length === 0 ? (
-            <p className="quiet">{onlyBest ? "No setup in a strong theme with RS right now." : "No setups in progress right now."}</p>
+          <p className="perf-read">
+            Market today: <strong>{MARKET_LABEL[setup.market ?? "mixed"]}</strong>
+            {setup.market === "down" && ". The strategy waits while the market is in a downtrend."}
+          </p>
+          {shown.length === 0 ? (
+            <p className="quiet">No stock matches all the rules right now.</p>
           ) : (
             <div className="terms-log-scroll">
               <table className="terms-log perf-table setup-live">
-                <caption className="sr-only">{live.length} setups in progress</caption>
+                <caption className="sr-only">{shown.length} stocks</caption>
                 <thead>
                   <tr>
                     <th scope="col">Stock</th>
                     <th scope="col">Stage</th>
+                    <th scope="col">Checks</th>
                     <th scope="col">Theme</th>
-                    <th scope="col">RS</th>
                     <th scope="col">Breakout</th>
-                    <th scope="col" className="right">
-                      Close
-                    </th>
-                    <th scope="col" className="right" title="Entry price, or the price to close above for the entry">
-                      Entry / trigger
+                    <th scope="col" className="right">Close</th>
+                    <th scope="col" className="right" title="Buy price, or the price to close above for the buy">
+                      Buy / trigger
                     </th>
                     <th scope="col" className="right" title="Stop: the Green Dot candle's low">
                       Stop
@@ -103,8 +160,8 @@ export function AdminStrategy({ demo }: { demo: boolean }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {live.map((x) => (
-                    <tr key={`${x.symbol}-${x.breakout}`}>
+                  {shown.map((x) => (
+                    <tr key={`${x.symbol}-${x.breakout}`} className={x.match ? undefined : "few"}>
                       <th scope="row">
                         <a className="theme-symbol" href={tvUrl(x.symbol)} target="_blank" rel="noopener noreferrer">
                           {x.symbol}
@@ -115,20 +172,18 @@ export function AdminStrategy({ demo }: { demo: boolean }) {
                         {x.stage === "entry" && x.entryDay && <span className="setup-when"> {shortDate(x.entryDay)}</span>}
                       </td>
                       <td>
-                        {x.theme ?? "—"}
-                        {x.strong && <span className="early-why theme">Strong</span>}
-                      </td>
-                      <td>
-                        <span className="early-reasons">
-                          {x.tags.bg && <span className="early-why">BG</span>}
-                          {x.tags.near && <span className="early-why">RS high</span>}
-                          {x.tags.before && <span className="early-why">RS &gt; P</span>}
-                          {!x.tags.rs && "—"}
+                        <span className="strategy-checks">
+                          <CheckMark on={x.checks?.rsi} label={`RSI ${x.rsi ?? "—"}`} />
+                          <CheckMark on={x.checks?.rs} label="RS high" />
+                          <CheckMark on={x.checks?.market} label="Market" />
                         </span>
                       </td>
+                      <td>{x.theme ?? "—"}</td>
                       <td className="nowrap">{shortDate(x.breakout)}</td>
                       <td className="right num">{x.close.toLocaleString("en-IN")}</td>
-                      <td className="right num">{x.entry != null ? x.entry.toLocaleString("en-IN") : x.trigger != null ? `> ${x.trigger.toLocaleString("en-IN")}` : "—"}</td>
+                      <td className="right num">
+                        {x.entry != null ? x.entry.toLocaleString("en-IN") : x.trigger != null ? `> ${x.trigger.toLocaleString("en-IN")}` : "—"}
+                      </td>
                       <td className="right num">
                         {x.stop != null ? x.stop.toLocaleString("en-IN") : "—"}
                         {x.risk != null && <span className="setup-when"> ({signed(x.risk)})</span>}
@@ -140,76 +195,77 @@ export function AdminStrategy({ demo }: { demo: boolean }) {
             </div>
           )}
 
-          {setup.research && <BestCombos research={setup.research} />}
-
-          <div className="perf-track-head">
-            <h3 className="perf-sub">Which version wins</h3>
-            <div className="chips" role="group" aria-label="Market">
-              {PERF_MARKETS.map(([m, label]) => (
-                <button key={m} type="button" className="chip" aria-pressed={market === m} onClick={() => setMarket(m)}>
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <h3 className="perf-sub">Track record</h3>
           <div className="terms-log-scroll">
             <table className="terms-log perf-table">
-              <caption className="sr-only">The strategy with each filter</caption>
+              <caption className="sr-only">The strategy&apos;s record by market and by year</caption>
               <thead>
                 <tr>
-                  <th scope="col">Your setup, plus…</th>
+                  <th scope="col">Trades taken</th>
                   <th scope="col" className="right">Trades</th>
-                  <th scope="col" className="right">Weeks</th>
-                  <th scope="col" className="right" title="Median highest point from the entry before the stop or a close below the 20 EMA">
-                    Max gain
-                  </th>
+                  <th scope="col" className="right">Avg at exit</th>
+                  <th scope="col" className="right">Won</th>
+                  <th scope="col" className="right">Max gain</th>
                   <th scope="col" className="right">Reached +10%</th>
-                  <th scope="col" className="right">Reached +20%</th>
-                  <th scope="col" className="right" title="Median dip below the entry before the peak">
-                    Dip first
-                  </th>
-                  <th scope="col" className="right" title="Median sessions from entry to peak">
-                    Days to peak
-                  </th>
-                  <th scope="col" className="right" title="Median distance from entry to the stop (Green Dot low)">
-                    Risk
-                  </th>
-                  <th scope="col" className="right" title="Median max gain ÷ risk">
-                    Reward : risk
-                  </th>
-                  <th scope="col" className="right" title="Closed trades: % that hit the stop">
-                    Stopped
-                  </th>
-                  <th scope="col" className="right" title="Closed trades: median result at the exit (stop or close below the 20 EMA)">
-                    At exit
-                  </th>
+                  <th scope="col" className="right">Stopped</th>
                 </tr>
               </thead>
               <tbody>
-                {setup.filters.map((f) => (
-                  <SetupRow key={f.id} label={f.label} s={f.cells[market]} base={f.id === "all" ? null : base} isBase={f.id === "all"} />
+                <RecordRow label="All" s={concept.cells.all} />
+                {PERF_MARKETS.filter(([m]) => m === "up" || m === "mixed").map(([m, label]) => (
+                  <RecordRow key={m} label={`Market: ${label}`} s={concept.cells[m]} />
                 ))}
+                <RecordRow label={`Before ${shortDate(concept.halves.split)}`} s={concept.halves.first} />
+                <RecordRow label={`Since ${shortDate(concept.halves.split)}`} s={concept.halves.second} />
+                <RecordRow label="Every setup (no checks)" s={concept.base} base />
               </tbody>
             </table>
           </div>
 
+          {concept.monthly.length > 0 && (
+            <>
+              <h3 className="perf-sub">By month</h3>
+              <div className="terms-log-scroll perf-track">
+                <table className="terms-log perf-months">
+                  <caption className="sr-only">Trades by the month they were bought</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Bought in</th>
+                      <th scope="col" className="right">Trades</th>
+                      <th scope="col" className="right">Avg at exit</th>
+                      <th scope="col" className="right">Won</th>
+                      <th scope="col" className="right">Max gain</th>
+                      <th scope="col" className="right">Reached +10%</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...concept.monthly].reverse().map((m) => (
+                      <tr key={m.m} className={m.n < 5 ? "few" : undefined}>
+                        <th scope="row">{monthFmt.format(new Date(`${m.m}-01T00:00:00Z`))}</th>
+                        <td className="right num">{m.n}</td>
+                        <td className={`right num${tone(m.avgExit)}`}>{signed(m.avgExit, 2)}</td>
+                        <td className="right num">{m.win == null ? "—" : `${m.win}%`}</td>
+                        <td className="right num">{signed(m.gain)}</td>
+                        <td className="right num">{m.hit10}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+
           <div className="perf-notes">
             <p>
-              <strong>Rules.</strong> After a GD Breakout, the low touches the 10 or 20 EMA within {setup.rules.retestWithin} sessions;
-              the entry is the close of the first candle that closes above the retest candle&apos;s high (within{" "}
-              {setup.rules.bounceWithin} sessions). Cancelled by a close below the 50 EMA or the Green Dot candle&apos;s low first.
-              The trade ends at the stop (the Green Dot candle&apos;s low) or the first close below the 20 EMA.
+              <strong>How to read it.</strong> Each trade is bought at the close that confirms the bounce and sold at the stop or
+              the first close below the 20 EMA. <em>Avg at exit</em> is the average result of closed trades; <em>Max gain</em> is
+              the typical highest point before the exit. Most trades lose a little; the profit comes from the winners, so taking
+              every signal matters more than picking favourites.
             </p>
             <p>
-              <strong>Max gain</strong> is the highest point before the trade ends: what was there to take, not what an exit rule
-              would have kept. <em>At exit</em> is what holding to the stop or the 20 EMA close gave. <em>RS (any)</em>: bullish
-              background on, the RS line within 5% of its 52-week high (vs Nifty 50), or RS &gt; P in the last{" "}
-              {setup.rules.rsBeforeWithin} sessions. <em>Strong theme</em> in the past: the theme&apos;s 1-month lead over Nifty
-              grew over the week (as Emerging / Leading); today&apos;s matches use today&apos;s theme states.
-            </p>
-            <p>
-              Rows under {MIN_TRADES} trades are greyed: too few to trust. Delisted stocks are missing from the history, so results
-              look a little better than reality. Past results don&apos;t guarantee future ones; for study, not a recommendation.
+              Found by testing 1,159 combinations; kept because it made money in both halves of the record. RS line = price ÷
+              Nifty 50. Delisted stocks are missing from the history, so results look a little better than reality. Past results
+              don&apos;t guarantee future ones; for study, not a recommendation.
             </p>
           </div>
         </>
@@ -218,81 +274,26 @@ export function AdminStrategy({ demo }: { demo: boolean }) {
   );
 }
 
-function SetupRow({ label, s, base, isBase }: { label: string; s: SetupStats | null; base: SetupStats | null; isBase: boolean }) {
-  const few = !s || s.n < MIN_TRADES;
-  const better = (v: number | null | undefined, b: number | null | undefined, higher = true) =>
-    v == null || b == null || few ? "" : (higher ? v > b : v < b) ? " better" : v === b ? "" : " worse";
+function CheckMark({ on, label }: { on: boolean | undefined; label: string }) {
   return (
-    <tr className={`${few ? "few" : ""}${isBase ? " base" : ""}`}>
-      <th scope="row">{label}</th>
-      <td className="right num">{s ? s.n.toLocaleString("en-IN") : "—"}</td>
-      <td className="right num">{s?.weeks ?? "—"}</td>
-      <td className={`right num${better(s?.gain, base?.gain)}`}>{signed(s?.gain)}</td>
-      <td className={`right num${better(s?.hit10, base?.hit10)}`}>{s ? `${s.hit10}%` : "—"}</td>
-      <td className={`right num${better(s?.hit20, base?.hit20)}`}>{s ? `${s.hit20}%` : "—"}</td>
-      <td className="right num">{signed(s?.dip)}</td>
-      <td className="right num">{s?.days ?? "—"}</td>
-      <td className="right num">{signed(s?.risk)}</td>
-      <td className={`right num${better(s?.rr, base?.rr)}`}>{s?.rr == null ? "—" : `${s.rr.toFixed(1)}×`}</td>
-      <td className={`right num${better(s?.stopped, base?.stopped, false)}`}>{s?.stopped == null ? "—" : `${s.stopped}%`}</td>
-      <td className={`right num${better(s?.exit, base?.exit)}`}>{signed(s?.exit)}</td>
-    </tr>
+    <span className={`strategy-check${on ? " on" : ""}`}>
+      {on ? <Check size={12} strokeWidth={2.5} aria-hidden="true" /> : <X size={12} strokeWidth={2.5} aria-hidden="true" />}
+      <span>{label}</span>
+      <span className="sr-only">{on ? "passes" : "fails"}</span>
+    </span>
   );
 }
 
-/** The combination search: entry facts that made money in both halves of the record, best weaker half first. */
-function BestCombos({ research: r }: { research: SetupResearch }) {
-  const row = (label: string, c: ComboStats, isBase = false) => (
-    <tr key={label} className={isBase ? "base" : undefined}>
-      <th scope="row">{label}</th>
-      <td className="right num">{c.n.toLocaleString("en-IN")}</td>
-      <td className="right num">{c.weeks}</td>
-      <td className={`right num${!isBase && r.base && c.exit > r.base.exit ? " better" : ""}`}>{signed(c.exit, 2)}</td>
-      <td className="right num">{signed(c.exitFirst, 2)}</td>
-      <td className="right num">{signed(c.exitSecond, 2)}</td>
-      <td className="right num">{c.win}%</td>
-      <td className="right num">{signed(c.gain)}</td>
-      <td className="right num">{c.hit10}%</td>
-      <td className="right num">{c.stopped}%</td>
-    </tr>
-  );
+function RecordRow({ label, s, base }: { label: string; s: SetupStats | null; base?: boolean }) {
   return (
-    <>
-      <h3 className="perf-sub">Best combinations</h3>
-      <p className="perf-read">
-        {r.tested ? `${r.tested.toLocaleString("en-IN")} combinations of 1–3 entry facts tested. ` : ""}
-        Kept only if the average result at exit was positive both before and after {shortDate(r.split)}; ranked by the weaker of
-        the two, so one lucky stretch can&apos;t carry a combination.
-      </p>
-      {r.top.length === 0 ? (
-        <p className="quiet">No combination passed both halves yet.</p>
-      ) : (
-        <div className="terms-log-scroll">
-          <table className="terms-log perf-table">
-            <caption className="sr-only">Best combinations</caption>
-            <thead>
-              <tr>
-                <th scope="col">Combination</th>
-                <th scope="col" className="right">Trades</th>
-                <th scope="col" className="right">Weeks</th>
-                <th scope="col" className="right" title="Average result at exit: the stop or the first close below the 20 EMA">
-                  Avg at exit
-                </th>
-                <th scope="col" className="right">Before {shortDate(r.split)}</th>
-                <th scope="col" className="right">After</th>
-                <th scope="col" className="right">Won</th>
-                <th scope="col" className="right">Max gain</th>
-                <th scope="col" className="right">Reached +10%</th>
-                <th scope="col" className="right">Stopped</th>
-              </tr>
-            </thead>
-            <tbody>
-              {r.base && row("Setup only (every closed trade)", r.base, true)}
-              {r.top.slice(0, 15).map((c) => row(c.label, c))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </>
+    <tr className={base ? "base" : s && s.n < 30 ? "few" : undefined}>
+      <th scope="row">{label}</th>
+      <td className="right num">{s ? s.n.toLocaleString("en-IN") : "—"}</td>
+      <td className={`right num${tone(s?.avgExit)}`}>{signed(s?.avgExit, 2)}</td>
+      <td className="right num">{s?.win == null ? "—" : `${s.win}%`}</td>
+      <td className="right num">{signed(s?.gain)}</td>
+      <td className="right num">{s ? `${s.hit10}%` : "—"}</td>
+      <td className="right num">{s?.stopped == null ? "—" : `${s.stopped}%`}</td>
+    </tr>
   );
 }

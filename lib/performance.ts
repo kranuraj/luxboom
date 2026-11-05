@@ -111,6 +111,8 @@ export type SetupStats = {
   stopped: number | null;
   risk: number;
   rr: number | null;
+  /** Closed trades: average result at exit. */
+  avgExit?: number | null;
 };
 
 export type SetupTags = { bg: boolean; near: boolean; before: boolean; rs: boolean; strong?: boolean };
@@ -134,6 +136,10 @@ export type SetupLive = {
   theme: string | null;
   /** Today's theme state is Emerging or Leading. */
   strong: boolean;
+  /** RSI now (at the entry for an entry), the strategy's three checks, and whether all pass. */
+  rsi?: number | null;
+  checks?: { rsi: boolean; rs: boolean; market: boolean };
+  match?: boolean;
 };
 
 /** A combination of entry facts, scored on closed trades: average result at exit overall and in each half. */
@@ -159,13 +165,16 @@ export type SetupResearch = {
 };
 
 export type SetupFeed = {
-  research?: SetupResearch;
-  rules: { retestWithin: number; bounceWithin: number; rsNear: number; rsBeforeWithin: number };
-  filters: {
-    id: string;
-    label: string;
+  rules: { retestWithin: number; bounceWithin: number; rsNear: number; rsi?: number };
+  /** Today's market state (the Themes tab banner). */
+  market?: PerfMarket;
+  /** The best-so-far strategy: setup + RSI 70+ + RS line near its high, market not in a downtrend. */
+  concept?: {
     cells: Record<PerfMarket, SetupStats | null>;
-    monthly: { m: string; n: number; gain: number; hit10: number; dip: number; win: number | null }[];
-  }[];
+    halves: { split: string; first: SetupStats | null; second: SetupStats | null };
+    monthly: { m: string; n: number; gain: number; hit10: number; win: number | null; avgExit: number | null }[];
+    /** Every setup, no filters, for comparison. */
+    base: SetupStats | null;
+  };
   live: SetupLive[];
 };

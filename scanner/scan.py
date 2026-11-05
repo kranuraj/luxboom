@@ -527,14 +527,10 @@ def write_performance(col: perf.Collector, themes: list[dict], theme_data: dict,
     )
     sb("POST", "perf_feed", json={"exchange": "NSE", "updated_at": feed["updatedAt"], "data": feed}, headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
     dots = next(s for s in feed["strategies"] if s["id"] == "dot")["segments"][0]["cells"]["all"]["horizon"]["1M"] or {}
-    research = (feed.get("setup") or {}).get("research") or {}
-    base = research.get("base") or {}
-    lines = [f"BASE all setups: n={base.get('n')} exit={base.get('exit')}% win={base.get('win')}% gain={base.get('gain')}% hit10={base.get('hit10')}% stopped={base.get('stopped')}%"]
-    for r in research.get("top", [])[:20]:
-        lines.append(f"{r['label']}: n={r['n']} wk={r['weeks']} exit={r['exit']}% (1st {r['exitFirst']} / 2nd {r['exitSecond']}) win={r['win']}% gain={r['gain']}% hit10={r['hit10']}% stopped={r['stopped']}%")
-    annotate("notice", "Best combinations (tested %s, split %s) | " % (research.get("tested"), research.get("split")) + " | ".join(lines))
-    singles = sorted(research.get("singles", []), key=lambda r: -r["exit"])
-    annotate("notice", "Single facts | " + " | ".join(f"{r['label']}: n={r['n']} exit={r['exit']}% (1st {r['exitFirst']} / 2nd {r['exitSecond']}) win={r['win']}% hit10={r['hit10']}%" for r in singles))
+    concept = (feed.get("setup") or {}).get("concept") or {}
+    best = (concept.get("cells") or {}).get("all") or {}
+    matches = sum(x["match"] for x in (feed.get("setup") or {}).get("live", []))
+    annotate("notice", f"Strategy (best so far): {best.get('n')} trades, avg at exit {best.get('avgExit')}%, reached +10% {best.get('hit10')}%; {matches} matching today.")
     annotate("notice", f"Performance: {len(col.sigs)} signals since {feed['from']}. Green Dots after 1 month: {dots.get('hit')}% up, median {dots.get('median')}% (n={dots.get('n')}).")
 
 

@@ -483,7 +483,8 @@ def _setups(self, sym, dates, idx, c, h, l, e10, e20, e50, rs_line, lux, breakou
                                   "touch": dates[touch] if touch is not None else None, "close": round(float(c[last]), 2),
                                   "trigger": round(float(h[touch]), 2) if touch is not None else None,
                                   "stop": round(float(dot_low), 2),
-                                  "tags": self._rs_tags(last, rs_line, lux), "cal": int(idx[last])})
+                                  "tags": self._rs_tags(last, rs_line, lux), "cal": int(idx[last]),
+                                  "rsi": self._rsi_at(last)})
             continue
         if dates[entry] < self.since:
             continue
@@ -526,7 +527,7 @@ def _setups(self, sym, dates, idx, c, h, l, e10, e20, e50, rs_line, lux, breakou
                               "touch": dates[touch], "entryDay": dates[entry], "entry": trade["entry"],
                               "close": round(float(c[last]), 2), "gain": round(trade["gain"], 1),
                               "stop": trade["stop"], "risk": round(risk, 1),
-                              "tags": trade["tags"], "cal": int(idx[last])})
+                              "tags": trade["tags"], "cal": int(idx[last]), "rsi": self._rsi_at(entry)})
 
 
 def _rs_tags(self, i, rs_line, lux) -> dict:
@@ -614,6 +615,7 @@ def setup_stats(trades: list[dict]) -> dict | None:
         "stopped": round(100 * sum(t["stopped"] for t in done) / len(done)) if done else None,
         "risk": med([t["risk"] for t in trades]),
         "rr": med([t["gain"] / abs(t["risk"]) for t in trades if t["risk"] < 0]),
+        "avgExit": round(statistics.fmean(exits), 2) if exits else None,
     }
 
 
@@ -621,27 +623,32 @@ def setup_result(collector: Collector, markets: list[str], strong_at, theme_name
     """The strategy scorecard (filters × market), a monthly record per filter, and today's matches."""
     for t in collector.trades:
         t["tags"]["strong"] = strong_at(t["sym"], t["cal"])
-    rows = []
-    for key, label, keep in SETUP_FILTERS:
-        pool = [t for t in collector.trades if keep(t["tags"])]
-        cells = {m: setup_stats([t for t in pool if m == "all" or markets[t["cal"]] == m]) for m in MARKETS}
-        by: dict[str, list] = {}
-        for t in pool:
-            by.setdefault(t["day"][:7], []).append(t)
-        monthly = [{"m": m, **{k: v for k, v in setup_stats(ts).items() if k in ("n", "gain", "hit10", "dip", "win")}} for m, ts in sorted(by.items())]
-        rows.append({"id": key, "label": label, "cells": cells, "monthly": monthly})
+    # The best-so-far strategy: its record (by market, first / second half, monthly) and today's matches.
+    best = [t for t in collector.trades if t.get("facts") and is_best(t, markets[t["cal"]])]
+    done = sorted(t["day"] for t in collector.trades if not t["open"])
+    split = done[len(done) // 2] if done else today.isoformat()
+    by: dict[str, list] = {}
+    for t in best:
+        by.setdefault(t["day"][:7], []).append(t)
+    keep = ("n", "gain", "hit10", "win", "avgExit")
+    concept = {
+        "cells": {m: setup_stats([t for t in best if m == "all" or markets[t["cal"]] == m]) for m in MARKETS},
+        "halves": {"split": split, "first": setup_stats([t for t in best if t["day"] < split]), "second": setup_stats([t for t in best if t["day"] >= split])},
+        "monthly": [{"m": m, **{k: v for k, v in setup_stats(ts).items() if k in keep}} for m, ts in sorted(by.items())],
+        "base": setup_stats(collector.trades),
+    }
+    market_now = markets[-1] if markets else "mixed"
     live = []
     for x in collector.live:
         theme, strong = theme_name_of(x["symbol"])
-        live.append({**{k: v for k, v in x.items() if k != "cal"}, "theme": theme, "strong": strong})
+        checks = {"rsi": (x.get("rsi") or 0) >= BEST_RSI, "rs": bool(x["tags"]["near"]), "market": market_now != "down"}
+        live.append({**{k: v for k, v in x.items() if k != "cal"}, "theme": theme, "strong": strong, "checks": checks, "match": all(checks.values())})
     order = {"entry": 0, "bounce": 1, "retest": 2}
-    live.sort(key=lambda x: (order[x["stage"]], not (x["strong"] and x["tags"]["rs"]), x["symbol"]))
-    days = sorted(t["day"] for t in collector.trades if not t["open"])
-    research = best_combinations(collector.trades, markets, days[len(days) // 2] if days else today.isoformat())
+    live.sort(key=lambda x: (not x["match"], order[x["stage"]], -sum(x["checks"].values()), x["symbol"]))
     return {
-        "research": research,
-        "rules": {"retestWithin": RETEST_WITHIN, "bounceWithin": BOUNCE_WITHIN, "rsNear": RS_NEAR, "rsBeforeWithin": RS_BEFORE_WITHIN},
-        "filters": rows,
+        "rules": {"retestWithin": RETEST_WITHIN, "bounceWithin": BOUNCE_WITHIN, "rsNear": RS_NEAR, "rsi": BEST_RSI},
+        "market": market_now,
+        "concept": concept,
         "live": live,
     }
 
@@ -669,6 +676,22 @@ def _facts(self, entry, bi, di, touch, b, c, h, l, e10, e20, e50, risk) -> dict:
 
 
 Collector._facts = _facts
+
+
+def _rsi_at(self, i: int) -> float | None:
+    v = self.extra["rsi"][i]
+    return None if np.isnan(v) else round(float(v), 1)
+
+
+Collector._rsi_at = _rsi_at
+
+# The strategy shown on Admin → Strategy ("best so far" from the combination search): the setup, with RSI 70+,
+# the RS line within 5% of its 52-week high, and the market not in a downtrend, all at the entry.
+BEST_RSI = 70
+
+
+def is_best(t: dict, market: str) -> bool:
+    return bool(t["facts"]["rsi70"] and t["tags"]["near"] and market != "down")
 
 FACT_LABELS = {
     "strong": "Strong theme",

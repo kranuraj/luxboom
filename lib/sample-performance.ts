@@ -126,37 +126,33 @@ export function samplePerformance(): PerfFeed {
     stopped: Math.round(18 - exit),
     worse: +(exit - 0.4).toFixed(2),
   });
+  const st = (k: number, exit: number) => {
+    const n = Math.round(446 * k);
+    return {
+      n, weeks: Math.min(100, Math.round(n / 5) + 4), open: Math.round(n * 0.03), gain: 9.0, avgGain: 12.4,
+      hit10: 47, hit20: 21, dip: -2.1, days: 5, exit: -1.2, win: 39, held: 11, stopped: 3, risk: -9.6, rr: 0.9, avgExit: exit,
+    };
+  };
   const setup = {
-    research: {
-      split: "2025-11-03",
-      tested: 1159,
-      base: combo("Every closed setup", 0.9, 1400),
-      top: [
-        combo("Strong theme + RS line near high + Stacked EMAs", 4.1, 62),
-        combo("Theme leading (ahead of Nifty) + RSI 55+", 3.4, 88),
-        combo("Bullish background + Within 15% of 52-week high", 2.9, 140),
-      ],
+    rules: { retestWithin: 15, bounceWithin: 10, rsNear: 0.95, rsi: 70 },
+    market: "up" as const,
+    concept: {
+      cells: { all: st(1, 1.82), up: st(0.6, 2.4), mixed: st(0.4, 0.9), down: null },
+      halves: { split: "2025-11-14", first: st(0.45, 1.1), second: st(0.55, 2.36) },
+      monthly: Array.from({ length: 22 }, (_, k) => ({
+        m: new Date(Date.UTC(2024, 11 + k, 1)).toISOString().slice(0, 7),
+        n: 8 + ((k * 7) % 23),
+        gain: +(6 + Math.sin(k) * 4).toFixed(1),
+        hit10: Math.round(40 + Math.sin(k) * 15),
+        win: Math.round(38 + Math.cos(k) * 12),
+        avgExit: +(1.5 + Math.sin(k / 2) * 3).toFixed(2),
+      })),
+      base: { ...st(16.7, -0.25), hit10: 29, gain: 4.7, win: 27, stopped: 9 },
     },
-    rules: { retestWithin: 15, bounceWithin: 10, rsNear: 0.95, rsBeforeWithin: 20 },
-    filters: [
-      setupRow("all", "Setup only (no extra check)", 0, 3),
-      setupRow("rs", "Setup + RS (any of BG / RS near high / RS > P)", 0.5, 0.7),
-      setupRow("strong", "Setup + strong theme", 0.6, 0.35),
-      setupRow("strongRs", "Setup + strong theme + RS (any)", 1.1, 0.25),
-      setupRow("bg", "Setup + bullish background", 0.4, 0.5),
-      setupRow("near", "Setup + RS line at/near a new high", 0.7, 0.3),
-      setupRow("before", "Setup + RS > P (last 20 sessions)", 0.8, 0.15),
-      setupRow("strongBg", "Setup + strong theme + BG", 0.9, 0.2),
-      setupRow("strongNear", "Setup + strong theme + RS near high", 1.2, 0.12),
-      setupRow("strongBefore", "Setup + strong theme + RS > P", 1.3, 0.06),
-      setupRow("noRs", "Setup without any RS condition", -0.4, 0.3),
-      setupRow("weak", "Setup outside strong themes", -0.3, 0.65),
-    ],
     live: [
-      { symbol: "BEL", stage: "entry" as const, dot: "2026-10-14", breakout: "2026-10-21", touch: "2026-10-30", entryDay: "2026-11-03", entry: 312.4, gain: 3.1, stop: 291.2, risk: -6.8, close: 318.9, tags: { bg: true, near: true, before: false, rs: true }, theme: "Defence", strong: true },
-      { symbol: "IRCON", stage: "bounce" as const, dot: "2026-10-17", breakout: "2026-10-27", touch: "2026-11-04", trigger: 214.6, stop: 198.3, close: 211.2, tags: { bg: true, near: false, before: true, rs: true }, theme: "Railways", strong: true },
-      { symbol: "HINDUNILVR", stage: "retest" as const, dot: "2026-10-23", breakout: "2026-11-02", touch: null, trigger: null, stop: 2398, close: 2512, tags: { bg: false, near: true, before: false, rs: true }, theme: "FMCG", strong: true },
-      { symbol: "DLF", stage: "retest" as const, dot: "2026-10-22", breakout: "2026-10-31", touch: null, trigger: null, stop: 788, close: 842, tags: { bg: false, near: false, before: false, rs: false }, theme: "Realty", strong: false },
+      { symbol: "BEL", stage: "entry" as const, dot: "2026-10-14", breakout: "2026-10-21", touch: "2026-10-30", entryDay: "2026-11-03", entry: 312.4, gain: 3.1, stop: 291.2, risk: -6.8, close: 318.9, tags: { bg: true, near: true, before: false, rs: true }, theme: "Defence", strong: true, rsi: 72.4, checks: { rsi: true, rs: true, market: true }, match: true },
+      { symbol: "IRCON", stage: "bounce" as const, dot: "2026-10-17", breakout: "2026-10-27", touch: "2026-11-04", trigger: 214.6, stop: 198.3, close: 211.2, tags: { bg: true, near: true, before: true, rs: true }, theme: "Railways", strong: true, rsi: 71.0, checks: { rsi: true, rs: true, market: true }, match: true },
+      { symbol: "HINDUNILVR", stage: "retest" as const, dot: "2026-10-23", breakout: "2026-11-02", touch: null, trigger: null, stop: 2398, close: 2512, tags: { bg: false, near: true, before: false, rs: true }, theme: "FMCG", strong: true, rsi: 64.2, checks: { rsi: false, rs: true, market: true }, match: false },
     ],
   };
   return {
