@@ -3093,3 +3093,18 @@ input {
 .stock-theme-tag.state-fading { background: #fff6d6; color: #7f5400; }
 .stock-theme-tag.state-lagging { background: #f1f2f5; color: #626a78; }
 @media (max-width: 720px) { .stock-theme-tag { display: none; } }
+
+/* Wide screens: search and every filter on one line (the search gives up width first). */
+@media (min-width: 1100px) {
+  .filters {
+    flex-wrap: nowrap;
+  }
+  .filters .search {
+    flex: 1 1 280px;
+    min-width: 170px;
+    max-width: 320px;
+  }
+  .filters .chips {
+    flex: 0 0 auto;
+  }
+}
