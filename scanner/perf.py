@@ -51,6 +51,14 @@ def channel_dev_at(c: np.ndarray, i: int, length: int = CHANNEL_LENGTH) -> float
     return float((y[-1] - fit[-1]) / sd)
 
 
+def ema_order_at(i: int, emas: dict) -> str | None:
+    """EMAs by value on bar i, highest first, e.g. "10,20,50,200"."""
+    vals = {k: v[i] for k, v in emas.items()}
+    if any(np.isnan(v) for v in vals.values()):
+        return None
+    return ",".join(str(k) for k in sorted(vals, key=lambda k: -vals[k]))
+
+
 def zone_of(dev: float | None) -> str | None:
     if dev is None:
         return None
@@ -659,6 +667,9 @@ def setup_result(collector: Collector, markets: list[str], strong_at, theme_name
         t["tags"]["strong"] = strong_at(t["sym"], t["cal"])
     # The best-so-far strategy: its record (by market, first / second half, monthly) and today's matches.
     best = [t for t in collector.trades if t.get("facts") and is_best(t, markets[t["cal"]])]
+    done_all = [t for t in collector.trades if t.get("facts")]
+    # The best strategy without its RSI 70 rule, to see EMA orders that RSI 70 would rule out.
+    no_order_best = [t for t in done_all if t["tags"]["near"] and markets[t["cal"]] != "down" and t["facts"].get("zone") == "upper"]
     done = sorted(t["day"] for t in collector.trades if not t["open"])
     split = done[len(done) // 2] if done else today.isoformat()
     by: dict[str, list] = {}
@@ -670,6 +681,19 @@ def setup_result(collector: Collector, markets: list[str], strong_at, theme_name
         "halves": {"split": split, "first": setup_stats([t for t in best if t["day"] < split]), "second": setup_stats([t for t in best if t["day"] >= split])},
         "monthly": [{"m": m, **{k: v for k, v in setup_stats(ts).items() if k in keep}} for m, ts in sorted(by.items())],
         "base": setup_stats(collector.trades),
+        "orders": {
+            when: {
+                o: {
+                    "setup": setup_stats([t for t in done_all if t["facts"].get(key) == o]),
+                    "best": setup_stats([t for t in best if t["facts"].get(key) == o]),
+                    "bestFirst": setup_stats([t for t in best if t["facts"].get(key) == o and t["day"] < split]),
+                    "bestSecond": setup_stats([t for t in best if t["facts"].get(key) == o and t["day"] >= split]),
+                    "base": setup_stats([t for t in no_order_best if t["facts"].get(key) == o]),
+                }
+                for o in sorted({t["facts"].get(key) for t in done_all if t["facts"].get(key)})
+            }
+            for when, key in (("entry", "order"), ("dot", "orderDot"))
+        },
         "zones": {
             z: {"setup": setup_stats([t for t in collector.trades if t.get("facts") and pick(t["facts"].get("zone"))]),
                 "best": setup_stats([t for t in best if pick(t["facts"].get("zone"))]),
@@ -720,6 +744,8 @@ def _facts(self, entry, bi, di, touch, b, c, h, l, e10, e20, e50, risk) -> dict:
         "nearHigh": bool(c[entry] >= 0.85 * hi52),
         "fno": x["fno"],
         "zone": zone_of(channel_dev_at(c, di)),
+        "order": ema_order_at(entry, {10: e10, 20: e20, 50: e50, 200: e200}),
+        "orderDot": ema_order_at(di, {10: e10, 20: e20, 50: e50, 200: e200}),
     }
 
 
