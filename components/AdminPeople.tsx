@@ -126,7 +126,7 @@ export function AdminPeople({ people, demo, onChanged }: { people: Person[]; dem
     }),
     [people],
   );
-  const [view, setView] = useState<View>(groups.pending.length ? "pending" : "members");
+  const [view, setView] = useState<View>("members");
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
 
@@ -135,8 +135,8 @@ export function AdminPeople({ people, demo, onChanged }: { people: Person[]; dem
     (p) => !q || [p.full_name, p.username, isMemberEmail(p.email) ? null : p.email, p.tradingview_username].some((v) => v?.toLowerCase().includes(q)),
   );
 
+  // Members are added by the admin here, not by sign-up, so there's no Waiting list.
   const labels: [View, string][] = [
-    ["pending", "Waiting"],
     ["members", "Members"],
     ["removed", "Removed"],
   ];
@@ -156,15 +156,15 @@ export function AdminPeople({ people, demo, onChanged }: { people: Person[]; dem
             </button>
           ))}
         </div>
-        <button type="button" className="button primary add-member" onClick={() => setAdding(true)} disabled={demo}>
-          <UserPlus size={16} strokeWidth={1.75} aria-hidden="true" />
-          Add member
-        </button>
         <label className="search admin-search">
           <span className="sr-only">Search people</span>
           <Search size={16} strokeWidth={1.75} aria-hidden="true" />
-          <input type="search" placeholder="Search username, name or email" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input type="search" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
+        <button type="button" className="button primary add-member" onClick={() => setAdding(true)} disabled={demo} aria-label="Add member">
+          <UserPlus size={16} strokeWidth={1.75} aria-hidden="true" />
+          <span className="add-label">Add member</span>
+        </button>
       </div>
       {view === "removed" && <p className="admin-hint">Removed people can&apos;t see the screener until you restore them.</p>}
       <ul className="people">

@@ -1904,22 +1904,47 @@ input {
 
 .admin-tabs {
   margin-top: 8px;
+  /* Phones: the tab row scrolls sideways only, never up or down. */
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-x;
+  scrollbar-width: none;
+}
+.admin-tabs::-webkit-scrollbar {
+  display: none;
+}
+.admin-tabs .tab {
+  flex: none;
+}
+.admin-tabs .tab::after {
+  bottom: 0;
 }
 
 .admin-body {
   margin-top: 16px;
+  /* Switching to a shorter tab doesn't make the page jump up. */
+  min-height: 70vh;
 }
 
 .admin-setting {
   max-width: 480px;
 }
 
-.admin-tools .add-member {
-  margin-left: auto;
-}
-
+/* People: Members / Removed, search and Add member on one line. */
 .admin-tools .admin-search {
-  flex-basis: 100%;
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.admin-tools .add-member {
+  flex: none;
+}
+@media (max-width: 480px) {
+  .admin-tools { flex-wrap: nowrap; gap: 8px; }
+  .admin-tools .add-member { padding: 0 10px; }
+  .admin-tools .add-member .add-label { display: none; }
+  .admin-tools .segmented button { padding: 0 10px; }
+  .admin-tools .admin-search { flex-basis: 90px; }
 }
 
 .drawer {
