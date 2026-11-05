@@ -31,6 +31,32 @@ RS_NEAR = 0.95  # RS line within 5% of its 52-week high
 RS_BEFORE_WITHIN = 20  # RS > P within this many sessions
 
 
+CHANNEL_LENGTH = 128  # as the screener's deviation channel
+
+
+def channel_dev_at(c: np.ndarray, i: int, length: int = CHANNEL_LENGTH) -> float | None:
+    """Where close i sits in the deviation channel fitted on the `length` closes ending at i (as the indicator
+    showed it that day), in deviations from the middle line: below −2 is under zone 4, −2 to −1 is zone 4."""
+    if i + 1 < length:
+        return None
+    y = c[i - length + 1 : i + 1]
+    if not np.all(np.isfinite(y)):
+        return None
+    x = np.arange(length, dtype=float)
+    slope, inter = np.polyfit(x, y, 1)
+    fit = inter + slope * x
+    sd = float(np.sqrt(np.sum((y - fit) ** 2) / (length - 1)))
+    if sd <= 0:
+        return None
+    return float((y[-1] - fit[-1]) / sd)
+
+
+def zone_of(dev: float | None) -> str | None:
+    if dev is None:
+        return None
+    return "<4" if dev < -2 else "4" if dev < -1 else "3" if dev < 0 else "upper"
+
+
 def ema_series(c: np.ndarray, n: int) -> np.ndarray:
     out = np.full(len(c), np.nan)
     if len(c) < n:
@@ -159,6 +185,7 @@ class Collector:
                 "bg": None if lux is None else bool(lux["bg"][i]),
                 "dark": False,
                 "gap": 0,
+                "zone": None,
                 "sym": sym,
             }
 
@@ -166,6 +193,7 @@ class Collector:
         for s in signals:
             t = tags_at(s.index, s.rvol)
             t["dark"], t["gap"] = s.shade == "dark", s.index - s.dot_index
+            t["zone"] = zone_of(channel_dev_at(ca, s.dot_index))
             events.append(("dot" if s.kind == "green_dot" else "breakout", s.index, t))
         if lux is not None:
             # RS events; a new high counts once, not again within the next 5 sessions.
@@ -321,6 +349,11 @@ class Collector:
                 ("fno", "FnO stocks", lambda t: t["fno"]),
                 ("ipo", "IPOs (first year)", lambda t: t["ipo"]),
                 ("dark", "Dark dot (below zero)", lambda t: t["dark"]),
+                ("ch4", "Dot in channel zone 4 or below", lambda t: t["zone"] in ("4", "<4")),
+                ("chBelow4", "Dot below channel zone 4", lambda t: t["zone"] == "<4"),
+                ("chZone4", "Dot in channel zone 4", lambda t: t["zone"] == "4"),
+                ("chZone3", "Dot in channel zone 3", lambda t: t["zone"] == "3"),
+                ("chUpper", "Dot in the upper half", lambda t: t["zone"] == "upper"),
                 ("bg", "Bullish background on", lambda t: t["bg"] is True),
                 ("stackedBg", "Stacked + bullish background", lambda t: t["stacked"] and t["bg"] is True),
                 ("rsHighStacked", "RS new high + stacked", lambda t: t["rsHigh"] and t["stacked"]),
@@ -636,6 +669,17 @@ def setup_result(collector: Collector, markets: list[str], strong_at, theme_name
         "halves": {"split": split, "first": setup_stats([t for t in best if t["day"] < split]), "second": setup_stats([t for t in best if t["day"] >= split])},
         "monthly": [{"m": m, **{k: v for k, v in setup_stats(ts).items() if k in keep}} for m, ts in sorted(by.items())],
         "base": setup_stats(collector.trades),
+        "zones": {
+            z: {"setup": setup_stats([t for t in collector.trades if t.get("facts") and pick(t["facts"].get("zone"))]),
+                "best": setup_stats([t for t in best if pick(t["facts"].get("zone"))])}
+            for z, pick in (
+                ("ch4", lambda v: v in ("4", "<4")),
+                ("below4", lambda v: v == "<4"),
+                ("zone4", lambda v: v == "4"),
+                ("zone3", lambda v: v == "3"),
+                ("upper", lambda v: v == "upper"),
+            )
+        },
     }
     market_now = markets[-1] if markets else "mixed"
     live = []
@@ -672,6 +716,7 @@ def _facts(self, entry, bi, di, touch, b, c, h, l, e10, e20, e50, risk) -> dict:
         "tight": bool(risk >= -6),
         "nearHigh": bool(c[entry] >= 0.85 * hi52),
         "fno": x["fno"],
+        "zone": zone_of(channel_dev_at(c, di)),
     }
 
 

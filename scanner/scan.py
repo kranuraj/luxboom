@@ -530,6 +530,13 @@ def write_performance(col: perf.Collector, themes: list[dict], theme_data: dict,
     concept = (feed.get("setup") or {}).get("concept") or {}
     best = (concept.get("cells") or {}).get("all") or {}
     matches = sum(x["match"] for x in (feed.get("setup") or {}).get("live", []))
+    zones = concept.get("zones") or {}
+    fmt = lambda st: f"n={st.get('n')} avgExit={st.get('avgExit')}% hit10={st.get('hit10')}% gain={st.get('gain')}% win={st.get('win')}% stopped={st.get('stopped')}%" if st else "none"  # noqa: E731
+    annotate("notice", "Channel zone of the Green Dot | " + " | ".join(f"{z}: setup {fmt(v.get('setup'))} ; best {fmt(v.get('best'))}" for z, v in zones.items()))
+    dots = next((s for s in feed["strategies"] if s["id"] == "dot"), {"segments": []})["segments"]
+    annotate("notice", "Green Dots by channel zone, 1M after | " + " | ".join(
+        f"{g['label']}: n={(g['cells']['all']['horizon']['1M'] or {}).get('n')} up={(g['cells']['all']['horizon']['1M'] or {}).get('hit')}% beat={(g['cells']['all']['horizon']['1M'] or {}).get('beat')}% median={(g['cells']['all']['horizon']['1M'] or {}).get('median')}% vsAll={round(((g['cells']['all']['horizon']['1M'] or {}).get('mean') or 0) - ((g['cells']['all']['horizon']['1M'] or {}).get('base') or 0), 2)}"
+        for g in dots if g["id"].startswith("ch") or g["id"] == "all"))
     annotate("notice", f"Strategy (best so far): {best.get('n')} trades, avg at exit {best.get('avgExit')}%, reached +10% {best.get('hit10')}%; {matches} matching today.")
     annotate("notice", f"Performance: {len(col.sigs)} signals since {feed['from']}. Green Dots after 1 month: {dots.get('hit')}% up, median {dots.get('median')}% (n={dots.get('n')}).")
 
