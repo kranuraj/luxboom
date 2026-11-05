@@ -860,7 +860,7 @@
 .theme-row {
   display: grid;
   grid-template-columns:
-    minmax(170px, 1.6fr) 92px 64px minmax(130px, 2.6fr) 92px 104px 76px 70px 64px 20px;
+    minmax(160px, 1.5fr) 104px 116px minmax(100px, 1.5fr) 84px 100px 72px 60px 52px 18px;
   align-items: center;
   column-gap: 12px;
 }
@@ -1236,7 +1236,7 @@
   .theme-head,
   .theme-row {
     grid-template-columns:
-      minmax(150px, 1.5fr) 86px 56px minmax(100px, 2.2fr) 86px 96px 70px 64px 56px 18px;
+      minmax(140px, 1.4fr) 100px 108px minmax(80px, 1.2fr) 80px 92px 66px 56px 48px 16px;
     column-gap: 10px;
   }
 }
@@ -1489,3 +1489,12 @@
 .setups-table td { vertical-align: top; }
 .rank-spark { flex: none; width: 60px; height: 18px; }
 .state-days { margin-left: 4px; }
+
+/* Room for the state age and the rank line. */
+.theme-row .state-pill { padding: 0 7px; font-size: 11px; }
+.theme-rank { align-items: center; gap: 4px; }
+.theme-rank .rank-change { min-width: 22px; font-size: 11px; }
+.theme-row .rank-spark { width: 48px; }
+@media (max-width: 1119px) {
+  .theme-row .rank-spark { width: 40px; }
+}

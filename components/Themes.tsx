@@ -810,7 +810,7 @@ function RankSpark({ ranks, total }: { ranks: (number | null)[]; total: number }
   const last = [...ranks].reverse().find((r) => r != null);
   const better = first != null && last != null && last < first;
   return (
-    <svg className="rank-spark" width="60" height="18" viewBox="0 0 60 18" role="img" aria-label={`Rank over 12 weeks: from ${first ?? "?"} to ${last ?? "?"}`}>
+    <svg className="rank-spark" width="48" height="18" viewBox="0 0 60 18" preserveAspectRatio="none" role="img" aria-label={`Rank over 12 weeks: from ${first ?? "?"} to ${last ?? "?"}`}>
       <title>{`Rank over 12 weeks: #${first ?? "?"} → #${last ?? "?"}`}</title>
       <path d={path} fill="none" stroke={better ? "#227728" : "#a3a9b4"} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
