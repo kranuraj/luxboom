@@ -41,6 +41,11 @@ export type ThemeStock = {
   /** The LuxBoom checklist: stacked EMAs, RSI ≥ 55, ADR > 4%, volume ≥ 2×; and how many pass (0–4). */
   checks?: FitChecks;
   fit?: number;
+  /** RS line (close ÷ Nifty 50) at a 52-week high in the last 5 sessions / within 5% of it. */
+  rsHigh?: boolean;
+  rsNear?: boolean;
+  /** Price range contracting: the last 10 sessions' range is 8% or less and well under the 20 before. */
+  tight?: boolean;
 };
 
 /** One session on the theme timeline: x = 1-month return vs Nifty (%), y = change in strength over the
@@ -97,8 +102,10 @@ export type Theme = {
   /** Rank one point a week for 12 weeks, oldest first (null where not ranked). */
   rankHistory?: (number | null)[];
   /** Leader: top 5 on each of the last 3 weekly points. Thrust: share above the 20 EMA went from
-   *  under 30% to 60%+ within 10 sessions. Highs up: more stocks at new 52-week highs than a week ago. */
-  badges?: { leader: boolean; thrust: boolean; highsUp: boolean };
+   *  under 30% to 60%+ within 10 sessions. Highs up: more stocks at new 52-week highs than a week ago.
+   *  Jumper: up 8+ places in 4 weeks from the bottom half. Accum: share above the 20 EMA up 20+ points
+   *  in 2 weeks while the theme still trails Nifty over the month. */
+  badges?: { leader: boolean; thrust: boolean; highsUp: boolean; jumper?: boolean; accum?: boolean };
   stocks: ThemeStock[];
 };
 

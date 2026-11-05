@@ -1507,3 +1507,22 @@
 @media (max-width: 720px) {
   .setups-table { min-width: 0; width: 100%; }
 }
+
+.theme-badge.jumper { background: #f1ecfb; color: #5b2bb5; }
+.theme-badge.accum { background: #e6f5f3; color: #0f6157; }
+.early-reasons { display: flex; flex-wrap: wrap; gap: 4px; }
+.early-why {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #f1f2f5;
+  color: #3d4350;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.early-why.theme { background: #f1ecfb; color: #5b2bb5; }
+.early-why.dot { background: #e8f3e9; color: #1d6522; }
+@media (max-width: 720px) {
+  .setups-table .early-rsi { display: none; }
+}

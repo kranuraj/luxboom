@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartGantt, ChevronDown, Flame, Info, Share2, Sprout, X, Zap } from "lucide-react";
+import { ChartGantt, ChevronDown, Flame, Info, Share2, Rocket, Sprout, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { DiamondMark } from "@/components/Marks";
@@ -122,6 +122,9 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
   const [setupsOpen, setSetupsOpen] = useState(false);
   const closeSetups = useCallback(() => setSetupsOpen(false), []);
   const setups = useMemo(() => setupsOf(feed?.themes ?? []), [feed]);
+  const [earlyOpen, setEarlyOpen] = useState(false);
+  const closeEarly = useCallback(() => setEarlyOpen(false), []);
+  const early = useMemo(() => earlyOf(feed?.themes ?? []), [feed]);
   const lit = useMemo(() => (feed?.themes ?? []).filter((t) => t.ignition?.on).length, [feed]);
 
   const themes = useMemo(() => {
@@ -278,6 +281,10 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
           <Sprout size={14} strokeWidth={1.75} aria-hidden="true" />
           Setups <span className="ignition-chip-count">{setups.length}</span>
         </button>
+        <button type="button" className="theme-map-button" onClick={() => setEarlyOpen(true)} aria-haspopup="dialog">
+          <Rocket size={14} strokeWidth={1.75} aria-hidden="true" />
+          Early <span className="ignition-chip-count">{early.length}</span>
+        </button>
         {isAdmin && themes.length > 0 && (
           <button
             type="button"
@@ -336,6 +343,7 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
       </ul>
       {isAdmin && <ShareDialog request={sharing} onClose={closeShare} />}
       <SetupsDrawer open={setupsOpen} onClose={closeSetups} setups={setups} />
+      <EarlyDrawer open={earlyOpen} onClose={closeEarly} early={early} />
       <TimelineDrawer open={rotationOpen} onClose={closeRotation} feed={feed} canShare={isAdmin} onPick={pickTheme} />
       <p className="theme-foot">
         Theme strength compares each theme with the others (0–100), from 1-month and 1-week strength against Nifty 50, how many
@@ -789,6 +797,16 @@ function ThemeBadges({ theme: t }: { theme: Theme }) {
           Thrust
         </span>
       )}
+      {b.jumper && (
+        <span className="theme-badge jumper" title="Rank jumper: up 8 or more places in 4 weeks from the bottom half">
+          ⇧ Jumper
+        </span>
+      )}
+      {b.accum && (
+        <span className="theme-badge accum" title="Quiet accumulation: 20+ points more stocks above their 20 EMA in 2 weeks, while the theme still trails Nifty">
+          ◔ Accumulating
+        </span>
+      )}
       {b.highsUp && (
         <span className="theme-badge highs" title="More stocks at new 52-week highs than a week ago">
           ▲ Highs
@@ -895,6 +913,117 @@ function SetupsDrawer({ open, onClose, setups }: { open: boolean; onClose: () =>
         <p className="rotation-foot">
           A fresh Green Dot is one in the last 10 sessions. Themes are in rank order; within a theme, stocks passing more LuxBoom
           checks come first. For study, not a recommendation.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+type Early = { stock: ThemeStock; theme: Theme; why: string };
+
+const themeWhy = (t: Theme) => (t.badges?.jumper ? "Rank jumper" : t.badges?.accum ? "Accumulating" : t.state === "emerging" ? "Emerging" : null);
+
+/**
+ * Early list: before the Green Dot. Stocks in themes that are just turning (rank jumper, quiet accumulation
+ * or Emerging) whose RS line is at or near a 52-week high, with a tight range or drying volume, and no
+ * GD Breakout yet. RS-line highs first, then theme strength.
+ */
+function earlyOf(themes: Theme[]): Early[] {
+  const seen = new Set<string>();
+  const out: Early[] = [];
+  for (const theme of [...themes].sort((a, b) => b.score - a.score)) {
+    const why = themeWhy(theme);
+    if (!why) continue;
+    for (const stock of theme.stocks) {
+      const quiet = stock.tight || (stock.volRatio != null && stock.volRatio < 0.8);
+      if (!(stock.rsHigh || stock.rsNear) || !quiet || stock.breakout || seen.has(stock.symbol)) continue;
+      seen.add(stock.symbol);
+      out.push({ stock, theme, why });
+    }
+  }
+  return out.sort((a, b) => Number(!!b.stock.rsHigh) - Number(!!a.stock.rsHigh));
+}
+
+function EarlyDrawer({ open, onClose, early }: { open: boolean; onClose: () => void; early: Early[] }) {
+  const panel = useRef<HTMLDivElement>(null);
+  useModalFocus(open, panel);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [open, onClose]);
+
+  return (
+    <div className="drawer" data-open={open} aria-hidden={!open} inert={!open}>
+      <div className="drawer-scrim" onClick={onClose} />
+      <div className="drawer-panel timeline-panel" role="dialog" aria-modal="true" aria-labelledby="early-title" ref={panel}>
+        <div className="drawer-head">
+          <div>
+            <h2 id="early-title">Early list</h2>
+            <p className="rotation-sub">Leaders in themes that are just turning, before the breakout</p>
+          </div>
+          <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+        {open &&
+          (early.length === 0 ? (
+            <p className="rotation-empty">Nothing on the early list right now.</p>
+          ) : (
+            <div className="theme-stocks-scroll">
+              <table className="theme-stocks setups-table">
+                <caption className="sr-only">{early.length} stocks on the early list</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Stock</th>
+                    <th scope="col">Theme</th>
+                    <th scope="col">Why</th>
+                    <th scope="col" className="right early-rsi">
+                      RSI
+                    </th>
+                    <th scope="col" className="right">
+                      1W
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {early.map(({ stock: s, theme, why }) => (
+                    <tr key={s.symbol}>
+                      <td>
+                        <a className="theme-symbol" href={tvUrl(s.symbol)} target="_blank" rel="noopener noreferrer" title={`Open ${s.symbol} on TradingView`}>
+                          {s.symbol}
+                        </a>
+                        <span className="theme-company setup-company">{s.name}</span>
+                      </td>
+                      <td>
+                        <span className="setup-theme">{theme.name}</span>
+                        <span className="early-why theme">{why}</span>
+                      </td>
+                      <td>
+                        <span className="early-reasons">
+                          <span className="early-why">{s.rsHigh ? "RS new high" : "RS near high"}</span>
+                          {s.tight && <span className="early-why">Tight</span>}
+                          {s.volRatio != null && s.volRatio < 0.8 && <span className="early-why">Vol dry-up</span>}
+                          {s.dot && <span className="early-why dot">Green Dot</span>}
+                        </span>
+                      </td>
+                      <td className={s.rsi != null && s.rsi >= 55 ? "right num metric-hot early-rsi" : "right num early-rsi"}>{s.rsi == null ? "—" : s.rsi.toFixed(1)}</td>
+                      <td className={`right num tone-${tone(s.ret.w)}`}>{pct(s.ret.w, 1)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))}
+        <p className="rotation-foot">
+          Theme: a rank jumper (up 8+ places in 4 weeks from the bottom half), accumulating (more stocks above their 20 EMA
+          while the theme still trails Nifty) or Emerging. Stock: RS line at or within 5% of its 52-week high, with a tight
+          10-day range or volume under 0.8× its 50-day average, and no GD Breakout yet. For study, not a recommendation.
         </p>
       </div>
     </div>

@@ -196,6 +196,9 @@ export function sampleThemes(): ThemeFeed {
         rvol,
         checks,
         fit: Object.values(checks).filter(Boolean).length,
+        rsHigh: rand() < 0.15 + trend * 0.15,
+        rsNear: rand() < 0.4 + trend * 0.2,
+        tight: rand() < 0.35,
       };
     });
     const n = stocks.length;
@@ -256,6 +259,8 @@ export function sampleThemes(): ThemeFeed {
       leader: t.rank <= 5 && (t.rankW ?? 99) <= 5 && (t.rankM ?? 99) <= 5,
       thrust: t.breadth20 >= 60 && t.state === "emerging",
       highsUp: t.newHighs >= 20,
+      jumper: (t.rankM ?? 0) > n / 2 && (t.rankM ?? 0) - t.rank >= 8,
+      accum: t.state === "lagging" && t.breadth20 >= 50,
     };
   }
 

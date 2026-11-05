@@ -173,3 +173,14 @@ test("Strong themes chip filters the screener to strong-theme stocks", async ({ 
   await expect(chip).toHaveAttribute("aria-pressed", "true");
   for (const tag of await page.locator(".stock-theme-tag").all()) await expect(tag).toHaveClass(/state-(leading|emerging)/);
 });
+
+test("Early list opens with reasons for each stock", async ({ page }) => {
+  await page.goto("/?tab=themes");
+  await page.getByRole("button", { name: /^Early/ }).click();
+  const drawer = page.getByRole("dialog", { name: "Early list" });
+  await expect(drawer).toBeVisible();
+  const rows = drawer.locator("tbody tr");
+  if ((await rows.count()) > 0) await expect(rows.first().locator(".early-why").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+});

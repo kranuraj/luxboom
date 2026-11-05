@@ -42,6 +42,31 @@ THRUST_LOW, THRUST_HIGH, THRUST_DAYS = 30, 60, 10  # % above 20 EMA: below 30 wi
 WEIGHTS = {"rs_m": 0.30, "rs_w": 0.15, "breadth50": 0.20, "stacked": 0.10, "signals": 0.15, "highs": 0.10}
 
 
+# Early signals. Rank jumper: up JUMP_PLACES+ in 4 weeks from the bottom half. Quiet accumulation: share
+# above the 20 EMA up ACCUM_POINTS+ over 2 weeks while the theme still trails Nifty over the month.
+JUMP_PLACES, ACCUM_POINTS = 8, 20
+# Stock: RS line (close ÷ Nifty) at a 52-week high in 5 sessions / within RS_NEAR of it; tight = the last
+# 10 sessions' range at most TIGHT_MAX % and under TIGHT_SHRINK × the 20 sessions before.
+RS_NEAR, TIGHT_MAX, TIGHT_SHRINK = 0.95, 8.0, 0.6
+
+
+def rs_line(closes: list[float], nifty: list[float]) -> dict:
+    k = min(len(closes), len(nifty), 252)
+    if k < 120:
+        return {"rsHigh": False, "rsNear": False}
+    line = [c / n for c, n in zip(closes[-k:], nifty[-k:]) if n]
+    top = max(line)
+    return {"rsHigh": max(line[-5:]) >= top, "rsNear": line[-1] >= RS_NEAR * top}
+
+
+def tight_range(closes: list[float], highs: list[float]) -> bool:
+    if len(closes) < 31 or not closes[-1]:
+        return False
+    span = lambda a, b: (max(highs[a:b]) - min(closes[a:b])) / closes[-1] * 100  # noqa: E731
+    now, before = span(-10, None), span(-30, -10)
+    return now <= TIGHT_MAX and before > 0 and now < TIGHT_SHRINK * before
+
+
 @dataclass
 class StockData:
     symbol: str
@@ -309,6 +334,8 @@ def build_feed(
                     "rvol": rounded(rvol, 2),
                     "checks": checks,
                     "fit": sum(checks.values()),
+                    **rs_line(d.closes, nifty_closes),
+                    "tight": tight_range(d.closes, d.highs),
                 }
             )
         stocks.sort(key=lambda x: -(x["ret"].get("w") or -1e9))
@@ -337,6 +364,15 @@ def build_feed(
                 break
             state_days += 1
         rank_history = [rank_at[b][i] for b in RANK_WEEKS]
+        n_ranked = sum(1 for r in rank_at[0] if r is not None)
+        r4, r_now = rank_at[20][i], rank_at[0][i]
+        jumper = r4 is not None and r_now is not None and r4 > n_ranked / 2 and r4 - r_now >= JUMP_PLACES
+        two_weeks = by_back[10][i]
+        accum = (
+            two_weeks is not None
+            and now["breadth20"] - two_weeks["breadth20"] >= ACCUM_POINTS
+            and (now["rs"].get("m") is not None and now["rs"]["m"] < 0)
+        )
         leader = all(rank_at[b][i] is not None and rank_at[b][i] <= LEADER_TOP for b in (0, 5, 10))
         earlier20 = [by_back[b][i]["breadth20"] for b in range(1, THRUST_DAYS + 1) if b in by_back and by_back[b][i]]
         thrust = now["breadth20"] >= THRUST_HIGH and bool(earlier20) and min(earlier20) < THRUST_LOW
@@ -373,7 +409,7 @@ def build_feed(
                 "trail": trail,
                 "stateDays": state_days,
                 "rankHistory": rank_history,
-                "badges": {"leader": leader, "thrust": thrust, "highsUp": highs_up},
+                "badges": {"leader": leader, "thrust": thrust, "highsUp": highs_up, "jumper": jumper, "accum": accum},
                 "timeline": timeline,
                 "ignition": ignition,
                 "stocks": stocks,
