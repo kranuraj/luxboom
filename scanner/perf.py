@@ -671,7 +671,9 @@ def setup_result(collector: Collector, markets: list[str], strong_at, theme_name
         "base": setup_stats(collector.trades),
         "zones": {
             z: {"setup": setup_stats([t for t in collector.trades if t.get("facts") and pick(t["facts"].get("zone"))]),
-                "best": setup_stats([t for t in best if pick(t["facts"].get("zone"))])}
+                "best": setup_stats([t for t in best if pick(t["facts"].get("zone"))]),
+                "bestFirst": setup_stats([t for t in best if pick(t["facts"].get("zone")) and t["day"] < split]),
+                "bestSecond": setup_stats([t for t in best if pick(t["facts"].get("zone")) and t["day"] >= split])}
             for z, pick in (
                 ("ch4", lambda v: v in ("4", "<4")),
                 ("below4", lambda v: v == "<4"),

@@ -532,6 +532,8 @@ def write_performance(col: perf.Collector, themes: list[dict], theme_data: dict,
     matches = sum(x["match"] for x in (feed.get("setup") or {}).get("live", []))
     zones = concept.get("zones") or {}
     fmt = lambda st: f"n={st.get('n')} avgExit={st.get('avgExit')}% hit10={st.get('hit10')}% gain={st.get('gain')}% win={st.get('win')}% stopped={st.get('stopped')}%" if st else "none"  # noqa: E731
+    split = (concept.get("halves") or {}).get("split")
+    annotate("notice", f"Best strategy by zone, by half (split {split}) | " + " | ".join(f"{z}: first {fmt(v.get('bestFirst'))} ; second {fmt(v.get('bestSecond'))}" for z, v in zones.items()))
     annotate("notice", "Channel zone of the Green Dot | " + " | ".join(f"{z}: setup {fmt(v.get('setup'))} ; best {fmt(v.get('best'))}" for z, v in zones.items()))
     dot_segs = next((s for s in feed["strategies"] if s["id"] == "dot"), {"segments": []})["segments"]
     annotate("notice", "Green Dots by channel zone, 1M after | " + " | ".join(
