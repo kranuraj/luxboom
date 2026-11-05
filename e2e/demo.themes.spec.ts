@@ -171,5 +171,5 @@ test("Strong themes chip filters the screener to strong-theme stocks", async ({ 
   if (!(await chip.isVisible().catch(() => false))) test.skip(true, "no demo symbols in themes");
   await chip.click();
   await expect(chip).toHaveAttribute("aria-pressed", "true");
-  for (const tag of await page.locator(".theme-tag").all()) await expect(tag).toHaveClass(/state-(leading|emerging)/);
+  for (const tag of await page.locator(".stock-theme-tag").all()) await expect(tag).toHaveClass(/state-(leading|emerging)/);
 });

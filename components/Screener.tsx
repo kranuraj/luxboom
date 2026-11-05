@@ -512,7 +512,7 @@ export function Screener({
                             )}
                             {tagsOn && themeOf!.get(row.symbol) && (
                               <span
-                                className={`theme-tag state-${themeOf!.get(row.symbol)!.state}`}
+                                className={`stock-theme-tag state-${themeOf!.get(row.symbol)!.state}`}
                                 title={`${STATE_LABEL[themeOf!.get(row.symbol)!.state]}: ${STATE_HINT[themeOf!.get(row.symbol)!.state]}`}
                               >
                                 {themeOf!.get(row.symbol)!.name}

@@ -3075,7 +3075,7 @@ input {
 }
 
 /* Theme tag next to a company in the screener (colours as the Themes tab's state pills). */
-.theme-tag {
+.stock-theme-tag {
   display: inline-block;
   margin: 4px 0;
   padding: 0 7px;
@@ -3088,8 +3088,8 @@ input {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.theme-tag.state-emerging { background: #f6eaf8; color: #7b1f8c; }
-.theme-tag.state-leading { background: #e8f3e9; color: #1d6522; }
-.theme-tag.state-fading { background: #fff6d6; color: #7f5400; }
-.theme-tag.state-lagging { background: #f1f2f5; color: #626a78; }
-@media (max-width: 720px) { .theme-tag { display: none; } }
+.stock-theme-tag.state-emerging { background: #f6eaf8; color: #7b1f8c; }
+.stock-theme-tag.state-leading { background: #e8f3e9; color: #1d6522; }
+.stock-theme-tag.state-fading { background: #fff6d6; color: #7f5400; }
+.stock-theme-tag.state-lagging { background: #f1f2f5; color: #626a78; }
+@media (max-width: 720px) { .stock-theme-tag { display: none; } }
