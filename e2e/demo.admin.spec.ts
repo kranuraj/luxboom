@@ -98,7 +98,7 @@ test("Strategy: today's matches and which version wins", async ({ page }) => {
   await page.goto("/admin");
   await page.getByRole("tab", { name: "Strategy" }).click();
   await expect(page.getByRole("heading", { name: "Which version wins" })).toBeVisible();
-  await expect(page.getByRole("rowheader", { name: "Strong theme + RS (any)" })).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: "Setup + strong theme + RS (any)" })).toBeVisible();
   await page.getByRole("button", { name: "Strong theme + RS only" }).click();
   await expect(page.locator(".setup-live tbody tr").first()).toBeVisible();
 });

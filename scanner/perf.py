@@ -576,18 +576,18 @@ def theme_strength(collector: Collector, baskets: dict[int, list[str]], closes: 
 
 
 SETUP_FILTERS = [
-    ("all", "Every setup", lambda t: True),
-    ("rs", "RS: any of BG / RS near high / RS > P", lambda t: t["rs"]),
-    ("strong", "Strong theme", lambda t: t["strong"]),
-    ("strongRs", "Strong theme + RS (any)", lambda t: t["strong"] and t["rs"]),
-    ("bg", "Bullish background on", lambda t: t["bg"]),
-    ("near", "RS line at/near a new high", lambda t: t["near"]),
-    ("before", "RS > P (last 20 sessions)", lambda t: t["before"]),
-    ("strongBg", "Strong theme + BG", lambda t: t["strong"] and t["bg"]),
-    ("strongNear", "Strong theme + RS near high", lambda t: t["strong"] and t["near"]),
-    ("strongBefore", "Strong theme + RS > P", lambda t: t["strong"] and t["before"]),
-    ("noRs", "No RS condition", lambda t: not t["rs"]),
-    ("weak", "Not in a strong theme", lambda t: not t["strong"]),
+    ("all", "Setup only (no extra check)", lambda t: True),
+    ("rs", "Setup + RS (any of BG / RS near high / RS > P)", lambda t: t["rs"]),
+    ("strong", "Setup + strong theme", lambda t: t["strong"]),
+    ("strongRs", "Setup + strong theme + RS (any)", lambda t: t["strong"] and t["rs"]),
+    ("bg", "Setup + bullish background", lambda t: t["bg"]),
+    ("near", "Setup + RS line at/near a new high", lambda t: t["near"]),
+    ("before", "Setup + RS > P (last 20 sessions)", lambda t: t["before"]),
+    ("strongBg", "Setup + strong theme + BG", lambda t: t["strong"] and t["bg"]),
+    ("strongNear", "Setup + strong theme + RS near high", lambda t: t["strong"] and t["near"]),
+    ("strongBefore", "Setup + strong theme + RS > P", lambda t: t["strong"] and t["before"]),
+    ("noRs", "Setup without any RS condition", lambda t: not t["rs"]),
+    ("weak", "Setup outside strong themes", lambda t: not t["strong"]),
 ]
 
 

@@ -157,7 +157,7 @@ export function AdminStrategy({ demo }: { demo: boolean }) {
               <caption className="sr-only">The strategy with each filter</caption>
               <thead>
                 <tr>
-                  <th scope="col">Version</th>
+                  <th scope="col">Your setup, plus…</th>
                   <th scope="col" className="right">Trades</th>
                   <th scope="col" className="right">Weeks</th>
                   <th scope="col" className="right" title="Median highest point from the entry before the stop or a close below the 20 EMA">
@@ -287,7 +287,7 @@ function BestCombos({ research: r }: { research: SetupResearch }) {
               </tr>
             </thead>
             <tbody>
-              {r.base && row("Every closed setup", r.base, true)}
+              {r.base && row("Setup only (every closed trade)", r.base, true)}
               {r.top.slice(0, 15).map((c) => row(c.label, c))}
             </tbody>
           </table>
