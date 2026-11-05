@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 
 test("People, History and Exchanges tabs each show their panel", async ({ page }) => {
   const tabs = page.getByRole("tablist", { name: "Admin" });
-  await expect(tabs.getByRole("tab")).toHaveText(["People", "History", "Exchanges", "Terms", "Themes", "RS", "Security"]);
+  await expect(tabs.getByRole("tab")).toHaveText(["People", "History", "Exchanges", "Terms", "Themes", "RS", "Performance", "Security"]);
 
   await expect(page.getByRole("group", { name: "People" })).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Search people" })).toBeVisible();
