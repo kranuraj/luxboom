@@ -1914,6 +1914,12 @@ input {
 .admin-tabs::-webkit-scrollbar {
   display: none;
 }
+/* Room after the last tab, so it isn't cut off at the screen edge when scrolled to the end. */
+.admin-tabs::after {
+  content: "";
+  flex: none;
+  width: 8px;
+}
 .admin-tabs .tab {
   flex: none;
 }
