@@ -92,6 +92,13 @@ export type Theme = {
   /** Theme timeline: one point per session for the last 20 sessions, oldest first (weekly in older readings).
    *  The last point is the current state. */
   trail?: TrailPoint[];
+  /** Sessions in the current state (from the timeline). */
+  stateDays?: number;
+  /** Rank one point a week for 12 weeks, oldest first (null where not ranked). */
+  rankHistory?: (number | null)[];
+  /** Leader: top 5 on each of the last 3 weekly points. Thrust: share above the 20 EMA went from
+   *  under 30% to 60%+ within 10 sessions. Highs up: more stocks at new 52-week highs than a week ago. */
+  badges?: { leader: boolean; thrust: boolean; highsUp: boolean };
   stocks: ThemeStock[];
 };
 
@@ -102,6 +109,8 @@ export type ThemeFeed = {
   asOf: string;
   status: "confirmed" | "provisional";
   nifty: { ret: PeriodValues };
+  /** Market weather: Nifty 50 against its 50/200-day EMAs, and % of NSE stocks above theirs. */
+  market?: { niftyAbove50: boolean; niftyAbove200: boolean; above50: number | null; above200: number | null; stocks: number };
   themes: Theme[];
 };
 

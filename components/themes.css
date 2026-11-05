@@ -1441,3 +1441,51 @@
     display: none;
   }
 }
+
+/* Market weather */
+.market-weather {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line, #e6e8ec);
+  border-left-width: 4px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  color: var(--ink-2, #3d4350);
+}
+.market-weather.up { border-left-color: #2e9e48; }
+.market-weather.down { border-left-color: #d64545; }
+.market-weather.mixed { border-left-color: #d9a400; }
+.market-weather-label { font-weight: 700; color: var(--ink, #0e1116); }
+
+.state-days { font-weight: 500; }
+
+.theme-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.theme-badge.leader { background: #e8f3e9; color: #1d6522; }
+.theme-badge.thrust { background: #fdeedd; color: #a24f00; }
+.theme-badge.highs { background: #e7f0fb; color: #1b4f8f; }
+
+.rank-spark { display: block; margin-top: 2px; }
+@media (max-width: 720px) {
+  .rank-spark { display: none; }
+}
+
+.setup-theme { display: block; font-size: 12.5px; margin-bottom: 2px; }
+.setups-table td { vertical-align: top; }
+.rank-spark { flex: none; width: 60px; height: 18px; }
+.state-days { margin-left: 4px; }

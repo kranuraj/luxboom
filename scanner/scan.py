@@ -479,7 +479,7 @@ def theme_stock(sym: str, name: str, df: pd.DataFrame) -> theme_math.StockData:
     )
 
 
-def write_themes(themes: list[dict], data: dict, rows: list[dict], as_of: str, status: str) -> None:
+def write_themes(themes: list[dict], data: dict, rows: list[dict], as_of: str, status: str, breadth: dict | None = None) -> None:
     """Works out and stores the Themes tab readings. A failure here never fails the scan."""
     for r in rows:
         d = data.get(r["symbol"])
@@ -490,7 +490,7 @@ def write_themes(themes: list[dict], data: dict, rows: list[dict], as_of: str, s
         annotate("warning", "Themes: couldn't download Nifty 50; theme readings not updated.")
         return
     feed = theme_math.build_feed(
-        themes, data, [to_float(v) for v in nifty["Close"]], datetime.now(timezone.utc).isoformat(), as_of, status
+        themes, data, [to_float(v) for v in nifty["Close"]], datetime.now(timezone.utc).isoformat(), as_of, status, breadth
     )
     if not feed["themes"]:
         annotate("warning", "Themes: no theme had any stock data; readings not updated.")
@@ -631,6 +631,8 @@ def main() -> int:
     themes = load_themes() if exchange == "NSE" else []
     theme_symbols = {s for t in themes for s in t["symbols"]}
     theme_data: dict[str, theme_math.StockData] = {}
+    # Market weather: how many NSE stocks close above their 50 / 200-day EMAs.
+    breadth = {"total": 0, "above50": 0, "above200": 0}
 
     # RS tab: LuxRS readings for every stock, against the admin's benchmark.
     rs_bench, rs_closes = rs_benchmark() if exchange in RS_EXCHANGES else (None, None)
@@ -648,6 +650,13 @@ def main() -> int:
                 scanned.add(sym)
                 if sym in theme_symbols:
                     theme_data[sym] = theme_stock(sym, names[sym], df)
+                if themes:
+                    closes = [to_float(v) for v in df["Close"]]
+                    e50, e200 = theme_math.ema(closes, 50), theme_math.ema(closes, 200)
+                    if e50 is not None:
+                        breadth["total"] += 1
+                        breadth["above50"] += closes[-1] > e50
+                        breadth["above200"] += e200 is not None and closes[-1] > e200
                 if rs_closes is not None:
                     for r in luxrs.luxrs(df, rs_closes) or []:
                         rs_rows.append({"exchange": exchange, "symbol": sym, "name": names[sym], "scanned_at": run_at, **r})
@@ -719,7 +728,7 @@ def main() -> int:
 
     if themes:
         try:
-            write_themes(themes, theme_data, rows, latest_bar, "confirmed" if closed else "provisional")
+            write_themes(themes, theme_data, rows, latest_bar, "confirmed" if closed else "provisional", breadth)
         except Exception as e:  # noqa: BLE001
             annotate("warning", f"Themes: readings not updated ({type(e).__name__}: {e}).")
 

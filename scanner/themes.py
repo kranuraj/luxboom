@@ -31,7 +31,12 @@ TIMELINE = 20  # sessions of signal history shown per theme
 
 # Theme timeline: the state on each of the last 20 sessions. Each day needs the score a week before it.
 TRAIL = tuple(range(19, -1, -1))
-BACKS = sorted({0, 5, 21, *TRAIL, *(b + 5 for b in TRAIL)})
+# Rank history: one point a week for 12 weeks (sparkline, "established leader").
+RANK_WEEKS = tuple(range(55, -1, -5))
+BACKS = sorted({0, 5, 21, *TRAIL, *(b + 5 for b in TRAIL), *RANK_WEEKS})
+
+LEADER_TOP = 5  # top-5 rank on each of the last 3 weekly points
+THRUST_LOW, THRUST_HIGH, THRUST_DAYS = 30, 60, 10  # % above 20 EMA: below 30 within 10 sessions, now 60+
 
 # What the strength score is made of; each part is ranked against the other themes (0..1).
 WEIGHTS = {"rs_m": 0.30, "rs_w": 0.15, "breadth50": 0.20, "stacked": 0.10, "signals": 0.15, "highs": 0.10}
@@ -231,7 +236,13 @@ def rounded(v: float | None, places: int = 2) -> float | None:
 
 
 def build_feed(
-    themes: list[dict], data: dict[str, StockData], nifty_closes: list[float], updated_at: str, as_of: str, status: str
+    themes: list[dict],
+    data: dict[str, StockData],
+    nifty_closes: list[float],
+    updated_at: str,
+    as_of: str,
+    status: str,
+    breadth: dict | None = None,
 ) -> dict:
     """The ThemeFeed document (see lib/themes.ts). `themes` rows: {id, name, symbols}."""
     nifty = {back: returns(nifty_closes[: len(nifty_closes) - back]) if len(nifty_closes) > back + 1 else {} for back in BACKS}
@@ -319,6 +330,22 @@ def build_feed(
                     "s": state(then["rs"]["m"], results[b][i], before),
                 }
             )
+        # Freshness and badges.
+        state_days = 0
+        for p in reversed(trail):
+            if p["s"] != trail[-1]["s"]:
+                break
+            state_days += 1
+        rank_history = [rank_at[b][i] for b in RANK_WEEKS]
+        leader = all(rank_at[b][i] is not None and rank_at[b][i] <= LEADER_TOP for b in (0, 5, 10))
+        earlier20 = [by_back[b][i]["breadth20"] for b in range(1, THRUST_DAYS + 1) if b in by_back and by_back[b][i]]
+        thrust = now["breadth20"] >= THRUST_HIGH and bool(earlier20) and min(earlier20) < THRUST_LOW
+        week_ago = by_back[5][i]
+        highs_up = (
+            week_ago is not None
+            and now["newHighs"] > week_ago["newHighs"]
+            and now["newHighs"] * len(stocks) / 100 >= 2
+        )
         out.append(
             {
                 "id": t["id"],
@@ -344,6 +371,9 @@ def build_feed(
                 "state": state(now["rs"]["m"], score, score_w),
                 "fit": sum(1 for x in stocks if x["fit"] >= FIT_MIN),
                 "trail": trail,
+                "stateDays": state_days,
+                "rankHistory": rank_history,
+                "badges": {"leader": leader, "thrust": thrust, "highsUp": highs_up},
                 "timeline": timeline,
                 "ignition": ignition,
                 "stocks": stocks,
@@ -356,7 +386,23 @@ def build_feed(
         "asOf": as_of,
         "status": status,
         "nifty": {"ret": {k: rounded(v) for k, v in nifty[0].items()}},
+        "market": market_weather(nifty_closes, breadth),
         "themes": out,
+    }
+
+
+def market_weather(nifty_closes: list[float], breadth: dict | None) -> dict:
+    """Nifty 50 against its 50/200-day EMAs, and the share of all scanned NSE stocks above theirs."""
+    last = nifty_closes[-1] if nifty_closes else None
+    e50, e200 = ema(nifty_closes, 50), ema(nifty_closes, 200)
+    b = breadth or {}
+    total = b.get("total") or 0
+    return {
+        "niftyAbove50": bool(last and e50 and last > e50),
+        "niftyAbove200": bool(last and e200 and last > e200),
+        "above50": round(100 * b.get("above50", 0) / total) if total else None,
+        "above200": round(100 * b.get("above200", 0) / total) if total else None,
+        "stocks": total,
     }
 
 

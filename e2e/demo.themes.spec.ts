@@ -153,3 +153,22 @@ test("3D period sits between Today and 1W", async ({ page }) => {
   await expect(periods.nth(1)).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText(/Nifty 50 3D/)).toBeVisible();
 });
+
+test("market weather, badges and the Setups drawer", async ({ page }) => {
+  await page.getByRole("tab", { name: "Themes" }).click();
+  await expect(page.locator(".market-weather")).toContainText(/Market: (Uptrend|Mixed|Downtrend)/);
+  await expect(page.locator(".state-days").first()).toBeVisible();
+  await page.getByRole("button", { name: /^Setups/ }).click();
+  const drawer = page.getByRole("dialog", { name: "Setups in strong themes" });
+  await expect(drawer).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+});
+
+test("Strong themes chip filters the screener to strong-theme stocks", async ({ page }) => {
+  const chip = page.getByRole("button", { name: "Strong themes" });
+  if (!(await chip.isVisible().catch(() => false))) test.skip(true, "no demo symbols in themes");
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  for (const tag of await page.locator(".theme-tag").all()) await expect(tag).toHaveClass(/state-(leading|emerging)/);
+});

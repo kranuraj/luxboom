@@ -242,6 +242,22 @@ export function sampleThemes(): ThemeFeed {
     state: stateOf(t.rs.m ?? 0, t.score - t.scoreW),
     trail: trailOf(t.rs.m ?? 0, t.score - t.scoreW, t.score, days, () => rand() - 0.5),
   }));
+  const n = themes.length;
+  for (const t of themes) {
+    const st = t.trail?.map((p) => p.s).filter(Boolean) ?? [];
+    let days = 0;
+    for (let k = st.length - 1; k >= 0 && (st[k] === t.state || (days === 0 && k === st.length - 1)); k--) days++;
+    t.stateDays = Math.max(1, days);
+    const start = Math.max(1, Math.min(n, (t.rankM ?? t.rank) + Math.round((rand() - 0.5) * 4)));
+    t.rankHistory = Array.from({ length: 12 }, (_, k) =>
+      k === 11 ? t.rank : Math.max(1, Math.min(n, Math.round(start + ((t.rank - start) * k) / 11 + (rand() - 0.5) * 3))),
+    );
+    t.badges = {
+      leader: t.rank <= 5 && (t.rankW ?? 99) <= 5 && (t.rankM ?? 99) <= 5,
+      thrust: t.breadth20 >= 60 && t.state === "emerging",
+      highsUp: t.newHighs >= 20,
+    };
+  }
 
   return {
     exchange: "NSE",
@@ -249,6 +265,7 @@ export function sampleThemes(): ThemeFeed {
     asOf,
     status: "provisional",
     nifty: { ret: nifty },
+    market: { niftyAbove50: true, niftyAbove200: true, above50: 58, above200: 64, stocks: 1840 },
     themes: themes.sort((a, b) => a.rank - b.rank),
   };
 }

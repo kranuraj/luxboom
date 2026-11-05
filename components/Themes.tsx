@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartGantt, ChevronDown, Flame, Info, Share2 } from "lucide-react";
+import { ChartGantt, ChevronDown, Flame, Info, Share2, Sprout, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { DiamondMark } from "@/components/Marks";
@@ -8,6 +8,7 @@ import { TableLoader } from "@/components/TableLoader";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { TimelineDrawer } from "@/components/ThemeTimeline";
 import { renderThemesImage } from "@/lib/theme-share-image";
+import { useModalFocus } from "@/lib/use-modal-focus";
 import { shortDate } from "@/lib/dates";
 import { parseOrder } from "@/lib/ema";
 import { fetchThemes } from "@/lib/themes-query";
@@ -118,6 +119,9 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
     };
   }, [demo]);
 
+  const [setupsOpen, setSetupsOpen] = useState(false);
+  const closeSetups = useCallback(() => setSetupsOpen(false), []);
+  const setups = useMemo(() => setupsOf(feed?.themes ?? []), [feed]);
   const lit = useMemo(() => (feed?.themes ?? []).filter((t) => t.ignition?.on).length, [feed]);
 
   const themes = useMemo(() => {
@@ -217,6 +221,8 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
         </div>
       </div>
 
+      {feed.market && <MarketWeather market={feed.market} />}
+
       <div className="theme-context">
         <p className="theme-nifty">
           Nifty 50 <span className="theme-nifty-period">{periodLabel}</span>{" "}
@@ -267,6 +273,10 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
         <button type="button" className="theme-map-button" onClick={() => setRotationOpen(true)} aria-haspopup="dialog">
           <ChartGantt size={14} strokeWidth={1.75} aria-hidden="true" />
           Timeline
+        </button>
+        <button type="button" className="theme-map-button" onClick={() => setSetupsOpen(true)} aria-haspopup="dialog">
+          <Sprout size={14} strokeWidth={1.75} aria-hidden="true" />
+          Setups <span className="ignition-chip-count">{setups.length}</span>
         </button>
         {isAdmin && themes.length > 0 && (
           <button
@@ -320,10 +330,12 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
             open={open.has(t.id)}
             onToggle={() => toggle(t.id)}
             isAdmin={isAdmin}
+            totalThemes={feed.themes.length}
           />
         ))}
       </ul>
       {isAdmin && <ShareDialog request={sharing} onClose={closeShare} />}
+      <SetupsDrawer open={setupsOpen} onClose={closeSetups} setups={setups} />
       <TimelineDrawer open={rotationOpen} onClose={closeRotation} feed={feed} canShare={isAdmin} onPick={pickTheme} />
       <p className="theme-foot">
         Theme strength compares each theme with the others (0–100), from 1-month and 1-week strength against Nifty 50, how many
@@ -376,6 +388,7 @@ function ThemeRow({
   open,
   onToggle,
   isAdmin,
+  totalThemes,
 }: {
   theme: Theme;
   period: ThemePeriod;
@@ -384,6 +397,7 @@ function ThemeRow({
   open: boolean;
   onToggle: () => void;
   isAdmin: boolean;
+  totalThemes: number;
 }) {
   const ret = t.ret[period];
   const rs = t.rs[period];
@@ -401,11 +415,16 @@ function ThemeRow({
           <span className="theme-count">
             {t.count} stocks
             {t.ignition?.on && <IgnitionBadge ignition={t.ignition} />}
+            <ThemeBadges theme={t} />
           </span>
         </span>
         <span className="theme-state">
-          <span className={`state-pill state-${t.state}`} title={STATE_HINT[t.state]}>
+          <span
+            className={`state-pill state-${t.state}`}
+            title={`${STATE_HINT[t.state]}${t.stateDays ? ` (for ${t.stateDays} session${t.stateDays === 1 ? "" : "s"})` : ""}`}
+          >
             {STATE_LABEL[t.state]}
+            {t.stateDays ? <span className="state-days">· {t.stateDays}d</span> : null}
           </span>
         </span>
         <span className="theme-rank">
@@ -413,6 +432,7 @@ function ThemeRow({
             #{t.rank}
           </span>
           <RankChange theme={t} />
+          {t.rankHistory && <RankSpark ranks={t.rankHistory} total={totalThemes} />}
         </span>
         <span className="theme-move">
           <Bar value={ret} scale={scale} />
@@ -704,5 +724,179 @@ function SignalTimeline({ timeline, ignition }: { timeline: NonNullable<Theme["t
         <span>{shortDate(timeline[timeline.length - 1].d)}</span>
       </div>
     </figure>
+  );
+}
+
+type Setup = { stock: ThemeStock; theme: Theme };
+
+/**
+ * Setups in strong themes: stocks with a fresh Green Dot and no GD Breakout yet, inside Emerging or
+ * Leading themes; strongest theme first, then the stocks that pass most LuxBoom checks.
+ */
+function setupsOf(themes: Theme[]): Setup[] {
+  const seen = new Set<string>();
+  const out: Setup[] = [];
+  for (const theme of [...themes].sort((a, b) => b.score - a.score)) {
+    if (theme.state !== "leading" && theme.state !== "emerging") continue;
+    for (const stock of [...theme.stocks].sort((a, b) => (b.fit ?? 0) - (a.fit ?? 0))) {
+      if (!stock.dot || stock.breakout || seen.has(stock.symbol)) continue;
+      seen.add(stock.symbol);
+      out.push({ stock, theme });
+    }
+  }
+  return out;
+}
+
+/** One line on the market's health: Nifty against its 50/200-day EMAs and NSE breadth. */
+function MarketWeather({ market: m }: { market: NonNullable<ThemeFeed["market"]> }) {
+  const above = m.above50 ?? 0;
+  const mood = m.niftyAbove50 && m.niftyAbove200 && above >= 50 ? "up" : !m.niftyAbove50 && !m.niftyAbove200 && above < 40 ? "down" : "mixed";
+  const label = mood === "up" ? "Uptrend" : mood === "down" ? "Downtrend" : "Mixed";
+  const nifty =
+    m.niftyAbove50 && m.niftyAbove200
+      ? "Nifty above its 50 & 200 EMA"
+      : m.niftyAbove200
+        ? "Nifty below its 50 EMA, above its 200 EMA"
+        : m.niftyAbove50
+          ? "Nifty above its 50 EMA, below its 200 EMA"
+          : "Nifty below its 50 & 200 EMA";
+  return (
+    <p className={`market-weather ${mood}`}>
+      <span className="market-weather-label">Market: {label}</span>
+      <span>{nifty}</span>
+      {m.above50 != null && (
+        <span>
+          {m.above50}% of NSE stocks above their 50 EMA{m.above200 != null ? ` · ${m.above200}% above 200` : ""}
+        </span>
+      )}
+    </p>
+  );
+}
+
+function ThemeBadges({ theme: t }: { theme: Theme }) {
+  const b = t.badges;
+  if (!b) return null;
+  return (
+    <>
+      {b.leader && (
+        <span className="theme-badge leader" title="Established leader: top 5 on each of the last 3 weeks">
+          ★ Leader
+        </span>
+      )}
+      {b.thrust && (
+        <span className="theme-badge thrust" title="Breadth thrust: stocks above the 20 EMA went from under 30% to 60%+ within 10 sessions">
+          <Zap size={11} strokeWidth={2.25} aria-hidden="true" />
+          Thrust
+        </span>
+      )}
+      {b.highsUp && (
+        <span className="theme-badge highs" title="More stocks at new 52-week highs than a week ago">
+          ▲ Highs
+        </span>
+      )}
+    </>
+  );
+}
+
+/** Rank over 12 weeks as a tiny line: up the box is a better rank. */
+function RankSpark({ ranks, total }: { ranks: (number | null)[]; total: number }) {
+  const pts = ranks.map((r, i) => (r == null ? null : { x: (i / Math.max(1, ranks.length - 1)) * 56 + 2, y: 2 + ((r - 1) / Math.max(1, total - 1)) * 14 }));
+  const path = pts
+    .filter((p): p is { x: number; y: number } => p != null)
+    .map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+    .join(" ");
+  if (!path) return null;
+  const first = ranks.find((r) => r != null);
+  const last = [...ranks].reverse().find((r) => r != null);
+  const better = first != null && last != null && last < first;
+  return (
+    <svg className="rank-spark" width="60" height="18" viewBox="0 0 60 18" role="img" aria-label={`Rank over 12 weeks: from ${first ?? "?"} to ${last ?? "?"}`}>
+      <title>{`Rank over 12 weeks: #${first ?? "?"} → #${last ?? "?"}`}</title>
+      <path d={path} fill="none" stroke={better ? "#227728" : "#a3a9b4"} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function SetupsDrawer({ open, onClose, setups }: { open: boolean; onClose: () => void; setups: Setup[] }) {
+  const panel = useRef<HTMLDivElement>(null);
+  useModalFocus(open, panel);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [open, onClose]);
+
+  return (
+    <div className="drawer" data-open={open} aria-hidden={!open} inert={!open}>
+      <div className="drawer-scrim" onClick={onClose} />
+      <div className="drawer-panel timeline-panel" role="dialog" aria-modal="true" aria-labelledby="setups-title" ref={panel}>
+        <div className="drawer-head">
+          <div>
+            <h2 id="setups-title">Setups in strong themes</h2>
+            <p className="rotation-sub">Fresh Green Dots (no GD Breakout yet) inside Emerging and Leading themes</p>
+          </div>
+          <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+        {open &&
+          (setups.length === 0 ? (
+            <p className="rotation-empty">No fresh Green Dots in Emerging or Leading themes right now.</p>
+          ) : (
+            <div className="theme-stocks-scroll">
+              <table className="theme-stocks setups-table">
+                <caption className="sr-only">{setups.length} setups</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Stock</th>
+                    <th scope="col">Theme</th>
+                    <th scope="col">Green Dot</th>
+                    <th scope="col">Fit</th>
+                    <th scope="col" className="right">
+                      RSI
+                    </th>
+                    <th scope="col" className="right">
+                      1W
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {setups.map(({ stock: s, theme }) => (
+                    <tr key={s.symbol}>
+                      <td>
+                        <a className="theme-symbol" href={tvUrl(s.symbol)} target="_blank" rel="noopener noreferrer" title={`Open ${s.symbol} on TradingView`}>
+                          {s.symbol}
+                        </a>
+                        <span className="theme-company">{s.name}</span>
+                      </td>
+                      <td>
+                        <span className="setup-theme">{theme.name}</span>
+                        <span className={`state-pill state-${theme.state}`}>{STATE_LABEL[theme.state]}</span>
+                      </td>
+                      <td className="nowrap">
+                        <span className="mark-dot dark" aria-hidden="true" /> {shortDate(s.dot!)}
+                      </td>
+                      <td>
+                        <StockFit stock={s} />
+                      </td>
+                      <td className={s.rsi != null && s.rsi >= 55 ? "right num metric-hot" : "right num"}>{s.rsi == null ? "—" : s.rsi.toFixed(1)}</td>
+                      <td className={`right num tone-${tone(s.ret.w)}`}>{pct(s.ret.w, 1)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))}
+        <p className="rotation-foot">
+          A fresh Green Dot is one in the last 10 sessions. Themes are in rank order; within a theme, stocks passing more LuxBoom
+          checks come first. For study, not a recommendation.
+        </p>
+      </div>
+    </div>
   );
 }
