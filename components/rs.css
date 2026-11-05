@@ -15,39 +15,18 @@
   }
 
   .rs-filters .search {
-    flex: 0 0 170px;
+    flex: 1 1 260px;
+    min-width: 170px;
+    max-width: 300px;
   }
 
   .rs-filters .rs-chips {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     flex-wrap: nowrap;
     min-width: 0;
     margin: 0;
     padding: 0;
   }
-}
-
-/* Flag chips: a small check box inside, filled when the condition is on. */
-.rs-flag {
-  gap: 7px;
-  padding-left: 11px;
-}
-
-.rs-check {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 15px;
-  height: 15px;
-  border: 1.5px solid var(--rule-strong);
-  border-radius: 4px;
-  background: #fff;
-  color: var(--ink);
-  flex: none;
-}
-
-.rs-flag[aria-pressed="true"] .rs-check {
-  border-color: #fff;
 }
 
 .rs-clear {

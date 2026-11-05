@@ -198,7 +198,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
           {exchange === "NSE" && (
             <button
               type="button"
-              className="chip rs-flag"
+              className="chip"
               aria-pressed={fnoOnly}
               title="FnO: only stocks with futures & options on NSE"
               aria-label="FnO stocks only"
@@ -207,9 +207,6 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
                 setLimit(PAGE);
               }}
             >
-              <span className="rs-check" aria-hidden="true">
-                {fnoOnly && <Check size={11} strokeWidth={3} />}
-              </span>
               FnO
             </button>
           )}
@@ -219,10 +216,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
           {RS_FLAGS.map(([flag, label, hint]) => {
             const on = filters.flags.includes(flag);
             return (
-              <button key={flag} type="button" className="chip rs-flag" aria-pressed={on} title={hint} aria-label={hint.split(":")[0]} onClick={() => toggleFlag(flag)}>
-                <span className="rs-check" aria-hidden="true">
-                  {on && <Check size={11} strokeWidth={3} />}
-                </span>
+              <button key={flag} type="button" className="chip" aria-pressed={on} title={hint} aria-label={hint.split(":")[0]} onClick={() => toggleFlag(flag)}>
                 {label}
               </button>
             );
