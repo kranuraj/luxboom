@@ -8,6 +8,7 @@ import { LookbackForm } from "@/app/admin/lookback-form";
 import { AdminPeople } from "@/components/AdminPeople";
 import { AdminRs } from "@/components/AdminRs";
 import { AdminPerformance } from "@/components/AdminPerformance";
+import { AdminStrategy } from "@/components/AdminStrategy";
 import { AdminSecurity } from "@/components/AdminSecurity";
 import { AdminTerms } from "@/components/AdminTerms";
 import { AdminThemes } from "@/components/AdminThemes";
@@ -16,7 +17,7 @@ import { TopBar } from "@/components/TopBar";
 import { cache, loadMe, loadPeople, type Me } from "@/lib/client-data";
 import type { Person } from "@/lib/types";
 
-type Tab = "people" | "history" | "exchanges" | "terms" | "themes" | "rs" | "performance" | "security";
+type Tab = "people" | "history" | "exchanges" | "terms" | "themes" | "rs" | "strategy" | "performance" | "security";
 
 const TABS: [Tab, string][] = [
   ["people", "People"],
@@ -25,6 +26,7 @@ const TABS: [Tab, string][] = [
   ["terms", "Terms"],
   ["themes", "Themes"],
   ["rs", "RS"],
+  ["strategy", "Strategy"],
   ["performance", "Performance"],
   ["security", "Security"],
 ];
@@ -155,6 +157,12 @@ export function AdminApp({ demo }: { demo: boolean }) {
               ) : (
                 <div className="skeleton-row" />
               )}
+            </div>
+          )}
+
+          {tab === "strategy" && (
+            <div id="admin-strategy" role="tabpanel">
+              <AdminStrategy demo={demo} />
             </div>
           )}
 

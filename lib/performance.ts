@@ -36,6 +36,8 @@ export type PerfFeed = {
   from: string | null;
   themeFrom: string | null;
   strategies: { id: string; label: string; segments: PerfSegment[] }[];
+  /** The owner's strategy (readings since this was added). */
+  setup?: SetupFeed;
 };
 
 export const PERF_COHORTS = ["1W", "1M", "3M", "6M", "1Y", "2Y"];
@@ -83,3 +85,64 @@ export function verdict(s: PerfStats | null, monthly?: PerfMonth[]): Verdict {
 }
 
 export const VERDICT_LABEL: Record<Verdict, string> = { edge: "Edge", mixed: "Mixed", none: "No edge", few: "Too few" };
+
+// ── The owner's strategy: Green Dot → GD Breakout → retest of the 10/20 EMA → bounce ──
+
+export type SetupStats = {
+  /** Trades (entries), different weeks, and trades still open (no close below the 20 EMA yet). */
+  n: number;
+  weeks: number;
+  open: number;
+  /** Max gain: the highest point from the entry before the first close below the 20 EMA (median, average). */
+  gain: number;
+  avgGain: number;
+  /** % of trades whose max gain reached +10% / +20%. */
+  hit10: number;
+  hit20: number;
+  /** Median dip below the entry before the peak, and sessions from entry to peak. */
+  dip: number;
+  days: number;
+  /** Closed trades: median result at the close below the 20 EMA, % that were up then, median sessions held. */
+  exit: number | null;
+  win: number | null;
+  held: number | null;
+  /** Closed trades that hit the stop (the Green Dot candle's low), %; median distance from entry to the stop (%,
+   *  negative); median reward-to-risk (max gain ÷ that distance). */
+  stopped: number | null;
+  risk: number;
+  rr: number | null;
+};
+
+export type SetupTags = { bg: boolean; near: boolean; before: boolean; rs: boolean; strong?: boolean };
+
+export type SetupLive = {
+  symbol: string;
+  /** retest: broke out, waiting for the touch; bounce: touched, waiting for a close above the retest high; entry: bought. */
+  stage: "retest" | "bounce" | "entry";
+  dot: string;
+  breakout: string;
+  touch: string | null;
+  trigger?: number | null;
+  entryDay?: string;
+  entry?: number;
+  gain?: number;
+  /** Stop: the Green Dot candle's low, and its distance from the entry (%). */
+  stop?: number;
+  risk?: number;
+  close: number;
+  tags: SetupTags;
+  theme: string | null;
+  /** Today's theme state is Emerging or Leading. */
+  strong: boolean;
+};
+
+export type SetupFeed = {
+  rules: { retestWithin: number; bounceWithin: number; rsNear: number; rsBeforeWithin: number };
+  filters: {
+    id: string;
+    label: string;
+    cells: Record<PerfMarket, SetupStats | null>;
+    monthly: { m: string; n: number; gain: number; hit10: number; dip: number; win: number | null }[];
+  }[];
+  live: SetupLive[];
+};

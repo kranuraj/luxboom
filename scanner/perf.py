@@ -24,6 +24,12 @@ WINDOW_DAYS = 731
 MIN_BARS = 50
 MARKETS = ("all", "up", "mixed", "down")
 
+# The owner's strategy: Green Dot → GD Breakout → retest of the 10/20 EMA → bounce (entry).
+RETEST_WITHIN = 15  # sessions after the breakout for the low to touch the 10 or 20 EMA
+BOUNCE_WITHIN = 10  # sessions after the touch for a close above the retest candle's high
+RS_NEAR = 0.95  # RS line within 5% of its 52-week high
+RS_BEFORE_WITHIN = 20  # RS > P within this many sessions
+
 
 def ema_series(c: np.ndarray, n: int) -> np.ndarray:
     out = np.full(len(c), np.nan)
@@ -81,6 +87,8 @@ class Collector:
         self.above50 = np.zeros(n)
         self.counted = np.zeros(n)
         self.sigs: list[Sig] = []
+        self.trades: list[dict] = []
+        self.live: list[dict] = []
         self.stock_cal: dict[str, tuple[np.ndarray, np.ndarray]] = {}
 
     def add(self, sym: str, dates: list[str], o: list[float], h: list[float], l: list[float], c: list[float], v: list[float], rs: dict | None = None) -> None:
@@ -178,6 +186,8 @@ class Collector:
                 if kinds:
                     t = tags_at(i, None)
                     events.extend((k, i, t) for k in kinds)
+
+        self.setups(sym, dates, idx, ca, ha, la, e10, e20, e50, rs_line, lux, [s for s in signals if s.kind == "breakout"])
 
         for kind, i, tags in events:
             sig = Sig(kind, dates[i], int(idx[i]), tags)
@@ -329,9 +339,27 @@ class Collector:
                 out.append({"id": key, "label": label, "cells": self.cells(items, markets, today), "monthly": self.monthly(items)})
             return out
 
+        # The owner's strategy: strong theme from replayed theme strength (history) and today's theme states (live).
+        strength = theme_strength(self, baskets, theme_closes)
+        latest = {t["id"]: t for t in (theme_history[-1]["data"].get("themes", []) if theme_history else [])}
+
+        def strong_at(sym: str, cal: int) -> bool:
+            return any(bool(strength[tid][cal]) for tid in theme_members.get(sym, []) if tid in strength)
+
+        def theme_name_of(sym: str) -> tuple[str | None, bool]:
+            ids = theme_members.get(sym, [])
+            if not ids:
+                return None, False
+            best = max(ids, key=lambda i: latest.get(i, {}).get("score", -1))
+            name = latest.get(best, {}).get("name")
+            return name, any(latest.get(i, {}).get("state") in ("leading", "emerging") for i in ids)
+
+        setup = setup_result(self, markets, strong_at, theme_name_of, today)
+
         return {
             "exchange": "NSE",
             "updatedAt": updated_at,
+            "setup": setup,
             "asOf": as_of,
             "from": min((s.day for s in self.sigs), default=None),
             "themeFrom": theme_history[0]["day"] if theme_history else None,
@@ -406,3 +434,203 @@ class Collector:
             if rets and end_cal is not None and math.isfinite(statistics.fmean(rets)):
                 out[key] = (statistics.fmean(rets), end_cal, statistics.fmean(gains), statistics.fmean(drops))
         return out
+
+
+# ── The owner's strategy ─────────────────────────────────────────────────────
+
+
+def _setups(self, sym, dates, idx, c, h, l, e10, e20, e50, rs_line, lux, breakouts) -> None:
+    """Replays Green Dot → GD Breakout → retest → bounce for one stock. Completed and open trades go to
+    self.trades; setups still in progress on the latest session go to self.live."""
+    n = len(c)
+    last = n - 1
+    for b in breakouts:
+        bi, di = b.index, b.dot_index
+        dot_low = l[di]
+        touch = None
+        entry = None
+        stage = "retest"  # waiting for the touch
+        j = bi + 1
+        while j < n:
+            if c[j] < e50[j] or c[j] < dot_low:
+                stage = "cancelled"
+                break
+            if touch is None:
+                if j - bi > RETEST_WITHIN:
+                    stage = "cancelled"
+                    break
+                if l[j] <= e10[j] or l[j] <= e20[j]:
+                    touch = j
+                    stage = "bounce"
+            else:
+                if c[j] > h[touch]:
+                    entry = j
+                    break
+                if j - touch > BOUNCE_WITHIN:
+                    stage = "cancelled"
+                    break
+                if l[j] <= h[touch] and (l[j] <= e10[j] or l[j] <= e20[j]) and h[j] < h[touch]:
+                    touch = j  # a lower retest candle: wait for a close above this one's high
+            j += 1
+        if entry is None:
+            if stage in ("retest", "bounce") and j >= n and last - bi <= RETEST_WITHIN + BOUNCE_WITHIN:
+                self.live.append({"symbol": sym, "stage": stage, "breakout": dates[bi], "dot": dates[di],
+                                  "touch": dates[touch] if touch is not None else None, "close": round(float(c[last]), 2),
+                                  "trigger": round(float(h[touch]), 2) if touch is not None else None,
+                                  "stop": round(float(dot_low), 2),
+                                  "tags": self._rs_tags(last, rs_line, lux), "cal": int(idx[last])})
+            continue
+        if dates[entry] < self.since:
+            continue
+        # Ride until the stop (the Green Dot candle's low) or the first close below the 20 EMA, whichever comes
+        # first; the peak before that is the max gain.
+        price = c[entry]
+        peak, peak_at = price, entry
+        end, stopped = None, False
+        for t in range(entry + 1, n):
+            if l[t] <= dot_low:
+                end, stopped = t, True
+                break
+            if h[t] > peak:
+                peak, peak_at = h[t], t
+            if c[t] < e20[t]:
+                end = t
+                break
+        risk = (dot_low / price - 1) * 100
+        dip_before = min([l[t] for t in range(entry + 1, peak_at + 1)], default=price) if peak_at > entry else min(price, l[min(entry + 1, last)])
+        trade = {
+            "sym": sym,
+            "day": dates[entry],
+            "cal": int(idx[entry]),
+            "gain": (peak / price - 1) * 100,
+            "dip": (min(dip_before, price) / price - 1) * 100,
+            "days": peak_at - entry,
+            "exit": (risk if stopped else (c[end] / price - 1) * 100) if end is not None else None,
+            "stopped": stopped,
+            "risk": risk,
+            "stop": round(float(dot_low), 2),
+            "held": (end if end is not None else last) - entry,
+            "open": end is None,
+            "tags": self._rs_tags(entry, rs_line, lux),
+            "entry": round(float(price), 2),
+        }
+        self.trades.append(trade)
+        if end is None and last - entry <= 5:
+            self.live.append({"symbol": sym, "stage": "entry", "breakout": dates[bi], "dot": dates[di],
+                              "touch": dates[touch], "entryDay": dates[entry], "entry": trade["entry"],
+                              "close": round(float(c[last]), 2), "gain": round(trade["gain"], 1),
+                              "stop": trade["stop"], "risk": round(risk, 1),
+                              "tags": trade["tags"], "cal": int(idx[last])})
+
+
+def _rs_tags(self, i, rs_line, lux) -> dict:
+    lo = max(0, i - 251)
+    top = np.nanmax(rs_line[lo : i + 1])
+    near = bool(i - lo >= 120 and rs_line[i] >= RS_NEAR * top)
+    bg = bool(lux["bg"][i]) if lux is not None else False
+    before = bool(lux["rs_before"][max(0, i - RS_BEFORE_WITHIN + 1) : i + 1].any()) if lux is not None else False
+    return {"bg": bg, "near": near, "before": before, "rs": bg or near or before}
+
+
+Collector.setups = _setups
+Collector._rs_tags = _rs_tags
+
+
+def theme_strength(collector: Collector, baskets: dict[int, list[str]], closes: dict[str, tuple[list[str], list[float]]]) -> dict[int, np.ndarray]:
+    """Replayable theme strength on the Nifty calendar: True where the theme is gaining on Nifty, i.e. its
+    equal-weighted 1-month return minus Nifty's is higher than a week earlier (as Emerging / Leading)."""
+    cal, nifty = collector.cal, collector.nifty
+    n = len(nifty)
+    out = {}
+    for tid, syms in baskets.items():
+        total, count = np.zeros(n), np.zeros(n)
+        for sym in syms:
+            if sym not in closes:
+                continue
+            ds, cs = closes[sym]
+            ca = np.array(cs, dtype=float)
+            pos = np.array([cal.get(d, -1) for d in ds])
+            if len(ca) <= 21:
+                continue
+            r = ca[21:] / ca[:-21] - 1
+            at = pos[21:]
+            ok = (at >= 0) & np.isfinite(r)
+            np.add.at(total, at[ok], r[ok])
+            np.add.at(count, at[ok], 1)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            theme_m = np.where(count > 0, total / count, np.nan)
+        nifty_m = np.full(n, np.nan)
+        nifty_m[21:] = nifty[21:] / nifty[:-21] - 1
+        rel = theme_m - nifty_m
+        prev = np.full(n, np.nan)
+        prev[5:] = rel[:-5]
+        out[tid] = (rel > prev) & ~np.isnan(rel) & ~np.isnan(prev)
+    return out
+
+
+SETUP_FILTERS = [
+    ("all", "Every setup", lambda t: True),
+    ("rs", "RS: any of BG / RS near high / RS > P", lambda t: t["rs"]),
+    ("strong", "Strong theme", lambda t: t["strong"]),
+    ("strongRs", "Strong theme + RS (any)", lambda t: t["strong"] and t["rs"]),
+    ("bg", "Bullish background on", lambda t: t["bg"]),
+    ("near", "RS line at/near a new high", lambda t: t["near"]),
+    ("before", "RS > P (last 20 sessions)", lambda t: t["before"]),
+    ("strongBg", "Strong theme + BG", lambda t: t["strong"] and t["bg"]),
+    ("strongNear", "Strong theme + RS near high", lambda t: t["strong"] and t["near"]),
+    ("strongBefore", "Strong theme + RS > P", lambda t: t["strong"] and t["before"]),
+    ("noRs", "No RS condition", lambda t: not t["rs"]),
+    ("weak", "Not in a strong theme", lambda t: not t["strong"]),
+]
+
+
+def setup_stats(trades: list[dict]) -> dict | None:
+    if not trades:
+        return None
+    gains = [t["gain"] for t in trades]
+    done = [t for t in trades if not t["open"]]
+    exits = [t["exit"] for t in done]
+    med = lambda xs: round(statistics.median(xs), 1) if xs else None  # noqa: E731
+    return {
+        "n": len(trades),
+        "weeks": len({date.fromisoformat(t["day"]).isocalendar()[:2] for t in trades}),
+        "open": len(trades) - len(done),
+        "gain": med(gains),
+        "avgGain": round(statistics.fmean(gains), 1),
+        "hit10": round(100 * sum(g >= 10 for g in gains) / len(gains)),
+        "hit20": round(100 * sum(g >= 20 for g in gains) / len(gains)),
+        "dip": med([t["dip"] for t in trades]),
+        "days": med([t["days"] for t in trades]),
+        "exit": med(exits),
+        "win": round(100 * sum(e > 0 for e in exits) / len(exits)) if exits else None,
+        "held": med([t["held"] for t in done]),
+        "stopped": round(100 * sum(t["stopped"] for t in done) / len(done)) if done else None,
+        "risk": med([t["risk"] for t in trades]),
+        "rr": med([t["gain"] / abs(t["risk"]) for t in trades if t["risk"] < 0]),
+    }
+
+
+def setup_result(collector: Collector, markets: list[str], strong_at, theme_name_of, today: date) -> dict:
+    """The strategy scorecard (filters × market), a monthly record per filter, and today's matches."""
+    for t in collector.trades:
+        t["tags"]["strong"] = strong_at(t["sym"], t["cal"])
+    rows = []
+    for key, label, keep in SETUP_FILTERS:
+        pool = [t for t in collector.trades if keep(t["tags"])]
+        cells = {m: setup_stats([t for t in pool if m == "all" or markets[t["cal"]] == m]) for m in MARKETS}
+        by: dict[str, list] = {}
+        for t in pool:
+            by.setdefault(t["day"][:7], []).append(t)
+        monthly = [{"m": m, **{k: v for k, v in setup_stats(ts).items() if k in ("n", "gain", "hit10", "dip", "win")}} for m, ts in sorted(by.items())]
+        rows.append({"id": key, "label": label, "cells": cells, "monthly": monthly})
+    live = []
+    for x in collector.live:
+        theme, strong = theme_name_of(x["symbol"])
+        live.append({**{k: v for k, v in x.items() if k != "cal"}, "theme": theme, "strong": strong})
+    order = {"entry": 0, "bounce": 1, "retest": 2}
+    live.sort(key=lambda x: (order[x["stage"]], not (x["strong"] and x["tags"]["rs"]), x["symbol"]))
+    return {
+        "rules": {"retestWithin": RETEST_WITHIN, "bounceWithin": BOUNCE_WITHIN, "rsNear": RS_NEAR, "rsBeforeWithin": RS_BEFORE_WITHIN},
+        "filters": rows,
+        "live": live,
+    }

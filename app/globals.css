@@ -3178,3 +3178,17 @@ input {
 }
 .perf-track { max-height: 420px; overflow-y: auto; }
 .perf-months tr.few td, .perf-months tr.few th { color: var(--ink-3); }
+.setup-stage { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 650; white-space: nowrap; }
+.setup-stage.entry { background: #e8f3e9; color: #1d6522; }
+.setup-stage.bounce { background: #fff6d6; color: #7f5400; }
+.setup-stage.retest { background: #f1f2f5; color: #626a78; }
+.setup-when { font-size: 11.5px; color: var(--ink-3); }
+.perf-table td.better { color: var(--green); font-weight: 600; }
+.perf-table td.worse { color: var(--danger); }
+.setup-live .early-reasons { display: flex; flex-wrap: wrap; gap: 4px; }
+.setup-live .early-why {
+  display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px;
+  background: #f1f2f5; color: #3d4350; font-size: 11px; font-weight: 600; white-space: nowrap;
+}
+.setup-live .early-reasons .early-why { margin-left: 0; }
+.setup-live .early-why.theme { background: #e8f3e9; color: #1d6522; }

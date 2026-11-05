@@ -89,8 +89,55 @@ export function samplePerformance(): PerfFeed {
     seg("rsHighStacked", "RS new high + stacked", 1.2, 0.1 * k),
     seg("strongStacked", "Strong theme + stacked", 0.9, 0.05 * k),
   ];
+  const setupRow = (id: string, label: string, edge: number, scale: number) => {
+    const make = (k: number) => {
+      const n = Math.round((40 + rand() * 600) * scale * k);
+      return {
+        n,
+        weeks: Math.min(100, Math.max(1, Math.round(n / 5))),
+        open: Math.round(n * 0.03),
+        gain: +(5 + edge * 3 + rand() * 2).toFixed(1),
+        avgGain: +(8 + edge * 4 + rand() * 2).toFixed(1),
+        hit10: Math.round(25 + edge * 10 + rand() * 6),
+        hit20: Math.round(9 + edge * 6 + rand() * 4),
+        dip: +(-2 - rand()).toFixed(1),
+        days: Math.round(6 + edge * 3 + rand() * 3),
+        exit: +(-1 + edge * 2.5 + rand()).toFixed(1),
+        win: Math.round(36 + edge * 9 + rand() * 6),
+        held: Math.round(10 + edge * 4),
+        stopped: Math.round(22 - edge * 6 + rand() * 4),
+        risk: +(-6 - rand() * 2).toFixed(1),
+        rr: +(0.7 + edge * 0.5 + rand() * 0.2).toFixed(1),
+      };
+    };
+    return { id, label, cells: { all: make(1), up: make(0.5), mixed: make(0.35), down: make(0.15) }, monthly: [] };
+  };
+  const setup = {
+    rules: { retestWithin: 15, bounceWithin: 10, rsNear: 0.95, rsBeforeWithin: 20 },
+    filters: [
+      setupRow("all", "Every setup", 0, 3),
+      setupRow("rs", "RS: any of BG / RS near high / RS > P", 0.5, 0.7),
+      setupRow("strong", "Strong theme", 0.6, 0.35),
+      setupRow("strongRs", "Strong theme + RS (any)", 1.1, 0.25),
+      setupRow("bg", "Bullish background on", 0.4, 0.5),
+      setupRow("near", "RS line at/near a new high", 0.7, 0.3),
+      setupRow("before", "RS > P (last 20 sessions)", 0.8, 0.15),
+      setupRow("strongBg", "Strong theme + BG", 0.9, 0.2),
+      setupRow("strongNear", "Strong theme + RS near high", 1.2, 0.12),
+      setupRow("strongBefore", "Strong theme + RS > P", 1.3, 0.06),
+      setupRow("noRs", "No RS condition", -0.4, 0.3),
+      setupRow("weak", "Not in a strong theme", -0.3, 0.65),
+    ],
+    live: [
+      { symbol: "BEL", stage: "entry" as const, dot: "2026-10-14", breakout: "2026-10-21", touch: "2026-10-30", entryDay: "2026-11-03", entry: 312.4, gain: 3.1, stop: 291.2, risk: -6.8, close: 318.9, tags: { bg: true, near: true, before: false, rs: true }, theme: "Defence", strong: true },
+      { symbol: "IRCON", stage: "bounce" as const, dot: "2026-10-17", breakout: "2026-10-27", touch: "2026-11-04", trigger: 214.6, stop: 198.3, close: 211.2, tags: { bg: true, near: false, before: true, rs: true }, theme: "Railways", strong: true },
+      { symbol: "HINDUNILVR", stage: "retest" as const, dot: "2026-10-23", breakout: "2026-11-02", touch: null, trigger: null, stop: 2398, close: 2512, tags: { bg: false, near: true, before: false, rs: true }, theme: "FMCG", strong: true },
+      { symbol: "DLF", stage: "retest" as const, dot: "2026-10-22", breakout: "2026-10-31", touch: null, trigger: null, stop: 788, close: 842, tags: { bg: false, near: false, before: false, rs: false }, theme: "Realty", strong: false },
+    ],
+  };
   return {
     exchange: "NSE",
+    setup,
     updatedAt: new Date().toISOString(),
     asOf: new Date().toISOString().slice(0, 10),
     from: "2024-11-05",

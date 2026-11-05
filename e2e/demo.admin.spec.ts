@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 
 test("People, History and Exchanges tabs each show their panel", async ({ page }) => {
   const tabs = page.getByRole("tablist", { name: "Admin" });
-  await expect(tabs.getByRole("tab")).toHaveText(["People", "History", "Exchanges", "Terms", "Themes", "RS", "Performance", "Security"]);
+  await expect(tabs.getByRole("tab")).toHaveText(["People", "History", "Exchanges", "Terms", "Themes", "RS", "Strategy", "Performance", "Security"]);
 
   await expect(page.getByRole("group", { name: "People" })).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Search people" })).toBeVisible();
@@ -92,4 +92,13 @@ test("Performance: verdicts, RS strategies and the monthly track record", async 
   await expect(page.getByRole("heading", { name: "Monthly track record" })).toBeVisible();
   await expect(page.locator(".perf-months tbody tr").first()).toBeVisible();
   await expect(page.getByText(/Working now\?/)).toBeVisible();
+});
+
+test("Strategy: today's matches and which version wins", async ({ page }) => {
+  await page.goto("/admin");
+  await page.getByRole("tab", { name: "Strategy" }).click();
+  await expect(page.getByRole("heading", { name: "Which version wins" })).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: "Strong theme + RS (any)" })).toBeVisible();
+  await page.getByRole("button", { name: "Strong theme + RS only" }).click();
+  await expect(page.locator(".setup-live tbody tr").first()).toBeVisible();
 });
