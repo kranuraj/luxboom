@@ -544,6 +544,12 @@ def _setups(self, sym, dates, idx, c, h, l, e10, e20, e50, rs_line, lux, breakou
                 end = t
                 break
         risk = (dot_low / price - 1) * 100
+        # Runner potential: the highest point within a year, ending only at the stop.
+        pot = price
+        for t in range(entry + 1, min(n, entry + 253)):
+            if l[t] <= dot_low:
+                break
+            pot = max(pot, h[t])
         dip_before = min([l[t] for t in range(entry + 1, peak_at + 1)], default=price) if peak_at > entry else min(price, l[min(entry + 1, last)])
         trade = {
             "sym": sym,
@@ -555,6 +561,7 @@ def _setups(self, sym, dates, idx, c, h, l, e10, e20, e50, rs_line, lux, breakou
             "exit": (risk if stopped else (c[end] / price - 1) * 100) if end is not None else None,
             "stopped": stopped,
             "risk": risk,
+            "potential": (pot / price - 1) * 100,
             "stop": round(float(dot_low), 2),
             "held": (end if end is not None else last) - entry,
             "open": end is None,
@@ -658,6 +665,24 @@ def setup_stats(trades: list[dict]) -> dict | None:
         "risk": med([t["risk"] for t in trades]),
         "rr": med([t["gain"] / abs(t["risk"]) for t in trades if t["risk"] < 0]),
         "avgExit": round(statistics.fmean(exits), 2) if exits else None,
+        "hit30": round(100 * sum(g >= 30 for g in gains) / len(gains)),
+        "hit50": round(100 * sum(g >= 50 for g in gains) / len(gains)),
+        "hit100": round(100 * sum(g >= 100 for g in gains) / len(gains)),
+        "maxGain": round(max(gains), 1),
+        **potential_stats([t.get("potential") for t in trades if t.get("potential") is not None]),
+    }
+
+
+def potential_stats(pots: list[float]) -> dict:
+    """Runner potential: the highest point within a year of the buy, ending only at the stop."""
+    if not pots:
+        return {}
+    return {
+        "potGain": round(statistics.median(pots), 1),
+        "pot20": round(100 * sum(p >= 20 for p in pots) / len(pots)),
+        "pot50": round(100 * sum(p >= 50 for p in pots) / len(pots)),
+        "pot100": round(100 * sum(p >= 100 for p in pots) / len(pots)),
+        "potMax": round(max(pots), 1),
     }
 
 
@@ -681,6 +706,11 @@ def setup_result(collector: Collector, markets: list[str], strong_at, theme_name
         "halves": {"split": split, "first": setup_stats([t for t in best if t["day"] < split]), "second": setup_stats([t for t in best if t["day"] >= split])},
         "monthly": [{"m": m, **{k: v for k, v in setup_stats(ts).items() if k in keep}} for m, ts in sorted(by.items())],
         "base": setup_stats(collector.trades),
+        "winners": [
+            {"symbol": t["sym"], "day": t["day"], "entry": t["entry"], "gain": round(t["gain"], 1),
+             "potential": round(t["potential"], 1), "exit": None if t["exit"] is None else round(t["exit"], 1), "open": t["open"]}
+            for t in sorted(best, key=lambda t: -t["potential"])[:10]
+        ],
         "orders": {
             when: {
                 o: {

@@ -113,6 +113,18 @@ export type SetupStats = {
   rr: number | null;
   /** Closed trades: average result at exit. */
   avgExit?: number | null;
+  /** % of trades whose max gain (under the exit rule) reached +30% / +50% / +100%, and the best one. */
+  hit30?: number;
+  hit50?: number;
+  hit100?: number;
+  maxGain?: number;
+  /** Runner potential: the highest point within a year of the buy, ending only at the stop (median, % reaching
+   *  +20 / +50 / +100%, best). */
+  potGain?: number;
+  pot20?: number;
+  pot50?: number;
+  pot100?: number;
+  potMax?: number;
 };
 
 export type SetupTags = { bg: boolean; near: boolean; before: boolean; rs: boolean; strong?: boolean };
@@ -177,6 +189,8 @@ export type SetupFeed = {
     monthly: { m: string; n: number; gain: number; hit10: number; win: number | null; avgExit: number | null }[];
     /** Every setup, no filters, for comparison. */
     base: SetupStats | null;
+    /** The strategy's biggest runners by potential. */
+    winners?: { symbol: string; day: string; entry: number; gain: number; potential: number; exit: number | null; open: boolean }[];
   };
   live: SetupLive[];
 };

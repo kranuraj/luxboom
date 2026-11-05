@@ -131,6 +131,7 @@ export function samplePerformance(): PerfFeed {
     return {
       n, weeks: Math.min(100, Math.round(n / 5) + 4), open: Math.round(n * 0.03), gain: 9.0, avgGain: 12.4,
       hit10: 47, hit20: 21, dip: -2.1, days: 5, exit: -1.2, win: 39, held: 11, stopped: 3, risk: -9.6, rr: 0.9, avgExit: exit,
+      hit30: 7, hit50: 2, hit100: 0, maxGain: 64.2, potGain: 18.5, pot20: 46, pot50: 17, pot100: 5, potMax: 212.4,
     };
   };
   const setup = {
@@ -148,6 +149,11 @@ export function samplePerformance(): PerfFeed {
         avgExit: +(1.5 + Math.sin(k / 2) * 3).toFixed(2),
       })),
       base: { ...st(16.7, -0.25), hit10: 29, gain: 4.7, win: 27, stopped: 9 },
+      winners: [
+        { symbol: "BSE", day: "2025-03-12", entry: 1412, gain: 38.4, potential: 212.4, exit: 21.0, open: false },
+        { symbol: "COCHINSHIP", day: "2025-04-21", entry: 1290, gain: 27.1, potential: 118.6, exit: 12.3, open: false },
+        { symbol: "BEL", day: "2026-11-03", entry: 312.4, gain: 3.1, potential: 3.1, exit: null, open: true },
+      ],
     },
     live: [
       { symbol: "BEL", stage: "entry" as const, dot: "2026-10-14", breakout: "2026-10-21", touch: "2026-10-30", entryDay: "2026-11-03", entry: 312.4, gain: 3.1, stop: 291.2, risk: -6.8, close: 318.9, tags: { bg: true, near: true, before: false, rs: true }, theme: "Defence", strong: true, rsi: 72.4, checks: { rsi: true, rs: true, market: true, channel: true }, match: true },

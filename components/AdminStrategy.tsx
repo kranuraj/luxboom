@@ -119,6 +119,20 @@ export function AdminStrategy({ demo }: { demo: boolean }) {
                 <span>peak after {s.days} sessions</span>
               </div>
               <div>
+                <dt>Big moves</dt>
+                <dd>{s.hit30 ?? "—"}%</dd>
+                <span>
+                  reached +30% · +50%: {s.hit50 ?? "—"}% · +100%: {s.hit100 ?? "—"}%
+                </span>
+              </div>
+              <div>
+                <dt>Runner potential</dt>
+                <dd>{s.pot50 ?? "—"}%</dd>
+                <span>
+                  hit +50% within a year · +100%: {s.pot100 ?? "—"}% · best {signed(s.potMax, 0)}
+                </span>
+              </div>
+              <div>
                 <dt>Won / stopped</dt>
                 <dd>{s.win ?? "—"}%</dd>
                 <span>stopped {s.stopped ?? "—"}%</span>
@@ -209,6 +223,12 @@ export function AdminStrategy({ demo }: { demo: boolean }) {
                   <th scope="col" className="right">Won</th>
                   <th scope="col" className="right">Max gain</th>
                   <th scope="col" className="right">Reached +10%</th>
+                  <th scope="col" className="right">+30%</th>
+                  <th scope="col" className="right">+50%</th>
+                  <th scope="col" className="right">+100%</th>
+                  <th scope="col" className="right" title="Highest point within a year, ending only at the stop: % that reached +50%">
+                    Potential +50%
+                  </th>
                   <th scope="col" className="right">Stopped</th>
                 </tr>
               </thead>
@@ -223,6 +243,48 @@ export function AdminStrategy({ demo }: { demo: boolean }) {
               </tbody>
             </table>
           </div>
+
+          {(concept.winners?.length ?? 0) > 0 && (
+            <>
+              <h3 className="perf-sub">Biggest winners</h3>
+              <p className="perf-read">
+                <em>Under the rule</em>: the highest point before the stop or the first close below the 20 EMA.{" "}
+                <em>Potential</em>: the highest point within a year, ending only at the stop. The gap shows what a looser exit
+                could have kept.
+              </p>
+              <div className="terms-log-scroll">
+                <table className="terms-log perf-months">
+                  <caption className="sr-only">The strategy&apos;s ten biggest runners</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Stock</th>
+                      <th scope="col">Bought</th>
+                      <th scope="col" className="right">Price</th>
+                      <th scope="col" className="right">Under the rule</th>
+                      <th scope="col" className="right">Potential</th>
+                      <th scope="col" className="right">At exit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {concept.winners!.map((w) => (
+                      <tr key={`${w.symbol}-${w.day}`}>
+                        <th scope="row">
+                          <a className="theme-symbol" href={tvUrl(w.symbol)} target="_blank" rel="noopener noreferrer">
+                            {w.symbol}
+                          </a>
+                        </th>
+                        <td className="nowrap">{shortDate(w.day)}</td>
+                        <td className="right num">{w.entry.toLocaleString("en-IN")}</td>
+                        <td className="right num tone-up">{signed(w.gain)}</td>
+                        <td className="right num tone-up">{signed(w.potential)}</td>
+                        <td className={`right num${tone(w.exit)}`}>{w.open ? "open" : signed(w.exit)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
 
           {concept.monthly.length > 0 && (
             <>
@@ -296,6 +358,10 @@ function RecordRow({ label, s, base }: { label: string; s: SetupStats | null; ba
       <td className="right num">{s?.win == null ? "—" : `${s.win}%`}</td>
       <td className="right num">{signed(s?.gain)}</td>
       <td className="right num">{s ? `${s.hit10}%` : "—"}</td>
+      <td className="right num">{s?.hit30 == null ? "—" : `${s.hit30}%`}</td>
+      <td className="right num">{s?.hit50 == null ? "—" : `${s.hit50}%`}</td>
+      <td className="right num">{s?.hit100 == null ? "—" : `${s.hit100}%`}</td>
+      <td className="right num">{s?.pot50 == null ? "—" : `${s.pot50}%`}</td>
       <td className="right num">{s?.stopped == null ? "—" : `${s.stopped}%`}</td>
     </tr>
   );

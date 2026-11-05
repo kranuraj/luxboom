@@ -544,6 +544,7 @@ def write_performance(col: perf.Collector, themes: list[dict], theme_data: dict,
     annotate("notice", "Green Dots by channel zone, 1M after | " + " | ".join(
         f"{g['label']}: n={(g['cells']['all']['horizon']['1M'] or {}).get('n')} up={(g['cells']['all']['horizon']['1M'] or {}).get('hit')}% beat={(g['cells']['all']['horizon']['1M'] or {}).get('beat')}% median={(g['cells']['all']['horizon']['1M'] or {}).get('median')}% vsAll={round(((g['cells']['all']['horizon']['1M'] or {}).get('mean') or 0) - ((g['cells']['all']['horizon']['1M'] or {}).get('base') or 0), 2)}"
         for g in dot_segs if g["id"].startswith("ch") or g["id"] == "all"))
+    annotate("notice", f"Big winners (best strategy): rule +30% {best.get('hit30')}%, +50% {best.get('hit50')}%, +100% {best.get('hit100')}%, best {best.get('maxGain')}% | potential median {best.get('potGain')}%, +20% {best.get('pot20')}%, +50% {best.get('pot50')}%, +100% {best.get('pot100')}%, best {best.get('potMax')}% | top: " + ", ".join(f"{w['symbol']} {w['day']} rule {w['gain']}% pot {w['potential']}%" for w in concept.get("winners", [])))
     annotate("notice", f"Strategy (best so far): {best.get('n')} trades, avg at exit {best.get('avgExit')}%, reached +10% {best.get('hit10')}%; {matches} matching today.")
     annotate("notice", f"Performance: {len(col.sigs)} signals since {feed['from']}. Green Dots after 1 month: {dots.get('hit')}% up, median {dots.get('median')}% (n={dots.get('n')}).")
 
