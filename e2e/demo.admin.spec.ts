@@ -69,3 +69,16 @@ test("Security tab shows the 24-hour summary and the warnings log", async ({ pag
   await page.getByRole("button", { name: "Warnings only" }).click();
   await expect(page.getByText("Password changed").first()).toBeVisible();
 });
+
+test("Admin → Performance shows strategy results by period and market", async ({ page }) => {
+  await page.goto("/admin");
+  await page.getByRole("tab", { name: "Performance" }).click();
+  const table = page.locator(".perf-table");
+  await expect(table).toBeVisible();
+  await expect(table.getByRole("rowheader", { name: /All signals/ })).toBeVisible();
+  await page.getByRole("group", { name: "Strategy" }).getByRole("button", { name: "GD Breakout" }).click();
+  await expect(table.getByRole("rowheader", { name: /within 5 days/ })).toBeVisible();
+  await page.getByRole("group", { name: "Market" }).getByRole("button", { name: "Uptrend" }).click();
+  await expect(page.locator(".perf-read")).toContainText("uptrend");
+  await expect(page.locator(".perf-matrix")).toBeVisible();
+});

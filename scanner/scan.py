@@ -25,6 +25,7 @@ import pandas as pd
 import requests
 import yfinance as yf
 
+import perf
 import rs as luxrs
 import themes as theme_math
 
@@ -508,6 +509,27 @@ def write_themes(themes: list[dict], data: dict, rows: list[dict], as_of: str, s
     )
 
 
+def write_performance(col: perf.Collector, themes: list[dict], theme_data: dict, as_of: str, today) -> None:
+    """Stores Admin → Performance. A failure here never fails the scan."""
+    history: list[dict] = []
+    try:
+        r = sb("GET", "theme_history?exchange=eq.NSE&select=day,data&order=day")
+        history = r.json()
+    except Exception as e:  # noqa: BLE001
+        log(f"Performance: no theme history ({e})")
+    feed = col.result(
+        today,
+        as_of,
+        datetime.now(timezone.utc).isoformat(),
+        {t["id"]: list(t["symbols"]) for t in themes},
+        history,
+        {s: (d.dates, d.closes) for s, d in theme_data.items()},
+    )
+    sb("POST", "perf_feed", json={"exchange": "NSE", "updated_at": feed["updatedAt"], "data": feed}, headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+    dots = next(s for s in feed["strategies"] if s["id"] == "dot")["segments"][0]["cells"]["all"]["horizon"]["1M"] or {}
+    annotate("notice", f"Performance: {len(col.sigs)} signals since {feed['from']}. Green Dots after 1 month: {dots.get('hit')}% up, median {dots.get('median')}% (n={dots.get('n')}).")
+
+
 def rs_benchmark() -> tuple[dict, pd.Series | None]:
     """The admin's RS benchmark and its daily closes; falls back to Nifty 500 if it can't be downloaded."""
     chosen = DEFAULT_RS_BENCHMARK
@@ -638,6 +660,22 @@ def main() -> int:
     rs_bench, rs_closes = rs_benchmark() if exchange in RS_EXCHANGES else (None, None)
     rs_rows: list[dict] = []
 
+    # Admin → Performance (NSE): replay every stock's signals over the history and measure what followed.
+    perf_col = None
+    if exchange == "NSE":
+        try:
+            nifty_df = download(["^NSEI"], "").get("^NSEI")
+            if nifty_df is not None:
+                perf_col = perf.Collector(
+                    find_signals,
+                    [pd.Timestamp(d).strftime("%Y-%m-%d") for d in nifty_df.index],
+                    [to_float(v) for v in nifty_df["Close"]],
+                    now.date(),
+                    fno_symbols(),
+                )
+        except Exception as e:  # noqa: BLE001
+            annotate("warning", f"Performance: not set up ({type(e).__name__}: {e}).")
+
     rows: list[dict] = []
     latest_bar = ""
     scanned: set[str] = set()
@@ -657,6 +695,15 @@ def main() -> int:
                         breadth["total"] += 1
                         breadth["above50"] += closes[-1] > e50
                         breadth["above200"] += e200 is not None and closes[-1] > e200
+                if perf_col is not None:
+                    try:
+                        perf_col.add(
+                            sym,
+                            [pd.Timestamp(d).strftime("%Y-%m-%d") for d in df.index],
+                            *([to_float(v) for v in df[k]] for k in ("Open", "High", "Low", "Close", "Volume")),
+                        )
+                    except Exception as e:  # noqa: BLE001
+                        log(f"{sym} performance: {e}")
                 if rs_closes is not None:
                     for r in luxrs.luxrs(df, rs_closes) or []:
                         rs_rows.append({"exchange": exchange, "symbol": sym, "name": names[sym], "scanned_at": run_at, **r})
@@ -731,6 +778,12 @@ def main() -> int:
             write_themes(themes, theme_data, rows, latest_bar, "confirmed" if closed else "provisional", breadth)
         except Exception as e:  # noqa: BLE001
             annotate("warning", f"Themes: readings not updated ({type(e).__name__}: {e}).")
+
+    if perf_col is not None:
+        try:
+            write_performance(perf_col, themes, theme_data, latest_bar, now.date())
+        except Exception as e:  # noqa: BLE001
+            annotate("warning", f"Performance: not updated ({type(e).__name__}: {str(e)[:200]}). Run supabase/performance.sql if you haven't.")
 
     # Channel report: how many signals got a position, how they spread over the zones, and a read-back
     # from the database to confirm the values were stored.

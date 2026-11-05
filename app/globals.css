@@ -3108,3 +3108,28 @@ input {
     flex: 0 0 auto;
   }
 }
+
+/* ───────── Admin → Performance ───────── */
+.perf-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 12px 0 8px; }
+.perf-controls .chips { flex: 0 1 auto; margin: 0; padding: 0; }
+.perf-read { margin: 4px 0 12px; font-size: 13px; color: var(--ink-2, #3d4350); }
+.perf-sub { margin: 24px 0 8px; font-size: 14px; }
+.perf-table th[scope="row"], .perf-matrix th[scope="row"] { font-weight: 600; white-space: nowrap; text-align: left; }
+.perf-table tr.base th, .perf-table tr.base td { background: var(--bg-sub); }
+.perf-table tr.few td, .perf-table tr.few th { color: var(--ink-3); }
+.perf-few {
+  margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #f1f2f5;
+  font-size: 10.5px; font-weight: 600; color: #626a78;
+}
+.perf-hit { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.perf-bar { position: relative; width: 70px; height: 6px; border-radius: 3px; background: #eef0f3; }
+.perf-bar span { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: #2e9e48; }
+.perf-bar i { position: absolute; top: -3px; width: 2px; height: 12px; background: #0e1116; }
+.perf-table tr.few .perf-bar span { background: #c9cdd4; }
+.perf-heat { background: rgb(46 158 72 / calc(var(--heat, 0) * 0.35)); }
+.perf-heat.few { color: var(--ink-3); }
+.perf .tone-up { color: var(--green); }
+.perf .tone-down { color: var(--danger); }
+.perf .tone-flat { color: var(--ink-3); }
+.perf-notes { margin-top: 20px; font-size: 12.5px; color: var(--ink-3); }
+.perf-notes p { margin: 0 0 8px; }

@@ -7,6 +7,7 @@ import { ExchangesForm } from "@/app/admin/exchanges-form";
 import { LookbackForm } from "@/app/admin/lookback-form";
 import { AdminPeople } from "@/components/AdminPeople";
 import { AdminRs } from "@/components/AdminRs";
+import { AdminPerformance } from "@/components/AdminPerformance";
 import { AdminSecurity } from "@/components/AdminSecurity";
 import { AdminTerms } from "@/components/AdminTerms";
 import { AdminThemes } from "@/components/AdminThemes";
@@ -15,7 +16,7 @@ import { TopBar } from "@/components/TopBar";
 import { cache, loadMe, loadPeople, type Me } from "@/lib/client-data";
 import type { Person } from "@/lib/types";
 
-type Tab = "people" | "history" | "exchanges" | "terms" | "themes" | "rs" | "security";
+type Tab = "people" | "history" | "exchanges" | "terms" | "themes" | "rs" | "performance" | "security";
 
 const TABS: [Tab, string][] = [
   ["people", "People"],
@@ -24,6 +25,7 @@ const TABS: [Tab, string][] = [
   ["terms", "Terms"],
   ["themes", "Themes"],
   ["rs", "RS"],
+  ["performance", "Performance"],
   ["security", "Security"],
 ];
 
@@ -153,6 +155,12 @@ export function AdminApp({ demo }: { demo: boolean }) {
               ) : (
                 <div className="skeleton-row" />
               )}
+            </div>
+          )}
+
+          {tab === "performance" && (
+            <div id="admin-performance" role="tabpanel">
+              <AdminPerformance demo={demo} />
             </div>
           )}
 
