@@ -3077,7 +3077,7 @@ input {
 /* Theme tag next to a company in the screener (colours as the Themes tab's state pills). */
 .theme-tag {
   display: inline-block;
-  margin-left: 8px;
+  margin: 4px 0 0;
   padding: 1px 7px;
   border-radius: 999px;
   font-size: 10.5px;
