@@ -1939,12 +1939,10 @@ input {
 .admin-tools .add-member {
   flex: none;
 }
+/* Phones: search on its own line first, then Members / Removed and Add member. */
 @media (max-width: 480px) {
-  .admin-tools { flex-wrap: nowrap; gap: 8px; }
-  .admin-tools .add-member { padding: 0 10px; }
-  .admin-tools .add-member .add-label { display: none; }
-  .admin-tools .segmented button { padding: 0 10px; }
-  .admin-tools .admin-search { flex-basis: 90px; }
+  .admin-tools .admin-search { order: -1; flex-basis: 100%; }
+  .admin-tools .add-member { margin-left: auto; }
 }
 
 .drawer {
