@@ -112,7 +112,31 @@ export function samplePerformance(): PerfFeed {
     };
     return { id, label, cells: { all: make(1), up: make(0.5), mixed: make(0.35), down: make(0.15) }, monthly: [] };
   };
+  const combo = (label: string, exit: number, n: number) => ({
+    facts: [label],
+    label,
+    n,
+    weeks: Math.min(100, Math.round(n / 3)),
+    exit,
+    exitFirst: +(exit + 0.4).toFixed(2),
+    exitSecond: +(exit - 0.4).toFixed(2),
+    win: Math.round(38 + exit * 3),
+    gain: +(5 + exit).toFixed(1),
+    hit10: Math.round(26 + exit * 3),
+    stopped: Math.round(18 - exit),
+    worse: +(exit - 0.4).toFixed(2),
+  });
   const setup = {
+    research: {
+      split: "2025-11-03",
+      tested: 1159,
+      base: combo("Every closed setup", 0.9, 1400),
+      top: [
+        combo("Strong theme + RS line near high + Stacked EMAs", 4.1, 62),
+        combo("Theme leading (ahead of Nifty) + RSI 55+", 3.4, 88),
+        combo("Bullish background + Within 15% of 52-week high", 2.9, 140),
+      ],
+    },
     rules: { retestWithin: 15, bounceWithin: 10, rsNear: 0.95, rsBeforeWithin: 20 },
     filters: [
       setupRow("all", "Every setup", 0, 3),

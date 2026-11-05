@@ -4,7 +4,7 @@ import { RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { TableLoader } from "@/components/TableLoader";
 import { shortDate } from "@/lib/dates";
-import { PERF_MARKETS, type PerfFeed, type PerfMarket, type SetupFeed, type SetupLive, type SetupStats } from "@/lib/performance";
+import { PERF_MARKETS, type ComboStats, type PerfFeed, type PerfMarket, type SetupFeed, type SetupLive, type SetupResearch, type SetupStats } from "@/lib/performance";
 import { samplePerformance } from "@/lib/sample-performance";
 import { createClient } from "@/lib/supabase/client";
 
@@ -140,6 +140,8 @@ export function AdminStrategy({ demo }: { demo: boolean }) {
             </div>
           )}
 
+          {setup.research && <BestCombos research={setup.research} />}
+
           <div className="perf-track-head">
             <h3 className="perf-sub">Which version wins</h3>
             <div className="chips" role="group" aria-label="Market">
@@ -235,5 +237,62 @@ function SetupRow({ label, s, base, isBase }: { label: string; s: SetupStats | n
       <td className={`right num${better(s?.stopped, base?.stopped, false)}`}>{s?.stopped == null ? "—" : `${s.stopped}%`}</td>
       <td className={`right num${better(s?.exit, base?.exit)}`}>{signed(s?.exit)}</td>
     </tr>
+  );
+}
+
+/** The combination search: entry facts that made money in both halves of the record, best weaker half first. */
+function BestCombos({ research: r }: { research: SetupResearch }) {
+  const row = (label: string, c: ComboStats, isBase = false) => (
+    <tr key={label} className={isBase ? "base" : undefined}>
+      <th scope="row">{label}</th>
+      <td className="right num">{c.n.toLocaleString("en-IN")}</td>
+      <td className="right num">{c.weeks}</td>
+      <td className={`right num${!isBase && r.base && c.exit > r.base.exit ? " better" : ""}`}>{signed(c.exit, 2)}</td>
+      <td className="right num">{signed(c.exitFirst, 2)}</td>
+      <td className="right num">{signed(c.exitSecond, 2)}</td>
+      <td className="right num">{c.win}%</td>
+      <td className="right num">{signed(c.gain)}</td>
+      <td className="right num">{c.hit10}%</td>
+      <td className="right num">{c.stopped}%</td>
+    </tr>
+  );
+  return (
+    <>
+      <h3 className="perf-sub">Best combinations</h3>
+      <p className="perf-read">
+        {r.tested ? `${r.tested.toLocaleString("en-IN")} combinations of 1–3 entry facts tested. ` : ""}
+        Kept only if the average result at exit was positive both before and after {shortDate(r.split)}; ranked by the weaker of
+        the two, so one lucky stretch can&apos;t carry a combination.
+      </p>
+      {r.top.length === 0 ? (
+        <p className="quiet">No combination passed both halves yet.</p>
+      ) : (
+        <div className="terms-log-scroll">
+          <table className="terms-log perf-table">
+            <caption className="sr-only">Best combinations</caption>
+            <thead>
+              <tr>
+                <th scope="col">Combination</th>
+                <th scope="col" className="right">Trades</th>
+                <th scope="col" className="right">Weeks</th>
+                <th scope="col" className="right" title="Average result at exit: the stop or the first close below the 20 EMA">
+                  Avg at exit
+                </th>
+                <th scope="col" className="right">Before {shortDate(r.split)}</th>
+                <th scope="col" className="right">After</th>
+                <th scope="col" className="right">Won</th>
+                <th scope="col" className="right">Max gain</th>
+                <th scope="col" className="right">Reached +10%</th>
+                <th scope="col" className="right">Stopped</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.base && row("Every closed setup", r.base, true)}
+              {r.top.slice(0, 15).map((c) => row(c.label, c))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
   );
 }

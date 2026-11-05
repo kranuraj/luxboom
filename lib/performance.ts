@@ -136,7 +136,30 @@ export type SetupLive = {
   strong: boolean;
 };
 
+/** A combination of entry facts, scored on closed trades: average result at exit overall and in each half. */
+export type ComboStats = {
+  n: number;
+  weeks: number;
+  exit: number;
+  exitFirst: number;
+  exitSecond: number;
+  win: number;
+  gain: number;
+  hit10: number;
+  stopped: number;
+  worse: number;
+};
+
+export type SetupResearch = {
+  /** The day splitting the closed trades into halves. */
+  split: string;
+  tested?: number;
+  base: ComboStats | null;
+  top: (ComboStats & { facts: string[]; label: string })[];
+};
+
 export type SetupFeed = {
+  research?: SetupResearch;
   rules: { retestWithin: number; bounceWithin: number; rsNear: number; rsBeforeWithin: number };
   filters: {
     id: string;

@@ -88,6 +88,7 @@ class Collector:
         self.counted = np.zeros(n)
         self.sigs: list[Sig] = []
         self.trades: list[dict] = []
+        self.theme_leading: dict[int, np.ndarray] = {}
         self.live: list[dict] = []
         self.stock_cal: dict[str, tuple[np.ndarray, np.ndarray]] = {}
 
@@ -187,6 +188,7 @@ class Collector:
                     t = tags_at(i, None)
                     events.extend((k, i, t) for k in kinds)
 
+        self.extra = {"rsi": rsi, "ratio": ratio, "e200": e200, "fno": sym in self.fno}
         self.setups(sym, dates, idx, ca, ha, la, e10, e20, e50, rs_line, lux, [s for s in signals if s.kind == "breakout"])
 
         for kind, i, tags in events:
@@ -345,6 +347,9 @@ class Collector:
 
         def strong_at(sym: str, cal: int) -> bool:
             return any(bool(strength[tid][cal]) for tid in theme_members.get(sym, []) if tid in strength)
+
+        for t in self.trades:
+            t["leading"] = any(bool(self.theme_leading[tid][t["cal"]]) for tid in theme_members.get(t["sym"], []) if tid in self.theme_leading)
 
         def theme_name_of(sym: str) -> tuple[str | None, bool]:
             ids = theme_members.get(sym, [])
@@ -513,6 +518,7 @@ def _setups(self, sym, dates, idx, c, h, l, e10, e20, e50, rs_line, lux, breakou
             "open": end is None,
             "tags": self._rs_tags(entry, rs_line, lux),
             "entry": round(float(price), 2),
+            "facts": self._facts(entry, bi, di, touch, b, c, h, l, e10, e20, e50, risk),
         }
         self.trades.append(trade)
         if end is None and last - entry <= 5:
@@ -565,6 +571,7 @@ def theme_strength(collector: Collector, baskets: dict[int, list[str]], closes: 
         prev = np.full(n, np.nan)
         prev[5:] = rel[:-5]
         out[tid] = (rel > prev) & ~np.isnan(rel) & ~np.isnan(prev)
+        collector.theme_leading[tid] = out[tid] & (rel > 0)
     return out
 
 
@@ -629,8 +636,124 @@ def setup_result(collector: Collector, markets: list[str], strong_at, theme_name
         live.append({**{k: v for k, v in x.items() if k != "cal"}, "theme": theme, "strong": strong})
     order = {"entry": 0, "bounce": 1, "retest": 2}
     live.sort(key=lambda x: (order[x["stage"]], not (x["strong"] and x["tags"]["rs"]), x["symbol"]))
+    days = sorted(t["day"] for t in collector.trades if not t["open"])
+    research = best_combinations(collector.trades, markets, days[len(days) // 2] if days else today.isoformat())
     return {
+        "research": research,
         "rules": {"retestWithin": RETEST_WITHIN, "bounceWithin": BOUNCE_WITHIN, "rsNear": RS_NEAR, "rsBeforeWithin": RS_BEFORE_WITHIN},
         "filters": rows,
         "live": live,
     }
+
+
+def _facts(self, entry, bi, di, touch, b, c, h, l, e10, e20, e50, risk) -> dict:
+    """Facts known at the entry, for the combination search."""
+    x = self.extra
+    rsi, ratio, e200 = x["rsi"], x["ratio"], x["e200"]
+    win = ratio[max(0, entry - 14) : entry]
+    adr = (np.nanmean(win) - 1) * 100 if len(win) >= 14 else 0
+    hi52 = np.nanmax(h[max(0, entry - 251) : entry + 1])
+    return {
+        "stacked": bool(not np.isnan(e200[entry]) and e10[entry] > e20[entry] > e50[entry] > e200[entry]),
+        "rsi55": bool(not np.isnan(rsi[entry]) and rsi[entry] >= 55),
+        "rsi70": bool(not np.isnan(rsi[entry]) and rsi[entry] >= 70),
+        "adr4": bool(adr > 4),
+        "vol15": bool((b.rvol or 0) >= 1.5),
+        "dark": b.shade == "dark",
+        "fastBo": bi - di <= 5,
+        "ema10": bool(l[touch] > e20[touch]),
+        "tight": bool(risk >= -6),
+        "nearHigh": bool(c[entry] >= 0.85 * hi52),
+        "fno": x["fno"],
+    }
+
+
+Collector._facts = _facts
+
+FACT_LABELS = {
+    "strong": "Strong theme",
+    "leading": "Theme leading (ahead of Nifty)",
+    "rs": "RS (any)",
+    "bg": "Bullish background",
+    "near": "RS line near high",
+    "before": "RS > P",
+    "stacked": "Stacked EMAs",
+    "rsi55": "RSI 55+",
+    "rsi70": "RSI 70+",
+    "adr4": "ADR above 4%",
+    "vol15": "Breakout volume 1.5×+",
+    "dark": "Dark dot",
+    "fastBo": "Breakout within 5 days of the dot",
+    "ema10": "Held the 10 EMA (no 20 EMA touch)",
+    "tight": "Stop within 6%",
+    "nearHigh": "Within 15% of 52-week high",
+    "fno": "FnO stock",
+    "up": "Market uptrend",
+    "notDown": "Market not in downtrend",
+}
+
+
+def best_combinations(trades: list[dict], markets: list[str], split_day: str, min_n: int = 40, min_weeks: int = 15) -> dict:
+    """Every combination of 1–3 facts, scored on closed trades by the average result at exit (stop or the
+    first close below the 20 EMA). Kept only if positive in both halves (before / after split_day); ranked by
+    the weaker half, so a lucky stretch can't carry it."""
+    from itertools import combinations
+
+    done = [t for t in trades if not t["open"] and t.get("facts")]
+    if not done:
+        return {"split": split_day, "base": None, "top": []}
+    keys = list(FACT_LABELS)
+    rows = []
+    for t in done:
+        f = dict(t["facts"])
+        f.update({k: bool(t["tags"].get(k)) for k in ("strong", "rs", "bg", "near", "before")})
+        f["leading"] = bool(t.get("leading"))
+        m = markets[t["cal"]]
+        f["up"], f["notDown"] = m == "up", m != "down"
+        rows.append(f)
+    M = np.array([[r[k] for k in keys] for r in rows], dtype=bool)
+    exit_ = np.array([t["exit"] for t in done])
+    gain = np.array([t["gain"] for t in done])
+    stopped = np.array([t["stopped"] for t in done])
+    late = np.array([t["day"] >= split_day for t in done])
+    week = np.array([date.fromisoformat(t["day"]).isocalendar()[1] + 100 * date.fromisoformat(t["day"]).year for t in done])
+
+    def score(mask) -> dict | None:
+        n = int(mask.sum())
+        if n < min_n:
+            return None
+        weeks = len(set(week[mask].tolist()))
+        a, b = mask & ~late, mask & late
+        if a.sum() < min_n // 3 or b.sum() < min_n // 3 or weeks < min_weeks:
+            return None
+        ea, eb = float(exit_[a].mean()), float(exit_[b].mean())
+        return {
+            "n": n,
+            "weeks": weeks,
+            "exit": round(float(exit_[mask].mean()), 2),
+            "exitFirst": round(ea, 2),
+            "exitSecond": round(eb, 2),
+            "win": round(100 * float((exit_[mask] > 0).mean())),
+            "gain": round(float(np.median(gain[mask])), 1),
+            "hit10": round(100 * float((gain[mask] >= 10).mean())),
+            "stopped": round(100 * float(stopped[mask].mean())),
+            "worse": round(min(ea, eb), 2),
+        }
+
+    base = score(np.ones(len(done), dtype=bool))
+    found = []
+    for size in (1, 2, 3):
+        for combo in combinations(range(len(keys)), size):
+            names = [keys[i] for i in combo]
+            if "rs" in names and any(k in names for k in ("bg", "near", "before")):
+                continue
+            if "up" in names and "notDown" in names:
+                continue
+            if "strong" in names and "leading" in names:
+                continue
+            s = score(M[:, list(combo)].all(axis=1))
+            if s and s["exitFirst"] > 0 and s["exitSecond"] > 0:
+                found.append({"facts": names, "label": " + ".join(FACT_LABELS[k] for k in names), **s})
+    found.sort(key=lambda r: (-r["worse"], -r["n"]))
+    singles = [r for r in (dict(facts=[k], label=FACT_LABELS[k], **(score(M[:, i]) or {})) for i, k in enumerate(keys)) if "n" in r]
+    return {"split": split_day, "base": base, "tested": len(keys) + len(list(combinations(keys, 2))) + len(list(combinations(keys, 3))), "top": found[:25], "singles": singles}
