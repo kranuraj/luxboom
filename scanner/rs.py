@@ -106,12 +106,6 @@ def rounded(v, places: int = 2):
 def luxrs(df: pd.DataFrame, bench: pd.Series) -> list[dict] | None:
     """The last RS_DAYS sessions for one stock. `df` has Close/High/Low/Volume; `bench` is the
     benchmark's daily close. Returns None without enough history."""
-    s = series(df, bench)
-    return rows(s) if s else None
-
-
-def series(df: pd.DataFrame, bench: pd.Series) -> dict | None:
-    """Every session's LuxRS readings for one stock (arrays aligned to `days`), or None without enough history."""
     df = df.dropna(subset=["Close"])
     if len(df) < 60:
         return None
@@ -181,20 +175,6 @@ def series(df: pd.DataFrame, bench: pd.Series) -> dict | None:
     vol_prev = pd.Series(volume).shift(1).rolling(21, min_periods=21).mean().to_numpy()
 
     days = [d.strftime("%Y-%m-%d") for d in idx]
-    return {
-        "days": days, "close": close, "smooth": smooth, "rsi_score": rsi_score, "rsi": rsi, "rs_nh": rs_nh,
-        "rs_before": rs_before, "bg": bg, "bg_started": bg_started, "trend_up": trend_up, "strong_bull": strong_bull,
-        "stock_change": stock_change, "market_change": market_change, "highest52": highest52, "volume": volume,
-        "vol_prev": vol_prev, "emas": emas,
-    }
-
-
-def rows(s: dict) -> list[dict]:
-    """The last RS_DAYS sessions as rs_daily rows."""
-    days, close, smooth, rsi_score, rsi = s["days"], s["close"], s["smooth"], s["rsi_score"], s["rsi"]
-    rs_nh, rs_before, bg, bg_started = s["rs_nh"], s["rs_before"], s["bg"], s["bg_started"]
-    trend_up, strong_bull, stock_change, market_change = s["trend_up"], s["strong_bull"], s["stock_change"], s["market_change"]
-    highest52, volume, vol_prev, emas = s["highest52"], s["volume"], s["vol_prev"], s["emas"]
     ltp = rounded(close[-1])
     out = []
     for i in range(max(0, len(close) - RS_DAYS), len(close)):

@@ -6,7 +6,6 @@ they confirm them.
 
 ## Needed now
 
-- [x] Run `supabase/performance.sql` in the Supabase SQL editor (Admin → Performance stays empty until then).
 - [ ] Add `ACCESS_COOKIE_SECRET` in Vercel → luxboom-txfl → Settings → Environment Variables (Production), a long random value, then redeploy.
 - [ ] Turn on two-factor login for the admin account.
 - [x] Run `supabase/security-log.sql` (Admin → Security log).
@@ -28,5 +27,6 @@ they confirm them.
 
 - [ ] Supabase Auth: limit the redirect list to the live site; token lifetime about 600 seconds.
 - [ ] GitHub: turn on email alerts for failed workflow runs.
-- [ ] Delete merged branches on GitHub: `themes-v2`, `security-hardening`, `early`, `performance`, `performance-v2`, `best-combos`, `best-strategy`, `channel-test`, `ema-order-test`.
+- [ ] Optional: drop the unused Performance table in Supabase (SQL editor: `drop table if exists public.perf_feed;`).
+- [ ] Delete merged branches on GitHub: `themes-v2`, `security-hardening`, `early`, `performance`, `performance-v2`, `best-combos`, `best-strategy`, `channel-test`, `ema-order-test`, `breakout-theme`, `remove-performance`.
 - [ ] Yearly reminder: renew the GitHub token the Supabase scheduler uses.
