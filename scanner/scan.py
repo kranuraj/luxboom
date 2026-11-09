@@ -57,6 +57,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 BATCH = 100
 # The scan needs this many daily candles before the first possible green dot (26-day EMA + 9-day average).
 MIN_CANDLES = 35
+WEEKLY_LOOKBACK_DAYS = 365  # weekly signals are kept for at least a year
 HISTORY_DAYS = 730  # recent-IPO window
 # Three years of candles: LuxRS needs a full 52-week window of RS values, each over a 52-week window.
 DOWNLOAD_PERIOD = "3y"
@@ -410,7 +411,17 @@ def stored_symbols(exchange: str) -> set[str]:
     return found
 
 
-def save_rows(rows: list[dict]) -> list[dict]:
+def weekly(df: pd.DataFrame) -> pd.DataFrame:
+    """Daily candles as weekly ones (Monday to Friday), each dated by its last trading day. The current
+    week is a provisional candle until Friday's close."""
+    week = pd.DatetimeIndex(df.index).to_period("W-FRI")
+    g = df.groupby(week)
+    out = g.agg({"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"})
+    out.index = pd.DatetimeIndex(g.apply(lambda x: x.index[-1]).to_numpy())
+    return out.dropna(subset=["Open", "High", "Low", "Close"])
+
+
+def save_rows(rows: list[dict], table: str = "signals") -> list[dict]:
     """Upserts the rows. If the database lacks some of the newer columns, saves without them and says so.
 
     Returns the rows as saved (without any missing columns).
@@ -420,7 +431,7 @@ def save_rows(rows: list[dict]) -> list[dict]:
         for _ in range(len(NEWER_COLUMNS) + 1):
             chunk = [{k: v for k, v in r.items() if k not in missing} for r in rows[start : start + 500]]
             try:
-                sb("POST", "signals", json=chunk, headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+                sb("POST", table, json=chunk, headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
                 break
             except RuntimeError as e:
                 # PostgREST names one missing column per error; drop it and try again.
@@ -528,27 +539,55 @@ def rs_benchmark() -> tuple[dict, pd.Series | None]:
     return chosen, None
 
 
-def write_rs(exchange: str, rows: list[dict], scanned: set[str], universe: set[str], bench: dict, as_of: str, status: str) -> None:
-    """Stores the RS tab readings. A failure here never fails the scan."""
+def write_weekly(exchange: str, rows: list[dict], scanned: set[str], universe: set[str], run_at: str, since: str) -> None:
+    """Stores the weekly Green Dots and GD Breakouts, then clears rows this run didn't produce (as for daily)."""
+    save_rows(rows, "signals_weekly")
+    gone = set()
+    offset = 0
+    while True:
+        page = sb("GET", f"signals_weekly?exchange=eq.{exchange}&select=symbol&order=symbol&offset={offset}&limit=1000").json()
+        gone |= {r["symbol"] for r in page}
+        if len(page) < 1000:
+            break
+        offset += 1000
+    gone -= universe
+    stale = quote(f'(scanned_at.lt."{run_at}",scanned_at.is.null)', safe="(),.")
+    targets = sorted(scanned | gone)
+    for start in range(0, len(targets), 150):
+        sb("DELETE", f"signals_weekly?exchange=eq.{exchange}&symbol=in.{in_list(targets[start : start + 150])}&or={stale}")
+    sb("DELETE", f"signals_weekly?exchange=eq.{exchange}&signal_date=lt.{since}")
+    dots = sum(r["signal_type"] == "green_dot" for r in rows)
+    annotate("notice", f"{exchange} weekly: {dots} green dots, {len(rows) - dots} breakouts since {since}")
+
+
+def write_rs(
+    exchange: str, rows: list[dict], scanned: set[str], universe: set[str], bench: dict, as_of: str, status: str, table: str = "rs_daily"
+) -> None:
+    """Stores the RS tab readings (rs_daily, or rs_weekly for weekly candles). A failure here never fails the scan."""
     upsert = {"Prefer": "resolution=merge-duplicates,return=minimal"}
     for start in range(0, len(rows), 1000):
-        sb("POST", "rs_daily", json=rows[start : start + 1000], headers=upsert)
+        sb("POST", table, json=rows[start : start + 1000], headers=upsert)
     days = sorted({r["day"] for r in rows})
     if days:
         cutoff = days[-luxrs.RS_DAYS] if len(days) >= luxrs.RS_DAYS else days[0]
-        sb("DELETE", f"rs_daily?exchange=eq.{exchange}&day=lt.{cutoff}")
+        sb("DELETE", f"{table}?exchange=eq.{exchange}&day=lt.{cutoff}")
     # Stocks no longer listed go; a stock whose download failed keeps its previous rows.
     stored = set()
     offset = 0
     while True:
-        page = sb("GET", f"rs_daily?exchange=eq.{exchange}&select=symbol&order=symbol&offset={offset}&limit=1000").json()
+        page = sb("GET", f"{table}?exchange=eq.{exchange}&select=symbol&order=symbol&offset={offset}&limit=1000").json()
         stored |= {r["symbol"] for r in page}
         if len(page) < 1000:
             break
         offset += 1000
     gone = sorted(stored - universe)
     for start in range(0, len(gone), 150):
-        sb("DELETE", f"rs_daily?exchange=eq.{exchange}&symbol=in.{in_list(gone[start : start + 150])}")
+        sb("DELETE", f"{table}?exchange=eq.{exchange}&symbol=in.{in_list(gone[start : start + 150])}")
+    if table != "rs_daily":
+        week = [r for r in rows if r["day"] == days[-1]] if days else []
+        annotate("notice", f"RS weekly ({bench['name']}): {len(rows)} rows. Latest week: {sum(r['rs_nh'] for r in week)} RS new highs, "
+                 f"{sum(r['bg_started'] for r in week)} backgrounds started.")
+        return
     sb(
         "POST",
         "rs_meta",
@@ -637,6 +676,11 @@ def main() -> int:
     # RS tab: LuxRS readings for every stock, against the admin's benchmark.
     rs_bench, rs_closes = rs_benchmark() if exchange in RS_EXCHANGES else (None, None)
     rs_rows: list[dict] = []
+    # Weekly timeframe: the same signals and RS on weekly candles, kept for a year.
+    weekly_since = (now.date() - timedelta(days=max(days, WEEKLY_LOOKBACK_DAYS))).isoformat()
+    weekly_rows: list[dict] = []
+    rs_weekly_rows: list[dict] = []
+    rs_bench_weekly = weekly(pd.DataFrame({"Open": rs_closes, "High": rs_closes, "Low": rs_closes, "Close": rs_closes, "Volume": 0}))["Close"] if rs_closes is not None else None
 
     rows: list[dict] = []
     latest_bar = ""
@@ -660,6 +704,15 @@ def main() -> int:
                 if rs_closes is not None:
                     for r in luxrs.luxrs(df, rs_closes) or []:
                         rs_rows.append({"exchange": exchange, "symbol": sym, "name": names[sym], "scanned_at": run_at, **r})
+                try:
+                    wk = weekly(df)
+                    if len(wk) >= MIN_CANDLES:
+                        weekly_rows.extend(scan_symbol(exchange, sym, names[sym], listed[sym], wk, weekly_since, run_at, now.date()))
+                        if rs_bench_weekly is not None:
+                            for r in luxrs.luxrs(wk, rs_bench_weekly, year=52) or []:
+                                rs_weekly_rows.append({"exchange": exchange, "symbol": sym, "name": names[sym], "scanned_at": run_at, **r})
+                except Exception as e:  # noqa: BLE001
+                    log(f"{sym} weekly: {e}")
                 latest_bar = max(latest_bar, pd.Timestamp(df.index[-1]).strftime("%Y-%m-%d"))
             except Exception as e:  # noqa: BLE001
                 log(f"{sym}: {e}")
@@ -714,6 +767,11 @@ def main() -> int:
         headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
     )
 
+    try:
+        write_weekly(exchange, weekly_rows, scanned, set(symbols), run_at, weekly_since)
+    except Exception as e:  # noqa: BLE001
+        annotate("warning", f"Weekly signals not updated ({type(e).__name__}: {str(e)[:200]}). Run supabase/weekly.sql if you haven't.")
+
     if exchange == "NSE":
         try:
             write_fno(set(symbols))
@@ -725,6 +783,12 @@ def main() -> int:
             write_rs(exchange, rs_rows, scanned, set(symbols), rs_bench, latest_bar, "confirmed" if closed else "provisional")
         except Exception as e:  # noqa: BLE001
             annotate("warning", f"RS: readings not updated ({type(e).__name__}: {str(e)[:200]}). Run supabase/rs.sql if you haven't.")
+
+    if rs_closes is not None and rs_weekly_rows:
+        try:
+            write_rs(exchange, rs_weekly_rows, scanned, set(symbols), rs_bench, latest_bar, "confirmed" if closed else "provisional", table="rs_weekly")
+        except Exception as e:  # noqa: BLE001
+            annotate("warning", f"RS weekly: readings not updated ({type(e).__name__}: {str(e)[:200]}). Run supabase/weekly.sql if you haven't.")
 
     if themes:
         try:

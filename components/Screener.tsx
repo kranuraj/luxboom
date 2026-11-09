@@ -5,6 +5,7 @@ import { ArrowUpRight, CircleHelp, Search, Share2 } from "lucide-react";
 import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
+import { TimeframeSelect } from "@/components/TimeframeSelect";
 import { TableLoader } from "@/components/TableLoader";
 import { loadFno } from "@/lib/fno";
 import { fetchThemes } from "@/lib/themes-query";
@@ -16,7 +17,7 @@ import { Themes } from "@/components/Themes";
 import { addDays, dayLabel, shortDate } from "@/lib/dates";
 import { isStacked } from "@/lib/ema";
 import { DEFAULT_RS_BENCHMARK } from "@/lib/rs";
-import type { Exchange, SignalRow, SignalType } from "@/lib/types";
+import type { Exchange, SignalRow, SignalType, Timeframe } from "@/lib/types";
 
 type Range = "all" | "session" | "week";
 type Tab = SignalType | "themes" | "rs";
@@ -76,6 +77,9 @@ type Props = {
   exchange?: string;
   /** The stock list is still loading: tabs and filters show, the table shows a loader. */
   loading?: boolean;
+  /** Daily (default) or weekly candles, shared by the signal and RS tabs. */
+  timeframe?: Timeframe;
+  onTimeframe?: (tf: Timeframe) => void;
 };
 
 export function Screener({
@@ -91,7 +95,10 @@ export function Screener({
   demo = false,
   exchange = "NSE",
   loading = false,
+  timeframe = "D",
+  onTimeframe,
 }: Props) {
+  const isWeekly = timeframe === "W";
   const TABS = [...SIGNAL_TABS, ...(showRs ? [RS_TAB] : []), ...(showThemes ? [THEMES_TAB] : [])];
   // GD Breakout opens first, unless the address names another tab.
   const [tab, setTab] = useState<Tab>(() => tabFromUrl(showThemes, showRs));
@@ -282,7 +289,15 @@ export function Screener({
         </div>
       ) : tab === "rs" ? (
         <div id="results" role="tabpanel" aria-labelledby="tab-rs">
-          <RsScreener exchange={exchange as Exchange} today={today} demo={demo} benchmarkName={rsBenchmarkName} canShare={canShare} />
+          <RsScreener
+            exchange={exchange as Exchange}
+            today={today}
+            demo={demo}
+            benchmarkName={rsBenchmarkName}
+            canShare={canShare}
+            timeframe={timeframe}
+            onTimeframe={onTimeframe}
+          />
         </div>
       ) : (
       <>
@@ -306,6 +321,7 @@ export function Screener({
         </label>
 
         <div className="chips" role="group" aria-label="Filters">
+          {onTimeframe && <TimeframeSelect value={timeframe} onChange={onTimeframe} />}
           <button
             type="button"
             className="chip"
@@ -367,11 +383,16 @@ export function Screener({
           />
           <span className="chip-sep" aria-hidden="true" />
           {(
-            [
-              ["all", `${lookbackDays} days`],
-              ["week", "This week"],
-              ["session", sessionChip],
-            ] as [Range, string][]
+            (isWeekly
+              ? [
+                  ["all", `${Math.round(Math.max(lookbackDays, 365) / 7)} weeks`],
+                  ["week", "This week"],
+                ]
+              : [
+                  ["all", `${lookbackDays} days`],
+                  ["week", "This week"],
+                  ["session", sessionChip],
+                ]) as [Range, string][]
           ).map(([value, label]) => (
             <button
               key={value}

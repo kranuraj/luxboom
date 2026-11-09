@@ -103,9 +103,9 @@ def rounded(v, places: int = 2):
     return round(f, places) if math.isfinite(f) else None
 
 
-def luxrs(df: pd.DataFrame, bench: pd.Series) -> list[dict] | None:
+def luxrs(df: pd.DataFrame, bench: pd.Series, year: int = YEAR) -> list[dict] | None:
     """The last RS_DAYS sessions for one stock. `df` has Close/High/Low/Volume; `bench` is the
-    benchmark's daily close. Returns None without enough history."""
+    benchmark's daily close. Returns None without enough history. `year`: bars in a year (252 daily, 52 weekly)."""
     df = df.dropna(subset=["Close"])
     if len(df) < 60:
         return None
@@ -121,11 +121,11 @@ def luxrs(df: pd.DataFrame, bench: pd.Series) -> list[dict] | None:
     # RS line, normalised by the 52-week price high.
     with np.errstate(divide="ignore", invalid="ignore"):
         base_rs = np.where(bench_close != 0, close / bench_close, np.nan)
-    highest52 = close_s.rolling(YEAR, min_periods=YEAR).max().to_numpy()
+    highest52 = close_s.rolling(year, min_periods=year).max().to_numpy()
     rs = np.where(highest52 != 0, base_rs * (close / highest52), np.nan)
     rs_s = pd.Series(rs)
-    prev_rs_high = rs_s.shift(1).rolling(YEAR, min_periods=YEAR).max().to_numpy()
-    prev_price_high = close_s.shift(1).rolling(YEAR, min_periods=YEAR).max().to_numpy()
+    prev_rs_high = rs_s.shift(1).rolling(year, min_periods=year).max().to_numpy()
+    prev_price_high = close_s.shift(1).rolling(year, min_periods=year).max().to_numpy()
     rs_nh = ~np.isnan(rs) & ~np.isnan(prev_rs_high) & (rs > prev_rs_high)
     price_nh = ~np.isnan(prev_price_high) & (close > prev_price_high)
     rs_before = rs_nh & ~price_nh

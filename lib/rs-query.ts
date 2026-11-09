@@ -4,7 +4,7 @@ import { parseOrder } from "@/lib/ema";
 import { FLAG_COLUMN, type RsFilters, type RsMeta, type RsRow, type ScoreFilter } from "@/lib/rs";
 import { sampleRs } from "@/lib/sample-rs";
 import { createClient } from "@/lib/supabase/client";
-import type { Exchange } from "@/lib/types";
+import type { Exchange, Timeframe } from "@/lib/types";
 
 /** Rows past this are left out; the screen says so. */
 export const RS_LIMIT = 3000;
@@ -77,7 +77,14 @@ export type RsResult = { rows: RsRow[]; meta: RsMeta | null; truncated: boolean 
 
 /** The exchange's RS readings that pass the filters, newest session first, filtered in the database. */
 /** `fno`: when given, only these symbols (the FnO filter). */
-export async function fetchRs(exchange: Exchange, filters: RsFilters, demo: boolean, fno: string[] | null = null): Promise<RsResult> {
+/** `timeframe`: "D" reads rs_daily, "W" rs_weekly (weekly candles). */
+export async function fetchRs(
+  exchange: Exchange,
+  filters: RsFilters,
+  demo: boolean,
+  fno: string[] | null = null,
+  timeframe: Timeframe = "D",
+): Promise<RsResult> {
   if (demo) {
     const { rows, meta } = sampleRs(exchange);
     const only = fno ? new Set(fno) : null;
@@ -86,7 +93,7 @@ export async function fetchRs(exchange: Exchange, filters: RsFilters, demo: bool
   }
 
   const supabase = createClient();
-  let query = supabase.from("rs_daily").select(COLUMNS).eq("exchange", exchange);
+  let query = supabase.from(timeframe === "W" ? "rs_weekly" : "rs_daily").select(COLUMNS).eq("exchange", exchange);
   for (const flag of filters.flags) query = query.eq(FLAG_COLUMN[flag], true);
   if (fno) query = query.in("symbol", fno.length ? fno : ["-"]);
   for (const [column, f] of [

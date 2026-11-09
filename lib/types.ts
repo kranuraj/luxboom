@@ -1,3 +1,6 @@
+/** Candle timeframe for signals and RS: daily (default) or weekly. */
+export type Timeframe = "D" | "W";
+
 export type Exchange = "NSE" | "BSE";
 export type SignalType = "dot" | "breakout";
 

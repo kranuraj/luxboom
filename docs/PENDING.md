@@ -11,6 +11,8 @@ they confirm them.
 - [x] Run `supabase/security-log.sql` (Admin → Security log).
 - [x] Confirm `supabase/visibility.sql` has been run (database lock on the Themes / RS switches).
 
+- [ ] Run `supabase/weekly.sql` in the Supabase SQL editor (weekly Green Dot / GD Breakout / RS tables).
+
 ## Usage safeguards (keep within the free plans)
 
 - [ ] GitHub → Settings → Billing → Actions spending limit: keep it at **$0**, so scans pause instead of charging.

@@ -19,7 +19,8 @@ import {
 } from "@/lib/rs";
 import { loadFno } from "@/lib/fno";
 import { fetchRs, type RsResult } from "@/lib/rs-query";
-import type { Exchange } from "@/lib/types";
+import { TimeframeSelect } from "@/components/TimeframeSelect";
+import type { Exchange, Timeframe } from "@/lib/types";
 import "./rs.css";
 
 const PAGE = 100;
@@ -63,9 +64,12 @@ type Props = {
   benchmarkName: string;
   /** Share images are for the admin, like the screener's. */
   canShare?: boolean;
+  /** Daily (default) or weekly candles, shared with the signal tabs. */
+  timeframe?: Timeframe;
+  onTimeframe?: (tf: Timeframe) => void;
 };
 
-export function RsScreener({ exchange, today, demo, benchmarkName, canShare = false }: Props) {
+export function RsScreener({ exchange, today, demo, benchmarkName, canShare = false, timeframe = "D", onTimeframe }: Props) {
   const [sharing, setSharing] = useState<ShareRequest | null>(null);
   const closeShare = useCallback(() => setSharing(null), []);
   const [filters, setFilters] = useState<RsFilters>(DEFAULT_RS_FILTERS);
@@ -74,7 +78,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
   // FnO: only stocks with futures & options (NSE).
   const [fnoOnly, setFnoOnly] = useState(false);
   const fno = fnoOnly && exchange === "NSE";
-  const key = `${exchange}|${JSON.stringify(filters)}|${fno ? "fno" : "all"}`;
+  const key = `${exchange}|${timeframe}|${JSON.stringify(filters)}|${fno ? "fno" : "all"}`;
   const [result, setResult] = useState<RsResult | undefined>(() => memory.get(key)?.result);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,7 +90,10 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
     if (cached && Date.now() - cached.at < FRESH_MS) return;
     let live = true;
     setLoading(true);
-    (fno ? loadFno(demo).then((set) => fetchRs(exchange, filters, demo, [...set])) : fetchRs(exchange, filters, demo)).then(
+    (fno
+      ? loadFno(demo).then((set) => fetchRs(exchange, filters, demo, [...set], timeframe))
+      : fetchRs(exchange, filters, demo, null, timeframe)
+    ).then(
       (r) => {
         memory.set(key, { result: r, at: Date.now() });
         if (!live) return;
@@ -103,7 +110,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
     return () => {
       live = false;
     };
-  }, [key, exchange, filters, demo, fno]);
+  }, [key, exchange, filters, demo, fno, timeframe]);
 
   const update = (next: Partial<RsFilters>) => {
     setFilters((f) => ({ ...f, ...next }));
@@ -195,6 +202,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
         </label>
 
         <div className="chips rs-chips" role="group" aria-label="RS filters">
+          {onTimeframe && <TimeframeSelect value={timeframe} onChange={onTimeframe} />}
           {exchange === "NSE" && (
             <button
               type="button"
@@ -317,8 +325,13 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
                     <th scope="col" role="columnheader" title="Trend background">
                       Background
                     </th>
-                    <th scope="col" role="columnheader" className="right" title="Stock % change / benchmark % change that day">
-                      Day vs mkt
+                    <th
+                      scope="col"
+                      role="columnheader"
+                      className="right"
+                      title={`Stock % change / benchmark % change that ${timeframe === "W" ? "week" : "day"}`}
+                    >
+                      {timeframe === "W" ? "Week vs mkt" : "Day vs mkt"}
                     </th>
                     <th scope="col" role="columnheader" className="right">
                       52W High

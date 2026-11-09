@@ -9,6 +9,9 @@ import { fetchExchange } from "@/lib/signals-query";
 import { createClient } from "@/lib/supabase/client";
 import type { Exchange, FeedMeta, Person, SignalRow, Viewer } from "@/lib/types";
 
+/** Weekly signals are kept for at least this long. */
+export const WEEKLY_LOOKBACK_DAYS = 365;
+
 export type Feed = { rows: SignalRow[]; meta: FeedMeta | null; at: number };
 export type Me = {
   viewer: Viewer | null;
@@ -25,7 +28,10 @@ export type Me = {
 };
 
 // Kept for the life of the browser tab, so moving between pages (admin → screener) is instant.
-export const cache: { me?: Me; feeds: Partial<Record<Exchange, Feed>>; people?: Person[] } = { feeds: {} };
+export const cache: { me?: Me; feeds: Partial<Record<Exchange, Feed>>; weekly: Partial<Record<Exchange, Feed>>; people?: Person[] } = {
+  feeds: {},
+  weekly: {},
+};
 
 /** Data newer than this is shown without reloading in the background. */
 export const FRESH_MS = 2 * 60 * 1000;
@@ -84,6 +90,18 @@ export async function loadFeed(demo: boolean, exchange: Exchange, lookbackDays: 
   if (demo) return { rows: sampleRows(exchange, lookbackDays), meta: sampleMeta(), at: Date.now() };
   const since = addDays(todayIST(), -lookbackDays);
   const { rows, meta } = await fetchExchange(createClient(), exchange, since);
+  return { rows, meta, at: Date.now() };
+}
+
+/** Weekly-candle signals (signals_weekly), for at least a year. */
+export async function loadWeeklyFeed(demo: boolean, exchange: Exchange, lookbackDays: number): Promise<Feed> {
+  const days = Math.max(lookbackDays, WEEKLY_LOOKBACK_DAYS);
+  if (demo) {
+    // Sample data: the daily sample, thinned, stands in for weekly signals.
+    const rows = sampleRows(exchange, lookbackDays).filter((_, i) => i % 3 === 0).map((r) => ({ ...r, id: `W-${r.id}` }));
+    return { rows, meta: sampleMeta(), at: Date.now() };
+  }
+  const { rows, meta } = await fetchExchange(createClient(), exchange, addDays(todayIST(), -days), "signals_weekly");
   return { rows, meta, at: Date.now() };
 }
 

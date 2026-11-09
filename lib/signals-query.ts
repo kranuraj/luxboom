@@ -47,12 +47,12 @@ function toRow(exchange: Exchange, r: SignalRecord): SignalRow {
   };
 }
 
-async function readPages(supabase: SupabaseClient, exchange: Exchange, since: string, columns: string) {
+async function readPages(supabase: SupabaseClient, exchange: Exchange, since: string, columns: string, table: string) {
   const base = () =>
-    supabase.from("signals").select(columns).eq("exchange", exchange).gte("signal_date", since);
+    supabase.from(table).select(columns).eq("exchange", exchange).gte("signal_date", since);
 
   const { count, error } = await supabase
-    .from("signals")
+    .from(table)
     .select("symbol", { count: "exact", head: true })
     .eq("exchange", exchange)
     .gte("signal_date", since);
@@ -73,20 +73,22 @@ async function readPages(supabase: SupabaseClient, exchange: Exchange, since: st
   return { data: results.flatMap((r) => (r.data ?? []) as unknown as SignalRecord[]), error: null };
 }
 
-/** All signals for one exchange since a date, plus its last update time. Works with the server or browser client. */
+/** All signals for one exchange since a date, plus its last update time. Works with the server or browser client.
+ *  `table`: "signals" (daily candles) or "signals_weekly". */
 export async function fetchExchange(
   supabase: SupabaseClient,
   exchange: Exchange,
   since: string,
+  table = "signals",
 ): Promise<{ rows: SignalRow[]; meta: FeedMeta | null }> {
   const metaQuery = supabase.from("feed_meta").select("updated_at, status").eq("exchange", exchange).maybeSingle();
 
   // Older databases may not have the newer columns yet; fall back step by step.
-  let result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi, channel_dev, from_high52`);
-  if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi, channel_dev`);
-  if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi`);
-  if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on`);
-  if (result.error) result = await readPages(supabase, exchange, since, BASE_COLUMNS);
+  let result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi, channel_dev, from_high52`, table);
+  if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi, channel_dev`, table);
+  if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi`, table);
+  if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on`, table);
+  if (result.error) result = await readPages(supabase, exchange, since, BASE_COLUMNS, table);
   // Still failing (offline, or the read was refused): say so, rather than showing an empty list.
   if (result.error) throw result.error;
 

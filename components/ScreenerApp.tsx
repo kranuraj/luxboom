@@ -7,9 +7,9 @@ import { TableLoader } from "@/components/TableLoader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TopBar } from "@/components/TopBar";
 import { freshnessNote, StaleNotice, UpdateClock } from "@/components/UpdateClock";
-import { cache, FRESH_MS, loadFeed, loadMe, type Feed, type Me } from "@/lib/client-data";
+import { cache, FRESH_MS, loadFeed, loadMe, loadWeeklyFeed, type Feed, type Me } from "@/lib/client-data";
 import { DEFAULT_LOOKBACK_DAYS } from "@/lib/config";
-import type { Exchange } from "@/lib/types";
+import type { Exchange, Timeframe } from "@/lib/types";
 
 type Props = {
   exchange: Exchange;
@@ -26,9 +26,18 @@ function withExchange(ex: Exchange) {
   return `/?${params.toString()}`;
 }
 
+/** Daily unless the address says ?tf=w. */
+function timeframeFromUrl(): Timeframe {
+  if (typeof window === "undefined") return "D";
+  return new URLSearchParams(window.location.search).get("tf") === "w" ? "W" : "D";
+}
+
 export function ScreenerApp(props: Props) {
   const { today, demo } = props;
   const [exchange, setExchange] = useState<Exchange>(props.exchange);
+  const [timeframe, setTimeframe] = useState<Timeframe>("D");
+  const [weekly, setWeekly] = useState(cache.weekly);
+  const [weeklyError, setWeeklyError] = useState(false);
   const [me, setMe] = useState<Me | undefined>(cache.me);
   const [feeds, setFeeds] = useState(cache.feeds);
   const [loading, setLoading] = useState<Exchange | null>(null);
@@ -113,6 +122,8 @@ export function ScreenerApp(props: Props) {
   const dropOther = () => {
     cache.feeds = { [exchange]: cache.feeds[exchange] };
     setFeeds(cache.feeds);
+    // Weekly signals are read again with the next settings (the effect above reloads them).
+    cache.weekly = {};
   };
 
   const reload = () => {
@@ -142,7 +153,41 @@ export function ScreenerApp(props: Props) {
     }, Math.random() * 120_000);
   };
 
-  const feed = feeds[exchange];
+  // The weekly timeframe: read from the address once the page is in the browser.
+  useEffect(() => {
+    setTimeframe(timeframeFromUrl());
+  }, []);
+
+  const changeTimeframe = (tf: Timeframe) => {
+    setTimeframe(tf);
+    const params = new URLSearchParams(window.location.search);
+    if (tf === "W") params.set("tf", "w");
+    else params.delete("tf");
+    const qs = params.toString();
+    window.history.replaceState(null, "", qs ? `/?${qs}` : "/");
+  };
+
+  // Weekly signals load the first time they're needed for an exchange, then stay in memory.
+  useEffect(() => {
+    if (timeframe !== "W" || !me) return;
+    const have = cache.weekly[exchange];
+    if (have && Date.now() - have.at < FRESH_MS) return;
+    let live = true;
+    setWeeklyError(false);
+    loadWeeklyFeed(demo, exchange, me.lookbackDays).then(
+      (f) => {
+        cache.weekly = { ...cache.weekly, [exchange]: f };
+        if (live) setWeekly(cache.weekly);
+      },
+      () => live && setWeeklyError(true),
+    );
+    return () => {
+      live = false;
+    };
+  }, [timeframe, exchange, me, demo]);
+
+  const daily = feeds[exchange];
+  const feed = timeframe === "W" ? weekly[exchange] : daily;
   const session = useMemo(
     () => (feed ? feed.rows.reduce<string | null>((max, r) => (!max || r.date > max ? r.date : max), null) : null),
     [feed],
@@ -157,11 +202,11 @@ export function ScreenerApp(props: Props) {
         isAdmin={Boolean(me?.isAdmin)}
         viewer={me?.viewer ?? null}
         demo={demo}
-        menuNote={freshnessNote(feed?.meta ?? null)}
+        menuNote={freshnessNote(daily?.meta ?? null)}
         onReload={reload}
         reloading={loading === exchange}
       >
-        <UpdateClock meta={feed?.meta ?? null} onDue={onDue} exchangesOn={me?.exchanges.length ?? 2} />
+        <UpdateClock meta={daily?.meta ?? null} onDue={onDue} exchangesOn={me?.exchanges.length ?? 2} />
       </TopBar>
       <main className="wrap">
         {demo && (
@@ -176,10 +221,18 @@ export function ScreenerApp(props: Props) {
             {error}
           </p>
         )}
-        {!demo && !error && <StaleNotice meta={feed?.meta ?? null} />}
-        {me || feed ? (
+        {weeklyError && timeframe === "W" && (
+          <p className="notice" role="alert">
+            <Info size={15} strokeWidth={1.75} aria-hidden="true" />
+            Couldn&apos;t load the weekly signals. They appear after the next scan; ask the admin if this keeps happening.
+          </p>
+        )}
+        {!demo && !error && <StaleNotice meta={daily?.meta ?? null} />}
+        {me || daily ? (
           <Screener
-            loading={!feed}
+            loading={!feed && !(timeframe === "W" && weeklyError)}
+            timeframe={timeframe}
+            onTimeframe={changeTimeframe}
             rows={feed?.rows ?? []}
             today={today}
             session={session}
