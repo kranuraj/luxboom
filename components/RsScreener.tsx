@@ -41,7 +41,8 @@ const scoreTone = (n: number | null) => (n == null ? "flat" : n > 10 ? "up" : n 
 
 function shortName(name: string) {
   const n = name.replace(/\s+(limited|ltd\.?)$/i, "").trim();
-  return n.length > 20 ? `${n.slice(0, 19).trimEnd()}…` : n;
+  // No fixed cut: the column's own width decides, ending in "…" (CSS) only where the name runs out of room.
+  return n;
 }
 
 function tvUrl(row: RsRow) {

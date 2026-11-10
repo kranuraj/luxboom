@@ -43,10 +43,11 @@ function tabFromUrl(showThemes: boolean, showRs: boolean): Tab {
 const IPO_DAYS = 182;
 const price = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 
-/** Phone label for a company: drops the trailing "Limited" and keeps at most 20 characters. */
+/** Phone label for a company: drops the trailing "Limited"; the column width decides where it ends ("…").  */
 function shortName(name: string) {
   const n = name.replace(/\s+(limited|ltd\.?)$/i, "").trim();
-  return n.length > 20 ? `${n.slice(0, 19).trimEnd()}…` : n;
+  // No fixed cut: the column's own width decides, ending in "…" (CSS) only where the name runs out of room.
+  return n;
 }
 
 /** Move from the GD day's close to the latest close, in %. */
