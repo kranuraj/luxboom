@@ -3129,7 +3129,11 @@ input {
 .stock-theme-tag.state-leading { background: #e8f3e9; color: #1d6522; }
 .stock-theme-tag.state-fading { background: #fff6d6; color: #7f5400; }
 .stock-theme-tag.state-lagging { background: #f1f2f5; color: #626a78; }
-@media (max-width: 720px) { .stock-theme-tag { display: none; } }
+/* Phones: the tag sits on its own line under the short company name, cut short if the theme name is long. */
+@media (max-width: 720px) {
+  .stock-theme-tag { display: block; width: fit-content; max-width: 100%; margin: 3px 0 0; }
+  .row td.c-stock:has(.stock-theme-tag) { padding-top: 7px; padding-bottom: 7px; }
+}
 
 /* Wide screens: search and every filter on one line (the search gives up width first). */
 @media (min-width: 1100px) {
