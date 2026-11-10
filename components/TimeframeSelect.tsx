@@ -1,18 +1,112 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
+import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
 import type { Timeframe } from "@/lib/types";
 
-/** Daily / Weekly candles for the signal and RS tabs. */
+const OPTIONS: [Timeframe, string][] = [
+  ["D", "Daily"],
+  ["W", "Weekly"],
+];
+
+/**
+ * Daily / Weekly candles for the signal and RS tabs: a chip with a menu, the same as the Channel
+ * filter. The menu floats above the page (fixed position) so the scrolling chip row on phones can't clip it.
+ */
 export function TimeframeSelect({ value, onChange }: { value: Timeframe; onChange: (tf: Timeframe) => void }) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState({ top: 0, left: 0 });
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+
+  const place = () => {
+    const r = button.current?.getBoundingClientRect();
+    if (!r) return;
+    const width = 140;
+    setPos({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)) });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent) {
+        if (e.key === "Escape") {
+          setOpen(false);
+          button.current?.focus();
+        }
+        return;
+      }
+      const t = e.target as Node;
+      if (!menu.current?.contains(t) && !button.current?.contains(t)) setOpen(false);
+    };
+    const shut = () => setOpen(false);
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    window.addEventListener("resize", shut);
+    window.addEventListener("scroll", shut, true);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+      window.removeEventListener("resize", shut);
+      window.removeEventListener("scroll", shut, true);
+    };
+  }, [open]);
+
+  // Opening the menu puts focus on the checked option.
+  useEffect(() => {
+    if (open) menu.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+  }, [open]);
+
+  const pick = (tf: Timeframe) => {
+    onChange(tf);
+    setOpen(false);
+    button.current?.focus();
+  };
+
+  const onMenuKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []);
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    const go = (n: number) => {
+      e.preventDefault();
+      items[(n + items.length) % items.length]?.focus();
+    };
+    if (e.key === "ArrowDown") go(i + 1);
+    else if (e.key === "ArrowUp") go(i - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(items.length - 1);
+    else if (e.key === "Tab") setOpen(false);
+  };
+
+  const label = OPTIONS.find(([v]) => v === value)?.[1] ?? "Daily";
   return (
-    <label className="chip timeframe-select" title="Candle timeframe for the signals">
-      <span className="sr-only">Timeframe</span>
-      <select value={value} onChange={(e) => onChange(e.target.value === "W" ? "W" : "D")}>
-        <option value="D">Daily</option>
-        <option value="W">Weekly</option>
-      </select>
-      <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
-    </label>
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="chip chip-menu"
+        data-active={value === "W"}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Timeframe: ${label}`}
+        title="Candle timeframe for the signals"
+        onClick={() => {
+          place();
+          setOpen((o) => !o);
+        }}
+      >
+        {label}
+        <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />
+      </button>
+      {open && (
+        <div ref={menu} className="chip-popover" role="menu" aria-label="Timeframe" style={{ top: pos.top, left: pos.left }} onKeyDown={onMenuKey}>
+          {OPTIONS.map(([v, text]) => (
+            <button key={v} type="button" role="menuitemradio" aria-checked={value === v} className="chip-option" tabIndex={-1} onClick={() => pick(v)}>
+              <span className="chip-option-label">{text}</span>
+              {value === v && <Check size={14} strokeWidth={2} aria-hidden="true" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }

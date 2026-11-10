@@ -179,15 +179,16 @@ test("FnO keeps only stocks with futures & options", async ({ page }) => {
 
 test("Daily / Weekly dropdown: Daily by default, Weekly switches the list and the address", async ({ page }) => {
   await page.goto("/");
-  const tf = page.getByRole("combobox", { name: "Timeframe" });
-  await expect(tf).toHaveValue("D");
+  const tf = page.getByRole("button", { name: /^Timeframe:/ });
+  await expect(tf).toHaveAccessibleName("Timeframe: Daily");
   await expect(page.getByRole("button", { name: /^\d+ days$/ })).toBeVisible();
-  await tf.selectOption("W");
+  await tf.click();
+  await page.getByRole("menuitemradio", { name: "Weekly" }).click();
   await expect(page).toHaveURL(/tf=w/);
   await expect(page.getByRole("button", { name: /^\d+ weeks$/ })).toBeVisible();
   await expect(page.locator("tbody tr").first()).toBeVisible();
   // The RS tab shares the choice.
   await page.getByRole("tab", { name: "RS" }).click();
-  await expect(page.getByRole("combobox", { name: "Timeframe" })).toHaveValue("W");
+  await expect(page.getByRole("button", { name: /^Timeframe:/ })).toHaveAccessibleName("Timeframe: Weekly");
   await expect(page.getByRole("columnheader", { name: "Week vs mkt" })).toBeVisible();
 });
