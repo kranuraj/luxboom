@@ -1081,7 +1081,7 @@ input {
 
   .results-head th {
     height: 34px;
-    padding: 0 10px;
+    padding: 0 6px;
     background: #fff;
     border-bottom: 1px solid var(--rule-strong);
     text-align: left;
@@ -1097,7 +1097,7 @@ input {
 
   .row td {
     height: 50px;
-    padding: 0 10px;
+    padding: 0 6px;
     vertical-align: middle;
     border-bottom: 1px solid var(--rule);
     white-space: nowrap;
@@ -2480,19 +2480,19 @@ input {
 
 /* Phones: a fixed total width inside the sideways scroller. */
 @media (max-width: 759px) {
-  .list[data-tab="breakout"] { width: 880px; min-width: 0; }
-  .list[data-tab="dot"] { width: 736px; min-width: 0; }
+  .list[data-tab="breakout"] { width: 812px; min-width: 0; }
+  .list[data-tab="dot"] { width: 684px; min-width: 0; }
 
   .col-mark { width: 32px; }
   .col-stock { width: 150px; }
-  .col-date { width: 80px; }
-  .col-ltp { width: 84px; }
-  .col-ema { width: 132px; }
-  .col-vol { width: 62px; }
-  .col-delta { width: 64px; }
-  .col-adr { width: 66px; }
-  .col-rsi { width: 54px; }
-  .col-high { width: 76px; }
+  .col-date { width: 72px; }
+  .col-ltp { width: 76px; }
+  .col-ema { width: 128px; }
+  .col-vol { width: 54px; }
+  .col-delta { width: 56px; }
+  .col-adr { width: 58px; }
+  .col-rsi { width: 46px; }
+  .col-high { width: 68px; }
   .col-open { width: 0; }
 
   .c-stock .company-short {

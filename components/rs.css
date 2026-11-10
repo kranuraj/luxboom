@@ -219,20 +219,20 @@
 /* Phones: a fixed total width inside the sideways scroller, stock pinned on the left. */
 @media (max-width: 759px) {
   .list[data-tab="rs"] {
-    width: 1040px;
+    width: 948px;
     min-width: 0;
   }
 
-  .col-rs-ltp { width: 84px; }
-  .col-rs-score { width: 72px; }
-  .col-rs-ms { width: 58px; }
-  .col-rs-flag { width: 54px; }
-  .col-rs-bg { width: 108px; }
-  .col-rs-day { width: 112px; }
-  .col-rs-high { width: 72px; }
-  .col-rs-ema { width: 128px; }
-  .col-rs-vol { width: 54px; }
-  .col-rs-rsi { width: 50px; }
+  .col-rs-ltp { width: 76px; }
+  .col-rs-score { width: 64px; }
+  .col-rs-ms { width: 50px; }
+  .col-rs-flag { width: 46px; }
+  .col-rs-bg { width: 100px; }
+  .col-rs-day { width: 108px; }
+  .col-rs-high { width: 64px; }
+  .col-rs-ema { width: 124px; }
+  .col-rs-vol { width: 46px; }
+  .col-rs-rsi { width: 42px; }
 
   /* One scrolling line of chips, like the Themes tab. */
   .rs-filters .rs-chips {
