@@ -3155,9 +3155,6 @@ input {
 /* "Yesterday" on wider screens; the date itself on phones (keeps the date columns narrow). */
 .d-date { display: none; }
 
-/* The pinned copy of the column labels is for phones only. */
-.sticky-head { display: none; }
-
 @media (max-width: 759px) {
   .d-word { display: none; }
   .d-date { display: inline; }
@@ -3172,29 +3169,22 @@ input {
     box-shadow: calc(var(--gutter) * -1) 0 0 #fff, var(--gutter) 0 0 #fff;
   }
 
-  .sticky-head {
-    display: block;
-    flex: 0 0 calc(100% + var(--gutter) * 2);
-    min-width: 0;
-    max-width: calc(100% + var(--gutter) * 2);
-    margin: -4px calc(var(--gutter) * -1) -10px;
+  /* The table is its own scrolling box filling the screen below the pinned filters, with its header row
+     pinned inside it: labels and rows scroll as one, sideways and down. */
+  .table-scroll {
+    overflow: auto;
+    max-height: calc(100dvh - var(--table-top, 160px));
   }
 
-  .sticky-head-scroll {
-    overflow: hidden;
-  }
-
-  .sticky-head .list {
-    margin: 0;
-  }
-
-  /* The table's own labels stay for screen readers but take no space (the pinned copy shows them). */
   .table-scroll .results-head th {
-    height: 0;
-    padding-top: 0;
-    padding-bottom: 0;
-    border: 0;
-    font-size: 0;
-    line-height: 0;
+    position: sticky;
+    top: 0;
+    z-index: 3;
+  }
+
+  /* The pinned Stock label sits above both the header row and the pinned Stock cells. */
+  .table-scroll .results-head th:nth-child(1),
+  .table-scroll .results-head th:nth-child(2) {
+    z-index: 4;
   }
 }

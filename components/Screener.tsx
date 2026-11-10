@@ -158,10 +158,10 @@ export function Screener({
 
   // On phones the table scrolls sideways; these flags draw the edge shadow and the "more" fade.
   const scroller = useRef<HTMLDivElement>(null);
-  // Phones: filters and column labels stay pinned while scrolling; the labels copy follows the table sideways.
+  // Phones: the filters stay pinned under the top bar, and the table is its own scrolling box below them with
+  // its header row pinned inside, so labels and rows move as one (sideways and down).
   const filtersRef = useRef<HTMLDivElement>(null);
   const chipsRef = useRef<HTMLDivElement>(null);
-  const headScroll = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const filters = filtersRef.current;
     const chips = chipsRef.current;
@@ -171,7 +171,11 @@ export function Screener({
       // Below the pinned top bar, if it is pinned.
       const bar = document.querySelector<HTMLElement>(".topbar");
       const pinned = bar && ["sticky", "fixed"].includes(getComputedStyle(bar).position) ? bar.offsetHeight : 0;
-      filters.style.top = window.matchMedia("(max-width: 759px)").matches ? `${pinned - (chips.offsetTop - 8)}px` : "";
+      const phone = window.matchMedia("(max-width: 759px)").matches;
+      const top = pinned - (chips.offsetTop - 8);
+      filters.style.top = phone ? `${top}px` : "";
+      // The table box fills the screen below the pinned top bar and filters.
+      document.documentElement.style.setProperty("--table-top", `${top + filters.offsetHeight}px`);
     };
     place();
     const ro = new ResizeObserver(place);
@@ -186,7 +190,6 @@ export function Screener({
   const measure = useCallback(() => {
     const el = scroller.current;
     if (!el) return;
-    if (headScroll.current) headScroll.current.scrollLeft = el.scrollLeft;
     const scrolled = el.scrollLeft > 2;
     const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
     setEdges((e) => (e.scrolled === scrolled && e.end === end ? e : { scrolled, end }));
@@ -490,17 +493,6 @@ export function Screener({
             </button>
           ))}
         </div>
-        {/* Phones: a copy of the column labels, pinned with the filters (screen readers use the table's own). */}
-        {!loading && filtered.length > 0 && (
-          <div className="table-frame sticky-head" data-scrolled={edges.scrolled} data-end={edges.end} aria-hidden="true">
-            <div className="sticky-head-scroll" ref={headScroll}>
-              <table className="list" data-tab={tab}>
-                {columns}
-                {header}
-              </table>
-            </div>
-          </div>
-        )}
       </div>
 
       <div id="results" role="tabpanel" aria-labelledby={`tab-${tab}`} aria-live="polite">
