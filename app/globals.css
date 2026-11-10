@@ -1071,6 +1071,12 @@ input {
     scrollbar-width: none;
   }
 
+  /* The table runs to the screen edge, so the swipe fade does too (not a bar at the page margin). */
+  .table-frame::after {
+    right: calc(var(--gutter) * -1);
+    width: 24px;
+  }
+
   .table-scroll::-webkit-scrollbar {
     display: none;
   }
@@ -2481,19 +2487,20 @@ input {
 
 /* Phones: a fixed total width inside the sideways scroller. */
 @media (max-width: 759px) {
-  .list[data-tab="breakout"] { width: 812px; min-width: 0; }
-  .list[data-tab="dot"] { width: 684px; min-width: 0; }
+  /* Each column is its widest content plus 12px (6px padding each side). */
+  .list[data-tab="breakout"] { width: 778px; min-width: 0; }
+  .list[data-tab="dot"] { width: 656px; min-width: 0; }
 
   .col-mark { width: 32px; }
   .col-stock { width: 150px; }
-  .col-date { width: 72px; }
-  .col-ltp { width: 76px; }
-  .col-ema { width: 128px; }
-  .col-vol { width: 54px; }
-  .col-delta { width: 56px; }
-  .col-adr { width: 58px; }
-  .col-rsi { width: 46px; }
-  .col-high { width: 68px; }
+  .col-date { width: 74px; }
+  .col-ltp { width: 72px; }
+  .col-ema { width: 122px; }
+  .col-vol { width: 52px; }
+  .col-delta { width: 48px; }
+  .col-adr { width: 50px; }
+  .col-rsi { width: 40px; }
+  .col-high { width: 64px; }
   .col-open { width: 0; }
 
   .c-stock .company-short {
