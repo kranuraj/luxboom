@@ -15,6 +15,8 @@ they confirm them.
 
 - [x] Run `supabase/holidays.sql` in the Supabase SQL editor (market holiday list), then run GitHub → Actions → Market holidays once.
 
+- [ ] Run `supabase/retest.sql` in the Supabase SQL editor (RT tab tables), then merge the `retest` branch.
+
 ## Usage safeguards (keep within the free plans)
 
 - [ ] GitHub → Settings → Billing → Actions spending limit: keep it at **$0**, so scans pause instead of charging.
