@@ -252,7 +252,7 @@
    (Doubled class beats the three-tab spacing in themes.css.) */
 @media (max-width: 559px) {
   .tabs.signal-tabs:has(#tab-rs) {
-    gap: 16px;
+    gap: 22px;
   }
 
   .tabs.signal-tabs:has(#tab-rs) .tab > svg,
@@ -272,14 +272,14 @@
 
 @media (max-width: 400px) {
   .tabs.signal-tabs:has(#tab-rs) {
-    gap: 12px;
+    gap: 17px;
   }
 }
 
 /* The smallest phones: just enough room for all four tabs and the help icon. */
 @media (max-width: 380px) {
   .tabs.signal-tabs:has(#tab-rs) {
-    gap: 10px;
+    gap: 14px;
   }
 
   .signal-tabs:has(#tab-rs) .help-link {
