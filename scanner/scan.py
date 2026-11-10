@@ -60,7 +60,7 @@ MIN_CANDLES = 35
 WEEKLY_LOOKBACK_DAYS = 365  # weekly signals are kept for at least a year
 HISTORY_DAYS = 730  # recent-IPO window
 # Three years of candles: LuxRS needs a full 52-week window of RS values, each over a 52-week window.
-DOWNLOAD_PERIOD = "5y"  # 5 years: enough weekly candles (~260) for a 200-week EMA
+DOWNLOAD_PERIOD = "3y"
 # Exchanges that get the RS tab (LuxRS) readings; add "BSE" to switch it on there.
 RS_EXCHANGES = {"NSE"}
 DEFAULT_RS_BENCHMARK = {"symbol": "^CRSLDX", "name": "Nifty 500"}
