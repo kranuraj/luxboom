@@ -60,7 +60,7 @@ MIN_CANDLES = 35
 WEEKLY_LOOKBACK_DAYS = 365  # weekly signals are kept for at least a year
 HISTORY_DAYS = 730  # recent-IPO window
 # Three years of candles: LuxRS needs a full 52-week window of RS values, each over a 52-week window.
-DOWNLOAD_PERIOD = "3y"
+DOWNLOAD_PERIOD = "5y"  # 5 years: enough weekly candles (~260) for a 200-week EMA
 # Exchanges that get the RS tab (LuxRS) readings; add "BSE" to switch it on there.
 RS_EXCHANGES = {"NSE"}
 DEFAULT_RS_BENCHMARK = {"symbol": "^CRSLDX", "name": "Nifty 500"}
@@ -191,7 +191,7 @@ def bse_universe() -> list[tuple[str, str, str | None]]:
 
 
 def download(symbols: list[str], suffix: str) -> dict[str, pd.DataFrame]:
-    """Two years of daily candles per symbol from Yahoo Finance (split-adjusted, not dividend-adjusted)."""
+    """Daily candles per symbol from Yahoo Finance (DOWNLOAD_PERIOD; split-adjusted, not dividend-adjusted)."""
     tickers = [f"{s}{suffix}" for s in symbols]
     for attempt in range(3):
         try:
