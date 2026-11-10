@@ -20,14 +20,15 @@ export const updateSlots = (exchangesOn: number) => (exchangesOn === 1 ? SINGLE_
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
-/** The next weekday update time after `now`. Market holidays are not known, so a slot may pass with no change. */
-export function nextUpdate(now = new Date(), exchangesOn = 2): Date {
+/** The next update time after `now`: weekdays, skipping market holidays (YYYY-MM-DD, IST) when known. */
+export function nextUpdate(now = new Date(), exchangesOn = 2, holidays: ReadonlySet<string> = new Set()): Date {
   const ist = new Date(now.getTime() + IST_OFFSET_MS);
-  for (let day = 0; day < 8; day++) {
+  for (let day = 0; day < 16; day++) {
     for (const slot of updateSlots(exchangesOn)) {
       const t = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate() + day, slot.hour, slot.minute) - IST_OFFSET_MS;
-      const weekday = new Date(t + IST_OFFSET_MS).getUTCDay();
-      if (t > now.getTime() && weekday !== 0 && weekday !== 6) return new Date(t);
+      const local = new Date(t + IST_OFFSET_MS);
+      const weekday = local.getUTCDay();
+      if (t > now.getTime() && weekday !== 0 && weekday !== 6 && !holidays.has(local.toISOString().slice(0, 10))) return new Date(t);
     }
   }
   return new Date(now.getTime() + 86_400_000);

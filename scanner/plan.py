@@ -13,8 +13,10 @@ import json
 import os
 import sys
 import urllib.request
+from datetime import datetime, timedelta, timezone
 
 ALL = ["NSE", "BSE"]
+IST = timezone(timedelta(hours=5, minutes=30))
 
 
 def enabled_exchanges() -> list[str]:
@@ -32,9 +34,33 @@ def enabled_exchanges() -> list[str]:
     return on or ALL
 
 
+def holidays_today() -> dict[str, str]:
+    """Exchanges closed today (IST) for a market holiday, with its name; empty if unknown or unreadable."""
+    today = datetime.now(IST).date().isoformat()
+    url = os.environ["SUPABASE_URL"].rstrip("/") + f"/rest/v1/market_holidays?day=eq.{today}&select=exchange,name"
+    key = os.environ["SUPABASE_SERVICE_KEY"]
+    req = urllib.request.Request(url, headers={"apikey": key, "Authorization": f"Bearer {key}"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return {row["exchange"]: row.get("name") or "market holiday" for row in json.load(r)}
+    except Exception as e:  # noqa: BLE001  (no holiday list: scan as usual; scan.py still skips a day with no candle)
+        print(f"::warning::Couldn't read the holiday list ({e}); scanning as usual.")
+        return {}
+
+
 def main() -> int:
     slot = os.environ.get("SLOT", "always")
     on = enabled_exchanges()
+    # Scheduled runs skip a market holiday before downloading anything; runs started by hand still scan.
+    if os.environ.get("AUTOMATIC") == "true":
+        closed = holidays_today()
+        if closed:
+            print(f"::notice::Market holiday ({', '.join(sorted(set(closed.values())))}): {' '.join(sorted(closed))} closed; not scanned.")
+            on = [ex for ex in on if ex not in closed]
+            if not on:
+                with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a") as out:
+                    out.write("exchanges=\n")
+                return 0
     if slot == "single":
         scan = on if len(on) == 1 else []
     elif slot == "both":

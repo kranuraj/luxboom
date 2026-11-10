@@ -41,26 +41,28 @@ export function freshnessNote(meta: FeedMeta | null) {
 const HOUR = 3_600_000;
 const STALE_WEEKDAY_HOURS = 48; // over a weekday holiday too
 
-/** Hours between two times that fall on weekdays in India (weekends don't make data stale). */
-function weekdayHours(fromMs: number, toMs: number) {
+/** Hours between two times that fall on trading days in India (weekends and market holidays don't make data stale). */
+function weekdayHours(fromMs: number, toMs: number, holidays: ReadonlySet<string>) {
   let hours = 0;
   for (let t = fromMs; t < toMs && hours <= STALE_WEEKDAY_HOURS; t += HOUR) {
     const day = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "Asia/Kolkata" }).format(new Date(t));
-    if (day !== "Sat" && day !== "Sun") hours++;
+    if (day !== "Sat" && day !== "Sun" && !holidays.has(todayIST(new Date(t)))) hours++;
   }
   return hours;
 }
 
 /** A visible warning when the data hasn't updated for more than about a trading day. */
-export function StaleNotice({ meta }: { meta: FeedMeta | null }) {
+export function StaleNotice({ meta, holidays = [] }: { meta: FeedMeta | null; holidays?: string[] }) {
   const [stale, setStale] = useState(false);
+  const key = holidays.join(",");
   useEffect(() => {
     if (!meta) return setStale(false);
-    const check = () => setStale(weekdayHours(Date.parse(meta.updatedAt), Date.now()) > STALE_WEEKDAY_HOURS);
+    const days = new Set(key ? key.split(",") : []);
+    const check = () => setStale(weekdayHours(Date.parse(meta.updatedAt), Date.now(), days) > STALE_WEEKDAY_HOURS);
     check();
     const id = window.setInterval(check, 10 * 60_000);
     return () => window.clearInterval(id);
-  }, [meta]);
+  }, [meta, key]);
   if (!meta || !stale) return null;
   return (
     <p className="notice" role="status">
@@ -76,26 +78,31 @@ type Props = {
   onDue: () => void;
   /** How many exchanges are switched on; one exchange updates more often. */
   exchangesOn: number;
+  /** Market holidays (YYYY-MM-DD): no update is expected on these days. */
+  holidays?: string[];
 };
 
-export function UpdateClock({ meta, onDue, exchangesOn }: Props) {
+export function UpdateClock({ meta, onDue, exchangesOn, holidays = [] }: Props) {
   const [now, setNow] = useState<number | null>(null);
   const nextRef = useRef<Date | null>(null);
   const onDueRef = useRef(onDue);
   onDueRef.current = onDue;
   const modeRef = useRef(exchangesOn);
+  const holidaysRef = useRef<ReadonlySet<string>>(new Set(holidays));
+  const holidayKey = holidays.join(",");
 
-  // The admin switched an exchange on or off: the schedule changes.
-  if (modeRef.current !== exchangesOn) {
+  // The admin switched an exchange on or off, or the holiday list arrived: the schedule changes.
+  if (modeRef.current !== exchangesOn || [...holidaysRef.current].join(",") !== holidayKey) {
     modeRef.current = exchangesOn;
-    nextRef.current = nextUpdate(new Date(), exchangesOn);
+    holidaysRef.current = new Set(holidays);
+    nextRef.current = nextUpdate(new Date(), exchangesOn, holidaysRef.current);
   }
 
   useEffect(() => {
     const tick = () => {
       const t = Date.now();
       if (nextRef.current && t >= nextRef.current.getTime()) onDueRef.current();
-      if (!nextRef.current || t >= nextRef.current.getTime()) nextRef.current = nextUpdate(new Date(t), modeRef.current);
+      if (!nextRef.current || t >= nextRef.current.getTime()) nextRef.current = nextUpdate(new Date(t), modeRef.current, holidaysRef.current);
       setNow(t);
     };
     tick();

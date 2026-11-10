@@ -9,6 +9,7 @@ import { TopBar } from "@/components/TopBar";
 import { freshnessNote, StaleNotice, UpdateClock } from "@/components/UpdateClock";
 import { cache, FRESH_MS, loadFeed, loadMe, loadWeeklyFeed, type Feed, type Me } from "@/lib/client-data";
 import { DEFAULT_LOOKBACK_DAYS } from "@/lib/config";
+import { shortDate } from "@/lib/dates";
 import type { Exchange, Timeframe } from "@/lib/types";
 
 type Props = {
@@ -187,6 +188,8 @@ export function ScreenerApp(props: Props) {
   }, [timeframe, exchange, me, demo]);
 
   const daily = feeds[exchange];
+  const holidayDays = useMemo(() => (me?.holidays ?? []).map((h) => h.day), [me]);
+  const holidayToday = (me?.holidays ?? []).find((h) => h.day === today);
   const feed = timeframe === "W" ? weekly[exchange] : daily;
   const session = useMemo(
     () => (feed ? feed.rows.reduce<string | null>((max, r) => (!max || r.date > max ? r.date : max), null) : null),
@@ -206,7 +209,7 @@ export function ScreenerApp(props: Props) {
         onReload={reload}
         reloading={loading === exchange}
       >
-        <UpdateClock meta={daily?.meta ?? null} onDue={onDue} exchangesOn={me?.exchanges.length ?? 2} />
+        <UpdateClock meta={daily?.meta ?? null} onDue={onDue} exchangesOn={me?.exchanges.length ?? 2} holidays={holidayDays} />
       </TopBar>
       <main className="wrap">
         {demo && (
@@ -227,7 +230,14 @@ export function ScreenerApp(props: Props) {
             Couldn&apos;t load the weekly signals. They appear after the next scan; ask the admin if this keeps happening.
           </p>
         )}
-        {!demo && !error && <StaleNotice meta={daily?.meta ?? null} />}
+        {holidayToday && (
+          <p className="notice" role="status">
+            <Info size={15} strokeWidth={1.75} aria-hidden="true" />
+            Market closed today{holidayToday.name ? ` for ${holidayToday.name}` : ""}. Showing the latest data
+            {session ? `, from ${shortDate(session)}` : ""}.
+          </p>
+        )}
+        {!demo && !error && <StaleNotice meta={daily?.meta ?? null} holidays={holidayDays} />}
         {me || daily ? (
           <Screener
             loading={!feed && !(timeframe === "W" && weeklyError)}

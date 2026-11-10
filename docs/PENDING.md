@@ -13,6 +13,8 @@ they confirm them.
 
 - [x] Run `supabase/weekly.sql` in the Supabase SQL editor (weekly Green Dot / GD Breakout / RS tables).
 
+- [ ] Run `supabase/holidays.sql` in the Supabase SQL editor (market holiday list), then run GitHub → Actions → Market holidays once.
+
 ## Usage safeguards (keep within the free plans)
 
 - [ ] GitHub → Settings → Billing → Actions spending limit: keep it at **$0**, so scans pause instead of charging.
