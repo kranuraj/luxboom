@@ -206,3 +206,10 @@ test("RT tab lists retests with status, trigger and inside candles; filters work
   await page.getByRole("button", { name: "Inside" }).click();
   await expect(page.locator(".table-scroll .rt-inside").first()).toBeVisible();
 });
+
+test("RT share button makes an image (admin)", async ({ page }) => {
+  await page.goto("/?tab=rt");
+  await page.locator(".table-scroll .row").first().waitFor();
+  await page.getByRole("button", { name: "Share the retests as an image" }).click();
+  await expect(page.getByRole("dialog").locator("img")).toBeVisible();
+});

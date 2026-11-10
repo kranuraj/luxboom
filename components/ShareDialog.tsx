@@ -8,7 +8,7 @@ import { useModalFocus } from "@/lib/use-modal-focus";
 import type { Exchange, SignalType } from "@/lib/types";
 
 export type ShareRequest = {
-  type: SignalType | "rs" | "themes";
+  type: SignalType | "rs" | "themes" | "rt";
   date: string;
   exchange: Exchange;
   stocks: ShareStock[];
@@ -32,7 +32,7 @@ export function ShareDialog({ request, onClose }: { request: ShareRequest | null
     let live = true;
     setImage(null);
     setStatus("idle");
-    (request.render ? request.render() : renderShareImage({ ...request, type: request.type === "themes" ? "rs" : request.type }))
+    (request.render ? request.render() : renderShareImage({ ...request, type: request.type === "themes" || request.type === "rt" ? "rs" : request.type }))
       .then((blob) => {
         if (!live) return;
         url = URL.createObjectURL(blob);

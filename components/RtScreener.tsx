@@ -1,8 +1,9 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { Search, Share2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
+import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TableLoader } from "@/components/TableLoader";
 import { TimeframeSelect } from "@/components/TimeframeSelect";
@@ -10,6 +11,7 @@ import { dayLabel, shortDate } from "@/lib/dates";
 import { isStacked } from "@/lib/ema";
 import { loadFno } from "@/lib/fno";
 import { fetchRetests, RT_WINDOW, type RtRow } from "@/lib/retest";
+import { renderRtImage } from "@/lib/rt-share-image";
 import { STATE_HINT, STATE_LABEL, type ThemeState } from "@/lib/themes";
 import { fetchThemes } from "@/lib/themes-query";
 import type { Exchange, Timeframe } from "@/lib/types";
@@ -27,12 +29,16 @@ type Props = {
   today: string;
   demo: boolean;
   showThemes: boolean;
+  /** Share images are for the admin, like the other tabs'. */
+  canShare?: boolean;
   timeframe?: Timeframe;
   onTimeframe?: (tf: Timeframe) => void;
 };
 
 /** RT tab: GD Breakouts whose price came back to the 10 / 20 EMA, and inside candles after the breakout. */
-export function RtScreener({ exchange, today, demo, showThemes, timeframe = "D", onTimeframe }: Props) {
+export function RtScreener({ exchange, today, demo, showThemes, canShare = false, timeframe = "D", onTimeframe }: Props) {
+  const [sharing, setSharing] = useState<ShareRequest | null>(null);
+  const closeShare = useCallback(() => setSharing(null), []);
   const key = `${exchange}|${timeframe}`;
   const [rows, setRows] = useState<RtRow[] | undefined>(() => memory.get(key));
   const [error, setError] = useState<string | null>(null);
@@ -202,8 +208,42 @@ export function RtScreener({ exchange, today, demo, showThemes, timeframe = "D",
       </div>
 
       <p className="rs-context">
-        GD Breakouts in the last {RT_WINDOW} {unit} that came back to the 10 / 20 EMA, still above the 50 EMA and the GD low.
+        <span>
+          GD Breakouts in the last {RT_WINDOW} {unit} that came back to the 10 / 20 EMA, still above the 50 EMA and the GD low.
+        </span>
+        {canShare && filtered.length > 0 && (
+          <button
+            type="button"
+            className="group-share"
+            onClick={() => {
+              const labels = [
+                status === "retesting" ? "Retesting" : status === "bounced" ? "Bounced" : "",
+                ema ? `${ema} EMA` : "",
+                insideOnly ? "Inside" : "",
+                stackedOnly ? "Stacked" : "",
+                fnoOnly ? "FnO" : "",
+                strongOnly ? "Strong themes" : "",
+              ].filter(Boolean);
+              const shown = filtered;
+              setSharing({
+                type: "rt",
+                date: today,
+                exchange,
+                stocks: [],
+                fileName: `luxboom-rt-${timeframe === "W" ? "weekly" : "daily"}-${today}.png`,
+                alt: `RT retests, ${exchange}, as of ${shortDate(today)}`,
+                render: () =>
+                  renderRtImage({ rows: shown, exchange, timeframeLabel: timeframe === "W" ? "Weekly" : "Daily", filterLabel: labels.join(" · "), asOf: today }),
+              });
+            }}
+            aria-label="Share the retests as an image"
+          >
+            <Share2 size={13} strokeWidth={2} aria-hidden="true" />
+            Share
+          </button>
+        )}
       </p>
+      {canShare && <ShareDialog request={sharing} onClose={closeShare} />}
 
       <div id="rt-results" aria-live="polite">
         {error && !rows ? (

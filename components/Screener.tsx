@@ -385,6 +385,7 @@ export function Screener({
             today={today}
             demo={demo}
             showThemes={showThemes}
+            canShare={canShare}
             timeframe={timeframe}
             onTimeframe={onTimeframe}
           />
