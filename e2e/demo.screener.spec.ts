@@ -152,7 +152,7 @@ test("sticky date row meets the header with no seam", async ({ page }) => {
 for (const path of ["/", "/admin", "/login"]) {
   test(`footer on ${path} links to the Terms of use`, async ({ page }) => {
     await page.goto(path);
-    const footer = page.locator("footer.footer");
+    const footer = page.locator("footer.footer:visible");
     await expect(footer).toContainText("not investment advice");
     await expect(footer.getByRole("link", { name: "Terms of use" })).toHaveAttribute("href", "/terms");
   });

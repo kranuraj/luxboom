@@ -5,6 +5,7 @@ import { ArrowUpRight, CircleHelp, Search, Share2 } from "lucide-react";
 import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
+import { SiteFooter } from "@/components/SiteFooter";
 import { TimeframeSelect } from "@/components/TimeframeSelect";
 import { TableLoader } from "@/components/TableLoader";
 import { loadFno } from "@/lib/fno";
@@ -616,15 +617,19 @@ export function Screener({
                   })}
                 </tbody>
               </table>
+              {/* After the last row, inside the table box: on phones nothing sits below the box, so the
+                  page stops exactly where the box is pinned under the filters. */}
+              <div className="box-tail">
+                {filtered.length > limit && (
+                  <div className="more">
+                    <button type="button" className="button" onClick={() => setLimit((l) => l + PAGE)}>
+                      Show more ({filtered.length - limit} left)
+                    </button>
+                  </div>
+                )}
+                <SiteFooter className="box-footer" />
+              </div>
             </div>
-          </div>
-        )}
-
-        {filtered.length > limit && (
-          <div className="more">
-            <button type="button" className="button" onClick={() => setLimit((l) => l + PAGE)}>
-              Show more ({filtered.length - limit} left)
-            </button>
           </div>
         )}
       </div>

@@ -19,6 +19,7 @@ import {
 } from "@/lib/rs";
 import { loadFno } from "@/lib/fno";
 import { fetchRs, type RsResult } from "@/lib/rs-query";
+import { SiteFooter } from "@/components/SiteFooter";
 import { TimeframeSelect } from "@/components/TimeframeSelect";
 import type { Exchange, Timeframe } from "@/lib/types";
 import "./rs.css";
@@ -174,6 +175,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
       const top = pinned - (chips.offsetTop - 8);
       filters.style.top = phone ? `${top}px` : "";
       // The table box fills the screen below the pinned top bar and filters.
+      // The "vs benchmark · as of" line scrolls away under the pinned filters, like the search box.
       document.documentElement.style.setProperty("--table-top", `${top + filters.offsetHeight}px`);
     };
     place();
@@ -277,6 +279,13 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
         </th>
       </tr>
     </thead>
+  );
+  const rsFoot = (
+    <p className="rs-foot">
+      LuxRS: the RS line is the stock against {meta?.benchmarkName ?? benchmarkName}, adjusted by its distance from the 52-week high.
+      Trend Score blends RSI, EMA trends, Bollinger position and the day&apos;s move against the benchmark. Each condition shows on the
+      session it happened. For study, not a recommendation.
+    </p>
   );
   const showTable = result !== undefined && !(!meta && result.rows.length === 0) && filtered.length > 0;
 
@@ -420,27 +429,30 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
                   })}
                 </tbody>
               </table>
+              {/* After the last row, inside the table box: on phones nothing sits below the box, so the
+                  page stops exactly where the box is pinned under the filters. */}
+              <div className="box-tail">
+                {result?.truncated && (
+                  <p className="rs-note">
+                    Showing the first {result.rows.length.toLocaleString("en-IN")} matches. Add a filter to narrow the list.
+                  </p>
+                )}
+                {filtered.length > limit && (
+                  <div className="more">
+                    <button type="button" className="button" onClick={() => setLimit((l) => l + PAGE)}>
+                      Show more ({filtered.length - limit} left)
+                    </button>
+                  </div>
+                )}
+                {rsFoot}
+                <SiteFooter className="box-footer" />
+              </div>
             </div>
-          </div>
-        )}
-
-        {result?.truncated && (
-          <p className="rs-note">Showing the first {result.rows.length.toLocaleString("en-IN")} matches. Add a filter to narrow the list.</p>
-        )}
-        {filtered.length > limit && (
-          <div className="more">
-            <button type="button" className="button" onClick={() => setLimit((l) => l + PAGE)}>
-              Show more ({filtered.length - limit} left)
-            </button>
           </div>
         )}
       </div>
 
-      <p className="rs-foot">
-        LuxRS: the RS line is the stock against {meta?.benchmarkName ?? benchmarkName}, adjusted by its distance from the 52-week high.
-        Trend Score blends RSI, EMA trends, Bollinger position and the day&apos;s move against the benchmark. Each condition shows on the
-        session it happened. For study, not a recommendation.
-      </p>
+      <div className="rs-foot-page">{rsFoot}</div>
     </div>
   );
 }

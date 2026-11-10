@@ -41,3 +41,23 @@ test("columns stay put when filters change the rows", async ({ page }) => {
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
   await expect.poll(widths).toEqual(before);
 });
+
+test("phone: column labels stay pinned under the filters while the list scrolls", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(".row").first().waitFor();
+  const gap = async () =>
+    page.evaluate(() => {
+      const filters = document.querySelector(".filters")!.getBoundingClientRect();
+      const label = document.querySelector(".table-scroll .results-head th:nth-child(2)")!.getBoundingClientRect();
+      return Math.abs(Math.round(label.top - filters.bottom));
+    });
+  // Scroll the page until the filters pin, then the list itself.
+  await page.mouse.move(200, 150);
+  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 300);
+  await expect.poll(gap).toBe(0);
+  await page.mouse.move(200, 500);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 400);
+  await expect.poll(() => page.locator(".table-scroll").evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
+  await expect.poll(gap).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
+});

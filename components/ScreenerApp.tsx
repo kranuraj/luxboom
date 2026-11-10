@@ -262,7 +262,7 @@ export function ScreenerApp(props: Props) {
         ) : (
           <TableLoader label="Loading" />
         )}
-        <SiteFooter />
+        <SiteFooter className="page-footer" />
       </main>
     </>
   );

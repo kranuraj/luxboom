@@ -3188,3 +3188,36 @@ input {
     z-index: 4;
   }
 }
+
+/* Things after the last row (Show more, notes, footer). Desktop keeps the page footer and notes below the table. */
+.box-footer,
+.box-tail .rs-foot {
+  display: none;
+}
+
+@media (max-width: 759px) {
+  /* Inside the sideways-scrolling box they stay put at the left, one screen wide. */
+  .box-tail {
+    position: sticky;
+    left: 0;
+    width: 100vw;
+    padding: 0 var(--gutter);
+    box-sizing: border-box;
+  }
+
+  .box-footer,
+  .box-tail .rs-foot {
+    display: block;
+  }
+
+  /* With the table box on screen, nothing sits below it: the page stops where the box is pinned. */
+  main:has(.table-scroll) .page-footer,
+  .rs:has(.table-scroll) .rs-foot-page {
+    display: none;
+  }
+
+  main:has(.table-scroll),
+  .rs:has(.table-scroll) {
+    padding-bottom: 0;
+  }
+}
