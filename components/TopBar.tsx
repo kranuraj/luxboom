@@ -50,15 +50,18 @@ export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo,
     };
   }, []);
 
+  // The NSE / BSE switch only appears when the admin has more than one exchange switched on.
+  const showSwitch = Boolean(exchange && onExchange && exchanges && exchanges.length > 1);
+
   return (
-    <header className="topbar">
+    <header className={showSwitch ? "topbar" : "topbar solo"}>
       <div className="wrap topbar-inner">
         <Link href="/" className="wordmark" aria-label="LuxBoom home">
           <Wordmark />
         </Link>
 
         <div className="topbar-center">
-          {exchange && onExchange && exchanges && exchanges.length > 0 && (
+          {showSwitch && exchange && onExchange && exchanges && (
             <div className="segmented" role="group" aria-label="Exchange">
               {exchanges.map((ex) => (
                 <button key={ex} type="button" aria-pressed={ex === exchange} onClick={() => onExchange(ex)}>

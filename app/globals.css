@@ -154,9 +154,10 @@ input {
   min-width: 0;
 }
 
-/* On phones the logo stands alone so the exchange switch and update clock fit. */
+/* On phones the logo stands alone so the exchange switch and update clock fit; with one exchange
+   (no switch) the name shows too. */
 @media (max-width: 519px) {
-  .topbar .wordmark span {
+  .topbar:not(.solo) .wordmark span {
     position: absolute;
     width: 1px;
     height: 1px;
