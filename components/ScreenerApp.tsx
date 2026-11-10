@@ -81,7 +81,11 @@ export function ScreenerApp(props: Props) {
             if (!cache.feeds[on]) await load(on, { quiet });
             return;
           }
-          const feed = await loadFeed(demo, ex, m.lookbackDays);
+          // The newest signals show as soon as they arrive (unless a full list is already on screen).
+          const feed = await loadFeed(demo, ex, m.lookbackDays, (rows) => {
+            if (cache.feeds[ex]) return;
+            setFeeds((f) => (f[ex] ? f : { ...f, [ex]: { rows, meta: null, at: 0 } }));
+          });
           cache.feeds = { ...cache.feeds, [ex]: feed };
           setFeeds(cache.feeds);
           setError(null);

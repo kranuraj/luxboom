@@ -92,10 +92,16 @@ function parseBenchmark(value: unknown): { symbol: string; name: string } {
   return v && typeof v.symbol === "string" && typeof v.name === "string" ? { symbol: v.symbol, name: v.name } : DEFAULT_RS_BENCHMARK;
 }
 
-export async function loadFeed(demo: boolean, exchange: Exchange, lookbackDays: number): Promise<Feed> {
+/** `onFirst`: the newest page of signals, as soon as it arrives (the full list follows). */
+export async function loadFeed(
+  demo: boolean,
+  exchange: Exchange,
+  lookbackDays: number,
+  onFirst?: (rows: SignalRow[]) => void,
+): Promise<Feed> {
   if (demo) return { rows: sampleRows(exchange, lookbackDays), meta: sampleMeta(), at: Date.now() };
   const since = addDays(todayIST(), -lookbackDays);
-  const { rows, meta } = await fetchExchange(createClient(), exchange, since);
+  const { rows, meta } = await fetchExchange(createClient(), exchange, since, "signals", onFirst);
   return { rows, meta, at: Date.now() };
 }
 

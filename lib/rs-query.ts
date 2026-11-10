@@ -93,21 +93,31 @@ export async function fetchRs(
   }
 
   const supabase = createClient();
-  let query = supabase.from(timeframe === "W" ? "rs_weekly" : "rs_daily").select(COLUMNS).eq("exchange", exchange);
-  for (const flag of filters.flags) query = query.eq(FLAG_COLUMN[flag], true);
-  if (fno) query = query.in("symbol", fno.length ? fno : ["-"]);
-  for (const [column, f] of [
-    ["ts", filters.ts],
-    ["ms", filters.ms],
-  ] as const) {
-    if (f.mode === "min") query = query.gte(column, f.min);
-    else if (f.mode === "between") query = query.gte(column, f.min).lte(column, f.max);
-  }
-  const [result, metaResult] = await Promise.all([
-    query.order("day", { ascending: false }).order("ts", { ascending: false, nullsFirst: false }).limit(RS_LIMIT),
+  // The database returns at most 1,000 rows per request, so RS_LIMIT rows are read in parallel pages.
+  const page = (i: number) => {
+    let query = supabase.from(timeframe === "W" ? "rs_weekly" : "rs_daily").select(COLUMNS).eq("exchange", exchange);
+    for (const flag of filters.flags) query = query.eq(FLAG_COLUMN[flag], true);
+    if (fno) query = query.in("symbol", fno.length ? fno : ["-"]);
+    for (const [column, f] of [
+      ["ts", filters.ts],
+      ["ms", filters.ms],
+    ] as const) {
+      if (f.mode === "min") query = query.gte(column, f.min);
+      else if (f.mode === "between") query = query.gte(column, f.min).lte(column, f.max);
+    }
+    return query
+      .order("day", { ascending: false })
+      .order("ts", { ascending: false, nullsFirst: false })
+      .order("symbol", { ascending: true })
+      .range(i * 1000, i * 1000 + 999);
+  };
+  const [pages, metaResult] = await Promise.all([
+    Promise.all(Array.from({ length: Math.ceil(RS_LIMIT / 1000) }, (_, i) => page(i))),
     supabase.from("rs_meta").select("updated_at, status, benchmark, benchmark_name, as_of").eq("exchange", exchange).maybeSingle(),
   ]);
-  if (result.error) throw result.error;
+  const failed = pages.find((p) => p.error);
+  if (failed) throw failed.error;
+  const result = { data: pages.flatMap((p) => p.data ?? []) };
   if (metaResult.error) throw metaResult.error;
 
   const m = metaResult.data as

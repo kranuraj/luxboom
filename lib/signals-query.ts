@@ -47,30 +47,37 @@ function toRow(exchange: Exchange, r: SignalRecord): SignalRow {
   };
 }
 
-async function readPages(supabase: SupabaseClient, exchange: Exchange, since: string, columns: string, table: string) {
-  const base = () =>
-    supabase.from(table).select(columns).eq("exchange", exchange).gte("signal_date", since);
+/** Newest first. The first page comes with the total count in one trip and is handed to `onFirst` at once,
+ *  so the newest signals can show while the remaining pages load in parallel. */
+async function readPages(
+  supabase: SupabaseClient,
+  exchange: Exchange,
+  since: string,
+  columns: string,
+  table: string,
+  onFirst?: (rows: SignalRecord[]) => void,
+) {
+  const page = (i: number, count = false) =>
+    supabase
+      .from(table)
+      .select(columns, count ? { count: "exact" } : undefined)
+      .eq("exchange", exchange)
+      .gte("signal_date", since)
+      .order("signal_date", { ascending: false })
+      .order("symbol", { ascending: true })
+      .order("signal_type", { ascending: true })
+      .range(i * PAGE, i * PAGE + PAGE - 1);
 
-  const { count, error } = await supabase
-    .from(table)
-    .select("symbol", { count: "exact", head: true })
-    .eq("exchange", exchange)
-    .gte("signal_date", since);
-  if (error) return { data: null, error };
+  const first = await page(0, true);
+  if (first.error) return { data: null, error: first.error };
+  const firstRows = (first.data ?? []) as unknown as SignalRecord[];
+  const pages = Math.max(1, Math.ceil((first.count ?? firstRows.length) / PAGE));
+  if (pages > 1) onFirst?.(firstRows);
 
-  const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
-  const results = await Promise.all(
-    Array.from({ length: pages }, (_, i) =>
-      base()
-        .order("signal_date", { ascending: false })
-        .order("symbol", { ascending: true })
-        .order("signal_type", { ascending: true })
-        .range(i * PAGE, i * PAGE + PAGE - 1),
-    ),
-  );
-  const failed = results.find((r) => r.error);
+  const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) => page(i + 1)));
+  const failed = rest.find((r) => r.error);
   if (failed) return { data: null, error: failed.error };
-  return { data: results.flatMap((r) => (r.data ?? []) as unknown as SignalRecord[]), error: null };
+  return { data: [...firstRows, ...rest.flatMap((r) => (r.data ?? []) as unknown as SignalRecord[])], error: null };
 }
 
 /** All signals for one exchange since a date, plus its last update time. Works with the server or browser client.
@@ -80,11 +87,14 @@ export async function fetchExchange(
   exchange: Exchange,
   since: string,
   table = "signals",
+  /** Called with the newest page of signals while the rest load. */
+  onFirst?: (rows: SignalRow[]) => void,
 ): Promise<{ rows: SignalRow[]; meta: FeedMeta | null }> {
   const metaQuery = supabase.from("feed_meta").select("updated_at, status").eq("exchange", exchange).maybeSingle();
 
   // Older databases may not have the newer columns yet; fall back step by step.
-  let result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi, channel_dev, from_high52`, table);
+  const early = onFirst ? (rows: SignalRecord[]) => onFirst(rows.map((r) => toRow(exchange, r))) : undefined;
+  let result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi, channel_dev, from_high52`, table, early);
   if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi, channel_dev`, table);
   if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi`, table);
   if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on`, table);
