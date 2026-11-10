@@ -6,11 +6,11 @@ import "./globals.css";
 // Every page is rendered per request so it can carry that request's script nonce (see lib/csp.ts).
 export const dynamic = "force-dynamic";
 
-const description = "A rule-based screener for Green Dot and GD Breakout setups across NSE and BSE. Invite-only; for education, not investment advice.";
+const description = "A rule-based screener for GD and GD Breakout setups across NSE and BSE. Invite-only; for education, not investment advice.";
 
 // Link previews (WhatsApp, Telegram, X, LinkedIn) need absolute image addresses.
 const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000";
-const preview = { url: "/og.png", width: 1200, height: 630, alt: "LuxBoom stock screener: Green Dot and GD Breakout setups across NSE and BSE" };
+const preview = { url: "/og.png", width: 1200, height: 630, alt: "LuxBoom stock screener: GD and GD Breakout setups across NSE and BSE" };
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

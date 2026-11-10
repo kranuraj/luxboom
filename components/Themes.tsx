@@ -214,7 +214,7 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
             type="button"
             className="chip ignition-chip"
             aria-pressed={ignitionOnly}
-            title="Only themes with a cluster of LuxBoom signals: 3+ Green Dots or 2+ GD Breakouts in 5 sessions"
+            title="Only themes with a cluster of LuxBoom signals: 3+ GDs or 2+ GD Breakouts in 5 sessions"
             onClick={() => setIgnitionOnly((v) => !v)}
           >
             <Flame size={14} strokeWidth={2} aria-hidden="true" />
@@ -269,7 +269,7 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
                 <Flame size={12} strokeWidth={2.25} aria-hidden="true" />
                 Ignition
               </span>
-              <span>3 or more Green Dots, or 2 or more GD Breakouts, across the theme in the last 5 sessions.</span>
+              <span>3 or more GDs, or 2 or more GD Breakouts, across the theme in the last 5 sessions.</span>
             </div>
           </div>
         </details>
@@ -461,11 +461,11 @@ function ThemeRow({
             {t.breadth50}% <span className="theme-chip-unit">&gt; 50 EMA</span>
           </span>
         </span>
-        <span className="theme-signals" title="Stocks with a Green Dot or GD Breakout in the last 10 sessions">
+        <span className="theme-signals" title="Stocks with a GD or GD Breakout in the last 10 sessions">
           <span className="theme-signal">
             <span className="mark-dot dark" aria-hidden="true" />
             {t.dots}
-            <span className="sr-only"> green dots</span>
+            <span className="sr-only"> GDs</span>
           </span>
           <span className="theme-signal">
             <DiamondMark size={10} />
@@ -519,7 +519,7 @@ function ThemeRow({
               <dd className="theme-panel-signals">
                 <span className="mark-dot dark" aria-hidden="true" />
                 {t.dots}
-                <span className="sr-only"> green dots, </span>
+                <span className="sr-only"> GDs, </span>
                 <DiamondMark size={10} />
                 {t.breakouts}
                 <span className="sr-only"> GD breakouts</span>
@@ -618,9 +618,9 @@ function StockRow({ stock: s, period }: { stock: ThemeStock; period: ThemePeriod
       <td>
         <span className="theme-marks">
           {s.dot && (
-            <span className="theme-mark" title={`Green Dot on ${shortDate(s.dot)}`}>
+            <span className="theme-mark" title={`GD on ${shortDate(s.dot)}`}>
               <span className="mark-dot dark" aria-hidden="true" />
-              <span className="sr-only">Green Dot on {shortDate(s.dot)}</span>
+              <span className="sr-only">GD on {shortDate(s.dot)}</span>
             </span>
           )}
           {s.breakout && (
@@ -639,7 +639,7 @@ function StockRow({ stock: s, period }: { stock: ThemeStock; period: ThemePeriod
 
 /** `compact`: the flame alone, beside the name on phones (the full badge sits on the stock-count line). */
 function IgnitionBadge({ ignition, compact = false }: { ignition: NonNullable<Theme["ignition"]>; compact?: boolean }) {
-  const parts = [ignition.dots && `${ignition.dots} Green Dot${ignition.dots === 1 ? "" : "s"}`, ignition.breakouts && `${ignition.breakouts} GD Breakout${ignition.breakouts === 1 ? "" : "s"}`]
+  const parts = [ignition.dots && `${ignition.dots} GD${ignition.dots === 1 ? "" : "s"}`, ignition.breakouts && `${ignition.breakouts} GD Breakout${ignition.breakouts === 1 ? "" : "s"}`]
     .filter(Boolean)
     .join(" and ");
   const title = `Ignition: ${parts} in the last 5 sessions${ignition.since ? `, since ${shortDate(ignition.since)}` : ""}`;
@@ -692,7 +692,7 @@ function StockFit({ stock: s }: { stock: ThemeStock }) {
   );
 }
 
-/** Green Dots and GD Breakouts per session over the last 20 sessions, with the Ignition window marked. */
+/** GDs and GD Breakouts per session over the last 20 sessions, with the Ignition window marked. */
 function SignalTimeline({ timeline, ignition }: { timeline: NonNullable<Theme["timeline"]>; ignition: Theme["ignition"] }) {
   const max = Math.max(1, ...timeline.map((t) => t.dots + t.breakouts));
   const total = timeline.reduce((n, t) => n + t.dots + t.breakouts, 0);
@@ -712,7 +712,7 @@ function SignalTimeline({ timeline, ignition }: { timeline: NonNullable<Theme["t
       </figcaption>
       <ol className="signal-bars">
         {timeline.map((t, i) => {
-          const label = `${shortDate(t.d)}: ${t.dots} Green Dot${t.dots === 1 ? "" : "s"}, ${t.breakouts} GD Breakout${t.breakouts === 1 ? "" : "s"}`;
+          const label = `${shortDate(t.d)}: ${t.dots} GD${t.dots === 1 ? "" : "s"}, ${t.breakouts} GD Breakout${t.breakouts === 1 ? "" : "s"}`;
           return (
             <li key={t.d} className={i >= windowStart ? "in-window" : undefined} title={label}>
               <span className="signal-bar">
@@ -727,7 +727,7 @@ function SignalTimeline({ timeline, ignition }: { timeline: NonNullable<Theme["t
       <div className="signal-axis" aria-hidden="true">
         <span>{shortDate(timeline[0].d)}</span>
         <span className="signal-legend">
-          <span className="mark-dot dark" /> Green Dot <DiamondMark size={9} /> GD Breakout
+          <span className="mark-dot dark" /> GD <DiamondMark size={9} /> GD Breakout
         </span>
         <span>{shortDate(timeline[timeline.length - 1].d)}</span>
       </div>
@@ -738,7 +738,7 @@ function SignalTimeline({ timeline, ignition }: { timeline: NonNullable<Theme["t
 type Setup = { stock: ThemeStock; theme: Theme };
 
 /**
- * Setups in strong themes: stocks with a fresh Green Dot and no GD Breakout yet, inside Emerging or
+ * Setups in strong themes: stocks with a fresh GD and no GD Breakout yet, inside Emerging or
  * Leading themes; strongest theme first, then the stocks that pass most LuxBoom checks.
  */
 function setupsOf(themes: Theme[]): Setup[] {
@@ -856,7 +856,7 @@ function SetupsDrawer({ open, onClose, setups }: { open: boolean; onClose: () =>
         <div className="drawer-head">
           <div>
             <h2 id="setups-title">Setups in strong themes</h2>
-            <p className="rotation-sub">Fresh Green Dots (no GD Breakout yet) inside Emerging and Leading themes</p>
+            <p className="rotation-sub">Fresh GDs (no GD Breakout yet) inside Emerging and Leading themes</p>
           </div>
           <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
             <X size={16} aria-hidden="true" />
@@ -864,7 +864,7 @@ function SetupsDrawer({ open, onClose, setups }: { open: boolean; onClose: () =>
         </div>
         {open &&
           (setups.length === 0 ? (
-            <p className="rotation-empty">No fresh Green Dots in Emerging or Leading themes right now.</p>
+            <p className="rotation-empty">No fresh GDs in Emerging or Leading themes right now.</p>
           ) : (
             <div className="theme-stocks-scroll">
               <table className="theme-stocks setups-table">
@@ -873,7 +873,7 @@ function SetupsDrawer({ open, onClose, setups }: { open: boolean; onClose: () =>
                   <tr>
                     <th scope="col">Stock</th>
                     <th scope="col">Theme</th>
-                    <th scope="col">Green Dot</th>
+                    <th scope="col">GD</th>
                     <th scope="col" className="setup-fit">Fit</th>
                     <th scope="col" className="right">
                       RSI
@@ -911,7 +911,7 @@ function SetupsDrawer({ open, onClose, setups }: { open: boolean; onClose: () =>
             </div>
           ))}
         <p className="rotation-foot">
-          A fresh Green Dot is one in the last 10 sessions. Themes are in rank order; within a theme, stocks passing more LuxBoom
+          A fresh GD is one in the last 10 sessions. Themes are in rank order; within a theme, stocks passing more LuxBoom
           checks come first. For study, not a recommendation.
         </p>
       </div>
@@ -924,7 +924,7 @@ type Early = { stock: ThemeStock; theme: Theme; why: string };
 const themeWhy = (t: Theme) => (t.badges?.jumper ? "Rank jumper" : t.badges?.accum ? "Accumulating" : t.state === "emerging" ? "Emerging" : null);
 
 /**
- * Early list: before the Green Dot. Stocks in themes that are just turning (rank jumper, quiet accumulation
+ * Early list: before the GD. Stocks in themes that are just turning (rank jumper, quiet accumulation
  * or Emerging) whose RS line is at or near a 52-week high, with a tight range or drying volume, and no
  * GD Breakout yet. RS-line highs first, then theme strength.
  */
@@ -1009,7 +1009,7 @@ function EarlyDrawer({ open, onClose, early }: { open: boolean; onClose: () => v
                           <span className="early-why">{s.rsHigh ? "RS new high" : "RS near high"}</span>
                           {s.tight && <span className="early-why">Tight</span>}
                           {s.volRatio != null && s.volRatio < 0.8 && <span className="early-why">Vol dry-up</span>}
-                          {s.dot && <span className="early-why dot">Green Dot</span>}
+                          {s.dot && <span className="early-why dot">GD</span>}
                         </span>
                       </td>
                       <td className={s.rsi != null && s.rsi >= 55 ? "right num metric-hot early-rsi" : "right num early-rsi"}>{s.rsi == null ? "—" : s.rsi.toFixed(1)}</td>

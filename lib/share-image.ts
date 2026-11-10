@@ -158,7 +158,7 @@ export async function renderShareImage({ type, date, exchange, stocks, title }: 
   }
   ctx.fillStyle = C.ink;
   ctx.font = font(62, 700);
-  ctx.fillText(title ?? (isDot ? "Green Dot" : "GD Breakout"), PAD + 50, titleY);
+  ctx.fillText(title ?? (isDot ? "GD" : "GD Breakout"), PAD + 50, titleY);
   ctx.fillStyle = C.ink3;
   ctx.font = font(28, 500);
   ctx.fillText(longDate(date), PAD, dateY);

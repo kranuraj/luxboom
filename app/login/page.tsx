@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <main className="login-main">
         <div className="login-card">
           <h1>Sign in to LuxBoom</h1>
-          <p className="login-sub">A rule-based screener for Green Dot and GD Breakout setups across NSE and BSE.</p>
+          <p className="login-sub">A rule-based screener for GD and GD Breakout setups across NSE and BSE.</p>
           {isDemo ? (
             <>
               <p className="notice">Demo mode: login is off until Supabase is connected.</p>

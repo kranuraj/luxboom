@@ -24,7 +24,7 @@ type Tab = SignalType | "themes" | "rs";
 
 const PAGE = 150;
 const SIGNAL_TABS: [Tab, string][] = [
-  ["dot", "Green Dot"],
+  ["dot", "GD"],
   ["breakout", "GD Breakout"],
 ];
 const THEMES_TAB: [Tab, string] = ["themes", "Themes"];
@@ -49,7 +49,7 @@ function shortName(name: string) {
   return n.length > 20 ? `${n.slice(0, 19).trimEnd()}…` : n;
 }
 
-/** Move from the green dot day's close to the latest close, in %. */
+/** Move from the GD day's close to the latest close, in %. */
 function delta(row: SignalRow) {
   return row.dotClose ? ((row.close - row.dotClose) / row.dotClose) * 100 : null;
 }
@@ -419,7 +419,7 @@ export function Screener({
               {filtersActive
                 ? "No stocks match these filters."
                 : tab === "dot"
-                  ? `No green dots in the last ${lookbackDays} days.`
+                  ? `No GDs in the last ${lookbackDays} days.`
                   : `No GD breakouts in the last ${lookbackDays} days.`}
             </p>
             {filtersActive && (
@@ -433,7 +433,7 @@ export function Screener({
             <div className="table-scroll" ref={scroller} onScroll={measure}>
               <table className="list" role="table" data-tab={tab}>
                 <caption className="sr-only">
-                  {tab === "dot" ? "Green Dot stocks" : "GD Breakout stocks"}, {filtered.length} results
+                  {tab === "dot" ? "GD stocks" : "GD Breakout stocks"}, {filtered.length} results
                 </caption>
                 {/* Fixed column widths, so filtering never makes the columns jump. */}
                 <colgroup>
@@ -456,8 +456,8 @@ export function Screener({
                       <span className="sr-only">Signal</span>
                     </th>
                     <Head label="Stock" />
-                    {tab === "breakout" && <Head label="Green dot" />}
-                    <Head label={tab === "dot" ? "Green dot" : "Breakout"} />
+                    {tab === "breakout" && <Head label="GD" />}
+                    <Head label={tab === "dot" ? "GD" : "Breakout"} />
                     <Head label="LTP" right />
                     <th scope="col" role="columnheader">
                       EMA order
@@ -503,7 +503,7 @@ export function Screener({
                         <tr className="row" role="row" onClick={() => window.open(tvUrl(row), "_blank", "noopener")}>
                           <td role="cell" className="c-mark">
                             {row.type === "dot" ? (
-                              <span className={`mark-dot ${row.shade}`} title={row.shade === "dark" ? "Dark green dot" : "Light green dot"} />
+                              <span className={`mark-dot ${row.shade}`} title={row.shade === "dark" ? "Dark GD" : "Light GD"} />
                             ) : (
                               <DiamondMark size={12} />
                             )}

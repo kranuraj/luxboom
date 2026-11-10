@@ -13,13 +13,13 @@ test.beforeEach(async ({ page }) => {
 
 test("opens on GD Breakout with its columns", async ({ page }) => {
   await expect(page.getByRole("tab", { name: "GD Breakout" })).toHaveAttribute("aria-selected", "true");
-  expect(await headers(page)).toEqual(["Stock", "Green dot", "Breakout", "LTP", "EMA order", "Volume", "Delta", "ADR %", "RSI", "52W High"]);
+  expect(await headers(page)).toEqual(["Stock", "GD", "Breakout", "LTP", "EMA order", "Volume", "Delta", "ADR %", "RSI", "52W High"]);
 });
 
-test("Green Dot tab has the same columns without Breakout and Delta", async ({ page }) => {
-  await page.getByRole("tab", { name: "Green Dot" }).click();
-  await expect(page.getByRole("tab", { name: "Green Dot" })).toHaveAttribute("aria-selected", "true");
-  expect(await headers(page)).toEqual(["Stock", "Green dot", "LTP", "EMA order", "Volume", "ADR %", "RSI", "52W High"]);
+test("GD tab has the same columns without Breakout and Delta", async ({ page }) => {
+  await page.getByRole("tab", { name: "GD", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "GD", exact: true })).toHaveAttribute("aria-selected", "true");
+  expect(await headers(page)).toEqual(["Stock", "GD", "LTP", "EMA order", "Volume", "ADR %", "RSI", "52W High"]);
 });
 
 test("search narrows the list without shifting the layout", async ({ page }) => {
@@ -113,8 +113,8 @@ test("columns stay put when filters change the rows", async ({ page }) => {
     if (await empty.count()) return;
     await expect.poll(columnEdges).toEqual(before);
   };
-  for (const tab of ["GD Breakout", "Green Dot"]) {
-    await page.getByRole("tab", { name: tab }).click();
+  for (const tab of ["GD Breakout", "GD"]) {
+    await page.getByRole("tab", { name: tab, exact: true }).click();
     const before = await columnEdges();
     await page.getByRole("button", { name: "IPOs", exact: true }).click();
     await sameColumns(before);

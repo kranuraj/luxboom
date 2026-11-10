@@ -12,7 +12,7 @@ export type SignalRow = {
   type: SignalType;
   /** Signal date, YYYY-MM-DD (IST trading day). For a breakout, the breakout day. */
   date: string;
-  /** For a breakout, the Green Dot day it broke out from. */
+  /** For a breakout, the GD day it broke out from. */
   dotDate: string | null;
   shade: "dark" | "light";
   /** The four EMAs ordered by value, highest first, e.g. [10, 20, 50, 200]. */
@@ -22,7 +22,7 @@ export type SignalRow = {
   rvol: number;
   /** Listing date when the stock listed within the last two years (recent IPOs), else null. */
   listedOn: string | null;
-  /** Close on the green dot day; Δ is the move from there to the latest close. */
+  /** Close on the GD day; Δ is the move from there to the latest close. */
   dotClose: number | null;
   /** ADR %, the indicator's average daily range (last 14 completed days). */
   adrPct: number | null;

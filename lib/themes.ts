@@ -28,7 +28,7 @@ export type ThemeStock = {
   /** EMAs by value, highest first, e.g. "10,20,50,200" (as in the screener). */
   emaOrder: string | null;
   rsi: number | null;
-  /** Latest Green Dot / GD Breakout date within the last 10 sessions, else null. */
+  /** Latest GD / GD Breakout date within the last 10 sessions, else null. */
   dot: string | null;
   breakout: string | null;
   /** Made a new 52-week high in the last 5 sessions. */
@@ -54,10 +54,10 @@ export type TrailPoint = { d: string; x: number; y: number; v?: number; s?: Them
 
 export type FitChecks = { ema: boolean; rsi: boolean; adr: boolean; vol: boolean };
 
-/** Green Dots and GD Breakouts on one session across a theme's stocks. */
+/** GDs and GD Breakouts on one session across a theme's stocks. */
 export type SignalDay = { d: string; dots: number; breakouts: number };
 
-/** A cluster of signals: 3+ Green Dots or 2+ GD Breakouts within 5 sessions. */
+/** A cluster of signals: 3+ GDs or 2+ GD Breakouts within 5 sessions. */
 export type Ignition = { on: boolean; since: string | null; dots: number; breakouts: number };
 
 export type Theme = {
@@ -77,7 +77,7 @@ export type Theme = {
   newHighs: number;
   /** Median volume ratio of the theme's stocks. */
   volRatio: number | null;
-  /** Stocks with a Green Dot / GD Breakout in the last 10 sessions. */
+  /** Stocks with a GD / GD Breakout in the last 10 sessions. */
   dots: number;
   breakouts: number;
   /** Theme strength 0–100 (relative to the other themes), now and 1 week / 1 month ago. */

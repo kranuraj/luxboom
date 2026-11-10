@@ -7,15 +7,15 @@ export const metadata = { title: "Help · LuxBoom" };
 
 const COLUMNS: [string, string][] = [
   ["Stock", "The NSE or BSE symbol and company name. Tap a row to open its chart on TradingView."],
-  ["Green dot", "The day the green dot printed. On the GD Breakout tab, the day of the dot the breakout came from."],
-  ["Breakout", "The day price broke out after the green dot. A breakout today shows Today in purple."],
+  ["GD", "The day the GD printed. On the GD Breakout tab, the day of the dot the breakout came from."],
+  ["Breakout", "The day price broke out after the GD. A breakout today shows Today in purple."],
   ["LTP", "The last traded price at the latest update, in ₹. It is not live: prices come from scheduled scans."],
   [
     "EMA order",
     "The 10, 20, 50 and 200-day moving averages, highest first. 10 › 20 › 50 › 200 is a fully stacked uptrend; the fully reversed order 200 › 50 › 20 › 10 is shown in light red.",
   ],
   ["Volume", "Volume on the signal day as a multiple of the 21-day average volume. 2× means twice the usual volume."],
-  ["Delta", "GD Breakout only. The move from the green dot day's close to the latest close. It is for study, not a track record."],
+  ["Delta", "GD Breakout only. The move from the GD day's close to the latest close. It is for study, not a track record."],
   ["ADR %", "Average daily range over the last 14 completed days: how much the stock typically moves in a day."],
   ["RSI", "The 14-day Relative Strength Index on the latest day."],
   ["52W High", "How far the latest close is below the 52-week high. At high means within 0.05% of it."],
@@ -46,16 +46,16 @@ const THEMES: [string, string][] = [
   ["Score", "Theme strength from 0 to 100, compared with the other themes. It combines 1-month and 1-week strength against Nifty 50, the share of stocks above their 50-day EMA, stacked EMAs (10 › 20 › 50 › 200), LuxBoom signals in the last 10 sessions and new 52-week highs. The small number under it is the change over the last week."],
   ["Rank", "The theme's place by score, with the change since a week ago: ▲ moved up the table, ▼ moved down."],
   ["Breadth", "The share of the theme's stocks trading above their 50-day EMA. A move that many stocks join tends to be broader than one carried by a few."],
-  ["Signals", "How many of the theme's stocks printed a Green Dot (●) or a GD Breakout (◆) in the last 10 sessions."],
+  ["Signals", "How many of the theme's stocks printed a GD (●) or a GD Breakout (◆) in the last 10 sessions."],
   ["States", "Leading: ahead of Nifty 50 over the last month and still gaining strength this week. Fading: ahead over the month but losing strength this week. Emerging: behind over the month but gaining strength this week, often the earliest sign of a turn. Lagging: behind and not gaining strength."],
   ["Fit", "How many of the theme's stocks pass at least 3 of the 4 LuxBoom checks: EMAs stacked 10 › 20 › 50 › 200, RSI 55 or higher, ADR above 4%, and volume 2× its 21-day average or more. Open a theme to see which checks each stock passes."],
-  ["Ignition", "A cluster of LuxBoom signals: 3 or more Green Dots, or 2 or more GD Breakouts, across the theme's stocks in the last 5 sessions. The opened theme shows a 20-session signal timeline. The Ignition chip shows only these themes."],
+  ["Ignition", "A cluster of LuxBoom signals: 3 or more GDs, or 2 or more GD Breakouts, across the theme's stocks in the last 5 sessions. The opened theme shows a 20-session signal timeline. The Ignition chip shows only these themes."],
   ["Market", "The banner at the top: Uptrend when Nifty 50 is above its 50- and 200-day EMAs and at least half of NSE stocks are above their 50-day EMA; Downtrend when Nifty is below both and fewer than 40% are; Mixed otherwise."],
   ["State age", "The number after the state, e.g. Leading · 20d, is how many sessions the theme has been in that state."],
   ["Rank line", "The small line beside the rank is the theme's rank over the last 12 weeks; higher is a better rank, green when it has improved."],
   ["Badges", "★ Leader: in the top 5 at each of the last three weekly readings. ⚡ Thrust: the share of stocks above their 20-day EMA went from under 30% to 60% or more within 10 sessions. ▲ Highs: more stocks at new 52-week highs than a week ago."],
   ["Early list", "Leaders in themes that are just turning, before the breakout. The theme is a rank jumper (⇧ Jumper: up 8 or more places in 4 weeks from the bottom half), accumulating (◔ Accumulating: 20 or more points more of its stocks above their 20-day EMA in 2 weeks while it still trails Nifty) or Emerging. The stock's RS line (its price ÷ Nifty 50) is at or within 5% of its 52-week high, its 10-day range is tight or its volume is drying up, and it has no GD Breakout yet."],
-  ["Setups", "Stocks with a Green Dot in the last 10 sessions and no GD Breakout yet, inside Emerging or Leading themes; strongest themes first."],
+  ["Setups", "Stocks with a GD in the last 10 sessions and no GD Breakout yet, inside Emerging or Leading themes; strongest themes first."],
   ["In the screener", "On NSE, each stock shows its strongest theme as a small tag, coloured by the theme's state. The Strong themes chip keeps only stocks whose theme is Emerging or Leading."],
   ["Sort", "Strongest orders by score; Rising puts the themes whose strength grew most over the last week first; Fit puts the themes with the largest share of stocks passing the checklist first; Move orders by the period's return. Tap a theme to see its stocks."],
 ];
@@ -79,13 +79,13 @@ export default function HelpPage() {
         <div className="terms-sections">
           <h2 id="signals">The two signals</h2>
           <p>
-            <span className="mark-dot dark" aria-hidden="true" /> <strong>Green Dot.</strong> LuxBoom&apos;s momentum signal printed on the
+            <span className="mark-dot dark" aria-hidden="true" /> <strong>GD.</strong> LuxBoom&apos;s momentum signal printed on the
             daily chart. A dark dot forms while momentum is still below zero, earlier in a turn; a light dot forms once momentum is
             already positive.
           </p>
           <p>
-            <DiamondMark size={11} /> <strong>GD Breakout.</strong> A later up day that closed above the high of the green dot day. Each
-            green dot can break out once.
+            <DiamondMark size={11} /> <strong>GD Breakout.</strong> A later up day that closed above the high of the GD day. Each
+            GD can break out once.
           </p>
 
           <h2 id="columns">The columns</h2>
@@ -138,7 +138,7 @@ export default function HelpPage() {
 
           <h2 id="rs">RS</h2>
           <p>
-            The RS tab applies the LuxRS indicator to every stock on the exchange, not only those with a Green Dot, to find stocks
+            The RS tab applies the LuxRS indicator to every stock on the exchange, not only those with a GD, to find stocks
             gaining strength against the market. By default it shows stocks whose RS line made a new 52-week high.
           </p>
           <dl className="help-list">
