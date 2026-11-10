@@ -11,7 +11,8 @@ import { TableLoader } from "@/components/TableLoader";
 import { loadFno } from "@/lib/fno";
 import { fetchThemes } from "@/lib/themes-query";
 import { STATE_LABEL, STATE_HINT, type ThemeState } from "@/lib/themes";
-import { DiamondMark, HexMark, StarMark } from "@/components/Marks";
+import { DiamondMark, HexMark, RetestMark, StarMark } from "@/components/Marks";
+import { RtScreener } from "@/components/RtScreener";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { RsScreener } from "@/components/RsScreener";
 import { Themes } from "@/components/Themes";
@@ -21,7 +22,7 @@ import { DEFAULT_RS_BENCHMARK } from "@/lib/rs";
 import type { Exchange, SignalRow, SignalType, Timeframe } from "@/lib/types";
 
 type Range = "all" | "session" | "week";
-type Tab = SignalType | "themes" | "rs";
+type Tab = SignalType | "themes" | "rs" | "rt";
 
 const PAGE = 150;
 const SIGNAL_TABS: [Tab, string][] = [
@@ -30,12 +31,14 @@ const SIGNAL_TABS: [Tab, string][] = [
 ];
 const THEMES_TAB: [Tab, string] = ["themes", "Themes"];
 const RS_TAB: [Tab, string] = ["rs", "RS"];
+const RT_TAB: [Tab, string] = ["rt", "RT"];
 
 /** The tab named in the address (?tab=dot / themes / rs), if it's one this person can see. */
 function tabFromUrl(showThemes: boolean, showRs: boolean): Tab {
   if (typeof window === "undefined") return "breakout";
   const t = new URLSearchParams(window.location.search).get("tab");
   if (t === "dot") return "dot";
+  if (t === "rt") return "rt";
   if (t === "themes" && showThemes) return "themes";
   if (t === "rs" && showRs) return "rs";
   return "breakout";
@@ -114,7 +117,7 @@ export function Screener({
   onTimeframe,
 }: Props) {
   const isWeekly = timeframe === "W";
-  const TABS = [...SIGNAL_TABS, ...(showRs ? [RS_TAB] : []), ...(showThemes ? [THEMES_TAB] : [])];
+  const TABS = [...SIGNAL_TABS, RT_TAB, ...(showRs ? [RS_TAB] : []), ...(showThemes ? [THEMES_TAB] : [])];
   // GD Breakout opens first, unless the address names another tab.
   const [tab, setTab] = useState<Tab>(() => tabFromUrl(showThemes, showRs));
   const [query, setQuery] = useState("");
@@ -356,6 +359,8 @@ export function Screener({
                 <HexMark size={11} />
               ) : value === "rs" ? (
                 <StarMark size={12} />
+              ) : value === "rt" ? (
+                <RetestMark size={11} />
               ) : (
                 <DiamondMark size={11} />
               )}
@@ -372,6 +377,17 @@ export function Screener({
       {tab === "themes" ? (
         <div id="results" role="tabpanel" aria-labelledby="tab-themes">
           <Themes demo={demo} isAdmin={isAdmin} exchange={exchange} />
+        </div>
+      ) : tab === "rt" ? (
+        <div id="results" role="tabpanel" aria-labelledby="tab-rt">
+          <RtScreener
+            exchange={exchange as Exchange}
+            today={today}
+            demo={demo}
+            showThemes={showThemes}
+            timeframe={timeframe}
+            onTimeframe={onTimeframe}
+          />
         </div>
       ) : tab === "rs" ? (
         <div id="results" role="tabpanel" aria-labelledby="tab-rs">

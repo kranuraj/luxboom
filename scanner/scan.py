@@ -25,6 +25,7 @@ import pandas as pd
 import requests
 import yfinance as yf
 
+import retest
 import rs as luxrs
 import themes as theme_math
 
@@ -539,6 +540,39 @@ def rs_benchmark() -> tuple[dict, pd.Series | None]:
     return chosen, None
 
 
+def rt_for(exchange: str, sym: str, name: str, df: pd.DataFrame, run_at: str) -> list[dict]:
+    """RT tab rows for one stock's candles (daily or weekly)."""
+    o, h, l, c, v = ([to_float(x) for x in df[k]] for k in ("Open", "High", "Low", "Close", "Volume"))
+    dates = [pd.Timestamp(d).strftime("%Y-%m-%d") for d in df.index]
+    return [
+        {"exchange": exchange, "symbol": sym, "name": name, "scanned_at": run_at, **r}
+        for r in retest.retests(dates, o, h, l, c, v, find_signals(o, h, c, v))
+    ]
+
+
+def write_retests(table: str, exchange: str, rows: list[dict], scanned: set[str], universe: set[str], run_at: str) -> None:
+    """Stores the RT rows, then clears rows this run didn't produce (as for signals)."""
+    upsert = {"Prefer": "resolution=merge-duplicates,return=minimal"}
+    for start in range(0, len(rows), 500):
+        sb("POST", table, json=rows[start : start + 500], headers=upsert)
+    stored: set[str] = set()
+    offset = 0
+    while True:
+        page = sb("GET", f"{table}?exchange=eq.{exchange}&select=symbol&order=symbol&offset={offset}&limit=1000").json()
+        stored |= {r["symbol"] for r in page}
+        if len(page) < 1000:
+            break
+        offset += 1000
+    stale = quote(f'(scanned_at.lt."{run_at}",scanned_at.is.null)', safe="(),.")
+    targets = sorted(scanned | (stored - universe))
+    for start in range(0, len(targets), 150):
+        sb("DELETE", f"{table}?exchange=eq.{exchange}&symbol=in.{in_list(targets[start : start + 150])}&or={stale}")
+    if table == "retests":
+        bounced = sum(r["status"] == "bounced" for r in rows)
+        inside = sum(r["inside_count"] > 0 for r in rows)
+        annotate("notice", f"{exchange} RT: {len(rows)} retests ({len(rows) - bounced} retesting, {bounced} bounced, {inside} inside the breakout candle).")
+
+
 def write_weekly(exchange: str, rows: list[dict], scanned: set[str], universe: set[str], run_at: str, since: str) -> None:
     """Stores the weekly Green Dots and GD Breakouts, then clears rows this run didn't produce (as for daily)."""
     save_rows(rows, "signals_weekly")
@@ -679,6 +713,9 @@ def main() -> int:
     # Weekly timeframe: the same signals and RS on weekly candles, kept for a year.
     weekly_since = (now.date() - timedelta(days=max(days, WEEKLY_LOOKBACK_DAYS))).isoformat()
     weekly_rows: list[dict] = []
+    # RT tab: breakouts back at the 10 / 20 EMA, daily and weekly.
+    rt_rows: list[dict] = []
+    rt_weekly_rows: list[dict] = []
     rs_weekly_rows: list[dict] = []
     rs_bench_weekly = weekly(pd.DataFrame({"Open": rs_closes, "High": rs_closes, "Low": rs_closes, "Close": rs_closes, "Volume": 0}))["Close"] if rs_closes is not None else None
 
@@ -705,9 +742,14 @@ def main() -> int:
                     for r in luxrs.luxrs(df, rs_closes) or []:
                         rs_rows.append({"exchange": exchange, "symbol": sym, "name": names[sym], "scanned_at": run_at, **r})
                 try:
+                    rt_rows.extend(rt_for(exchange, sym, names[sym], df, run_at))
+                except Exception as e:  # noqa: BLE001
+                    log(f"{sym} RT: {e}")
+                try:
                     wk = weekly(df)
                     if len(wk) >= MIN_CANDLES:
                         weekly_rows.extend(scan_symbol(exchange, sym, names[sym], listed[sym], wk, weekly_since, run_at, now.date()))
+                        rt_weekly_rows.extend(rt_for(exchange, sym, names[sym], wk, run_at))
                         if rs_bench_weekly is not None:
                             for r in luxrs.luxrs(wk, rs_bench_weekly, year=52) or []:
                                 rs_weekly_rows.append({"exchange": exchange, "symbol": sym, "name": names[sym], "scanned_at": run_at, **r})
@@ -766,6 +808,12 @@ def main() -> int:
         json={"exchange": exchange, "updated_at": datetime.now(timezone.utc).isoformat(), "status": "confirmed" if closed else "provisional"},
         headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
     )
+
+    for table, rt in (("retests", rt_rows), ("retests_weekly", rt_weekly_rows)):
+        try:
+            write_retests(table, exchange, rt, scanned, set(symbols), run_at)
+        except Exception as e:  # noqa: BLE001
+            annotate("warning", f"RT ({table}) not updated ({type(e).__name__}: {str(e)[:200]}). Run supabase/retest.sql if you haven't.")
 
     try:
         write_weekly(exchange, weekly_rows, scanned, set(symbols), run_at, weekly_since)

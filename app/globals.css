@@ -3221,3 +3221,73 @@ input {
     padding-bottom: 0;
   }
 }
+
+/* ───────── RT (retest) tab ───────── */
+/* Wider screens: a dozen columns share the page, so each is kept tight and the stock column gets the rest. */
+.col-rt-status { width: 104px; }
+.col-rt-price { width: 80px; }
+.col-rt-stop { width: 120px; }
+.col-rt-dist { width: 64px; }
+.col-rt-inside { width: 64px; }
+@media (min-width: 760px) {
+  .list[data-tab="rt"] .col-date { width: 76px; }
+  .list[data-tab="rt"] .col-ltp { width: 92px; }
+  .list[data-tab="rt"] .col-ema { width: 140px; }
+  .list[data-tab="rt"] .col-rsi { width: 52px; }
+}
+
+.rt-mark {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 9px solid #0d9488;
+}
+.rt-mark.retesting { border-bottom-color: #99d5cf; }
+
+.rt-pill {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.rt-pill.retesting { background: #fff6d6; color: #7f5400; }
+.rt-pill.bounced { background: #e6f5f3; color: #0f6157; }
+.rt-ema { display: block; margin-top: 2px; font-size: 11px; color: var(--ink-3); }
+.rt-risk { font-size: 11px; color: var(--ink-3); }
+.rt-inside {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #f1ecfb;
+  color: #5b2bb5;
+  font-size: 11px;
+  font-weight: 650;
+}
+.rt-inside.ib { background: #f1f2f5; color: #3d4350; }
+
+@media (max-width: 759px) {
+  .list[data-tab="rt"] { width: 892px; min-width: 0; }
+  .col-rt-status { width: 92px; }
+  .col-rt-price { width: 66px; }
+  .col-rt-stop { width: 92px; }
+  .col-rt-dist { width: 56px; }
+  .col-rt-inside { width: 52px; }
+  .rt-risk { display: block; }
+}
+
+/* Five tabs on a phone (RT added): a little tighter; the row scrolls sideways on the smallest screens. */
+@media (max-width: 559px) {
+  .tabs.signal-tabs:has(#tab-rt):has(#tab-rs) { gap: 16px; }
+}
+@media (max-width: 400px) {
+  .tabs.signal-tabs:has(#tab-rt):has(#tab-rs) { gap: 13px; }
+}
+/* Tablets and small laptops: the RT table keeps its full width and scrolls sideways. */
+@media (min-width: 760px) and (max-width: 1119px) {
+  .list[data-tab="rt"] { width: 1060px; min-width: 0; }
+}

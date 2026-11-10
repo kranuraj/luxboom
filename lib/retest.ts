@@ -1,0 +1,141 @@
+// The RT (retest) tab: what the scanner writes to retests / retests_weekly (scanner/retest.py).
+import { createClient } from "@/lib/supabase/client";
+import { parseOrder } from "@/lib/ema";
+import type { Exchange, Timeframe } from "@/lib/types";
+
+export type RtStatus = "retesting" | "bounced";
+
+export type RtRow = {
+  id: string;
+  symbol: string;
+  name: string;
+  breakoutDate: string;
+  dotDate: string | null;
+  /** The latest retest candle. */
+  touchDate: string | null;
+  status: RtStatus;
+  /** First close above the retest candle's high. */
+  bounceDate: string | null;
+  /** The EMA the retest reached: 10 or 20 (20 when both). */
+  ema: 10 | 20;
+  /** The price to close above (the retest high, or the breakout candle's high while inside it). */
+  trigger: number | null;
+  /** The GD candle's low, and its distance from the latest close (%). */
+  stop: number | null;
+  riskPct: number | null;
+  /** Latest close vs the 10 / 20 EMA (%). */
+  dist10: number | null;
+  dist20: number | null;
+  /** Candles since the breakout, all inside the breakout candle (0 when not). */
+  insideCount: number;
+  /** The latest candle is inside the one before. */
+  insideBar: boolean;
+  close: number | null;
+  rsi: number | null;
+  rvol: number | null;
+  emaOrder: number[];
+};
+
+export const RT_WINDOW = 15;
+
+const num = (v: unknown) => (v == null ? null : Number(v));
+
+type DbRow = {
+  symbol: string;
+  name: string | null;
+  breakout_date: string;
+  dot_date: string | null;
+  touch_date: string | null;
+  status: RtStatus;
+  bounce_date: string | null;
+  ema: number | null;
+  trigger: number | null;
+  stop: number | null;
+  risk_pct: number | null;
+  dist10: number | null;
+  dist20: number | null;
+  inside_count: number | null;
+  inside_bar: boolean | null;
+  close: number | null;
+  rsi: number | null;
+  rvol: number | null;
+  ema_order: string | null;
+};
+
+function toRow(r: DbRow): RtRow {
+  return {
+    id: `${r.symbol}-${r.breakout_date}`,
+    symbol: r.symbol,
+    name: r.name ?? r.symbol,
+    breakoutDate: r.breakout_date,
+    dotDate: r.dot_date,
+    touchDate: r.touch_date,
+    status: r.status === "bounced" ? "bounced" : "retesting",
+    bounceDate: r.bounce_date,
+    ema: r.ema === 20 ? 20 : 10,
+    trigger: num(r.trigger),
+    stop: num(r.stop),
+    riskPct: num(r.risk_pct),
+    dist10: num(r.dist10),
+    dist20: num(r.dist20),
+    insideCount: Number(r.inside_count ?? 0),
+    insideBar: Boolean(r.inside_bar),
+    close: num(r.close),
+    rsi: num(r.rsi),
+    rvol: num(r.rvol),
+    emaOrder: parseOrder(r.ema_order),
+  };
+}
+
+/** Latest retests for an exchange, newest retest first. */
+export async function fetchRetests(exchange: Exchange, timeframe: Timeframe, demo: boolean): Promise<RtRow[]> {
+  if (demo) return sampleRetests(timeframe);
+  const { data, error } = await createClient()
+    .from(timeframe === "W" ? "retests_weekly" : "retests")
+    .select("*")
+    .eq("exchange", exchange)
+    .order("touch_date", { ascending: false })
+    .order("symbol", { ascending: true })
+    .limit(1000);
+  if (error) throw error;
+  return ((data ?? []) as DbRow[]).map(toRow);
+}
+
+/** Demo data: made-up retests (the same on every load). */
+export function sampleRetests(timeframe: Timeframe): RtRow[] {
+  const base: [string, string, RtStatus, 10 | 20, number, number, boolean][] = [
+    ["BEL", "Bharat Electronics", "retesting", 10, 312.4, 0, false],
+    ["HAL", "Hindustan Aeronautics", "bounced", 20, 4734.7, 0, false],
+    ["SUNPHARMA", "Sun Pharmaceutical", "retesting", 20, 1871.8, 3, true],
+    ["IRCON", "Ircon International", "retesting", 10, 211.2, 2, true],
+    ["ABB", "ABB India", "bounced", 10, 7555.5, 0, false],
+    ["PERSISTENT", "Persistent Systems", "retesting", 20, 5505.5, 0, true],
+    ["CUMMINSIND", "Cummins India", "bounced", 20, 3632.4, 0, false],
+    ["TITAN", "Titan Company", "retesting", 10, 3707.7, 4, false],
+  ];
+  const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  return base
+    .filter((_, i) => timeframe === "D" || i % 2 === 0)
+    .map(([symbol, name, status, ema, close, inside, bar], i) => ({
+      id: `${symbol}-${i}`,
+      symbol,
+      name,
+      breakoutDate: day(4 + i),
+      dotDate: day(9 + i),
+      touchDate: day(1 + (i % 3)),
+      status,
+      bounceDate: status === "bounced" ? day(0) : null,
+      ema,
+      trigger: Math.round(close * 1.024 * 10) / 10,
+      stop: Math.round(close * 0.93 * 10) / 10,
+      riskPct: -7 + (i % 3),
+      dist10: ema === 10 ? 0.6 + i * 0.2 : -0.8,
+      dist20: ema === 20 ? 0.4 + i * 0.1 : 2.4 + i * 0.3,
+      insideCount: inside,
+      insideBar: bar,
+      close,
+      rsi: 54 + i * 2,
+      rvol: 0.7 + (i % 4) * 0.2,
+      emaOrder: i % 3 === 2 ? [10, 20, 200, 50] : [10, 20, 50, 200],
+    }));
+}

@@ -192,3 +192,17 @@ test("Daily / Weekly dropdown: Daily by default, Weekly switches the list and th
   await expect(page.getByRole("button", { name: /^Timeframe:/ })).toHaveAccessibleName("Timeframe: Weekly");
   await expect(page.getByRole("columnheader", { name: "Week vs mkt" })).toBeVisible();
 });
+
+test("RT tab lists retests with status, trigger and inside candles; filters work", async ({ page }) => {
+  await page.goto("/?tab=rt");
+  await expect(page.getByRole("tab", { name: "RT" })).toHaveAttribute("aria-selected", "true");
+  const rows = page.locator(".table-scroll .row");
+  await expect(rows.first()).toBeVisible();
+  const all = await rows.count();
+  await page.getByRole("button", { name: "Bounced" }).click();
+  await expect.poll(() => rows.count()).toBeLessThan(all);
+  for (const pill of await page.locator(".table-scroll .rt-pill").allInnerTexts()) expect(pill).toBe("Bounced");
+  await page.getByRole("button", { name: "Bounced" }).click();
+  await page.getByRole("button", { name: "Inside" }).click();
+  await expect(page.locator(".table-scroll .rt-inside").first()).toBeVisible();
+});

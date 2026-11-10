@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { DiamondMark, Wordmark } from "@/components/Marks";
+import { DiamondMark, RetestMark, Wordmark } from "@/components/Marks";
 import { SiteFooter } from "@/components/SiteFooter";
 
 export const metadata = { title: "Help · LuxBoom" };
@@ -86,6 +86,14 @@ export default function HelpPage() {
           <p>
             <DiamondMark size={11} /> <strong>GD Breakout.</strong> A later up day that closed above the high of the GD day. Each
             GD can break out once.
+          </p>
+          <p>
+            <RetestMark size={11} /> <strong>RT (retest).</strong> A GD Breakout from the last 15 sessions (weeks, on Weekly) whose low
+            came back within 1% of the 10 or 20 EMA, while every close stayed above the 50 EMA and the GD candle&apos;s low.{" "}
+            <em>Retesting</em>: at the EMA, no close above the retest candle&apos;s high yet; <em>Trigger</em> is that high.{" "}
+            <em>Bounced</em>: it has closed above it. <em>Inside ×N</em>: every candle since the breakout stayed inside the breakout
+            candle&apos;s range (its high is then the trigger); <em>IB</em>: the latest candle is an inside bar. <em>Stop</em> is the GD
+            candle&apos;s low, with its distance from the latest close.
           </p>
 
           <h2 id="columns">The columns</h2>

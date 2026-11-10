@@ -15,6 +15,15 @@ export function StarMark({ size = 12, color = "#2563eb" }: { size?: number; colo
   );
 }
 
+/** RT (retest) tab mark: a solid upward triangle (a bounce). */
+export function RetestMark({ size = 12, color = "#0d9488" }: { size?: number; color?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+      <path d="M6 1.2 11.2 10.4H0.8Z" fill={color} />
+    </svg>
+  );
+}
+
 /** Themes tab mark: a solid hexagon. */
 export function HexMark({ size = 12, color = "#d9730d" }: { size?: number; color?: string }) {
   return (
