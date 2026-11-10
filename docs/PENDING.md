@@ -30,5 +30,5 @@ they confirm them.
 - [ ] Supabase Auth: limit the redirect list to the live site; token lifetime about 600 seconds.
 - [ ] GitHub: turn on email alerts for failed workflow runs.
 - [ ] Optional: drop the unused Performance table in Supabase (SQL editor: `drop table if exists public.perf_feed;`).
-- [x] Delete merged branches on GitHub (done; delete `weekly` too once it's merged).
+- [x] Delete merged branches on GitHub (done; `weekly` merged, delete it too).
 - [ ] Yearly reminder: renew the GitHub token the Supabase scheduler uses.
