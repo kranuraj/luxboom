@@ -50,6 +50,19 @@ function shortName(name: string) {
   return n;
 }
 
+/** A signal day: Today / Yesterday / "9 Nov". Phones show the date instead of "Yesterday", so the date
+ *  columns can stay narrow. */
+function Stamp({ ymd, today }: { ymd: string; today: string }) {
+  const label = dayLabel(ymd, today);
+  if (label !== "Yesterday") return <>{label}</>;
+  return (
+    <>
+      <span className="d-word">Yesterday</span>
+      <span className="d-date">{shortDate(ymd)}</span>
+    </>
+  );
+}
+
 /** Move from the GD day's close to the latest close, in %. */
 function delta(row: SignalRow) {
   return row.dotClose ? ((row.close - row.dotClose) / row.dotClose) * 100 : null;
@@ -145,10 +158,35 @@ export function Screener({
 
   // On phones the table scrolls sideways; these flags draw the edge shadow and the "more" fade.
   const scroller = useRef<HTMLDivElement>(null);
+  // Phones: filters and column labels stay pinned while scrolling; the labels copy follows the table sideways.
+  const filtersRef = useRef<HTMLDivElement>(null);
+  const chipsRef = useRef<HTMLDivElement>(null);
+  const headScroll = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const filters = filtersRef.current;
+    const chips = chipsRef.current;
+    if (!filters || !chips) return;
+    const place = () => {
+      // Pin with the search box scrolled away: only the chips row and the labels stay in view.
+      // Below the pinned top bar, if it is pinned.
+      const bar = document.querySelector<HTMLElement>(".topbar");
+      const pinned = bar && ["sticky", "fixed"].includes(getComputedStyle(bar).position) ? bar.offsetHeight : 0;
+      filters.style.top = window.matchMedia("(max-width: 759px)").matches ? `${pinned - (chips.offsetTop - 8)}px` : "";
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(filters);
+    window.addEventListener("resize", place);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", place);
+    };
+  }, [tab]);
   const [edges, setEdges] = useState({ scrolled: false, end: true });
   const measure = useCallback(() => {
     const el = scroller.current;
     if (!el) return;
+    if (headScroll.current) headScroll.current.scrollLeft = el.scrollLeft;
     const scrolled = el.scrollLeft > 2;
     const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
     setEdges((e) => (e.scrolled === scrolled && e.end === end ? e : { scrolled, end }));
@@ -247,6 +285,49 @@ export function Screener({
     </th>
   );
 
+  // Fixed column widths, so filtering never makes the columns jump. Shared with the pinned header copy on phones.
+  const columns = (
+    <colgroup>
+      <col className="col-mark" />
+      <col className="col-stock" />
+      <col className="col-date" />
+      {tab === "breakout" && <col className="col-date" />}
+      <col className="col-ltp" />
+      <col className="col-ema" />
+      <col className="col-vol" />
+      {tab === "breakout" && <col className="col-delta" />}
+      <col className="col-adr" />
+      <col className="col-rsi" />
+      <col className="col-high" />
+      <col className="col-open" />
+    </colgroup>
+  );
+  const header = (
+    <thead className="results-head">
+      <tr role="row">
+        <th scope="col" role="columnheader">
+          <span className="sr-only">Signal</span>
+        </th>
+        <Head label="Stock" />
+        {tab === "breakout" && <Head label="GD" />}
+        <Head label={tab === "dot" ? "GD" : "Breakout"} />
+        <Head label="LTP" right />
+        <th scope="col" role="columnheader">
+          EMA order
+        </th>
+        <Head label="Volume" right />
+        {tab === "breakout" && <Head label="Delta" right />}
+        <Head label="ADR %" right />
+        <Head label="RSI" right />
+        <Head label="52W High" right />
+        <th scope="col" role="columnheader">
+          <span className="sr-only">Open chart</span>
+        </th>
+      </tr>
+    </thead>
+  );
+
+
   return (
     <>
       <div className="tabs signal-tabs">
@@ -302,7 +383,7 @@ export function Screener({
         </div>
       ) : (
       <>
-      <div className="filters">
+      <div className="filters" ref={filtersRef}>
         <label className="search">
           <span className="sr-only">Search stocks</span>
           <Search size={17} strokeWidth={1.75} aria-hidden="true" />
@@ -321,7 +402,7 @@ export function Screener({
           />
         </label>
 
-        <div className="chips" role="group" aria-label="Filters">
+        <div className="chips" role="group" aria-label="Filters" ref={chipsRef}>
           {onTimeframe && <TimeframeSelect value={timeframe} onChange={onTimeframe} />}
           <button
             type="button"
@@ -409,6 +490,17 @@ export function Screener({
             </button>
           ))}
         </div>
+        {/* Phones: a copy of the column labels, pinned with the filters (screen readers use the table's own). */}
+        {!loading && filtered.length > 0 && (
+          <div className="table-frame sticky-head" data-scrolled={edges.scrolled} data-end={edges.end} aria-hidden="true">
+            <div className="sticky-head-scroll" ref={headScroll}>
+              <table className="list" data-tab={tab}>
+                {columns}
+                {header}
+              </table>
+            </div>
+          </div>
+        )}
       </div>
 
       <div id="results" role="tabpanel" aria-labelledby={`tab-${tab}`} aria-live="polite">
@@ -436,43 +528,8 @@ export function Screener({
                 <caption className="sr-only">
                   {tab === "dot" ? "GD stocks" : "GD Breakout stocks"}, {filtered.length} results
                 </caption>
-                {/* Fixed column widths, so filtering never makes the columns jump. */}
-                <colgroup>
-                  <col className="col-mark" />
-                  <col className="col-stock" />
-                  <col className="col-date" />
-                  {tab === "breakout" && <col className="col-date" />}
-                  <col className="col-ltp" />
-                  <col className="col-ema" />
-                  <col className="col-vol" />
-                  {tab === "breakout" && <col className="col-delta" />}
-                  <col className="col-adr" />
-                  <col className="col-rsi" />
-                  <col className="col-high" />
-                  <col className="col-open" />
-                </colgroup>
-                <thead className="results-head">
-                  <tr role="row">
-                    <th scope="col" role="columnheader">
-                      <span className="sr-only">Signal</span>
-                    </th>
-                    <Head label="Stock" />
-                    {tab === "breakout" && <Head label="GD" />}
-                    <Head label={tab === "dot" ? "GD" : "Breakout"} />
-                    <Head label="LTP" right />
-                    <th scope="col" role="columnheader">
-                      EMA order
-                    </th>
-                    <Head label="Volume" right />
-                    {tab === "breakout" && <Head label="Delta" right />}
-                    <Head label="ADR %" right />
-                    <Head label="RSI" right />
-                    <Head label="52W High" right />
-                    <th scope="col" role="columnheader">
-                      <span className="sr-only">Open chart</span>
-                    </th>
-                  </tr>
-                </thead>
+                {columns}
+                {header}
                 <tbody>
                   {visible.map((row, i) => {
                     const newGroup = (i === 0 || visible[i - 1].date !== row.date);
@@ -543,13 +600,13 @@ export function Screener({
                           </td>
                           {row.type === "breakout" && (
                             <td role="cell" className="c-date">
-                              <span className="stamp">{row.dotDate ? dayLabel(row.dotDate, today) : "—"}</span>
+                              <span className="stamp">{row.dotDate ? <Stamp ymd={row.dotDate} today={today} /> : "—"}</span>
                             </td>
                           )}
                           <td role="cell" className="c-date">
                             {/* A breakout today stands out in purple. */}
                             <span className={row.type === "breakout" && row.date === today ? "stamp today-breakout" : "stamp"}>
-                              {dayLabel(row.date, today)}
+                              <Stamp ymd={row.date} today={today} />
                             </span>
                           </td>
                           <td role="cell" className="c-close">₹{price.format(row.close)}</td>

@@ -159,10 +159,33 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
 
   // Sideways-scroll edges on phones, as in the screener.
   const scroller = useRef<HTMLDivElement>(null);
+  // Phones: filters and column labels stay pinned while scrolling; the labels copy follows the table sideways.
+  const filtersRef = useRef<HTMLDivElement>(null);
+  const chipsRef = useRef<HTMLDivElement>(null);
+  const headScroll = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const filters = filtersRef.current;
+    const chips = chipsRef.current;
+    if (!filters || !chips) return;
+    const place = () => {
+      const bar = document.querySelector<HTMLElement>(".topbar");
+      const pinned = bar && ["sticky", "fixed"].includes(getComputedStyle(bar).position) ? bar.offsetHeight : 0;
+      filters.style.top = window.matchMedia("(max-width: 759px)").matches ? `${pinned - (chips.offsetTop - 8)}px` : "";
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(filters);
+    window.addEventListener("resize", place);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", place);
+    };
+  }, []);
   const [edges, setEdges] = useState({ scrolled: false, end: true });
   const measure = useCallback(() => {
     const el = scroller.current;
     if (!el) return;
+    if (headScroll.current) headScroll.current.scrollLeft = el.scrollLeft;
     const scrolled = el.scrollLeft > 2;
     const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
     setEdges((e) => (e.scrolled === scrolled && e.end === end ? e : { scrolled, end }));
@@ -180,10 +203,84 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
   const latest = meta?.asOf ?? filtered[0]?.day ?? null;
   const latestCount = latest ? (groupSizes.get(latest) ?? 0) : 0;
 
+  // Column widths and labels, shared with the pinned copy of the labels on phones.
+  const columns = (
+    <colgroup>
+      <col className="col-mark" />
+      <col className="col-stock" />
+      <col className="col-rs-ltp" />
+      <col className="col-rs-score" />
+      <col className="col-rs-ms" />
+      <col className="col-rs-flag" />
+      <col className="col-rs-flag" />
+      <col className="col-rs-bg" />
+      <col className="col-rs-day" />
+      <col className="col-rs-high" />
+      <col className="col-rs-ema" />
+      <col className="col-rs-vol" />
+      <col className="col-rs-rsi" />
+      <col className="col-open" />
+    </colgroup>
+  );
+  const header = (
+    <thead className="results-head">
+      <tr role="row">
+        <th scope="col" role="columnheader">
+          <span className="sr-only">RS line</span>
+        </th>
+        <th scope="col" role="columnheader">
+          Stock
+        </th>
+        <th scope="col" role="columnheader" className="right">
+          LTP
+        </th>
+        <th scope="col" role="columnheader" className="right" title="Trend Score, −100 to +100">
+          Trend
+        </th>
+        <th scope="col" role="columnheader" className="right" title="Momentum Score, (RSI − 50) × 2">
+          Mom.
+        </th>
+        <th scope="col" role="columnheader" className="center" title="RS line at a new 52-week high">
+          RS NH
+        </th>
+        <th scope="col" role="columnheader" className="center" title="RS line new high before price">
+          RS &gt; P
+        </th>
+        <th scope="col" role="columnheader" title="Trend background">
+          Background
+        </th>
+        <th
+          scope="col"
+          role="columnheader"
+          className="right"
+          title={`Stock % change / benchmark % change that ${timeframe === "W" ? "week" : "day"}`}
+        >
+          {timeframe === "W" ? "Week vs mkt" : "Day vs mkt"}
+        </th>
+        <th scope="col" role="columnheader" className="right">
+          52W High
+        </th>
+        <th scope="col" role="columnheader">
+          EMA order
+        </th>
+        <th scope="col" role="columnheader" className="right">
+          Vol
+        </th>
+        <th scope="col" role="columnheader" className="right">
+          RSI
+        </th>
+        <th scope="col" role="columnheader">
+          <span className="sr-only">Open chart</span>
+        </th>
+      </tr>
+    </thead>
+  );
+  const showTable = result !== undefined && !(!meta && result.rows.length === 0) && filtered.length > 0;
+
   return (
     <div className="rs">
       {canShare && <ShareDialog request={sharing} onClose={closeShare} />}
-      <div className="filters rs-filters">
+      <div className="filters rs-filters" ref={filtersRef}>
         <label className="search">
           <span className="sr-only">Search stocks</span>
           <Search size={17} strokeWidth={1.75} aria-hidden="true" />
@@ -202,7 +299,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
           />
         </label>
 
-        <div className="chips rs-chips" role="group" aria-label="RS filters">
+        <div className="chips rs-chips" role="group" aria-label="RS filters" ref={chipsRef}>
           {onTimeframe && <TimeframeSelect value={timeframe} onChange={onTimeframe} />}
           {exchange === "NSE" && (
             <button
@@ -236,6 +333,17 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
             </button>
           )}
         </div>
+        {/* Phones: a copy of the column labels, pinned with the filters (screen readers use the table's own). */}
+        {showTable && (
+          <div className="table-frame sticky-head" data-scrolled={edges.scrolled} data-end={edges.end} aria-hidden="true">
+            <div className="sticky-head-scroll" ref={headScroll}>
+              <table className="list" data-tab="rs">
+                {columns}
+                {header}
+              </table>
+            </div>
+          </div>
+        )}
       </div>
 
       <p className="rs-context">
@@ -284,73 +392,8 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
             <div className="table-scroll" ref={scroller} onScroll={measure}>
               <table className="list" role="table" data-tab="rs">
                 <caption className="sr-only">RS screener results, {filtered.length} rows over the last sessions</caption>
-                <colgroup>
-                  <col className="col-mark" />
-                  <col className="col-stock" />
-                  <col className="col-rs-ltp" />
-                  <col className="col-rs-score" />
-                  <col className="col-rs-ms" />
-                  <col className="col-rs-flag" />
-                  <col className="col-rs-flag" />
-                  <col className="col-rs-bg" />
-                  <col className="col-rs-day" />
-                  <col className="col-rs-high" />
-                  <col className="col-rs-ema" />
-                  <col className="col-rs-vol" />
-                  <col className="col-rs-rsi" />
-                  <col className="col-open" />
-                </colgroup>
-                <thead className="results-head">
-                  <tr role="row">
-                    <th scope="col" role="columnheader">
-                      <span className="sr-only">RS line</span>
-                    </th>
-                    <th scope="col" role="columnheader">
-                      Stock
-                    </th>
-                    <th scope="col" role="columnheader" className="right">
-                      LTP
-                    </th>
-                    <th scope="col" role="columnheader" className="right" title="Trend Score, −100 to +100">
-                      Trend
-                    </th>
-                    <th scope="col" role="columnheader" className="right" title="Momentum Score, (RSI − 50) × 2">
-                      Mom.
-                    </th>
-                    <th scope="col" role="columnheader" className="center" title="RS line at a new 52-week high">
-                      RS NH
-                    </th>
-                    <th scope="col" role="columnheader" className="center" title="RS line new high before price">
-                      RS &gt; P
-                    </th>
-                    <th scope="col" role="columnheader" title="Trend background">
-                      Background
-                    </th>
-                    <th
-                      scope="col"
-                      role="columnheader"
-                      className="right"
-                      title={`Stock % change / benchmark % change that ${timeframe === "W" ? "week" : "day"}`}
-                    >
-                      {timeframe === "W" ? "Week vs mkt" : "Day vs mkt"}
-                    </th>
-                    <th scope="col" role="columnheader" className="right">
-                      52W High
-                    </th>
-                    <th scope="col" role="columnheader">
-                      EMA order
-                    </th>
-                    <th scope="col" role="columnheader" className="right">
-                      Vol
-                    </th>
-                    <th scope="col" role="columnheader" className="right">
-                      RSI
-                    </th>
-                    <th scope="col" role="columnheader">
-                      <span className="sr-only">Open chart</span>
-                    </th>
-                  </tr>
-                </thead>
+                {columns}
+                {header}
                 <tbody>
                   {visible.map((row, i) => {
                     const newGroup = i === 0 || visible[i - 1].day !== row.day;

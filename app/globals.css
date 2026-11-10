@@ -1067,13 +1067,15 @@ input {
 
 @media (max-width: 759px) {
   .table-scroll {
-    margin: 0 calc(var(--gutter) * -1);
     scrollbar-width: none;
   }
 
-  /* The table runs to the screen edge, so the swipe fade does too (not a bar at the page margin). */
+  /* The table runs to the screen edges; the swipe fade sits at the frame's (= the screen's) right edge. */
+  .table-frame {
+    margin: 0 calc(var(--gutter) * -1);
+  }
+
   .table-frame::after {
-    right: calc(var(--gutter) * -1);
     width: 24px;
   }
 
@@ -2488,12 +2490,12 @@ input {
 /* Phones: a fixed total width inside the sideways scroller. */
 @media (max-width: 759px) {
   /* Each column is its widest content plus 12px (6px padding each side). */
-  .list[data-tab="breakout"] { width: 778px; min-width: 0; }
-  .list[data-tab="dot"] { width: 656px; min-width: 0; }
+  .list[data-tab="breakout"] { width: 754px; min-width: 0; }
+  .list[data-tab="dot"] { width: 644px; min-width: 0; }
 
   .col-mark { width: 32px; }
   .col-stock { width: 150px; }
-  .col-date { width: 74px; }
+  .col-date { width: 62px; }
   .col-ltp { width: 72px; }
   .col-ema { width: 122px; }
   .col-vol { width: 52px; }
@@ -3147,5 +3149,52 @@ input {
   }
   .filters .chips {
     flex: 0 0 auto;
+  }
+}
+
+/* "Yesterday" on wider screens; the date itself on phones (keeps the date columns narrow). */
+.d-date { display: none; }
+
+/* The pinned copy of the column labels is for phones only. */
+.sticky-head { display: none; }
+
+@media (max-width: 759px) {
+  .d-word { display: none; }
+  .d-date { display: inline; }
+
+  /* Filters and column labels stay at the top while the list scrolls; the search box scrolls away
+     (Screener sets the negative top). */
+  .filters {
+    position: sticky;
+    z-index: 6;
+    background: #fff;
+    /* White out to the screen edges, so nothing shows beside the pinned bar. */
+    box-shadow: calc(var(--gutter) * -1) 0 0 #fff, var(--gutter) 0 0 #fff;
+  }
+
+  .sticky-head {
+    display: block;
+    flex: 0 0 calc(100% + var(--gutter) * 2);
+    min-width: 0;
+    max-width: calc(100% + var(--gutter) * 2);
+    margin: -4px calc(var(--gutter) * -1) -10px;
+  }
+
+  .sticky-head-scroll {
+    overflow: hidden;
+  }
+
+  .sticky-head .list {
+    margin: 0;
+  }
+
+  /* The table's own labels stay for screen readers but take no space (the pinned copy shows them). */
+  .table-scroll .results-head th {
+    height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border: 0;
+    font-size: 0;
+    line-height: 0;
   }
 }

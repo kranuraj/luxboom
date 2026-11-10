@@ -138,7 +138,7 @@ test("sticky date row meets the header with no seam", async ({ page }) => {
   await page.mouse.wheel(0, 900);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
   const gap = await page.evaluate(() => {
-    const head = document.querySelector(".results-head th")!.getBoundingClientRect();
+    const head = document.querySelector("#results .results-head th")!.getBoundingClientRect();
     // The date row currently stuck under the header.
     const stuck = [...document.querySelectorAll(".group-row th")]
       .map((th) => th.getBoundingClientRect())
