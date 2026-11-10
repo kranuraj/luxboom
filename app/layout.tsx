@@ -10,7 +10,7 @@ const description = "A rule-based screener for GD and GD Breakout setups across 
 
 // Link previews (WhatsApp, Telegram, X, LinkedIn) need absolute image addresses.
 const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000";
-const preview = { url: "/og.png", width: 1200, height: 630, alt: "LuxBoom stock screener: GD and GD Breakout setups across NSE and BSE" };
+const preview = { url: "/og.png?v=2", width: 1200, height: 630, alt: "LuxBoom stock screener: GD and GD Breakout setups across NSE and BSE" };
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
