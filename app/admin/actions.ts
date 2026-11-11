@@ -430,3 +430,20 @@ export async function setRsVisible(visible: boolean): Promise<{ ok: boolean; mes
   revalidatePath("/");
   return { ok: true, message: visible ? "Members now see the RS tab." : "Only admins see the RS tab now." };
 }
+
+/** Forgets a member's devices and signs them out, so they can sign in on new ones (2 at most). */
+export async function resetDevices(_: MemberState, formData: FormData): Promise<MemberState> {
+  const id = String(formData.get("id") ?? "");
+  return asAdmin(async () => {
+    const admin = await memberTarget(id);
+    const { data, error } = await admin.from("member_devices").delete().eq("user_id", id).select("label");
+    if (error) return { ok: false, message: "Couldn't clear devices. Run supabase/devices.sql first." };
+    await admin.from("profiles").update({ active_session: null }).eq("id", id);
+    await endSessions(admin, id);
+    const labels = (data ?? []).map((d) => d.label as string).filter(Boolean);
+    return {
+      ok: true,
+      message: labels.length ? `Cleared ${labels.length} device${labels.length > 1 ? "s" : ""} (${labels.join(", ")}). They're signed out.` : "No devices saved yet.",
+    };
+  });
+}

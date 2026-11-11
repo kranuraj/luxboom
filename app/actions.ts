@@ -1,9 +1,11 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isDemo } from "@/lib/config";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { logEvent } from "@/lib/security";
 
 export async function signOut() {
   if (!isDemo) {
@@ -12,4 +14,58 @@ export async function signOut() {
   }
   (await cookies()).delete("lb_access");
   redirect("/login");
+}
+
+const DEVICE_COOKIE = "lb_device";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A short readable name for the browser, shown to the admin ("Chrome on Android"). */
+function deviceLabel(ua: string) {
+  const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Browser";
+  const os = /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "unknown";
+  return `${browser} on ${os}`;
+}
+
+/**
+ * Runs right after a password sign-in. Members may use at most 2 devices and one session at a time:
+ * this device is registered (or refused as a third), and every other session of theirs is signed out.
+ * Admins are exempt (the database skips them).
+ */
+export async function claimSession(): Promise<{ ok: boolean; message?: string }> {
+  if (isDemo) return { ok: true };
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub as string | undefined;
+  const sessionId = data?.claims?.session_id as string | undefined;
+  if (!userId || !sessionId) return { ok: false, message: "Couldn't sign in right now. Try again." };
+
+  const jar = await cookies();
+  let device = jar.get(DEVICE_COOKIE)?.value ?? "";
+  if (!UUID_RE.test(device)) {
+    device = crypto.randomUUID();
+    jar.set(DEVICE_COOKIE, device, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV !== "development", path: "/", maxAge: 400 * 24 * 3600 });
+  }
+  const ua = (await headers()).get("user-agent") ?? "";
+
+  const { data: result, error } = await createAdminClient().rpc("claim_session", {
+    p_user: userId,
+    p_session: sessionId,
+    p_device: device,
+    p_label: deviceLabel(ua),
+  });
+  if (error) {
+    // Before supabase/devices.sql is run the function doesn't exist; sign-in carries on as before.
+    console.error("claim_session:", error.message);
+    return { ok: true };
+  }
+  if (result === "device_limit") {
+    await supabase.auth.signOut({ scope: "local" });
+    jar.delete("lb_access");
+    await logEvent("device_limit", { userId }, "Sign-in refused: third device");
+    return {
+      ok: false,
+      message: "Your account is already used on 2 devices. Message the LuxBoom team on TradingView to switch devices.",
+    };
+  }
+  return { ok: true };
 }

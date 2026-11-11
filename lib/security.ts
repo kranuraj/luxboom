@@ -12,7 +12,9 @@ export type SecurityEvent =
   | "terms_answer"
   | "admin_denied"
   | "admin_action"
-  | "rate_limited";
+  | "rate_limited"
+  | "device_limit"
+  | "signed_out_elsewhere";
 
 /** The visitor's IP: Vercel sets x-vercel-forwarded-for itself, so the browser can't supply it. */
 export async function clientIp(): Promise<string | null> {

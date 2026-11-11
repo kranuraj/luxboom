@@ -8,6 +8,7 @@ they confirm them.
 
 - [ ] Add `ACCESS_COOKIE_SECRET` in Vercel → luxboom-txfl → Settings → Environment Variables (Production), a long random value, then redeploy.
 - [ ] Turn on two-factor login for the admin account.
+- [ ] Run `supabase/devices.sql` in the Supabase SQL editor (2 devices per member, one active session; admins exempt), then merge `devices`.
 - [x] Run `supabase/security-log.sql` (Admin → Security log).
 - [x] Confirm `supabase/visibility.sql` has been run (database lock on the Themes / RS switches).
 
