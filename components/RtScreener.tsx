@@ -3,6 +3,7 @@
 import { Search, Share2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChipMenu } from "@/components/ChipMenu";
+import { EmaOrder } from "@/components/EmaOrder";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TableLoader } from "@/components/TableLoader";
@@ -315,6 +316,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                   <col className="col-rt-from" />
                   <col className="col-rt-tight" />
                   <col className="col-rt-setup" />
+                  <col className="col-ema" />
                   <col className="col-rsi" />
                 </colgroup>
                 <thead className="results-head">
@@ -352,6 +354,9 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                       title="×N inside the breakout candle · IB inside bar · NR7 narrowest range of 7 · SQZ squeeze · DRY volume dry-up · PP pocket pivot"
                     >
                       Setup
+                    </th>
+                    <th scope="col" role="columnheader">
+                      EMA order
                     </th>
                     <th scope="col" role="columnheader" className="right">
                       RSI
@@ -437,6 +442,9 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                             {r.pocketPivot && <span className="rt-tag pp" title="Pocket pivot: an up day on more volume than any down day in the 10 before">PP</span>}
                             {!r.insideCount && !r.insideBar && !r.nr7 && !r.squeeze && !r.dryUp && !r.pocketPivot && <span className="quiet">—</span>}
                           </span>
+                        </td>
+                        <td role="cell" className="c-ema">
+                          <EmaOrder order={r.emaOrder} />
                         </td>
                         <td role="cell" className={r.rsi != null && r.rsi >= 55 ? "c-num metric-hot" : "c-num"}>
                           {r.rsi == null ? "—" : r.rsi.toFixed(1)}
