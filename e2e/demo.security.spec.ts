@@ -50,3 +50,15 @@ test("no source maps are served", async ({ page, request }) => {
   const res = await request.get(`${scripts[0]}.map`);
   expect(res.status()).toBe(404);
 });
+
+test("AI crawlers and scripted clients are refused; preview bots and browsers are not", async ({ request }) => {
+  for (const agent of ["Mozilla/5.0 (compatible; GPTBot/1.2; +https://openai.com/gptbot)", "ClaudeBot/1.0", "python-requests/2.32", "curl/8.5.0", "Scrapy/2.11"]) {
+    const res = await request.get("/", { headers: { "user-agent": agent } });
+    expect(res.status(), agent).toBe(403);
+  }
+  const preview = await request.get("/robots.txt", { headers: { "user-agent": "WhatsApp/2.23" } });
+  expect(preview.status()).toBe(200);
+  const browser = await request.get("/", { headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0 Safari/537.36" } });
+  expect(browser.status()).toBe(200);
+  expect(browser.headers()["x-robots-tag"]).toContain("noai");
+});
