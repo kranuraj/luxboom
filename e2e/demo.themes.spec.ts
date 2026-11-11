@@ -16,7 +16,7 @@ test("Themes tab opens and lists themes with their readings", async ({ page }) =
   await expect(page.getByRole("tab", { name: "Themes" })).toHaveAttribute("aria-selected", "true");
   await expect(themeRows(page).first()).toBeVisible();
   expect(await themeRows(page).count()).toBeGreaterThanOrEqual(15);
-  await expect(page.getByRole("group", { name: "Period" }).getByRole("button", { name: "1W" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("group", { name: "Period" }).getByRole("button", { name: "Today" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText(/^Nifty 50/)).toBeVisible();
   // The signal filters belong to the stock tabs only.
   await expect(page.getByRole("searchbox", { name: "Search stocks" })).toHaveCount(0);
@@ -106,7 +106,7 @@ test("Ignition filter, badge and signal timeline", async ({ page }) => {
     return;
   }
   await expect(page.locator(".theme-row")).toHaveCount(count);
-  await expect(page.locator(".theme-row .theme-count .ignition-badge")).toHaveCount(count);
+  await expect(page.locator(".theme-row .theme-tags .ignition-badge")).toHaveCount(count);
   await page.locator(".theme-row").first().click();
   const timeline = page.locator(".signal-timeline");
   await expect(timeline).toBeVisible();
@@ -143,7 +143,7 @@ test("Timeline opens in a drawer with state bars, strength change, sorting and s
 test("Share makes an image of the themes list", async ({ page }) => {
   await page.goto("/?tab=themes");
   await page.getByRole("button", { name: "Share the themes as an image" }).click();
-  await expect(page.getByRole("dialog").getByRole("img", { name: /^Themes, 1W/ })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("img", { name: /^Themes, Today/ })).toBeVisible();
 });
 
 test("3D period sits between Today and 1W", async ({ page }) => {

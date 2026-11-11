@@ -860,7 +860,7 @@
 .theme-row {
   display: grid;
   grid-template-columns:
-    minmax(160px, 1.5fr) 104px 116px minmax(100px, 1.5fr) 84px 100px 72px 60px 52px 18px;
+    minmax(200px, 2fr) 104px 116px minmax(90px, 1.2fr) 84px 100px 72px 60px 52px 18px;
   align-items: center;
   column-gap: 12px;
 }
@@ -1525,4 +1525,18 @@
 .early-why.dot { background: #e8f3e9; color: #1d6522; }
 @media (max-width: 720px) {
   .setups-table .early-rsi { display: none; }
+}
+
+/* Theme name cell: name, a quiet stock count, then one tidy row of tags. */
+.theme-name { gap: 2px; }
+.theme-count { font-size: 11.5px; line-height: 1.3; }
+.theme-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.theme-tags .ignition-badge,
+.theme-tags .theme-badge {
+  height: 18px; margin: 0; padding: 0 6px; gap: 3px;
+  font-size: 10.5px; font-weight: 600; line-height: 18px;
+}
+.theme-tags svg { width: 10px; height: 10px; }
+@media (max-width: 720px) {
+  .theme-tags { display: none; }
 }

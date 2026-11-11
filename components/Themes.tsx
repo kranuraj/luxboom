@@ -69,7 +69,7 @@ type Props = {
 export function Themes({ demo, isAdmin, exchange }: Props) {
   const [feed, setFeed] = useState<ThemeFeed | null | undefined>(memory.feed);
   const [error, setError] = useState<string | null>(null);
-  const [period, setPeriod] = useState<ThemePeriod>("w");
+  const [period, setPeriod] = useState<ThemePeriod>("d");
   const [sort, setSort] = useState<Sort>("score");
   const [open, setOpen] = useState<Set<number>>(() => new Set());
   const [ignitionOnly, setIgnitionOnly] = useState(false);
@@ -420,11 +420,13 @@ function ThemeRow({
             {t.name}
             {t.ignition?.on && <IgnitionBadge ignition={t.ignition} compact />}
           </span>
-          <span className="theme-count">
-            {t.count} stocks
-            {t.ignition?.on && <IgnitionBadge ignition={t.ignition} />}
-            <ThemeBadges theme={t} />
-          </span>
+          <span className="theme-count">{t.count} stocks</span>
+          {(t.ignition?.on || t.badges) && (
+            <span className="theme-tags">
+              {t.ignition?.on && <IgnitionBadge ignition={t.ignition} />}
+              <ThemeBadges theme={t} />
+            </span>
+          )}
         </span>
         <span className="theme-state">
           <span
