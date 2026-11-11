@@ -34,7 +34,20 @@ export type RtRow = {
   rsi: number | null;
   rvol: number | null;
   emaOrder: number[];
+  /** Tightness 0–100 (higher = tighter; null before the scanner has it), and its parts on the latest candle. */
+  tight: number | null;
+  nr7: boolean;
+  squeeze: boolean;
+  dryUp: boolean;
+  pocketPivot: boolean;
+  /** Last 3 closes, high to low (%); 5-day ÷ 20-day average range; volume ÷ its 20-day average. */
+  spread3: number | null;
+  rangeRatio: number | null;
+  volRatio: number | null;
 };
+
+/** Tight filter: a score of at least this. */
+export const TIGHT_MIN = 60;
 
 export const RT_WINDOW = 15;
 
@@ -60,6 +73,14 @@ type DbRow = {
   rsi: number | null;
   rvol: number | null;
   ema_order: string | null;
+  tight?: number | null;
+  nr7?: boolean | null;
+  squeeze?: boolean | null;
+  dry_up?: boolean | null;
+  pocket_pivot?: boolean | null;
+  spread3?: number | null;
+  range_ratio?: number | null;
+  vol_ratio?: number | null;
 };
 
 function toRow(r: DbRow): RtRow {
@@ -84,6 +105,14 @@ function toRow(r: DbRow): RtRow {
     rsi: num(r.rsi),
     rvol: num(r.rvol),
     emaOrder: parseOrder(r.ema_order),
+    tight: r.tight == null ? null : Number(r.tight),
+    nr7: Boolean(r.nr7),
+    squeeze: Boolean(r.squeeze),
+    dryUp: Boolean(r.dry_up),
+    pocketPivot: Boolean(r.pocket_pivot),
+    spread3: num(r.spread3),
+    rangeRatio: num(r.range_ratio),
+    volRatio: num(r.vol_ratio),
   };
 }
 
@@ -137,5 +166,13 @@ export function sampleRetests(timeframe: Timeframe): RtRow[] {
       rsi: 54 + i * 2,
       rvol: 0.7 + (i % 4) * 0.2,
       emaOrder: i % 3 === 2 ? [10, 20, 200, 50] : [10, 20, 50, 200],
+      tight: [78, 34, 86, 64, 22, 71, 41, 55][i],
+      nr7: [true, false, true, false, false, true, false, false][i],
+      squeeze: [true, false, true, true, false, false, false, true][i],
+      dryUp: [true, false, true, true, false, true, false, false][i],
+      pocketPivot: [false, true, false, false, true, false, false, false][i],
+      spread3: [0.9, 3.4, 0.6, 1.3, 4.1, 1.1, 2.8, 1.9][i],
+      rangeRatio: [0.52, 0.94, 0.48, 0.66, 1.1, 0.58, 0.88, 0.71][i],
+      volRatio: [0.48, 1.6, 0.42, 0.61, 1.9, 0.55, 1.1, 0.8][i],
     }));
 }

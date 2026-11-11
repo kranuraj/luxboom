@@ -2,6 +2,7 @@
 
 import { Search, Share2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChipMenu } from "@/components/ChipMenu";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -10,7 +11,7 @@ import { TimeframeSelect } from "@/components/TimeframeSelect";
 import { dayLabel, shortDate } from "@/lib/dates";
 import { isStacked } from "@/lib/ema";
 import { loadFno } from "@/lib/fno";
-import { fetchRetests, RT_WINDOW, type RtRow } from "@/lib/retest";
+import { fetchRetests, RT_WINDOW, TIGHT_MIN, type RtRow } from "@/lib/retest";
 import { renderRtImage } from "@/lib/rt-share-image";
 import { STATE_HINT, STATE_LABEL, type ThemeState } from "@/lib/themes";
 import { fetchThemes } from "@/lib/themes-query";
@@ -46,6 +47,9 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
   const [status, setStatus] = useState<"all" | "retesting" | "bounced">("all");
   const [ema, setEma] = useState<0 | 10 | 20>(0);
   const [insideOnly, setInsideOnly] = useState(false);
+  const [tightOnly, setTightOnly] = useState(false);
+  const [dryOnly, setDryOnly] = useState(false);
+  const [squeezeOnly, setSqueezeOnly] = useState(false);
   const [stackedOnly, setStackedOnly] = useState(false);
   const [fnoOnly, setFnoOnly] = useState(false);
   const [fnoSet, setFnoSet] = useState<Set<string> | null>(null);
@@ -99,6 +103,9 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
         if (status !== "all" && r.status !== status) return false;
         if (ema && r.ema !== ema) return false;
         if (insideOnly && !(r.insideCount > 0 || r.insideBar)) return false;
+        if (tightOnly && (r.tight ?? 0) < TIGHT_MIN) return false;
+        if (dryOnly && !r.dryUp) return false;
+        if (squeezeOnly && !r.squeeze) return false;
         if (stackedOnly && !isStacked(r.emaOrder)) return false;
         if (fnoOnly && exchange === "NSE" && !fnoSet?.has(r.symbol)) return false;
         if (strongOnly && tagsOn) {
@@ -106,16 +113,21 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
           if (!th || (th.state !== "leading" && th.state !== "emerging")) return false;
         }
         return true;
-      }),
-    [rows, q, status, ema, insideOnly, stackedOnly, fnoOnly, fnoSet, strongOnly, tagsOn, themeOf, exchange],
+      })
+        // Tightest first, then the newest retest.
+        .sort((a, b) => (b.tight ?? -1) - (a.tight ?? -1) || (b.touchDate ?? "").localeCompare(a.touchDate ?? "")),
+    [rows, q, status, ema, insideOnly, tightOnly, dryOnly, squeezeOnly, stackedOnly, fnoOnly, fnoSet, strongOnly, tagsOn, themeOf, exchange],
   );
   const visible = filtered.slice(0, limit);
-  const filtersActive = q || status !== "all" || ema || insideOnly || stackedOnly || fnoOnly || strongOnly;
+  const filtersActive = q || status !== "all" || ema || insideOnly || tightOnly || dryOnly || squeezeOnly || stackedOnly || fnoOnly || strongOnly;
   const clear = () => {
     setQuery("");
     setStatus("all");
     setEma(0);
     setInsideOnly(false);
+    setTightOnly(false);
+    setDryOnly(false);
+    setSqueezeOnly(false);
     setStackedOnly(false);
     setFnoOnly(false);
     setStrongOnly(false);
@@ -196,10 +208,37 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
         </label>
         <div className="chips" role="group" aria-label="RT filters" ref={chipsRef}>
           {onTimeframe && <TimeframeSelect value={timeframe} onChange={onTimeframe} />}
-          {chip(status === "retesting", "Retesting", () => setStatus((s) => (s === "retesting" ? "all" : "retesting")), "At the 10 / 20 EMA, no close above the retest candle's high yet")}
-          {chip(status === "bounced", "Bounced", () => setStatus((s) => (s === "bounced" ? "all" : "bounced")), "Closed above the retest candle's high")}
-          {chip(ema === 10, "10 EMA", () => setEma((v) => (v === 10 ? 0 : 10)))}
-          {chip(ema === 20, "20 EMA", () => setEma((v) => (v === 20 ? 0 : 20)))}
+          <ChipMenu
+            label="Status"
+            value={status}
+            options={[
+              ["all", "All"],
+              ["retesting", "Retesting"],
+              ["bounced", "Bounced"],
+            ]}
+            onChange={(v) => {
+              setStatus(v);
+              setLimit(PAGE);
+            }}
+            title="Retesting: at the 10 / 20 EMA, no close above the retest candle's high yet. Bounced: it has closed above it."
+          />
+          <ChipMenu
+            label="EMA"
+            value={ema}
+            options={[
+              [0, "Any"],
+              [10, "10 EMA"],
+              [20, "20 EMA"],
+            ]}
+            onChange={(v) => {
+              setEma(v);
+              setLimit(PAGE);
+            }}
+            title="The EMA the retest reached"
+          />
+          {chip(tightOnly, "Tight", () => setTightOnly((v) => !v), `Tightness ${TIGHT_MIN}+ of 100: shrinking ranges, tight closes, squeeze, quiet volume`)}
+          {chip(dryOnly, "Dry-up", () => setDryOnly((v) => !v), "Volume under 70% of its 20-day average, or the lowest in 10 sessions")}
+          {chip(squeezeOnly, "Squeeze", () => setSqueezeOnly((v) => !v), "Bollinger Bands inside the Keltner Channel: volatility at a low")}
           {chip(insideOnly, "Inside", () => setInsideOnly((v) => !v), "Candles inside the breakout candle, or the latest candle inside the one before")}
           {chip(stackedOnly, "Stacked EMAs", () => setStackedOnly((v) => !v))}
           {exchange === "NSE" && chip(fnoOnly, "FnO", () => setFnoOnly((v) => !v), "Only stocks with futures & options on NSE")}
@@ -274,9 +313,9 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                   <col className="col-ltp" />
                   <col className="col-rt-price" />
                   <col className="col-rt-stop" />
-                  <col className="col-rt-dist" />
-                  <col className="col-rt-dist" />
-                  <col className="col-rt-inside" />
+                  <col className="col-rt-from" />
+                  <col className="col-rt-tight" />
+                  <col className="col-rt-setup" />
                   <col className="col-ema" />
                   <col className="col-rsi" />
                 </colgroup>
@@ -303,14 +342,18 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                     <th scope="col" role="columnheader" className="right" title="The GD candle's low, and how far below the latest close">
                       Stop
                     </th>
-                    <th scope="col" role="columnheader" className="right" title="Latest close vs the 10 EMA">
-                      10 EMA
+                    <th scope="col" role="columnheader" className="right" title="Latest close vs the EMA it retested (10 or 20)">
+                      From EMA
                     </th>
-                    <th scope="col" role="columnheader" className="right" title="Latest close vs the 20 EMA">
-                      20 EMA
+                    <th scope="col" role="columnheader" title="Tightness 0–100: shrinking ranges, tight closes, squeeze, inside candles and quiet volume">
+                      Tight
                     </th>
-                    <th scope="col" role="columnheader" title="Candles since the breakout inside the breakout candle; IB: the latest candle is an inside bar">
-                      Inside
+                    <th
+                      scope="col"
+                      role="columnheader"
+                      title="×N inside the breakout candle · IB inside bar · NR7 narrowest range of 7 · SQZ squeeze · DRY volume dry-up · PP pocket pivot"
+                    >
+                      Setup
                     </th>
                     <th scope="col" role="columnheader">
                       EMA order
@@ -365,12 +408,40 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                           {r.stop == null ? "—" : price.format(r.stop)}
                           {r.riskPct != null && <span className="rt-risk"> {signed(r.riskPct)}</span>}
                         </td>
-                        <td role="cell" className={`c-num${r.ema === 10 ? " metric-hot" : ""}`}>{signed(r.dist10)}</td>
-                        <td role="cell" className={`c-num${r.ema === 20 ? " metric-hot" : ""}`}>{signed(r.dist20)}</td>
-                        <td role="cell" className="c-rt-inside">
-                          {r.insideCount > 0 && <span className="rt-inside">×{r.insideCount}</span>}
-                          {r.insideBar && <span className="rt-inside ib">IB</span>}
-                          {!r.insideCount && !r.insideBar && <span className="quiet">—</span>}
+                        <td role="cell" className="c-num">
+                          {signed(r.ema === 20 ? r.dist20 : r.dist10)}
+                        </td>
+                        <td role="cell" className="c-rt-tight">
+                          {r.tight == null ? (
+                            <span className="quiet">—</span>
+                          ) : (
+                            <span
+                              className={r.tight >= TIGHT_MIN ? "rt-tight hot" : "rt-tight"}
+                              title={[
+                                r.spread3 != null ? `last 3 closes within ${r.spread3.toFixed(1)}%` : "",
+                                r.rangeRatio != null ? `range ${Math.round(r.rangeRatio * 100)}% of its 20-day average` : "",
+                                r.volRatio != null ? `volume ${r.volRatio.toFixed(1)}× its average` : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            >
+                              <span className="rt-tight-bar" aria-hidden="true">
+                                <span style={{ width: `${r.tight}%` }} />
+                              </span>
+                              {r.tight}
+                            </span>
+                          )}
+                        </td>
+                        <td role="cell" className="c-rt-setup">
+                          <span className="rt-tags">
+                            {r.insideCount > 0 && <span className="rt-inside" title="Candles since the breakout, all inside the breakout candle">×{r.insideCount}</span>}
+                            {r.insideBar && <span className="rt-inside ib" title="Inside bar: the latest candle inside the one before">IB</span>}
+                            {r.nr7 && <span className="rt-tag" title="Narrowest range of the last 7 candles">NR7</span>}
+                            {r.squeeze && <span className="rt-tag" title="Squeeze: Bollinger Bands inside the Keltner Channel">SQZ</span>}
+                            {r.dryUp && <span className="rt-tag dry" title="Volume dry-up: under 70% of its 20-day average, or the lowest in 10 sessions">DRY</span>}
+                            {r.pocketPivot && <span className="rt-tag pp" title="Pocket pivot: an up day on more volume than any down day in the 10 before">PP</span>}
+                            {!r.insideCount && !r.insideBar && !r.nr7 && !r.squeeze && !r.dryUp && !r.pocketPivot && <span className="quiet">—</span>}
+                          </span>
                         </td>
                         <td role="cell" className="c-ema">
                           <EmaOrder order={r.emaOrder} />

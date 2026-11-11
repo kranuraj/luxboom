@@ -608,12 +608,18 @@ function ScoreMenu({
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", close);
     window.addEventListener("resize", shut);
-    window.addEventListener("scroll", shut, true);
+    // The chip row sliding the chip into view on a phone tap is not a page scroll; keep the menu open then.
+    const scrolled = (e: Event) => {
+      const t = e.target;
+      if (t instanceof Element && t.contains(button.current)) return place();
+      shut();
+    };
+    window.addEventListener("scroll", scrolled, true);
     return () => {
       document.removeEventListener("pointerdown", close);
       document.removeEventListener("keydown", close);
       window.removeEventListener("resize", shut);
-      window.removeEventListener("scroll", shut, true);
+      window.removeEventListener("scroll", scrolled, true);
     };
   }, [open]);
 

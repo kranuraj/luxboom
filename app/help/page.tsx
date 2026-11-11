@@ -95,6 +95,15 @@ export default function HelpPage() {
             candle&apos;s range (its high is then the trigger); <em>IB</em>: the latest candle is an inside bar. <em>Stop</em> is the GD
             candle&apos;s low, with its distance from the latest close.
           </p>
+          <p>
+            <strong>Tight (0–100)</strong> on the RT tab sorts the list, tightest first: ranges shrinking (the last 5 candles&apos;
+            range against the 20 before), the last 3 closes close together (within 1.5%; 2% on Weekly, as in IBD&apos;s
+            3-weeks-tight), a squeeze, inside candles and quiet volume. 60 or more passes the <em>Tight</em> filter. Setup tags:{" "}
+            <em>NR7</em> the narrowest range of the last 7 candles; <em>SQZ</em> squeeze, Bollinger Bands inside the Keltner Channel;{" "}
+            <em>DRY</em> volume dry-up, under 70% of its 20-day average or the lowest in 10 sessions; <em>PP</em> pocket pivot, an up
+            day on more volume than any down day in the 10 before. A tight, quiet retest is the classic low-risk spot before a bounce;
+            these are starting values, for study, not a recommendation.
+          </p>
 
           <h2 id="columns">The columns</h2>
           <dl className="help-list">

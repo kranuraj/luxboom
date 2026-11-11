@@ -199,12 +199,20 @@ test("RT tab lists retests with status, trigger and inside candles; filters work
   const rows = page.locator(".table-scroll .row");
   await expect(rows.first()).toBeVisible();
   const all = await rows.count();
-  await page.getByRole("button", { name: "Bounced" }).click();
+  await page.getByRole("button", { name: /^Status:/ }).click();
+  await page.getByRole("menuitemradio", { name: "Bounced" }).click();
   await expect.poll(() => rows.count()).toBeLessThan(all);
   for (const pill of await page.locator(".table-scroll .rt-pill").allInnerTexts()) expect(pill).toBe("Bounced");
-  await page.getByRole("button", { name: "Bounced" }).click();
+  await page.getByRole("button", { name: /^Status:/ }).click();
+  await page.getByRole("menuitemradio", { name: "All" }).click();
   await page.getByRole("button", { name: "Inside" }).click();
   await expect(page.locator(".table-scroll .rt-inside").first()).toBeVisible();
+  await page.getByRole("button", { name: "Inside" }).click();
+  // Tightest first; the Tight chip keeps scores of 60 or more.
+  const scores = (await page.locator(".table-scroll .rt-tight").allInnerTexts()).map(Number);
+  expect(scores).toEqual([...scores].sort((a, b) => b - a));
+  await page.getByRole("button", { name: "Tight", exact: true }).click();
+  for (const t of (await page.locator(".table-scroll .rt-tight").allInnerTexts()).map(Number)) expect(t).toBeGreaterThanOrEqual(60);
 });
 
 test("RT share button makes an image (admin)", async ({ page }) => {
