@@ -17,7 +17,7 @@ they confirm them.
 
 - [x] Run `supabase/retest.sql` in the Supabase SQL editor (RT tab tables), then merge the `retest` branch.
 
-- [ ] Run `supabase/retest-tight.sql` in the Supabase SQL editor (RT tightness columns), then merge `rt-tight`.
+- [x] Run `supabase/retest-tight.sql` in the Supabase SQL editor (RT tightness columns), then merge `rt-tight`.
 
 ## Usage safeguards (keep within the free plans)
 
