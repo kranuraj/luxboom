@@ -133,8 +133,54 @@ def parse_listing(value) -> str | None:
         return None
 
 
+def last_known_nse() -> list[tuple[str, str, str | None]]:
+    """The NSE stocks the previous scan covered (from the RS readings), for when NSE refuses its list."""
+    latest = sb("GET", "rs_daily?exchange=eq.NSE&select=day&order=day.desc&limit=1").json()
+    if not latest:
+        return []
+    day = latest[0]["day"]
+    out: list[tuple[str, str, str | None]] = []
+    offset = 0
+    while True:
+        page = sb("GET", f"rs_daily?exchange=eq.NSE&day=eq.{day}&select=symbol,name&order=symbol&offset={offset}&limit=1000").json()
+        out += [(r["symbol"], r.get("name") or r["symbol"], None) for r in page]
+        if len(page) < 1000:
+            break
+        offset += 1000
+    # Plus every stock that has signals now (e.g. a new listing too young for RS), so none is taken for delisted.
+    have = {sym for sym, _, _ in out}
+    offset = 0
+    while True:
+        page = sb("GET", f"signals?exchange=eq.NSE&select=symbol,name&order=symbol&offset={offset}&limit=1000").json()
+        for r in page:
+            if r["symbol"] not in have:
+                have.add(r["symbol"])
+                out.append((r["symbol"], r.get("name") or r["symbol"], None))
+        if len(page) < 1000:
+            return out
+        offset += 1000
+
+
 def nse_universe() -> list[tuple[str, str, str | None]]:
-    """NSE main-board equities (series EQ and BE) as (symbol, company name, listing date)."""
+    """NSE main-board equities (series EQ and BE) as (symbol, company name, listing date).
+
+    NSE sometimes refuses GitHub's servers for a while (403): try again a few times, then fall back to
+    the stocks the previous scan covered, so one refusal doesn't stop the scan."""
+    for attempt in range(3):
+        try:
+            return _nse_list()
+        except Exception as e:  # noqa: BLE001
+            log(f"NSE equity list, attempt {attempt + 1}: {e}")
+            if attempt < 2:
+                time.sleep(20 * (attempt + 1))
+    known = last_known_nse()
+    if known:
+        annotate("warning", f"NSE refused its equity list; scanning the {len(known)} stocks from the last scan instead (new listings wait for the next run).")
+        return known
+    raise RuntimeError("Could not download the NSE equity list, and there is no earlier list to fall back on.")
+
+
+def _nse_list() -> list[tuple[str, str, str | None]]:
     last_error = None
     for url in EQUITY_LIST_URLS:
         try:
@@ -150,7 +196,7 @@ def nse_universe() -> list[tuple[str, str, str | None]]:
             ]
         except Exception as e:  # noqa: BLE001
             last_error = e
-            annotate("warning", f"Equity list from {url} failed: {e}")
+            log(f"Equity list from {url} failed: {e}")
     raise RuntimeError(f"Could not download the NSE equity list: {last_error}")
 
 
