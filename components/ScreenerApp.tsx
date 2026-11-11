@@ -89,8 +89,12 @@ export function ScreenerApp(props: Props) {
           cache.feeds = { ...cache.feeds, [ex]: feed };
           setFeeds(cache.feeds);
           setError(null);
-        } catch {
-          if (!quiet) setError(`Couldn't load ${ex}. Check your connection and try again.`);
+        } catch (e) {
+          // The database's own reason, so a failure can be told apart from a bad connection.
+          const why = (e as { message?: string; code?: string } | null)?.message ?? "";
+          const code = (e as { code?: string } | null)?.code;
+          console.error(`load ${ex}:`, e);
+          if (!quiet) setError(`Couldn't load ${ex}. Check your connection and try again.${why ? ` (${code ? `${code}: ` : ""}${why.slice(0, 140)})` : ""}`);
         } finally {
           delete inFlight.current[ex];
           setLoading((l) => (l === ex ? null : l));
