@@ -6,7 +6,7 @@ they confirm them.
 
 ## Needed now
 
-- [ ] Run `supabase/speed.sql` in the Supabase SQL editor (fixes "statement timeout" on loading).
+- [x] Run `supabase/speed.sql` in the Supabase SQL editor (fixes "statement timeout" on loading).
 - [ ] Add `ACCESS_COOKIE_SECRET` in Vercel → luxboom-txfl → Settings → Environment Variables (Production), a long random value, then redeploy.
 - [ ] Turn on two-factor login for the admin account.
 - [x] Run `supabase/security-log.sql` (Admin → Security log).
