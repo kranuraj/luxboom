@@ -47,4 +47,4 @@ they confirm them.
 - [ ] Supabase → Authentication → Passwords: turn on leaked-password protection and a minimum length of 10.
 - [ ] Supabase → Settings → API → Max rows: 1000 (caps how much one request can download).
 - [ ] GitHub → Settings → Code security: turn on Dependabot alerts, secret scanning and push protection.
-- [ ] Decide on purging the old readable signal engine from git history (rewrites history; needs your explicit OK).
+- [x] Decide on purging the old readable signal engine from git history (rewrites history; needs your explicit OK).
