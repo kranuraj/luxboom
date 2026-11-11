@@ -3224,16 +3224,16 @@ input {
 
 /* ───────── RT (retest) tab ───────── */
 /* Wider screens: a dozen columns share the page, so each is kept tight and the stock column gets the rest. */
-.col-rt-status { width: 90px; }
-.col-rt-price { width: 76px; }
-.col-rt-stop { width: 100px; }
-.col-rt-from { width: 72px; }
-.col-rt-tight { width: 80px; }
-.col-rt-setup { width: 108px; }
+.col-rt-status { width: 84px; }
+.col-rt-price { width: 70px; }
+.col-rt-stop { width: 96px; }
+.col-rt-from { width: 76px; }
+.col-rt-tight { width: 72px; }
+.col-rt-setup { width: 162px; }
 @media (min-width: 760px) {
   .list[data-tab="rt"] .col-date { width: 70px; }
   .list[data-tab="rt"] .col-ltp { width: 86px; }
-  .list[data-tab="rt"] .col-ema { width: 150px; }
+  .list[data-tab="rt"] .col-ema { width: 144px; }
   .list[data-tab="rt"] .col-rsi { width: 52px; }
 }
 
@@ -3272,13 +3272,13 @@ input {
 .rt-inside.ib { background: #f1f2f5; color: #3d4350; }
 
 @media (max-width: 759px) {
-  .list[data-tab="rt"] { width: 966px; min-width: 0; }
+  .list[data-tab="rt"] { width: 1000px; min-width: 0; }
   .col-rt-status { width: 92px; }
   .col-rt-price { width: 66px; }
   .col-rt-stop { width: 92px; }
   .col-rt-from { width: 64px; }
-  .col-rt-tight { width: 64px; }
-  .col-rt-setup { width: 110px; }
+  .col-rt-tight { width: 58px; }
+  .col-rt-setup { width: 156px; }
   .rt-risk { display: block; }
 }
 
@@ -3291,7 +3291,7 @@ input {
 }
 /* Tablets and small laptops: the RT table keeps its full width and scrolls sideways. */
 @media (min-width: 760px) and (max-width: 1119px) {
-  .list[data-tab="rt"] { width: 1100px; min-width: 0; }
+  .list[data-tab="rt"] { width: 1140px; min-width: 0; }
 }
 
 /* Tablets and small laptops: the filter chips wrap onto a second line instead of running off the page. */
@@ -3309,14 +3309,15 @@ input {
 .rt-tight-bar { position: relative; width: 36px; height: 5px; border-radius: 3px; background: #eef0f3; overflow: hidden; }
 .rt-tight-bar span { position: absolute; inset: 0 auto 0 0; background: #99d5cf; border-radius: 3px; }
 .rt-tight.hot .rt-tight-bar span { background: #0d9488; }
-.rt-tags { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+.rt-tags { display: inline-flex; flex-wrap: nowrap; gap: 2px; white-space: nowrap; }
 .rt-tag {
-  display: inline-block; padding: 0 6px; border-radius: 999px;
-  background: #f1f2f5; color: #3d4350; font-size: 11px; font-weight: 650;
+  display: inline-block; padding: 0 4px; border-radius: 999px;
+  background: #f1f2f5; color: #3d4350; font-size: 10.5px; font-weight: 650;
 }
 .rt-tag.dry { background: #e7f0fb; color: #1b4f8f; }
 .rt-tag.pp { background: #e8f3e9; color: #1d6522; }
 @media (max-width: 759px) {
   .rt-tight-bar { width: 22px; }
-  .c-rt-setup { white-space: normal; }
+  .c-rt-setup { white-space: nowrap; }
 }
+.rt-tags .rt-inside { padding: 0 4px; font-size: 10.5px; margin: 0; }
