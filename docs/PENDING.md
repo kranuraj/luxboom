@@ -9,6 +9,8 @@ they confirm them.
 - [x] Run `supabase/speed.sql` in the Supabase SQL editor (fixes "statement timeout" on loading).
 - [ ] Add `ACCESS_COOKIE_SECRET` in Vercel → luxboom-txfl → Settings → Environment Variables (Production), a long random value, then redeploy.
 - [ ] Turn on two-factor login for the admin account.
+- [x] Run `supabase/devices.sql` (2 devices per member, one active session; admins exempt) and merge `devices`.
+- [ ] Re-run just the `is_member` function at the end of `supabase/devices.sql` (switches the one-session check back on after the rollback).
 - [x] Run `supabase/security-log.sql` (Admin → Security log).
 - [x] Confirm `supabase/visibility.sql` has been run (database lock on the Themes / RS switches).
 
@@ -39,3 +41,12 @@ they confirm them.
 - [ ] Optional: drop the unused Performance table in Supabase (SQL editor: `drop table if exists public.perf_feed;`).
 - [x] Delete merged branches on GitHub (done; `weekly` merged, delete it too).
 - [ ] Yearly reminder: renew the GitHub token the Supabase scheduler uses.
+
+## Security hardening (owner settings)
+
+- [ ] Vercel → luxboom-txfl → Firewall: turn the firewall on, set **AI Bots** to Deny, turn on **Bot Protection** (Challenge), and add a rate-limit rule (300 requests per minute per IP, deny for 10 minutes). The API can't create the firewall for this project, so this is a dashboard step.
+- [ ] Supabase → Authentication → Sessions: inactivity timeout 7 days; JWT expiry 600 seconds (so a signed-out device loses access within 10 minutes).
+- [ ] Supabase → Authentication → Passwords: turn on leaked-password protection and a minimum length of 10.
+- [ ] Supabase → Settings → API → Max rows: 1000 (caps how much one request can download).
+- [ ] GitHub → Settings → Code security: turn on Dependabot alerts, secret scanning and push protection.
+- [x] Decide on purging the old readable signal engine from git history (rewrites history; needs your explicit OK).

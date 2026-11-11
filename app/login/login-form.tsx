@@ -1,5 +1,6 @@
 "use client";
 
+import { claimSession } from "@/app/actions";
 import Link from "next/link";
 import { useState } from "react";
 import { isMemberEmail, loginEmail } from "@/lib/members";
@@ -119,6 +120,13 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
                 ? "Sign-in with a password is switched off right now. Message the LuxBoom team on TradingView."
                 : "Couldn't sign in right now. Check your connection and try again.",
       );
+      return;
+    }
+    // Registers this device and signs the member out everywhere else (2 devices, one session).
+    const claim = await claimSession().catch(() => ({ ok: true }) as { ok: boolean; message?: string });
+    if (!claim.ok) {
+      setPending(false);
+      setError(claim.message ?? "Couldn't sign in right now. Try again.");
       return;
     }
     // A full page load lets the server route the member (screener, profile or waiting page).

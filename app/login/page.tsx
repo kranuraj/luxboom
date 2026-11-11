@@ -38,6 +38,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
                   Password saved. Sign in with your new password.
                 </p>
               )}
+              {error === "elsewhere" && (
+                <p className="notice" role="status">
+                  You were signed out because your account was signed in on another device.
+                </p>
+              )}
               <LoginForm linkError={error === "link"} />
             </>
           )}

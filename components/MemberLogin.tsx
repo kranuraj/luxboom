@@ -2,7 +2,7 @@
 
 import { Check, Copy, KeyRound, X } from "lucide-react";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { changeUsername, createMember, resetPassword, setExpiry, type MemberState } from "@/app/admin/actions";
+import { changeUsername, createMember, resetDevices, resetPassword, setExpiry, type MemberState } from "@/app/admin/actions";
 import { useModalFocus } from "@/lib/use-modal-focus";
 import { todayIST } from "@/lib/dates";
 import { generatePassword, PASSWORD_MIN } from "@/lib/members";
@@ -196,6 +196,7 @@ export function LoginEditor({ id, username, expires, onChanged, onClose }: Edito
   const [nameState, nameAction, namePending] = useActionState(changeUsername, null);
   const [expState, expAction, expPending] = useActionState(setExpiry, null);
   const [passState, passAction, passPending] = useActionState(resetPassword, null);
+  const [devState, devAction, devPending] = useActionState(resetDevices, null);
   const [shown, setShown] = useState<{ username?: string; password?: string } | null>(null);
 
   useEffect(() => {
@@ -252,6 +253,15 @@ export function LoginEditor({ id, username, expires, onChanged, onClose }: Edito
           </button>
         </form>
       )}
+
+      <form action={devAction} className="member-form">
+        <input type="hidden" name="id" value={id} />
+        <p className="quiet">Members can use 2 devices, one at a time. Clear them to let this member switch phone or computer.</p>
+        <button type="submit" className="button" disabled={devPending}>
+          {devPending ? "Clearing…" : "Clear devices"}
+        </button>
+        <Result state={devState} />
+      </form>
     </div>
   );
 }

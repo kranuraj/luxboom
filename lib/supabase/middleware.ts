@@ -11,7 +11,7 @@ export const ACCESS_COOKIE = "lb_access";
 // How long a member's approval state is remembered before it is checked again.
 const ACCESS_TTL_MS = 10 * 60 * 1000;
 
-type Access = { u: string; approved: boolean; admin: boolean; needsProfile: boolean; t: number };
+type Access = { u: string; s?: string; approved: boolean; admin: boolean; needsProfile: boolean; t: number };
 
 // The cached access state is signed so it can't be edited in the browser. Its own secret when set,
 // otherwise the server key. Without either (local development) nothing is cached and every visit
@@ -25,7 +25,7 @@ async function sign(payload: string) {
   return btoa(String.fromCharCode(...new Uint8Array(mac))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-async function readAccess(request: NextRequest, userId: string): Promise<Access | null> {
+async function readAccess(request: NextRequest, userId: string, sessionId?: string): Promise<Access | null> {
   if (!SECRET) return null;
   try {
     const raw = request.cookies.get(ACCESS_COOKIE)?.value;
@@ -34,7 +34,7 @@ async function readAccess(request: NextRequest, userId: string): Promise<Access 
     if (!payload || !mac || mac !== (await sign(payload))) return null;
     const a = JSON.parse(atob(payload)) as Access;
     const age = Date.now() - a.t;
-    return a.u === userId && age >= 0 && age < ACCESS_TTL_MS ? a : null;
+    return a.u === userId && a.s === sessionId && age >= 0 && age < ACCESS_TTL_MS ? a : null;
   } catch {
     return null;
   }
@@ -76,6 +76,7 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
   // Verifies the session token locally when possible, instead of a round trip to the auth server.
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub as string | undefined;
+  const sessionId = data?.claims?.session_id as string | undefined;
   // Set by the admin when creating a login or resetting a password; cleared when the member picks their own.
   const tempPassword = isTempPassword(data?.claims?.app_metadata);
 
@@ -98,7 +99,7 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
   // Admin, set-up and waiting pages are always checked against the database, never the remembered state,
   // so an approval or a new expiry date takes effect on the next visit.
   const live = path.startsWith("/admin") || path.startsWith("/welcome") || path.startsWith("/pending");
-  let access = live ? null : await readAccess(request, userId);
+  let access = live ? null : await readAccess(request, userId, sessionId);
   if (!access) {
     type Profile = {
       status: string;
@@ -106,6 +107,7 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
       tradingview_username?: string | null;
       expires_at?: string | null;
       terms_version?: number | null;
+      active_session?: string | null;
     };
     // "*" keeps this to one query whichever optional columns the database has so far.
     const [{ data: row, error }, { data: latest }] = await Promise.all([
@@ -121,9 +123,18 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
       return path.startsWith("/admin") ? redirect("/") : response;
     }
     const profile = row as Profile | null;
+    // One active session per member: signing in elsewhere ends this one. Admins are exempt.
+    if (profile && !profile.is_admin && profile.active_session && profile.active_session !== sessionId) {
+      await supabase.auth.signOut({ scope: "local" });
+      const res = redirect("/login");
+      res.headers.set("location", new URL("/login?error=elsewhere", request.url).toString());
+      res.cookies.delete(ACCESS_COOKIE);
+      return res;
+    }
     const hasDetailColumns = Boolean(profile && "tradingview_username" in profile);
     access = {
       u: userId,
+      s: sessionId,
       approved:
         Boolean(profile?.is_admin) ||
         (profile?.status === "approved" && (!profile.expires_at || profile.expires_at >= todayIST())),
