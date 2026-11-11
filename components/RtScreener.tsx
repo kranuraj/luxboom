@@ -170,12 +170,11 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
     };
   }, []);
 
-  const chip = (on: boolean, label: string, onClick: () => void, title?: string) => (
+  const chip = (on: boolean, label: string, onClick: () => void, _title?: string) => (
     <button
       type="button"
       className="chip"
       aria-pressed={on}
-      title={title}
       onClick={() => {
         onClick();
         setLimit(PAGE);
@@ -220,7 +219,6 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
               setStatus(v);
               setLimit(PAGE);
             }}
-            title="Retesting: at the 10 / 20 EMA, no close above the retest candle's high yet. Bounced: it has closed above it."
           />
           <ChipMenu
             label="EMA"
@@ -234,7 +232,6 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
               setEma(v);
               setLimit(PAGE);
             }}
-            title="The EMA the retest reached"
           />
           {chip(tightOnly, "Tight", () => setTightOnly((v) => !v), `Tightness ${TIGHT_MIN}+ of 100: shrinking ranges, tight closes, squeeze, quiet volume`)}
           {chip(dryOnly, "Dry-up", () => setDryOnly((v) => !v), "Volume under 70% of its 20-day average, or the lowest in 10 sessions")}
@@ -336,22 +333,21 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                     <th scope="col" role="columnheader" className="right">
                       LTP
                     </th>
-                    <th scope="col" role="columnheader" className="right" title="Close above this for the bounce (the breakout candle's high while inside it)">
+                    <th scope="col" role="columnheader" className="right">
                       Trigger
                     </th>
-                    <th scope="col" role="columnheader" className="right" title="The GD candle's low, and how far below the latest close">
+                    <th scope="col" role="columnheader" className="right">
                       Stop
                     </th>
-                    <th scope="col" role="columnheader" className="right" title="Latest close vs the EMA it retested (10 or 20)">
+                    <th scope="col" role="columnheader" className="right">
                       From EMA
                     </th>
-                    <th scope="col" role="columnheader" title="Tightness 0–100: shrinking ranges, tight closes, squeeze, inside candles and quiet volume">
+                    <th scope="col" role="columnheader">
                       Tight
                     </th>
                     <th
                       scope="col"
                       role="columnheader"
-                      title="×N inside the breakout candle · IB inside bar · NR7 narrowest range of 7 · SQZ squeeze · DRY volume dry-up · PP pocket pivot"
                     >
                       Setup
                     </th>
@@ -417,13 +413,6 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                           ) : (
                             <span
                               className={r.tight >= TIGHT_MIN ? "rt-tight hot" : "rt-tight"}
-                              title={[
-                                r.spread3 != null ? `last 3 closes within ${r.spread3.toFixed(1)}%` : "",
-                                r.rangeRatio != null ? `range ${Math.round(r.rangeRatio * 100)}% of its 20-day average` : "",
-                                r.volRatio != null ? `volume ${r.volRatio.toFixed(1)}× its average` : "",
-                              ]
-                                .filter(Boolean)
-                                .join(" · ")}
                             >
                               <span className="rt-tight-bar" aria-hidden="true">
                                 <span style={{ width: `${r.tight}%` }} />
@@ -434,12 +423,12 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                         </td>
                         <td role="cell" className="c-rt-setup">
                           <span className="rt-tags">
-                            {r.insideCount > 0 && <span className="rt-inside" title="Candles since the breakout, all inside the breakout candle">×{r.insideCount}</span>}
-                            {r.insideBar && <span className="rt-inside ib" title="Inside bar: the latest candle inside the one before">IB</span>}
-                            {r.nr7 && <span className="rt-tag" title="Narrowest range of the last 7 candles">NR7</span>}
-                            {r.squeeze && <span className="rt-tag" title="Squeeze: Bollinger Bands inside the Keltner Channel">SQZ</span>}
-                            {r.dryUp && <span className="rt-tag dry" title="Volume dry-up: under 70% of its 20-day average, or the lowest in 10 sessions">DRY</span>}
-                            {r.pocketPivot && <span className="rt-tag pp" title="Pocket pivot: an up day on more volume than any down day in the 10 before">PP</span>}
+                            {r.insideCount > 0 && <span className="rt-inside">×{r.insideCount}</span>}
+                            {r.insideBar && <span className="rt-inside ib">IB</span>}
+                            {r.nr7 && <span className="rt-tag">NR7</span>}
+                            {r.squeeze && <span className="rt-tag">SQZ</span>}
+                            {r.dryUp && <span className="rt-tag dry">DRY</span>}
+                            {r.pocketPivot && <span className="rt-tag pp">PP</span>}
                             {!r.insideCount && !r.insideBar && !r.nr7 && !r.squeeze && !r.dryUp && !r.pocketPivot && <span className="quiet">—</span>}
                           </span>
                         </td>
