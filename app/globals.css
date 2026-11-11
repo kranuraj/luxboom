@@ -3227,12 +3227,12 @@ input {
 .col-rt-status { width: 104px; }
 .col-rt-price { width: 80px; }
 .col-rt-stop { width: 120px; }
-.col-rt-dist { width: 64px; }
-.col-rt-inside { width: 64px; }
+.col-rt-from { width: 84px; }
+.col-rt-tight { width: 96px; }
+.col-rt-setup { width: 150px; }
 @media (min-width: 760px) {
   .list[data-tab="rt"] .col-date { width: 76px; }
   .list[data-tab="rt"] .col-ltp { width: 92px; }
-  .list[data-tab="rt"] .col-ema { width: 140px; }
   .list[data-tab="rt"] .col-rsi { width: 52px; }
 }
 
@@ -3271,12 +3271,13 @@ input {
 .rt-inside.ib { background: #f1f2f5; color: #3d4350; }
 
 @media (max-width: 759px) {
-  .list[data-tab="rt"] { width: 892px; min-width: 0; }
+  .list[data-tab="rt"] { width: 844px; min-width: 0; }
   .col-rt-status { width: 92px; }
   .col-rt-price { width: 66px; }
   .col-rt-stop { width: 92px; }
-  .col-rt-dist { width: 56px; }
-  .col-rt-inside { width: 52px; }
+  .col-rt-from { width: 64px; }
+  .col-rt-tight { width: 64px; }
+  .col-rt-setup { width: 110px; }
   .rt-risk { display: block; }
 }
 
@@ -3299,4 +3300,22 @@ input {
     flex-wrap: wrap;
     row-gap: 8px;
   }
+}
+
+/* RT tightness: a score with a small bar, and setup tags. */
+.rt-tight { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.rt-tight.hot { color: #0f6157; font-weight: 650; }
+.rt-tight-bar { position: relative; width: 36px; height: 5px; border-radius: 3px; background: #eef0f3; overflow: hidden; }
+.rt-tight-bar span { position: absolute; inset: 0 auto 0 0; background: #99d5cf; border-radius: 3px; }
+.rt-tight.hot .rt-tight-bar span { background: #0d9488; }
+.rt-tags { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+.rt-tag {
+  display: inline-block; padding: 0 6px; border-radius: 999px;
+  background: #f1f2f5; color: #3d4350; font-size: 11px; font-weight: 650;
+}
+.rt-tag.dry { background: #e7f0fb; color: #1b4f8f; }
+.rt-tag.pp { background: #e8f3e9; color: #1d6522; }
+@media (max-width: 759px) {
+  .rt-tight-bar { width: 22px; }
+  .c-rt-setup { white-space: normal; }
 }

@@ -16,6 +16,62 @@ import math
 WINDOW = 15  # sessions after the breakout
 TOUCH = 0.01  # low within 1% of the EMA counts as a touch
 
+# Tightness and volume contraction (VCP / Crabel / TTM / IBD ideas; starting values, to be tuned on real data).
+TIGHT_CLOSES = {"D": 1.5, "W": 2.0}  # last 3 closes within this % (on weekly: IBD's 3-weeks-tight)
+DRY_UP = 0.7  # volume under 70% of its average
+SQUEEZE_KC = 1.5  # Bollinger (20, 2) inside Keltner (20, 1.5 ATR)
+
+
+def tightness(o, h, l, c, v, inside: bool, timeframe: str = "D") -> dict:
+    """Tightness and volume contraction on the latest candle, and a 0–100 score (higher = tighter)."""
+    n = len(c)
+    rng = [h[i] - l[i] for i in range(n)]
+    last = n - 1
+    nr7 = n >= 7 and rng[last] <= min(rng[-7:])
+    spread3 = (max(c[-3:]) - min(c[-3:])) / c[last] * 100 if c[last] else math.nan
+    r5 = sum(rng[-5:]) / 5
+    r20 = sum(rng[-20:]) / 20
+    range_ratio = r5 / r20 if r20 else math.nan
+    # TTM squeeze: Bollinger Bands (20, 2) inside the Keltner Channel (20, 1.5 × ATR 20).
+    w = c[-20:]
+    mid = sum(w) / 20
+    sd = math.sqrt(sum((x - mid) ** 2 for x in w) / 20)
+    trs = [max(h[i] - l[i], abs(h[i] - c[i - 1]), abs(l[i] - c[i - 1])) for i in range(n - 20, n)]
+    atr = sum(trs) / 20
+    squeeze = 2 * sd < SQUEEZE_KC * atr
+    avg20 = sum(v[-21:-1]) / 20
+    vol_ratio = v[last] / avg20 if avg20 else math.nan
+    lowest10 = v[last] <= min(v[-10:])
+    dry = (math.isfinite(vol_ratio) and vol_ratio < DRY_UP) or lowest10
+    vol_falling = (sum(v[-10:]) / 10) < (sum(v[-50:]) / 50) if n >= 50 else False
+    # Pocket pivot: an up close on more volume than any down day in the 10 sessions before.
+    downs = [v[i] for i in range(max(1, last - 10), last) if c[i] < c[i - 1]]
+    pocket = c[last] > c[last - 1] and bool(downs) and v[last] > max(downs)
+
+    def clamp(x):
+        return max(0.0, min(1.0, x))
+
+    tc = TIGHT_CLOSES[timeframe]
+    score = (
+        30 * (clamp((1 - range_ratio) / 0.5) if math.isfinite(range_ratio) else 0)
+        + 20 * (1.0 if spread3 <= tc else clamp((4 * tc / 1.5 - spread3) / (4 * tc / 1.5 - tc)))
+        + 15 * squeeze
+        + 10 * nr7
+        + 5 * inside
+        + 15 * (clamp((1 - vol_ratio) / 0.5) if math.isfinite(vol_ratio) else 0)
+        + 5 * vol_falling
+    )
+    return {
+        "tight": int(round(score)),
+        "nr7": bool(nr7),
+        "squeeze": bool(squeeze),
+        "dry_up": bool(dry),
+        "pocket_pivot": bool(pocket),
+        "spread3": _r(spread3),
+        "range_ratio": _r(range_ratio),
+        "vol_ratio": _r(vol_ratio),
+    }
+
 
 def ema(values: list[float], length: int) -> list[float]:
     out = [math.nan] * len(values)
@@ -52,7 +108,7 @@ def _r(v: float | None, p: int = 2) -> float | None:
     return round(v, p) if v is not None and math.isfinite(v) else None
 
 
-def retests(dates, o, h, l, c, v, signals) -> list[dict]:
+def retests(dates, o, h, l, c, v, signals, timeframe: str = "D") -> list[dict]:
     """Rows for this stock (see the module note). `signals`: find_signals output for the same candles."""
     n = len(c)
     if n < 60:
@@ -98,6 +154,7 @@ def retests(dates, o, h, l, c, v, signals) -> list[dict]:
                 "rsi": _r(_rsi(c), 1),
                 "rvol": _r(v[last] / avg21) if avg21 and math.isfinite(avg21) else None,
                 "ema_order": ",".join(str(k) for k in sorted(ready, key=lambda k: -vals[k])) if len(ready) >= 2 else None,
+                **tightness(o, h, l, c, v, inside_all or (h[last] <= h[last - 1] and l[last] >= l[last - 1]), timeframe),
             }
         )
     return out

@@ -586,21 +586,33 @@ def rs_benchmark() -> tuple[dict, pd.Series | None]:
     return chosen, None
 
 
-def rt_for(exchange: str, sym: str, name: str, df: pd.DataFrame, run_at: str) -> list[dict]:
+RT_TIGHT_COLUMNS = ("tight", "nr7", "squeeze", "dry_up", "pocket_pivot", "spread3", "range_ratio", "vol_ratio")
+
+
+def rt_for(exchange: str, sym: str, name: str, df: pd.DataFrame, run_at: str, timeframe: str = "D") -> list[dict]:
     """RT tab rows for one stock's candles (daily or weekly)."""
     o, h, l, c, v = ([to_float(x) for x in df[k]] for k in ("Open", "High", "Low", "Close", "Volume"))
     dates = [pd.Timestamp(d).strftime("%Y-%m-%d") for d in df.index]
     return [
         {"exchange": exchange, "symbol": sym, "name": name, "scanned_at": run_at, **r}
-        for r in retest.retests(dates, o, h, l, c, v, find_signals(o, h, c, v))
+        for r in retest.retests(dates, o, h, l, c, v, find_signals(o, h, c, v), timeframe)
     ]
 
 
 def write_retests(table: str, exchange: str, rows: list[dict], scanned: set[str], universe: set[str], run_at: str) -> None:
     """Stores the RT rows, then clears rows this run didn't produce (as for signals)."""
     upsert = {"Prefer": "resolution=merge-duplicates,return=minimal"}
-    for start in range(0, len(rows), 500):
-        sb("POST", table, json=rows[start : start + 500], headers=upsert)
+    try:
+        for start in range(0, len(rows), 500):
+            sb("POST", table, json=rows[start : start + 500], headers=upsert)
+    except RuntimeError as e:
+        # Tightness columns not added yet (supabase/retest-tight.sql): save without them.
+        if not any(col in str(e) for col in RT_TIGHT_COLUMNS):
+            raise
+        annotate("warning", f"Run supabase/retest-tight.sql: {table} lacks the tightness columns; saved without them.")
+        rows = [{k: v for k, v in r.items() if k not in RT_TIGHT_COLUMNS} for r in rows]
+        for start in range(0, len(rows), 500):
+            sb("POST", table, json=rows[start : start + 500], headers=upsert)
     stored: set[str] = set()
     offset = 0
     while True:
@@ -616,7 +628,8 @@ def write_retests(table: str, exchange: str, rows: list[dict], scanned: set[str]
     if table == "retests":
         bounced = sum(r["status"] == "bounced" for r in rows)
         inside = sum(r["inside_count"] > 0 for r in rows)
-        annotate("notice", f"{exchange} RT: {len(rows)} retests ({len(rows) - bounced} retesting, {bounced} bounced, {inside} inside the breakout candle).")
+        tight = sum((r.get("tight") or 0) >= 60 for r in rows)
+        annotate("notice", f"{exchange} RT: {len(rows)} retests ({len(rows) - bounced} retesting, {bounced} bounced, {inside} inside the breakout candle, {tight} tight 60+).")
 
 
 def write_weekly(exchange: str, rows: list[dict], scanned: set[str], universe: set[str], run_at: str, since: str) -> None:
@@ -795,7 +808,7 @@ def main() -> int:
                     wk = weekly(df)
                     if len(wk) >= MIN_CANDLES:
                         weekly_rows.extend(scan_symbol(exchange, sym, names[sym], listed[sym], wk, weekly_since, run_at, now.date()))
-                        rt_weekly_rows.extend(rt_for(exchange, sym, names[sym], wk, run_at))
+                        rt_weekly_rows.extend(rt_for(exchange, sym, names[sym], wk, run_at, "W"))
                         if rs_bench_weekly is not None:
                             for r in luxrs.luxrs(wk, rs_bench_weekly, year=52) or []:
                                 rs_weekly_rows.append({"exchange": exchange, "symbol": sym, "name": names[sym], "scanned_at": run_at, **r})
