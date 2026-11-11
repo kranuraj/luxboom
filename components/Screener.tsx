@@ -327,7 +327,7 @@ export function Screener({
         <Head label="ADR %" right />
         <Head label="RSI" right />
         <Head label="52W High" right />
-        <th scope="col" role="columnheader">
+        <th scope="col" role="columnheader" className="c-open-head">
           <span className="sr-only">Open chart</span>
         </th>
       </tr>

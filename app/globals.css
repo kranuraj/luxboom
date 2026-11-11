@@ -1206,13 +1206,13 @@ input {
   }
 
   /* The whole row opens the chart, so the arrow column goes; the last column meets the edge gutter. */
-  .results-head th:last-child,
+  .results-head th.c-open-head,
   .c-open {
     display: none;
   }
 
-  .results-head th:nth-last-child(2),
-  .row td:nth-last-child(2) {
+  .results-head th:nth-last-child(2):has(+ .c-open-head),
+  .row td:nth-last-child(2):has(+ .c-open) {
     padding-right: var(--gutter);
   }
 
@@ -2490,8 +2490,8 @@ input {
 /* Phones: a fixed total width inside the sideways scroller. */
 @media (max-width: 759px) {
   /* Each column is its widest content plus 12px (6px padding each side). */
-  .list[data-tab="breakout"] { width: 754px; min-width: 0; }
-  .list[data-tab="dot"] { width: 644px; min-width: 0; }
+  .list[data-tab="breakout"] { width: 766px; min-width: 0; }
+  .list[data-tab="dot"] { width: 656px; min-width: 0; }
 
   .col-mark { width: 32px; }
   .col-stock { width: 150px; }
@@ -2502,7 +2502,7 @@ input {
   .col-delta { width: 48px; }
   .col-adr { width: 50px; }
   .col-rsi { width: 40px; }
-  .col-high { width: 64px; }
+  .col-high { width: 76px; }
   .col-open { width: 0; }
 
   .c-stock .company-short {
@@ -3272,7 +3272,7 @@ input {
 .rt-inside.ib { background: #f1f2f5; color: #3d4350; }
 
 @media (max-width: 759px) {
-  .list[data-tab="rt"] { width: 1000px; min-width: 0; }
+  .list[data-tab="rt"] { width: 1012px; min-width: 0; }
   .col-rt-status { width: 92px; }
   .col-rt-price { width: 66px; }
   .col-rt-stop { width: 92px; }
@@ -3321,3 +3321,12 @@ input {
   .c-rt-setup { white-space: nowrap; }
 }
 .rt-tags .rt-inside { padding: 0 4px; font-size: 10.5px; margin: 0; }
+
+/* Phones: tables without the arrow column (RT) keep the edge gutter after their last column. */
+@media (max-width: 759px) {
+  .table-scroll .results-head th:last-child:not(.c-open-head),
+  .table-scroll .results-head th:nth-last-child(2):has(+ .c-open-head),
+  .table-scroll .row td:last-child:not(.c-open),
+  .table-scroll .row td:nth-last-child(2):has(+ .c-open) { padding-right: var(--gutter) !important; }
+  .list[data-tab="rt"] .col-rsi { width: 56px; }
+}

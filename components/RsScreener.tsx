@@ -274,7 +274,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
         <th scope="col" role="columnheader" className="right">
           RSI
         </th>
-        <th scope="col" role="columnheader">
+        <th scope="col" role="columnheader" className="c-open-head">
           <span className="sr-only">Open chart</span>
         </th>
       </tr>

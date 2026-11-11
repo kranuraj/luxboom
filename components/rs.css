@@ -220,7 +220,7 @@
 @media (max-width: 759px) {
   /* Each column is its widest content plus 12px (6px padding each side). */
   .list[data-tab="rs"] {
-    width: 888px;
+    width: 900px;
     min-width: 0;
   }
 
@@ -233,7 +233,7 @@
   .col-rs-high { width: 64px; }
   .col-rs-ema { width: 122px; }
   .col-rs-vol { width: 38px; }
-  .col-rs-rsi { width: 40px; }
+  .col-rs-rsi { width: 52px; }
 
   /* One scrolling line of chips, like the Themes tab. */
   .rs-filters .rs-chips {
