@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Screener } from "@/components/Screener";
 import { TableLoader } from "@/components/TableLoader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { CopyGuard } from "@/components/CopyGuard";
 import { TopBar } from "@/components/TopBar";
 import { freshnessNote, StaleNotice, UpdateClock } from "@/components/UpdateClock";
 import { cache, FRESH_MS, loadFeed, loadMe, loadWeeklyFeed, type Feed, type Me } from "@/lib/client-data";
@@ -31,6 +32,11 @@ function withExchange(ex: Exchange) {
 function timeframeFromUrl(): Timeframe {
   if (typeof window === "undefined") return "D";
   return new URLSearchParams(window.location.search).get("tf") === "w" ? "W" : "D";
+}
+
+/** Demo only: ?guard=1 shows the member copy protection (the demo viewer is an admin). */
+function guardPreview() {
+  return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("guard") === "1";
 }
 
 export function ScreenerApp(props: Props) {
@@ -206,6 +212,7 @@ export function ScreenerApp(props: Props) {
 
   return (
     <>
+      <CopyGuard active={demo ? guardPreview() : Boolean(me) && !me?.isAdmin} label={me?.viewer?.email ?? me?.viewer?.name ?? "LuxBoom member"} />
       <TopBar
         exchange={exchange}
         onExchange={switchTo}

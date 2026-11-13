@@ -19,6 +19,9 @@ type SecurityEvent = {
 const EVENTS: Record<string, { label: string; warn: boolean }> = {
   password_wrong: { label: "Wrong current password", warn: true },
   rate_limited: { label: "Rate limit hit", warn: true },
+  device_limit: { label: "Sign-in refused: 3rd device", warn: true },
+  copy_attempt: { label: "Copy attempt blocked", warn: true },
+  devtools_open: { label: "Developer tools opened", warn: true },
   admin_denied: { label: "Admin action refused", warn: true },
   password_changed: { label: "Password changed", warn: false },
   password_attempt: { label: "Password change attempt", warn: false },

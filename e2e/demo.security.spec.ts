@@ -62,3 +62,33 @@ test("AI crawlers and scripted clients are refused; preview bots and browsers ar
   expect(browser.status()).toBe(200);
   expect(browser.headers()["x-robots-tag"]).toContain("noai");
 });
+
+test("members can't select, copy, right-click or print; a watermark carries their name", async ({ page }) => {
+  await page.goto("/?guard=1");
+  await expect(page.locator("tbody .symbol").first()).toBeVisible();
+  await expect(page.locator(".guard-watermark")).toHaveCount(1);
+  expect(await page.evaluate(() => getComputedStyle(document.body).userSelect)).toBe("none");
+  // Copy and right-click events are cancelled.
+  const cancelled = await page.evaluate(() => {
+    const target = document.querySelector("tbody .symbol")!;
+    const copy = new Event("copy", { bubbles: true, cancelable: true });
+    const menu = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    target.dispatchEvent(copy);
+    target.dispatchEvent(menu);
+    return [copy.defaultPrevented, menu.defaultPrevented];
+  });
+  expect(cancelled).toEqual([true, true]);
+  // The search box still takes text.
+  await page.getByRole("searchbox", { name: "Search stocks" }).fill("SUN");
+  await expect(page.getByRole("searchbox", { name: "Search stocks" })).toHaveValue("SUN");
+  // Printing shows a blank page.
+  await page.emulateMedia({ media: "print" });
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector("main") ?? document.body.firstElementChild!).display)).toBe("none");
+});
+
+test("admins (the demo viewer) aren't restricted", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("tbody .symbol").first()).toBeVisible();
+  await expect(page.locator(".guard-watermark")).toHaveCount(0);
+  expect(await page.evaluate(() => getComputedStyle(document.body).userSelect)).not.toBe("none");
+});
