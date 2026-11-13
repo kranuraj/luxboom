@@ -22,6 +22,7 @@ const EVENTS: Record<string, { label: string; warn: boolean }> = {
   device_limit: { label: "Sign-in refused: 3rd device", warn: true },
   copy_attempt: { label: "Copy attempt blocked", warn: true },
   devtools_open: { label: "Developer tools opened", warn: true },
+  screenshot_key: { label: "Screenshot key pressed", warn: true },
   admin_denied: { label: "Admin action refused", warn: true },
   password_changed: { label: "Password changed", warn: false },
   password_attempt: { label: "Password change attempt", warn: false },

@@ -92,3 +92,10 @@ test("admins (the demo viewer) aren't restricted", async ({ page }) => {
   await expect(page.locator(".guard-watermark")).toHaveCount(0);
   expect(await page.evaluate(() => getComputedStyle(document.body).userSelect)).not.toBe("none");
 });
+
+test("the Print Screen key is noticed without breaking the page", async ({ page }) => {
+  await page.goto("/?guard=1");
+  await expect(page.locator("tbody .symbol").first()).toBeVisible();
+  await page.keyboard.press("PrintScreen");
+  await expect(page.locator("tbody .symbol").first()).toBeVisible();
+});

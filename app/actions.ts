@@ -70,7 +70,7 @@ export async function claimSession(): Promise<{ ok: boolean; message?: string }>
   return { ok: true };
 }
 
-const GUARD_KINDS = new Set(["copy", "cut", "right-click", "select-all", "save", "print", "view-source", "drag", "devtools"]);
+const GUARD_KINDS = new Set(["copy", "cut", "right-click", "select-all", "save", "print", "view-source", "drag", "devtools", "screenshot"]);
 
 /**
  * Records a blocked copy, right-click, print or developer-tools attempt in the security log.
@@ -91,10 +91,10 @@ export async function reportGuard(kind: string): Promise<void> {
       .from("security_events")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
-      .in("event", ["copy_attempt", "devtools_open"])
+      .in("event", ["copy_attempt", "devtools_open", "screenshot_key"])
       .gte("at", since);
     if ((count ?? 0) >= 20) return;
-    await logEvent(kind === "devtools" ? "devtools_open" : "copy_attempt", { userId, username: (me.username as string | null) ?? null }, kind);
+    await logEvent(kind === "devtools" ? "devtools_open" : kind === "screenshot" ? "screenshot_key" : "copy_attempt", { userId, username: (me.username as string | null) ?? null }, kind);
   } catch {
     // Logging is best effort.
   }

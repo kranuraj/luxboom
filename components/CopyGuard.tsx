@@ -77,6 +77,15 @@ export function CopyGuard({ active, label }: Props) {
       report(kind);
     };
     const onPrint = () => report("print");
+    // Screenshots: only the Windows Print Screen key (on key up; Windows takes the key down) and,
+    // when the browser passes them on, the Mac shortcuts. Phones and snipping tools can't be seen.
+    const onShot = (e: KeyboardEvent) => {
+      const mac = e.metaKey && e.shiftKey && ["3", "4", "5", "6"].includes(e.key);
+      if (e.key !== "PrintScreen" && !mac) return;
+      report("screenshot");
+      // Wipe the copied screenshot where the browser allows it (most don't).
+      if (e.key === "PrintScreen") void navigator.clipboard?.writeText("").catch(() => {});
+    };
 
     // Developer tools docked to the window shrink the page well below the window's size.
     // Only on desktop browsers, where this check is reliable.
@@ -96,6 +105,8 @@ export function CopyGuard({ active, label }: Props) {
     document.addEventListener("selectstart", onSelect, true);
     document.addEventListener("keydown", onKey, true);
     window.addEventListener("beforeprint", onPrint);
+    document.addEventListener("keyup", onShot, true);
+    document.addEventListener("keydown", onShot, true);
     window.addEventListener("resize", check);
     check();
 
@@ -109,6 +120,8 @@ export function CopyGuard({ active, label }: Props) {
       document.removeEventListener("selectstart", onSelect, true);
       document.removeEventListener("keydown", onKey, true);
       window.removeEventListener("beforeprint", onPrint);
+      document.removeEventListener("keyup", onShot, true);
+      document.removeEventListener("keydown", onShot, true);
       window.removeEventListener("resize", check);
     };
   }, [active]);
