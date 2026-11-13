@@ -69,3 +69,33 @@ export async function claimSession(): Promise<{ ok: boolean; message?: string }>
   }
   return { ok: true };
 }
+
+const GUARD_KINDS = new Set(["copy", "cut", "right-click", "select-all", "save", "print", "view-source", "drag", "devtools"]);
+
+/**
+ * Records a blocked copy, right-click, print or developer-tools attempt in the security log.
+ * At most 20 entries per member an hour, so a held key can't flood the log. Admins aren't logged.
+ */
+export async function reportGuard(kind: string): Promise<void> {
+  if (isDemo || !GUARD_KINDS.has(kind)) return;
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getClaims();
+    const userId = data?.claims?.sub as string | undefined;
+    if (!userId) return;
+    const admin = createAdminClient();
+    const { data: me } = await admin.from("profiles").select("is_admin, username").eq("id", userId).maybeSingle();
+    if (!me || me.is_admin) return;
+    const since = new Date(Date.now() - 60 * 60_000).toISOString();
+    const { count } = await admin
+      .from("security_events")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .in("event", ["copy_attempt", "devtools_open"])
+      .gte("at", since);
+    if ((count ?? 0) >= 20) return;
+    await logEvent(kind === "devtools" ? "devtools_open" : "copy_attempt", { userId, username: (me.username as string | null) ?? null }, kind);
+  } catch {
+    // Logging is best effort.
+  }
+}
