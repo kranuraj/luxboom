@@ -17,14 +17,23 @@ test("table scrolls inside its frame with the stock pinned", async ({ page }) =>
   expect((await firstSymbol.boundingBox())!.x).toBe(before);
 });
 
-test("top bar fits: logo, exchange switch, countdown and account", async ({ page }) => {
+test("top bar fits: logo with the tab title, exchange switch and account", async ({ page }) => {
   await page.goto("/");
+  await expect(page.locator("tbody .symbol").first()).toBeVisible();
   const bar = page.getByRole("banner");
-  for (const el of [bar.getByRole("group", { name: "Exchange" }), bar.getByRole("timer"), bar.getByLabel("Account menu")]) {
-    const box = (await el.boundingBox())!;
+  const logo = (await bar.getByRole("link", { name: "LuxBoom home" }).boundingBox())!;
+  const ex = (await bar.getByRole("group", { name: "Exchange" }).boundingBox())!;
+  const account = (await bar.getByLabel("Account menu").boundingBox())!;
+  for (const box of [logo, ex, account]) {
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   }
+  // Nothing overlaps: title, then switch, then account.
+  expect(logo.x + logo.width).toBeLessThanOrEqual(ex.x);
+  expect(ex.x + ex.width).toBeLessThanOrEqual(account.x);
+  // The tab's name shows beside the logo.
+  const title = await page.evaluate(() => getComputedStyle(document.querySelector(".topbar .wordmark")!, "::after").content);
+  expect(title).toContain("GD Breakout");
 });
 
 test("columns stay put when filters change the rows", async ({ page }) => {
