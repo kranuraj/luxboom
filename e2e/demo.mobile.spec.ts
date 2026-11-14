@@ -96,9 +96,9 @@ test("phone app layout: tabs sit in a bottom bar, search opens from the top bar"
   await expect(page.locator(".table-scroll tbody .symbol").first()).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await page.waitForTimeout(200);
-  const scroll = page.locator(".table-scroll");
-  const sb = (await scroll.boundingBox())!;
-  expect(sb.y + sb.height).toBeLessThanOrEqual(box.y + 1);
+  // The list runs under the floating bar, and the space after the last row is at least the bar's room.
+  const tail = await page.locator(".table-scroll .box-tail").evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
+  expect(tail).toBeGreaterThanOrEqual(box.height);
 });
 
 test("installable: the web app manifest is served", async ({ request }) => {

@@ -3494,9 +3494,11 @@ html.guarded svg { -webkit-user-drag: none; }
     white-space: nowrap;
   }
 
-  /* Room for the bar under the page and the table box. */
-  body:has(.signal-tabs) { padding-bottom: var(--nav-h); }
-  .table-scroll { max-height: calc(100dvh - var(--table-top, 160px) - var(--nav-h)); }
+  /* The list runs to the bottom of the screen, under the floating bar (no white strip behind it);
+     space after the last row lets it scroll clear of the bar. Pages without a table get the space below. */
+  body:has(.signal-tabs):not(:has(.table-scroll)) { padding-bottom: var(--nav-h); }
+  .table-scroll { max-height: calc(100dvh - var(--table-top, 160px)); }
+  .table-scroll .box-tail { padding-bottom: var(--nav-h); }
 }
 
 /* Phones: the update countdown moves into the account menu; tighter header, filters and labels. */

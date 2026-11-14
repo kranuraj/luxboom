@@ -6,6 +6,16 @@ import { useEffect, useState } from "react";
 // The browser's own install offer (Chrome / Edge / Samsung Internet on Android).
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
+// Android browsers offer the install once, early in the page's life: catch it as soon as this code
+// loads, before the card mounts, so the one-tap button is ready.
+let earlyOffer: InstallEvent | null = null;
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    earlyOffer = e as InstallEvent;
+  });
+}
+
 type Memory = { visits: number; lastShown: number; dismissed: number; installed: boolean };
 
 const KEY = "lb_install";
@@ -72,6 +82,7 @@ export function InstallPrompt({ demo = false }: { demo?: boolean }) {
     const ua = navigator.userAgent;
     setIos(/iPhone|iPad|iPod/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua));
 
+    if (earlyOffer) setOffer(earlyOffer);
     const onOffer = (e: Event) => {
       e.preventDefault();
       setOffer(e as InstallEvent);
@@ -115,6 +126,7 @@ export function InstallPrompt({ demo = false }: { demo?: boolean }) {
       write({ ...read(), installed: true });
       setShow(false);
     }
+    earlyOffer = null;
     setOffer(null);
   };
 
