@@ -6,6 +6,7 @@ import { isDemo } from "@/lib/config";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logEvent } from "@/lib/security";
+import { displayLogin, loginEmail } from "@/lib/members";
 
 export async function signOut() {
   if (!isDemo) {
@@ -58,10 +59,12 @@ export async function claimSession(): Promise<{ ok: boolean; message?: string }>
     console.error("claim_session:", error.message);
     return { ok: true };
   }
+  const username = displayLogin((data?.claims?.email as string | undefined) ?? "") || null;
+  if (result !== "device_limit") await logEvent("login_ok", { userId, username }, await whereFrom());
   if (result === "device_limit") {
     await supabase.auth.signOut({ scope: "local" });
     jar.delete("lb_access");
-    await logEvent("device_limit", { userId }, "Sign-in refused: third device");
+    await logEvent("device_limit", { userId, username }, `Sign-in refused: third device · ${await whereFrom()}`);
     return {
       ok: false,
       message: "Your account is already used on 2 devices. Message the LuxBoom team on TradingView to switch devices.",
@@ -95,6 +98,51 @@ export async function reportGuard(kind: string): Promise<void> {
       .gte("at", since);
     if ((count ?? 0) >= 20) return;
     await logEvent(kind === "devtools" ? "devtools_open" : kind === "screenshot" ? "screenshot_key" : "copy_attempt", { userId, username: (me.username as string | null) ?? null }, kind);
+  } catch {
+    // Logging is best effort.
+  }
+}
+
+/** Where the visitor is, from Vercel's own headers (the browser can't set these). */
+async function whereFrom() {
+  const h = await headers();
+  const country = h.get("x-vercel-ip-country") ?? "";
+  const city = decodeURIComponent(h.get("x-vercel-ip-city") ?? "");
+  const ua = h.get("user-agent") ?? "";
+  return [country && `country ${country}${city ? ` (${city})` : ""}`, deviceLabel(ua)].filter(Boolean).join(" · ");
+}
+
+const LOGIN_REASONS = new Set([
+  "invalid_credentials",
+  "email_not_confirmed",
+  "email_provider_disabled",
+  "over_request_rate_limit",
+  "over_email_send_rate_limit",
+  "user_banned",
+  "network",
+  "unknown",
+]);
+
+/**
+ * Records a failed sign-in in the security log (username, Supabase's reason, country, browser),
+ * so a member who can't get in can be helped. At most 20 per username an hour.
+ */
+export async function reportLoginFailure(login: string, reason: string): Promise<void> {
+  if (isDemo) return;
+  try {
+    // Shown the same way as the member's other log entries (@username, or the admin's email).
+    const username = (displayLogin(loginEmail(login.slice(0, 80))) ?? "").slice(0, 80);
+    if (!username) return;
+    const why = LOGIN_REASONS.has(reason) ? reason : "unknown";
+    const since = new Date(Date.now() - 60 * 60_000).toISOString();
+    const { count } = await createAdminClient()
+      .from("security_events")
+      .select("id", { count: "exact", head: true })
+      .eq("event", "login_failed")
+      .eq("username", username)
+      .gte("at", since);
+    if ((count ?? 0) >= 20) return;
+    await logEvent("login_failed", { username }, `${why} · ${await whereFrom()}`);
   } catch {
     // Logging is best effort.
   }

@@ -23,6 +23,8 @@ const EVENTS: Record<string, { label: string; warn: boolean }> = {
   copy_attempt: { label: "Copy attempt blocked", warn: true },
   devtools_open: { label: "Developer tools opened", warn: true },
   screenshot_key: { label: "Screenshot key pressed", warn: true },
+  login_failed: { label: "Sign-in failed", warn: true },
+  login_ok: { label: "Signed in", warn: false },
   admin_denied: { label: "Admin action refused", warn: true },
   password_changed: { label: "Password changed", warn: false },
   password_attempt: { label: "Password change attempt", warn: false },

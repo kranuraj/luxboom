@@ -1,6 +1,6 @@
 "use client";
 
-import { claimSession } from "@/app/actions";
+import { claimSession, reportLoginFailure } from "@/app/actions";
 import Link from "next/link";
 import { useState } from "react";
 import { isMemberEmail, loginEmail } from "@/lib/members";
@@ -106,6 +106,8 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
     });
     if (error) {
       setPending(false);
+      // So the admin can see why someone can't get in (Admin → Security log).
+      void reportLoginFailure(username, error.code ?? (error.status === 429 ? "over_request_rate_limit" : error.name === "AuthRetryableFetchError" ? "network" : "unknown")).catch(() => {});
       // Say what actually went wrong, so a missing password isn't mistaken for a typo.
       setError(
         error.status === 429
