@@ -37,6 +37,7 @@ test("columns stay put when filters change the rows", async ({ page }) => {
   await page.getByRole("menuitemradio", { name: "3", exact: true }).click();
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
   await expect.poll(widths).toEqual(before);
+  await page.getByRole("button", { name: "Search stocks" }).click();
   await page.getByRole("searchbox", { name: "Search stocks" }).fill("A");
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
   await expect.poll(widths).toEqual(before);
@@ -60,4 +61,41 @@ test("phone: column labels stay pinned under the filters while the list scrolls"
   await expect.poll(() => page.locator(".table-scroll").evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
   await expect.poll(gap).toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
+});
+
+test("phone app layout: tabs sit in a bottom bar, search opens from the top bar", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("tbody .symbol").first()).toBeVisible();
+  const bar = page.getByRole("tablist", { name: "Signal" });
+  const box = (await bar.boundingBox())!;
+  expect(box.y + box.height).toBeGreaterThan(page.viewportSize()!.height - 40);
+  // Every tab has its icon and a short name.
+  for (const name of ["GD", "GD Breakout", "RT"]) await expect(bar.getByRole("tab", { name, exact: true })).toBeVisible();
+  // The search box is hidden until the icon opens it; closing clears it.
+  const search = page.getByRole("searchbox", { name: "Search stocks" });
+  await expect(search).toBeHidden();
+  await page.getByRole("button", { name: "Search stocks" }).click();
+  await expect(search).toBeFocused();
+  await search.fill("zzzz-no-such-stock");
+  await page.getByRole("button", { name: "Close search" }).click();
+  await expect(search).toBeHidden();
+  await expect(page.locator("tbody .symbol").first()).toBeVisible();
+  // Switching tabs from the bottom bar.
+  await bar.getByRole("tab", { name: "RT", exact: true }).click();
+  await expect(bar.getByRole("tab", { name: "RT", exact: true })).toHaveAttribute("aria-selected", "true");
+  // Once the filters are pinned, the table box ends above the bar, so the last row isn't hidden.
+  await expect(page.locator(".table-scroll tbody .symbol").first()).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForTimeout(200);
+  const scroll = page.locator(".table-scroll");
+  const sb = (await scroll.boundingBox())!;
+  expect(sb.y + sb.height).toBeLessThanOrEqual(box.y + 1);
+});
+
+test("installable: the web app manifest is served", async ({ request }) => {
+  const res = await request.get("/manifest.webmanifest");
+  expect(res.status()).toBe(200);
+  const m = await res.json();
+  expect(m.display).toBe("standalone");
+  expect(m.icons.some((i: { sizes: string }) => i.sizes === "512x512")).toBe(true);
 });

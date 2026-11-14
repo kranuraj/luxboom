@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, CircleHelp, Search, Share2 } from "lucide-react";
+import { ArrowUpRight, Blend, Circle, CircleHelp, Diamond, LayoutGrid, Search, Share2, Undo2 } from "lucide-react";
+import { SearchToggle } from "@/components/SearchToggle";
 import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
@@ -11,7 +12,7 @@ import { TableLoader } from "@/components/TableLoader";
 import { loadFno } from "@/lib/fno";
 import { fetchThemes } from "@/lib/themes-query";
 import { STATE_LABEL, STATE_HINT, type ThemeState } from "@/lib/themes";
-import { DiamondMark, HexMark, RetestMark, StarMark } from "@/components/Marks";
+import { DiamondMark } from "@/components/Marks";
 import { RtScreener } from "@/components/RtScreener";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { RsScreener } from "@/components/RsScreener";
@@ -25,6 +26,12 @@ type Range = "all" | "session" | "week";
 type Tab = SignalType | "themes" | "rs" | "rt";
 
 const PAGE = 150;
+/** Phone bottom bar: short names under the icons. */
+const TAB_SHORT: Partial<Record<Tab, string>> = { dot: "GD", breakout: "Breakout", rt: "Retest", rs: "RS", themes: "Themes" };
+
+/** Phone page titles, one per bottom-bar tab. */
+const TAB_TITLE: Record<Tab, string> = { dot: "GD", breakout: "GD Breakout", rt: "Retest", rs: "Relative Strength", themes: "Themes" } as Record<Tab, string>;
+
 const SIGNAL_TABS: [Tab, string][] = [
   ["dot", "GD"],
   ["breakout", "GD Breakout"],
@@ -346,6 +353,7 @@ export function Screener({
               key={value}
               type="button"
               role="tab"
+              aria-label={label}
               id={`tab-${value}`}
               className="tab"
               aria-selected={tab === value}
@@ -354,25 +362,31 @@ export function Screener({
               onClick={() => selectTab(value)}
             >
               {value === "dot" ? (
-                <span className="mark-dot dark" aria-hidden="true" />
+                <Circle className="tab-icon-app" size={20} strokeWidth={1.9} aria-hidden="true" />
               ) : value === "themes" ? (
-                <HexMark size={11} />
+                <LayoutGrid className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
               ) : value === "rs" ? (
-                <StarMark size={12} />
+                <Blend className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
               ) : value === "rt" ? (
-                <RetestMark size={11} />
+                <Undo2 className="tab-icon-app retest-icon" size={21} strokeWidth={1.9} aria-hidden="true" />
               ) : (
-                <DiamondMark size={11} />
+                <Diamond className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
               )}
-              {label}
+              <span className="tab-label">{label}</span>
+              <span className="tab-short" aria-hidden="true">{TAB_SHORT[value] ?? label}</span>
             </button>
           ))}
         </div>
+        {tab !== "themes" && <SearchToggle />}
         <Link className="help-link" href="/help" aria-label="Help" title="Help">
           <CircleHelp size={16} strokeWidth={1.75} aria-hidden="true" />
           <span className="help-text">Help</span>
         </Link>
       </div>
+
+      <h2 className="app-title" aria-hidden="true">
+        {TAB_TITLE[tab] ?? ""}
+      </h2>
 
       {tab === "themes" ? (
         <div id="results" role="tabpanel" aria-labelledby="tab-themes">

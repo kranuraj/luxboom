@@ -6,7 +6,7 @@ import { isTempPassword } from "@/lib/members";
 import { DEFAULT_TERMS_VERSION } from "@/lib/terms-default";
 import { REMEMBER_COOKIE, withRemember } from "@/lib/remember";
 
-const PUBLIC_PATHS = ["/login", "/auth", "/terms", "/privacy", "/help", "/robots.txt"];
+const PUBLIC_PATHS = ["/login", "/auth", "/terms", "/privacy", "/help", "/robots.txt", "/manifest.webmanifest"];
 export const ACCESS_COOKIE = "lb_access";
 // How long a member's approval state is remembered before it is checked again.
 const ACCESS_TTL_MS = 10 * 60 * 1000;

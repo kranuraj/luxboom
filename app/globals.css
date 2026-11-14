@@ -3385,3 +3385,113 @@ html.guarded svg { -webkit-user-drag: none; }
     font: 600 16px sans-serif;
   }
 }
+
+/* ───────── App-style phone layout: floating tab bar, search behind an icon ───────── */
+.nav-search,
+.tab-short,
+.app-title { display: none; }
+/* Tab icons: line icons on every screen size. */
+.tab-icon-app { display: block; flex: none; width: 16px; height: 16px; }
+.retest-icon { transform: rotate(90deg); }
+
+@media (max-width: 759px) {
+  /* Room kept clear under the page for the floating bar. */
+  :root { --nav-h: calc(88px + env(safe-area-inset-bottom, 0px)); }
+
+  /* Installed app: keep the top bar clear of the notch / status bar. */
+  .topbar { padding-top: env(safe-area-inset-top, 0px); }
+
+  html:not(.search-open) .filters .search { display: none; }
+
+  /* The tabs become a dark pill floating above the bottom edge: icons only. */
+  .tabs.signal-tabs {
+    position: fixed;
+    left: 50%;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    z-index: 40;
+    transform: translateX(-50%);
+    width: min(calc(100vw - 32px), 440px);
+    margin: 0;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 999px;
+    background: #0d0f12;
+    box-shadow: 0 10px 30px rgba(14, 17, 22, 0.28), 0 2px 6px rgba(14, 17, 22, 0.18);
+  }
+  .tabs.signal-tabs .tablist,
+  .tabs.signal-tabs:has(#tab-rt):has(#tab-rs) .tablist {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  .tabs.signal-tabs .tab {
+    display: grid;
+    place-items: center;
+    flex: 1 1 0;
+    width: auto;
+    height: 46px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    color: #7d838d;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 160ms ease, color 160ms ease;
+  }
+  .tabs.signal-tabs .tab::after { display: none; }
+  .tabs.signal-tabs .tab[aria-selected="true"] { color: #fff; }
+  .tabs.signal-tabs .tab-label,
+  .tabs.signal-tabs .tab-short,
+  .tabs.signal-tabs .tab-icon-wide,
+  .tabs.signal-tabs .help-link { display: none; }
+  .tabs.signal-tabs .tab-icon-app { display: block; }
+
+  .tabs.signal-tabs .tablist .tab > svg,
+  .tabs.signal-tabs .tablist .tab > .mark-dot { display: block !important; flex: none; }
+  /* One colour for every icon: grey, and white when selected (the dot and diamond too). */
+  .tabs.signal-tabs .tab .mark-dot { width: 14px; height: 14px; background: currentColor; }
+  .tabs.signal-tabs .tab > svg:not(.tab-icon-app) { width: 18px; height: 18px; }
+  .tabs.signal-tabs .tab > svg:not(.tab-icon-app) * { fill: currentColor; }
+  .tabs.signal-tabs .tab-icon-app { width: 20px; height: 20px; }
+  /* Retest: the return arrow turned so its head points up (back up off the EMA). */
+  .tabs.signal-tabs .retest-icon { transform: rotate(90deg); }
+
+  /* Search sits at the end of the bar, after a thin divider. */
+  .tabs.signal-tabs { display: flex; align-items: center; gap: 6px; }
+  .tabs.signal-tabs .tablist { flex: 1 1 auto; min-width: 0; }
+  .tabs.signal-tabs .nav-search {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 46px;
+    height: 46px;
+    margin-left: 4px;
+    padding: 0;
+    border: 0;
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 0;
+    background: none;
+    color: #7d838d;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tabs.signal-tabs .nav-search[aria-expanded="true"] { color: #fff; }
+
+  /* A page title for the selected tab, like an app screen. */
+  .app-title {
+    display: block;
+    margin: 6px 0 12px;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: var(--ink);
+  }
+
+  /* Room for the bar under the page and the table box. */
+  body:has(.signal-tabs) { padding-bottom: var(--nav-h); }
+  .table-scroll { max-height: calc(100dvh - var(--table-top, 160px) - var(--nav-h)); }
+}

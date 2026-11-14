@@ -1,0 +1,39 @@
+"use client";
+
+import { Search, X } from "lucide-react";
+import { useEffect, useState } from "react";
+
+/**
+ * Phones: the search button in the bottom bar. The search box stays hidden until it's tapped;
+ * closing clears it, so nothing stays filtered out of sight.
+ */
+export function SearchToggle() {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => () => document.documentElement.classList.remove("search-open"), []);
+
+  const toggle = () => {
+    const root = document.documentElement;
+    const input = document.querySelector<HTMLInputElement>(".filters .search input");
+    if (!open) {
+      root.classList.add("search-open");
+      setOpen(true);
+      window.scrollTo({ top: 0 });
+      requestAnimationFrame(() => input?.focus());
+      return;
+    }
+    root.classList.remove("search-open");
+    setOpen(false);
+    if (input?.value) {
+      // React reads the value through its own setter; set it the same way, then announce the change.
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  };
+
+  return (
+    <button type="button" className="nav-search" aria-label={open ? "Close search" : "Search stocks"} aria-expanded={open} onClick={toggle}>
+      {open ? <X size={20} strokeWidth={1.9} aria-hidden="true" /> : <Search size={20} strokeWidth={1.9} aria-hidden="true" />}
+    </button>
+  );
+}
