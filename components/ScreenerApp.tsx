@@ -7,6 +7,7 @@ import { TableLoader } from "@/components/TableLoader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { CopyGuard } from "@/components/CopyGuard";
 import { InstallPrompt } from "@/components/InstallPrompt";
+import { PinnedHead } from "@/components/PinnedHead";
 import { TopBar } from "@/components/TopBar";
 import { freshnessNote, StaleNotice, UpdateClock } from "@/components/UpdateClock";
 import { cache, FRESH_MS, loadFeed, loadMe, loadWeeklyFeed, type Feed, type Me } from "@/lib/client-data";
@@ -214,6 +215,7 @@ export function ScreenerApp(props: Props) {
   return (
     <>
       <InstallPrompt demo={demo} />
+      <PinnedHead />
       <CopyGuard active={demo ? guardPreview() : Boolean(me) && !me?.isAdmin} label={me?.viewer?.email ?? me?.viewer?.name ?? "LuxBoom member"} />
       <TopBar
         exchange={exchange}

@@ -3166,7 +3166,7 @@ input {
     z-index: 6;
     background: #fff;
     /* White out to the screen edges, so nothing shows beside the pinned bar. */
-    box-shadow: calc(var(--gutter) * -1) 0 0 #fff, var(--gutter) 0 0 #fff;
+    box-shadow: calc(var(--gutter) * -1) 0 0 #fff, var(--gutter) 0 0 #fff, 0 -12px 0 var(--gutter) #fff;
   }
 
   /* The table is its own scrolling box filling the screen below the pinned filters, with its header row
@@ -3494,11 +3494,19 @@ html.guarded svg { -webkit-user-drag: none; }
     white-space: nowrap;
   }
 
-  /* The list runs to the bottom of the screen, under the floating bar (no white strip behind it);
-     space after the last row lets it scroll clear of the bar. Pages without a table get the space below. */
-  body:has(.signal-tabs):not(:has(.table-scroll)) { padding-bottom: var(--nav-h); }
-  .table-scroll { max-height: calc(100dvh - var(--table-top, 160px)); }
-  .table-scroll .box-tail { padding-bottom: var(--nav-h); }
+  /* The whole page scrolls (so the browser can hide its toolbar), with space at the end so the last
+     row clears the floating bar. The table box only scrolls sideways; PinnedHead pins its labels. */
+  body:has(.signal-tabs) { padding-bottom: var(--nav-h); }
+  .table-scroll { max-height: none !important; overflow-x: auto; overflow-y: hidden; }
+  .topbar { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .pinned-head {
+    position: sticky;
+    top: var(--table-top, 0px);
+    z-index: 5;
+    overflow: hidden;
+    background: #fff;
+    pointer-events: none;
+  }
 }
 
 /* Phones: the update countdown moves into the account menu; tighter header, filters and labels. */

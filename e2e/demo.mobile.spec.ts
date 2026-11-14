@@ -52,23 +52,24 @@ test("columns stay put when filters change the rows", async ({ page }) => {
   await expect.poll(widths).toEqual(before);
 });
 
-test("phone: column labels stay pinned under the filters while the list scrolls", async ({ page }) => {
+test("phone: the page scrolls and the column labels stay pinned under the filters", async ({ page }) => {
   await page.goto("/");
   await page.locator(".row").first().waitFor();
+  await expect(page.locator(".pinned-head")).toHaveCount(1);
   const gap = async () =>
     page.evaluate(() => {
       const filters = document.querySelector(".filters")!.getBoundingClientRect();
-      const label = document.querySelector(".table-scroll .results-head th:nth-child(2)")!.getBoundingClientRect();
+      const label = document.querySelector(".pinned-head")!.getBoundingClientRect();
       return Math.abs(Math.round(label.top - filters.bottom));
     });
-  // Scroll the page until the filters pin, then the list itself.
-  await page.mouse.move(200, 150);
+  // The page itself scrolls (so the browser can hide its toolbar); the labels stay under the filters.
+  await page.mouse.move(200, 400);
   for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 300);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
   await expect.poll(gap).toBe(0);
-  await page.mouse.move(200, 500);
-  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 400);
-  await expect.poll(() => page.locator(".table-scroll").evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
-  await expect.poll(gap).toBe(0);
+  // Sideways, the pinned labels follow the table.
+  await page.locator(".table-scroll").evaluate((el) => (el.scrollLeft = 150));
+  await expect.poll(() => page.locator(".pinned-head").evaluate((el) => el.scrollLeft)).toBe(150);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
 });
 
@@ -92,13 +93,9 @@ test("phone app layout: tabs sit in a bottom bar, search opens from the top bar"
   // Switching tabs from the bottom bar.
   await bar.getByRole("tab", { name: "RT", exact: true }).click();
   await expect(bar.getByRole("tab", { name: "RT", exact: true })).toHaveAttribute("aria-selected", "true");
-  // Once the filters are pinned, the table box ends above the bar, so the last row isn't hidden.
-  await expect(page.locator(".table-scroll tbody .symbol").first()).toBeVisible();
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await page.waitForTimeout(200);
-  // The list runs under the floating bar, and the space after the last row is at least the bar's room.
-  const tail = await page.locator(".table-scroll .box-tail").evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
-  expect(tail).toBeGreaterThanOrEqual(box.height);
+  // The page keeps room at the end so the last row scrolls clear of the floating bar.
+  const room = await page.evaluate(() => parseFloat(getComputedStyle(document.body).paddingBottom));
+  expect(room).toBeGreaterThanOrEqual(box.height);
 });
 
 test("installable: the web app manifest is served", async ({ request }) => {
