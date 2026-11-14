@@ -3537,9 +3537,10 @@ html.guarded svg { -webkit-user-drag: none; }
   gap: 14px;
   padding: 14px 40px 14px 14px;
   border-radius: 20px;
-  background: #fff;
-  border: 1px solid var(--rule);
-  box-shadow: 0 14px 40px rgba(14, 17, 22, 0.18), 0 2px 8px rgba(14, 17, 22, 0.08);
+  background: #0d0f12;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 14px 40px rgba(14, 17, 22, 0.3), 0 2px 8px rgba(14, 17, 22, 0.18);
+  color: #fff;
   animation: install-in 320ms var(--ease-out, ease-out) both;
 }
 @keyframes install-in {
@@ -3551,15 +3552,15 @@ html.guarded svg { -webkit-user-drag: none; }
 }
 .install-art { flex: none; }
 .install-body { min-width: 0; }
-.install-body h2 { margin: 0 0 3px; font-size: 15.5px; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
-.install-body p { margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.install-body h2 { margin: 0 0 3px; font-size: 15.5px; font-weight: 700; letter-spacing: -0.01em; color: #fff; }
+.install-body p { margin: 0; font-size: 13px; line-height: 1.4; color: rgba(255, 255, 255, 0.68); }
 .install-steps {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   margin-top: 8px !important;
-  color: var(--ink) !important;
+  color: #fff !important;
 }
 .install-go {
   margin-top: 10px;
@@ -3567,8 +3568,8 @@ html.guarded svg { -webkit-user-drag: none; }
   padding: 0 14px;
   border: 0;
   border-radius: 999px;
-  background: #0d0f12;
-  color: #fff;
+  background: #fff;
+  color: #0d0f12;
   font-size: 13.5px;
   font-weight: 650;
 }
@@ -3582,6 +3583,6 @@ html.guarded svg { -webkit-user-drag: none; }
   height: 28px;
   border: 0;
   border-radius: 999px;
-  background: #f1f2f5;
-  color: var(--ink-2);
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.8);
 }

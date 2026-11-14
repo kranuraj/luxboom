@@ -172,7 +172,7 @@ function PhoneArt() {
           <stop offset="1" stopColor="#f4ecf8" />
         </linearGradient>
       </defs>
-      <rect x="4" y="2" width="56" height="84" rx="12" fill="url(#install-glow)" stroke="#0d0f12" strokeWidth="2.5" />
+      <rect x="4" y="2" width="56" height="84" rx="12" fill="url(#install-glow)" stroke="#fff" strokeWidth="2.5" />
       <rect x="24" y="6" width="16" height="4" rx="2" fill="#0d0f12" />
       {tiles.map(([x, y]) => (
         <rect key={`${x}-${y}`} x={x} y={y} width="10" height="10" rx="3" fill="#d9dde3" />
@@ -185,8 +185,8 @@ function PhoneArt() {
         <path d="M8 3.6 12.4 8 8 12.4 3.6 8Z" fill="#fff" />
         <path d="M8 4.7 11.3 8 8 11.3 4.7 8Z" fill="#9C27B0" />
       </g>
-      <circle cx="58" cy="24" r="9" fill="#0d0f12" />
-      <path d="M58 20v8M54 24h8" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="58" cy="24" r="9" fill="#fff" />
+      <path d="M58 20v8M54 24h8" stroke="#0d0f12" strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
 }
