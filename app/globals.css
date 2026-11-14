@@ -3389,6 +3389,7 @@ html.guarded svg { -webkit-user-drag: none; }
 /* ───────── App-style phone layout: floating tab bar, search behind an icon ───────── */
 .topbar-search,
 .tab-short,
+.app-title,
 .tab-icon-app { display: none; }
 
 @media (max-width: 759px) {
@@ -3422,16 +3423,16 @@ html.guarded svg { -webkit-user-drag: none; }
     transform: translateX(-50%);
     width: auto;
     margin: 0;
-    padding: 6px;
+    padding: 5px;
     border: 0;
     border-radius: 999px;
-    background: #111418;
+    background: #0d0f12;
     box-shadow: 0 10px 30px rgba(14, 17, 22, 0.28), 0 2px 6px rgba(14, 17, 22, 0.18);
   }
   .tabs.signal-tabs .tablist,
   .tabs.signal-tabs:has(#tab-rt):has(#tab-rs) .tablist {
     display: flex;
-    gap: 4px;
+    gap: 2px;
     width: auto;
     height: auto;
     overflow: visible;
@@ -3439,22 +3440,19 @@ html.guarded svg { -webkit-user-drag: none; }
   .tabs.signal-tabs .tab {
     display: grid;
     place-items: center;
-    width: 52px;
-    height: 48px;
+    width: 46px;
+    height: 42px;
     min-width: 0;
     margin: 0;
     padding: 0;
     border: 0;
     border-radius: 999px;
-    color: rgba(255, 255, 255, 0.55);
+    color: #7d838d;
     -webkit-tap-highlight-color: transparent;
     transition: background-color 160ms ease, color 160ms ease;
   }
   .tabs.signal-tabs .tab::after { display: none; }
-  .tabs.signal-tabs .tab[aria-selected="true"] {
-    background: rgba(255, 255, 255, 0.14);
-    color: #fff;
-  }
+  .tabs.signal-tabs .tab[aria-selected="true"] { color: #fff; }
   .tabs.signal-tabs .tab-label,
   .tabs.signal-tabs .tab-short,
   .tabs.signal-tabs .tab-icon-wide,
@@ -3463,10 +3461,22 @@ html.guarded svg { -webkit-user-drag: none; }
 
   .tabs.signal-tabs .tablist .tab > svg,
   .tabs.signal-tabs .tablist .tab > .mark-dot { display: block !important; flex: none; }
-  .tabs.signal-tabs .tab .mark-dot { width: 15px; height: 15px; background: #2fa84f; }
-  .tabs.signal-tabs .tab > svg:not(.tab-icon-app) { width: 19px; height: 19px; }
-  .tabs.signal-tabs .tab:not([aria-selected="true"]) .mark-dot,
-  .tabs.signal-tabs .tab:not([aria-selected="true"]) > svg:not(.tab-icon-app) { opacity: 0.6; }
+  /* One colour for every icon: grey, and white when selected (the dot and diamond too). */
+  .tabs.signal-tabs .tab .mark-dot { width: 14px; height: 14px; background: currentColor; }
+  .tabs.signal-tabs .tab > svg:not(.tab-icon-app) { width: 18px; height: 18px; }
+  .tabs.signal-tabs .tab > svg:not(.tab-icon-app) * { fill: currentColor; }
+  .tabs.signal-tabs .tab-icon-app { width: 20px; height: 20px; }
+
+  /* A page title for the selected tab, like an app screen. */
+  .app-title {
+    display: block;
+    margin: 6px 0 12px;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: var(--ink);
+  }
 
   /* Room for the bar under the page and the table box. */
   body:has(.signal-tabs) { padding-bottom: var(--nav-h); }

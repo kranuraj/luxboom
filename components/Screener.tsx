@@ -28,6 +28,9 @@ const PAGE = 150;
 /** Phone bottom bar: short names under the icons. */
 const TAB_SHORT: Partial<Record<Tab, string>> = { dot: "GD", breakout: "Breakout", rt: "Retest", rs: "RS", themes: "Themes" };
 
+/** Phone page titles, one per bottom-bar tab. */
+const TAB_TITLE: Record<Tab, string> = { dot: "GD", breakout: "GD Breakout", rt: "Retest", rs: "Relative Strength", themes: "Themes" } as Record<Tab, string>;
+
 const SIGNAL_TABS: [Tab, string][] = [
   ["dot", "GD"],
   ["breakout", "GD Breakout"],
@@ -387,6 +390,10 @@ export function Screener({
           <span className="help-text">Help</span>
         </Link>
       </div>
+
+      <h2 className="app-title" aria-hidden="true">
+        {TAB_TITLE[tab] ?? ""}
+      </h2>
 
       {tab === "themes" ? (
         <div id="results" role="tabpanel" aria-labelledby="tab-themes">
