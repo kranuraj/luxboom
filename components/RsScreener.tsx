@@ -348,14 +348,6 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
       </div>
 
       <p className="rs-context">
-        <span>
-          vs <strong>{meta?.benchmarkName ?? benchmarkName}</strong>
-        </span>
-        {latest && (
-          <span>
-            As of {shortDate(latest)}, {meta?.status === "confirmed" ? "after the close" : "intraday, may change"}
-          </span>
-        )}
         {latest && (
           <span>
             <strong>{latestCount}</strong> {latestCount === 1 ? "stock" : "stocks"} {latest === today ? "today" : `on ${shortDate(latest)}`}
