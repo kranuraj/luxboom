@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, CircleHelp, LayoutGrid, Search, Share2, TrendingUp, Undo2 } from "lucide-react";
+import { ArrowUpRight, Circle, CircleHelp, Diamond, LayoutGrid, Search, Share2, TrendingUp, Undo2 } from "lucide-react";
 import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
@@ -361,7 +361,10 @@ export function Screener({
               onClick={() => selectTab(value)}
             >
               {value === "dot" ? (
-                <span className="mark-dot dark" aria-hidden="true" />
+                <>
+                  <span className="tab-icon-wide"><span className="mark-dot dark" aria-hidden="true" /></span>
+                  <Circle className="tab-icon-app" size={20} strokeWidth={1.9} aria-hidden="true" />
+                </>
               ) : value === "themes" ? (
                 <>
                   <span className="tab-icon-wide"><HexMark size={11} /></span>
@@ -378,7 +381,10 @@ export function Screener({
                   <Undo2 className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
                 </>
               ) : (
-                <DiamondMark size={11} />
+                <>
+                  <span className="tab-icon-wide"><DiamondMark size={11} /></span>
+                  <Diamond className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
+                </>
               )}
               <span className="tab-label">{label}</span>
               <span className="tab-short" aria-hidden="true">{TAB_SHORT[value] ?? label}</span>

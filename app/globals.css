@@ -3421,9 +3421,9 @@ html.guarded svg { -webkit-user-drag: none; }
     bottom: calc(14px + env(safe-area-inset-bottom, 0px));
     z-index: 40;
     transform: translateX(-50%);
-    width: auto;
+    width: min(calc(100vw - 32px), 440px);
     margin: 0;
-    padding: 5px;
+    padding: 6px 10px;
     border: 0;
     border-radius: 999px;
     background: #0d0f12;
@@ -3432,16 +3432,18 @@ html.guarded svg { -webkit-user-drag: none; }
   .tabs.signal-tabs .tablist,
   .tabs.signal-tabs:has(#tab-rt):has(#tab-rs) .tablist {
     display: flex;
-    gap: 2px;
-    width: auto;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
     height: auto;
     overflow: visible;
   }
   .tabs.signal-tabs .tab {
     display: grid;
     place-items: center;
-    width: 46px;
-    height: 42px;
+    flex: 1 1 0;
+    width: auto;
+    height: 46px;
     min-width: 0;
     margin: 0;
     padding: 0;
