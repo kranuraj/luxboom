@@ -12,7 +12,7 @@ import { TableLoader } from "@/components/TableLoader";
 import { loadFno } from "@/lib/fno";
 import { fetchThemes } from "@/lib/themes-query";
 import { STATE_LABEL, STATE_HINT, type ThemeState } from "@/lib/themes";
-import { DiamondMark, HexMark, RetestMark, StarMark } from "@/components/Marks";
+import { DiamondMark } from "@/components/Marks";
 import { RtScreener } from "@/components/RtScreener";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { RsScreener } from "@/components/RsScreener";
@@ -362,30 +362,15 @@ export function Screener({
               onClick={() => selectTab(value)}
             >
               {value === "dot" ? (
-                <>
-                  <span className="tab-icon-wide"><span className="mark-dot dark" aria-hidden="true" /></span>
-                  <Circle className="tab-icon-app" size={20} strokeWidth={1.9} aria-hidden="true" />
-                </>
+                <Circle className="tab-icon-app" size={20} strokeWidth={1.9} aria-hidden="true" />
               ) : value === "themes" ? (
-                <>
-                  <span className="tab-icon-wide"><HexMark size={11} /></span>
-                  <LayoutGrid className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
-                </>
+                <LayoutGrid className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
               ) : value === "rs" ? (
-                <>
-                  <span className="tab-icon-wide"><StarMark size={12} /></span>
-                  <Blend className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
-                </>
+                <Blend className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
               ) : value === "rt" ? (
-                <>
-                  <span className="tab-icon-wide"><RetestMark size={11} /></span>
-                  <Undo2 className="tab-icon-app retest-icon" size={21} strokeWidth={1.9} aria-hidden="true" />
-                </>
+                <Undo2 className="tab-icon-app retest-icon" size={21} strokeWidth={1.9} aria-hidden="true" />
               ) : (
-                <>
-                  <span className="tab-icon-wide"><DiamondMark size={11} /></span>
-                  <Diamond className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
-                </>
+                <Diamond className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
               )}
               <span className="tab-label">{label}</span>
               <span className="tab-short" aria-hidden="true">{TAB_SHORT[value] ?? label}</span>

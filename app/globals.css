@@ -3389,8 +3389,10 @@ html.guarded svg { -webkit-user-drag: none; }
 /* ───────── App-style phone layout: floating tab bar, search behind an icon ───────── */
 .nav-search,
 .tab-short,
-.app-title,
-.tab-icon-app { display: none; }
+.app-title { display: none; }
+/* Tab icons: line icons on every screen size. */
+.tab-icon-app { display: block; flex: none; width: 16px; height: 16px; }
+.retest-icon { transform: rotate(90deg); }
 
 @media (max-width: 759px) {
   /* Room kept clear under the page for the floating bar. */
