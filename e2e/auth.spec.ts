@@ -58,10 +58,21 @@ test.describe("sign in", () => {
 
   test("shows username or email, password and a ticked remember me", async ({ page }) => {
     await expect(page.getByLabel("Username or email")).toBeVisible();
-    await expect(page.getByLabel("Password")).toHaveAttribute("type", "password");
+    await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("type", "password");
     await expect(page.getByLabel("Remember me on this device")).toBeChecked();
     await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeDisabled();
     await expect(page.getByRole("link", { name: /View on TradingView/ })).toHaveAttribute("href", "https://www.tradingview.com/u/luxbro/#published-scripts");
+  });
+
+  test("the eye button shows and hides the password; hidden by default", async ({ page }) => {
+    const box = page.getByLabel("Password", { exact: true });
+    await box.fill("maple482");
+    await expect(box).toHaveAttribute("type", "password");
+    await page.getByRole("button", { name: "Show password" }).click();
+    await expect(box).toHaveAttribute("type", "text");
+    await expect(box).toHaveValue("maple482");
+    await page.getByRole("button", { name: "Hide password" }).click();
+    await expect(box).toHaveAttribute("type", "password");
   });
 
   test("signing in means agreeing to the Terms of use", async ({ page }) => {
@@ -71,7 +82,7 @@ test.describe("sign in", () => {
   test("a username signs in as its member address, lowercased", async ({ page }) => {
     const seen = await stubSupabase(page, authError("invalid_credentials", "Invalid login credentials"));
     await page.getByLabel("Username or email").fill("  Ravi.K ");
-    await page.getByLabel("Password").fill("not-the-password");
+    await page.getByLabel("Password", { exact: true }).fill("not-the-password");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.locator("form").getByRole("alert")).toHaveText(/^Wrong username or password\. Forgot it\?/);
     expect(seen.find((s) => s.path.endsWith("/token"))?.body.email).toBe("ravi.k@members.luxboom.app");
@@ -80,7 +91,7 @@ test.describe("sign in", () => {
   test("an email instead of a username points members to their username, and the admin to the email link", async ({ page }) => {
     await stubSupabase(page, authError("invalid_credentials", "Invalid login credentials"));
     await page.getByLabel("Username or email").fill("admin@example.com");
-    await page.getByLabel("Password").fill("not-the-password");
+    await page.getByLabel("Password", { exact: true }).fill("not-the-password");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     const alert = page.locator("form").getByRole("alert");
     await expect(alert).toContainText("sign in with your LuxBoom username");
@@ -90,7 +101,7 @@ test.describe("sign in", () => {
   test("other sign-in failures get a plain message, not the raw error", async ({ page }) => {
     await stubSupabase(page, authError("email_provider_disabled", "Email logins are disabled"));
     await page.getByLabel("Username or email").fill("someone");
-    await page.getByLabel("Password").fill("whatever-123");
+    await page.getByLabel("Password", { exact: true }).fill("whatever-123");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.locator("form").getByRole("alert")).toHaveText("Sign-in with a password is switched off right now. Message the LuxBoom team on TradingView.");
   });
@@ -98,7 +109,7 @@ test.describe("sign in", () => {
   test("remember me keeps the sign-in for months", async ({ page, context }) => {
     await stubSupabase(page, { status: 200, body: session() });
     await page.getByLabel("Username or email").fill("tester");
-    await page.getByLabel("Password").fill("right-password");
+    await page.getByLabel("Password", { exact: true }).fill("right-password");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect.poll(async () => (await context.cookies()).find((c) => c.name.endsWith("-auth-token"))?.expires ?? 0).toBeGreaterThan(now() + 300 * 86400);
   });
@@ -107,7 +118,7 @@ test.describe("sign in", () => {
     await stubSupabase(page, { status: 200, body: session() });
     await page.getByLabel("Remember me on this device").uncheck();
     await page.getByLabel("Username or email").fill("tester");
-    await page.getByLabel("Password").fill("right-password");
+    await page.getByLabel("Password", { exact: true }).fill("right-password");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect.poll(async () => (await context.cookies()).find((c) => c.name.endsWith("-auth-token"))?.expires).toBe(-1);
     expect((await context.cookies()).find((c) => c.name === "lb_remember")?.value).toBe("0");

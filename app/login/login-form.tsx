@@ -1,5 +1,6 @@
 "use client";
 
+import { PasswordInput } from "@/components/PasswordInput";
 import { claimSession, reportLoginFailure } from "@/app/actions";
 import Link from "next/link";
 import { useState } from "react";
@@ -169,9 +170,8 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
       </div>
       <div className="field">
         <label htmlFor="password">Password</label>
-        <input
+        <PasswordInput
           id="password"
-          type="password"
           required
           autoComplete="current-password"
           value={password}

@@ -3647,3 +3647,25 @@ html.guarded svg { -webkit-user-drag: none; }
 .app-check div { display: grid; grid-template-columns: 120px 1fr; gap: 8px; padding: 3px 0; border-top: 1px solid rgba(255,255,255,0.1); }
 .app-check dt { color: rgba(255,255,255,0.6); }
 .app-check dd { margin: 0; word-break: break-word; }
+
+/* Password boxes: an eye button inside the right edge shows or hides what's typed. */
+.password-input { position: relative; display: block; }
+.password-input input { width: 100%; padding-right: 44px; }
+.password-eye {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.password-eye:hover { color: var(--ink); }
+.password-eye:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }

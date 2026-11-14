@@ -1,5 +1,6 @@
 "use client";
 
+import { PasswordInput } from "@/components/PasswordInput";
 import { useState } from "react";
 import { changeOwnPassword } from "@/app/profile/actions";
 import { checkPassword, PASSWORD_MIN } from "@/lib/members";
@@ -51,12 +52,12 @@ export function SetPasswordForm({ username }: { username: string | null }) {
       )}
       <div className="field">
         <label htmlFor="new-password">New password</label>
-        <input id="new-password" type="password" required minLength={PASSWORD_MIN} maxLength={72} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordInput id="new-password" required minLength={PASSWORD_MIN} maxLength={72} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         <span className="field-hint">At least {PASSWORD_MIN} characters.</span>
       </div>
       <div className="field">
         <label htmlFor="confirm-password">Type it again</label>
-        <input id="confirm-password" type="password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+        <PasswordInput id="confirm-password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
       </div>
       <button type="submit" className="button primary" disabled={pending}>
         {pending ? "Saving…" : "Save and continue"}

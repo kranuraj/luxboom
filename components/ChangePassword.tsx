@@ -1,5 +1,6 @@
 "use client";
 
+import { PasswordInput } from "@/components/PasswordInput";
 import { useState } from "react";
 import { changeOwnPassword } from "@/app/profile/actions";
 import { checkPassword, PASSWORD_MIN } from "@/lib/members";
@@ -37,18 +38,18 @@ export function ChangePassword({ disabled, showLinkHint }: { disabled?: boolean;
     <form onSubmit={save} className="profile-form">
       <div className="field">
         <label htmlFor="current-password">Current password</label>
-        <input id="current-password" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} disabled={disabled} />
+        <PasswordInput id="current-password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} disabled={disabled} />
         {showLinkHint && <p className="field-hint">Signed in with an email link in the last few minutes? You can leave this empty.</p>}
       </div>
       <div className="field-pair">
       <div className="field">
         <label htmlFor="new-password">New password</label>
-        <input id="new-password" type="password" required minLength={PASSWORD_MIN} maxLength={72} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={disabled} />
+        <PasswordInput id="new-password" required minLength={PASSWORD_MIN} maxLength={72} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={disabled} />
         <p className="field-hint">At least {PASSWORD_MIN} characters.</p>
       </div>
       <div className="field">
         <label htmlFor="confirm-password">Confirm new password</label>
-        <input id="confirm-password" type="password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} disabled={disabled} />
+        <PasswordInput id="confirm-password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} disabled={disabled} />
       </div>
       </div>
       <button type="submit" className="button primary" disabled={pending || disabled}>
