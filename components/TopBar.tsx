@@ -84,6 +84,13 @@ export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo,
                 {viewer?.email && <span>{viewer.email}</span>}
                 {menuNote && <span className="menu-note">{menuNote}</span>}
               </div>
+              {/* Phones: the update countdown lives here instead of the top bar. */}
+              {children && (
+                <div className="menu-clock">
+                  <span className="menu-clock-label">Next update</span>
+                  {children}
+                </div>
+              )}
               {isAdmin && onReload && (
                 <button
                   type="button"

@@ -108,3 +108,21 @@ test("installable: the web app manifest is served", async ({ request }) => {
   expect(m.display).toBe("standalone");
   expect(m.icons.some((i: { sizes: string }) => i.sizes === "512x512")).toBe(true);
 });
+
+test("install card: shows on a phone, closes, and stays away on the next visit", async ({ page }) => {
+  await page.goto("/?install=1");
+  const card = page.getByRole("dialog", { name: "Get the LuxBoom app" });
+  await expect(card).toBeVisible({ timeout: 6000 });
+  await card.getByRole("button", { name: "Close" }).click();
+  await expect(card).toBeHidden();
+  const memory = await page.evaluate(() => JSON.parse(localStorage.getItem("lb_install") ?? "{}"));
+  expect(memory.dismissed).toBe(1);
+});
+
+test("the update countdown sits in the account menu on phones", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("tbody .symbol").first()).toBeVisible();
+  await expect(page.locator(".topbar-end > .clock")).toBeHidden();
+  await page.getByLabel("Account menu").click();
+  await expect(page.locator(".menu-clock").getByRole("timer")).toBeVisible();
+});

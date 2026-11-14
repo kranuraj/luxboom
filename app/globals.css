@@ -3483,7 +3483,6 @@ html.guarded svg { -webkit-user-drag: none; }
   html[data-app-title] .topbar .wordmark span { display: none; }
   /* With the NSE / BSE switch showing: title, switch, then the account menu (the update time is in the menu). */
   html[data-app-title] .topbar:not(.solo) .topbar-inner { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
-  html[data-app-title] .topbar:not(.solo) .clock { display: none; }
   html[data-app-title] .topbar:not(.solo) .wordmark { min-width: 0; }
   html[data-app-title] .topbar:not(.solo) .wordmark::after { font-size: 17px; overflow: hidden; text-overflow: ellipsis; }
   html[data-app-title] .topbar .wordmark::after {
@@ -3498,4 +3497,89 @@ html.guarded svg { -webkit-user-drag: none; }
   /* Room for the bar under the page and the table box. */
   body:has(.signal-tabs) { padding-bottom: var(--nav-h); }
   .table-scroll { max-height: calc(100dvh - var(--table-top, 160px) - var(--nav-h)); }
+}
+
+/* Phones: the update countdown moves into the account menu; tighter header, filters and labels. */
+.menu-clock { display: none; }
+@media (max-width: 759px) {
+  .topbar-end > .clock { display: none; }
+  .menu-clock {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 12px 10px;
+    border-bottom: 1px solid var(--rule);
+    margin-bottom: 4px;
+  }
+  .menu-clock-label { font-size: 13px; color: var(--ink-3); }
+  .menu-clock .clock { display: inline-flex !important; background: none; padding: 0; }
+
+  .topbar-inner { height: 52px; }
+  .filters { padding-top: 6px !important; padding-bottom: 6px !important; }
+  .filters .chip,
+  .filters .chip-menu > button,
+  .filters .chips > button { height: 32px; min-height: 32px; padding-top: 0; padding-bottom: 0; }
+  .table-scroll .results-head th { height: 30px; }
+}
+
+/* "Get the LuxBoom app" card: phones, floating just above the tab bar. */
+.install-card {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(var(--nav-h, 88px) + 4px);
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 40px 14px 14px;
+  border-radius: 20px;
+  background: #fff;
+  border: 1px solid var(--rule);
+  box-shadow: 0 14px 40px rgba(14, 17, 22, 0.18), 0 2px 8px rgba(14, 17, 22, 0.08);
+  animation: install-in 320ms var(--ease-out, ease-out) both;
+}
+@keyframes install-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .install-card { animation: none; }
+}
+.install-art { flex: none; }
+.install-body { min-width: 0; }
+.install-body h2 { margin: 0 0 3px; font-size: 15.5px; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
+.install-body p { margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.install-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px !important;
+  color: var(--ink) !important;
+}
+.install-go {
+  margin-top: 10px;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #0d0f12;
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.install-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: #f1f2f5;
+  color: var(--ink-2);
 }
