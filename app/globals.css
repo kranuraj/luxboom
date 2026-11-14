@@ -3457,7 +3457,7 @@ html.guarded svg { -webkit-user-drag: none; }
   .tabs.signal-tabs .tab > svg:not(.tab-icon-app) * { fill: currentColor; }
   .tabs.signal-tabs .tab-icon-app { width: 20px; height: 20px; }
   /* Retest: the return arrow turned so its head points up (back up off the EMA). */
-  .tabs.signal-tabs .retest-icon { transform: rotate(90deg); }
+  .tabs.signal-tabs .retest-icon { width: 24px; height: 24px; transform: rotate(90deg); }
 
   /* Search sits at the end of the bar, after a thin divider. */
   .tabs.signal-tabs { display: flex; align-items: center; gap: 6px; }
