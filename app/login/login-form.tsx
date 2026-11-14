@@ -122,7 +122,7 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
       );
       return;
     }
-    // Registers this device and signs the member out everywhere else (2 devices, one session).
+    // Registers this device; a member stays signed in on at most 2 devices (the oldest other session ends).
     const claim = await claimSession().catch(() => ({ ok: true }) as { ok: boolean; message?: string });
     if (!claim.ok) {
       setPending(false);

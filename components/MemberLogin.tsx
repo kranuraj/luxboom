@@ -256,7 +256,7 @@ export function LoginEditor({ id, username, expires, onChanged, onClose }: Edito
 
       <form action={devAction} className="member-form">
         <input type="hidden" name="id" value={id} />
-        <p className="quiet">Members can use 2 devices, one at a time. Clear them to let this member switch phone or computer.</p>
+        <p className="quiet">Members can use 2 devices, both signed in at once. Clear them to let this member switch phone or computer.</p>
         <button type="submit" className="button" disabled={devPending}>
           {devPending ? "Clearing…" : "Clear devices"}
         </button>

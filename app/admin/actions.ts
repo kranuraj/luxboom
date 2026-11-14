@@ -439,6 +439,8 @@ export async function resetDevices(_: MemberState, formData: FormData): Promise<
     const { data, error } = await admin.from("member_devices").delete().eq("user_id", id).select("label");
     if (error) return { ok: false, message: "Couldn't clear devices. Run supabase/devices.sql first." };
     await admin.from("profiles").update({ active_session: null }).eq("id", id);
+    // Before supabase/two-sessions.sql this column doesn't exist; the update then just fails quietly.
+    await admin.from("profiles").update({ active_sessions: null }).eq("id", id);
     await endSessions(admin, id);
     const labels = (data ?? []).map((d) => d.label as string).filter(Boolean);
     return {

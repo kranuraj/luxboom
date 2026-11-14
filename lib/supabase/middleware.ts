@@ -108,6 +108,7 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
       expires_at?: string | null;
       terms_version?: number | null;
       active_session?: string | null;
+      active_sessions?: string[] | null;
     };
     // "*" keeps this to one query whichever optional columns the database has so far.
     const [{ data: row, error }, { data: latest }] = await Promise.all([
@@ -124,7 +125,9 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
     }
     const profile = row as Profile | null;
     // One active session per member: signing in elsewhere ends this one. Admins are exempt.
-    if (profile && !profile.is_admin && profile.active_session && profile.active_session !== sessionId) {
+    // Up to two sessions per member (supabase/two-sessions.sql); before that SQL, the single saved one.
+    const allowed = profile?.active_sessions?.length ? profile.active_sessions : profile?.active_session ? [profile.active_session] : [];
+    if (profile && !profile.is_admin && allowed.length > 0 && !allowed.includes(sessionId ?? "")) {
       await supabase.auth.signOut({ scope: "local" });
       const res = redirect("/login");
       res.headers.set("location", new URL("/login?error=elsewhere", request.url).toString());

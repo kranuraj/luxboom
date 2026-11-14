@@ -27,8 +27,8 @@ function deviceLabel(ua: string) {
 }
 
 /**
- * Runs right after a password sign-in. Members may use at most 2 devices and one session at a time:
- * this device is registered (or refused as a third), and every other session of theirs is signed out.
+ * Runs right after a password sign-in. Members may use at most 2 devices, signed in on both at once:
+ * this device is registered (or refused as a third), and any session older than the two newest is signed out.
  * Admins are exempt (the database skips them).
  */
 export async function claimSession(): Promise<{ ok: boolean; message?: string }> {
