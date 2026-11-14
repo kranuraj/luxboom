@@ -77,12 +77,14 @@ test.describe("sign in", () => {
     expect(seen.find((s) => s.path.endsWith("/token"))?.body.email).toBe("ravi.k@members.luxboom.app");
   });
 
-  test("a wrong email password explains the email-link way in", async ({ page }) => {
+  test("an email instead of a username points members to their username, and the admin to the email link", async ({ page }) => {
     await stubSupabase(page, authError("invalid_credentials", "Invalid login credentials"));
     await page.getByLabel("Username or email").fill("admin@example.com");
     await page.getByLabel("Password").fill("not-the-password");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.locator("form").getByRole("alert")).toContainText("No password set yet? Use the email link below");
+    const alert = page.locator("form").getByRole("alert");
+    await expect(alert).toContainText("sign in with your LuxBoom username");
+    await expect(alert).toContainText("Use the email link below");
   });
 
   test("other sign-in failures get a plain message, not the raw error", async ({ page }) => {

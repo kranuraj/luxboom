@@ -123,7 +123,7 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
           ? "Too many attempts. Wait a few minutes and try again."
           : error.code === "invalid_credentials"
             ? !isMemberEmail(loginEmail(username))
-              ? "Wrong email or password. No password set yet? Use the email link below, then set one in Your profile."
+              ? "Members: sign in with your LuxBoom username (e.g. ash2026), not your email address. Admin: wrong email or password; no password set yet? Use the email link below."
               : "Wrong username or password. Forgot it? Message the LuxBoom team on TradingView for a new temporary password."
             : error.code === "email_not_confirmed"
               ? "This account isn't confirmed yet. Message the LuxBoom team on TradingView."
