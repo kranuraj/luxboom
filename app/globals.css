@@ -3586,3 +3586,15 @@ html.guarded svg { -webkit-user-drag: none; }
   background: rgba(255, 255, 255, 0.12);
   color: rgba(255, 255, 255, 0.8);
 }
+
+/* ?appcheck=1 diagnostics */
+.app-check {
+  position: fixed; left: 12px; right: 12px; top: 70px; z-index: 300;
+  padding: 12px 14px; border-radius: 14px; background: #0d0f12; color: #fff;
+  font-size: 12px; line-height: 1.4; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  -webkit-user-select: text; user-select: text;
+}
+.app-check dl { margin: 6px 0 0; }
+.app-check div { display: grid; grid-template-columns: 120px 1fr; gap: 8px; padding: 3px 0; border-top: 1px solid rgba(255,255,255,0.1); }
+.app-check dt { color: rgba(255,255,255,0.6); }
+.app-check dd { margin: 0; word-break: break-word; }

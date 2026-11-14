@@ -3,6 +3,7 @@ import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import "./globals.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
+import { AppCheck } from "@/components/AppCheck";
 
 // Every page is rendered per request so it can carry that request's script nonce (see lib/csp.ts).
 export const dynamic = "force-dynamic";
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {children}
         <ServiceWorker />
+        <AppCheck />
       </body>
     </html>
   );
