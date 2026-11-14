@@ -33,7 +33,8 @@ they confirm them.
   - Supabase egress: free limit 5 GB / month; database 500 MB.
   - Vercel bandwidth: free limit 100 GB / month, 1M function calls.
 - [ ] If LuxBoom becomes paid / commercial: move Vercel to Pro ($20/month). Hobby is non-commercial only.
-- [ ] Decide whether to build the two usage fixes: browser caching of screener / theme / RS data until the next scan, and quick exit for scan runs with nothing new.
+- [x] Quick exit for scan runs with nothing new (built: late backup runs skip in seconds).
+- [ ] Decide whether to build browser caching of screener / theme / RS data until the next scan.
 
 ## Lower priority
 
