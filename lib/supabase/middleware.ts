@@ -127,7 +127,15 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
     // One active session per member: signing in elsewhere ends this one. Admins are exempt.
     // Up to two sessions per member (supabase/two-sessions.sql); before that SQL, the single saved one.
     const allowed = profile?.active_sessions?.length ? profile.active_sessions : profile?.active_session ? [profile.active_session] : [];
-    if (profile && !profile.is_admin && allowed.length > 0 && !allowed.includes(sessionId ?? "")) {
+    // A session that isn't on the list is only ended when it's genuinely old. Never while it's being
+    // registered (the sign-in's own server action, which adds it to the list), and never in the first
+    // two minutes after the password was entered: otherwise a fresh sign-in is thrown out before it can
+    // register. The database still refuses data to any session not on the list.
+    const isServerAction = request.method === "POST" && request.headers.has("next-action");
+    const amr = (data?.claims?.amr as { timestamp?: number }[] | undefined) ?? [];
+    const signedInAt = Math.max(0, ...amr.map((m) => (typeof m?.timestamp === "number" ? m.timestamp : 0))) * 1000;
+    const justSignedIn = signedInAt > 0 && Date.now() - signedInAt < 2 * 60 * 1000;
+    if (profile && !profile.is_admin && allowed.length > 0 && !allowed.includes(sessionId ?? "") && !isServerAction && !justSignedIn) {
       await supabase.auth.signOut({ scope: "local" });
       const res = redirect("/login");
       res.headers.set("location", new URL("/login?error=elsewhere", request.url).toString());
