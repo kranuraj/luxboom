@@ -28,11 +28,26 @@ export function checkPassword(value: string): string | null {
   return value.length >= PASSWORD_MIN && value.length <= 72 ? null : `Password: at least ${PASSWORD_MIN} characters.`;
 }
 
-/** An easy-to-read random password, without look-alike characters (0/O, 1/l/I). */
-export function generatePassword(length = 10) {
-  const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const bytes = crypto.getRandomValues(new Uint32Array(length));
-  return Array.from(bytes, (b) => chars[b % chars.length]).join("");
+// Short, everyday words for temporary passwords (5–6 letters, easy to read out and type).
+const WORDS = [
+  "apple", "amber", "beach", "berry", "bloom", "brave", "cedar", "cloud", "coral", "daisy",
+  "dream", "eagle", "earth", "flame", "frost", "grape", "green", "happy", "honey", "lemon",
+  "light", "lotus", "mango", "maple", "melon", "metro", "money", "music", "ocean", "olive",
+  "orbit", "panda", "pearl", "piano", "pilot", "plant", "power", "quiet", "radio", "river",
+  "robin", "royal", "rocket", "sandy", "silver", "smile", "solar", "spark", "spice", "stone",
+  "storm", "sugar", "sunny", "swift", "table", "tiger", "toast", "tulip", "valley", "velvet",
+  "water", "whale", "winter", "yellow", "zebra", "bright", "candle", "garden", "island", "jungle",
+];
+
+/**
+ * A temporary password that's easy to share and type: an everyday word and three digits,
+ * e.g. "maple482". Members choose their own at first sign-in.
+ */
+export function generatePassword() {
+  const [w, n] = crypto.getRandomValues(new Uint32Array(2));
+  const word = WORDS[w % WORDS.length];
+  const digits = String(100 + (n % 900));
+  return `${word}${digits}`;
 }
 
 /** How a login is shown in the app: "@username" for members, the email for the admin's own account. */
