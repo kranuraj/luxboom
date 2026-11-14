@@ -93,6 +93,15 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
 
   const signIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    // The login is kept in cookies; without them it can't work, so say so up front (and log it).
+    if (!navigator.cookieEnabled) {
+      setError("Your browser blocks cookies, so you can't stay signed in. Allow cookies for this site, or leave private mode.");
+      void reportLoginFailure(username, "cookies_blocked").catch(() => {});
+      return;
+    }
+    // Browsers older than about 2022 lack features the site relies on: noted in the log, sign-in still tried.
+    const modern = typeof CSS !== "undefined" && CSS.supports?.("selector(:has(*))");
+    if (!modern) void reportLoginFailure(username, "old_browser").catch(() => {});
     setPending(true);
     setError("");
     // Decides how long the sign-in cookies last (see lib/remember.ts). Unticked, this cookie
@@ -125,7 +134,7 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
       return;
     }
     // Registers this device; a member stays signed in on at most 2 devices (the oldest other session ends).
-    const claim = await claimSession().catch(() => ({ ok: true }) as { ok: boolean; message?: string });
+    const claim = await claimSession(username).catch(() => ({ ok: true }) as { ok: boolean; message?: string });
     if (!claim.ok) {
       setPending(false);
       setError(claim.message ?? "Couldn't sign in right now. Try again.");

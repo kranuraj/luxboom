@@ -31,7 +31,7 @@ export async function logEvent(event: SecurityEvent, who: { userId?: string | nu
   try {
     await createAdminClient()
       .from("security_events")
-      .insert({ event, user_id: who.userId ?? null, username: who.username ?? null, ip: await clientIp(), detail: detail?.slice(0, 300) ?? null });
+      .insert({ event, user_id: who.userId ?? null, username: who.username ?? null, ip: await clientIp(), detail: detail?.slice(0, 600) ?? null });
   } catch {
     // No server key or no table: nothing to log.
   }

@@ -22,9 +22,27 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /** A short readable name for the browser, shown to the admin ("Chrome on Android"). */
 function deviceLabel(ua: string) {
-  const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Browser";
+  const browser =
+    /Opera Mini|OPiOS.*Mini/.test(ua) ? "Opera Mini"
+    : /UCBrowser|UCWEB/.test(ua) ? "UC Browser"
+    : /Instagram/.test(ua) ? "Instagram in-app browser"
+    : /FBAN|FBAV|FB_IAB/.test(ua) ? "Facebook in-app browser"
+    : /WhatsApp/.test(ua) ? "WhatsApp in-app browser"
+    : /Telegram/.test(ua) ? "Telegram in-app browser"
+    : /MiuiBrowser|XiaoMi/.test(ua) ? "Mi Browser"
+    : /SamsungBrowser/.test(ua) ? "Samsung Internet"
+    : /HuaweiBrowser/.test(ua) ? "Huawei Browser"
+    : /Edg(e|A|iOS)?\//.test(ua) ? "Edge"
+    : /OPR\/|OPT\//.test(ua) ? "Opera"
+    : /CriOS/.test(ua) ? "Chrome"
+    : /FxiOS|Firefox\//.test(ua) ? "Firefox"
+    : /Chrome\//.test(ua) ? "Chrome"
+    : /Safari\//.test(ua) ? "Safari"
+    : "Browser";
+  const version = (ua.match(/(?:Chrome|CriOS|Version|Firefox|FxiOS)\/(\d+)/) ?? [])[1];
   const os = /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "unknown";
-  return `${browser} on ${os}`;
+  const iosVersion = (ua.match(/OS (\d+)_(\d+)/) ?? []).slice(1, 3).join(".");
+  return `${browser}${version ? ` ${version}` : ""} on ${os}${os === "iOS" && iosVersion ? ` ${iosVersion}` : ""}`;
 }
 
 /**
@@ -32,13 +50,19 @@ function deviceLabel(ua: string) {
  * this device is registered (or refused as a third), and any session older than the two newest is signed out.
  * Admins are exempt (the database skips them).
  */
-export async function claimSession(): Promise<{ ok: boolean; message?: string }> {
+export async function claimSession(login = ""): Promise<{ ok: boolean; message?: string }> {
   if (isDemo) return { ok: true };
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub as string | undefined;
   const sessionId = data?.claims?.session_id as string | undefined;
-  if (!userId || !sessionId) return { ok: false, message: "Couldn't sign in right now. Try again." };
+  if (!userId || !sessionId) {
+    if (login) await reportLoginFailure(login, "session_not_saved");
+    return {
+      ok: false,
+      message: "Your browser didn't keep the sign-in. Allow cookies for this site (or leave private mode), or try Chrome or Safari.",
+    };
+  }
 
   const jar = await cookies();
   let device = jar.get(DEVICE_COOKIE)?.value ?? "";
@@ -112,16 +136,23 @@ async function whereFrom() {
   return [country && `country ${country}${city ? ` (${city})` : ""}`, deviceLabel(ua)].filter(Boolean).join(" · ");
 }
 
-const LOGIN_REASONS = new Set([
-  "invalid_credentials",
-  "email_not_confirmed",
-  "email_provider_disabled",
-  "over_request_rate_limit",
-  "over_email_send_rate_limit",
-  "user_banned",
-  "network",
-  "unknown",
-]);
+/** Why a sign-in failed, in plain words, with what usually fixes it. */
+const LOGIN_REASONS: Record<string, string> = {
+  invalid_credentials:
+    "Wrong username or password. Check the username's spelling, keyboard language (e.g. Arabic), auto-capitals and a trailing space from autofill. Fix: set a new temporary password in Admin.",
+  email_not_confirmed: "This login isn't confirmed. Fix: recreate the login in Admin.",
+  email_provider_disabled: "Password sign-in is switched off in Supabase (Authentication → Providers → Email). Fix: switch it back on.",
+  over_request_rate_limit: "Too many attempts from this network in a few minutes; Supabase paused it. Fix: wait 5–10 minutes, then try once.",
+  over_email_send_rate_limit: "Too many email links requested. Fix: wait an hour.",
+  user_banned: "This login is blocked in Supabase. Fix: check the member in Supabase → Authentication → Users.",
+  network:
+    "Their browser couldn't reach the sign-in service (supabase.co). Usually a blocking network, VPN, ad blocker or data-saver browser. Fix: try mobile data, or Chrome / Safari.",
+  cookies_blocked: "The browser blocks cookies, so the login can't be kept. Fix: allow cookies for this site, or use normal (not private) mode.",
+  session_not_saved:
+    "Password was right, but the browser didn't keep the login (cookies blocked or a data-saver browser). Fix: allow cookies, or use Chrome / Safari.",
+  old_browser: "The browser is too old for the site. Fix: update the phone's browser, or use Chrome / Safari.",
+  unknown: "Sign-in failed for an unclear reason. Ask the member for a screenshot.",
+};
 
 /**
  * Records a failed sign-in in the security log (username, Supabase's reason, country, browser),
@@ -133,7 +164,7 @@ export async function reportLoginFailure(login: string, reason: string): Promise
     // Shown the same way as the member's other log entries (@username, or the admin's email).
     const username = (displayLogin(loginEmail(login.slice(0, 80))) ?? "").slice(0, 80);
     if (!username) return;
-    const why = LOGIN_REASONS.has(reason) ? reason : "unknown";
+    const why = reason in LOGIN_REASONS ? reason : "unknown";
     const since = new Date(Date.now() - 60 * 60_000).toISOString();
     const { count } = await createAdminClient()
       .from("security_events")
@@ -142,7 +173,10 @@ export async function reportLoginFailure(login: string, reason: string): Promise
       .eq("username", username)
       .gte("at", since);
     if ((count ?? 0) >= 20) return;
-    await logEvent("login_failed", { username }, `${why} · ${await whereFrom()}`);
+    const where = await whereFrom();
+    // Data-saver browsers break the site even when the password is right.
+    const note = /Opera Mini|UC Browser/.test(where) ? " Note: this browser's data-saver mode breaks sign-in; use Chrome or Safari." : "";
+    await logEvent("login_failed", { username }, `${LOGIN_REASONS[why]}${note} [${why} · ${where}]`);
   } catch {
     // Logging is best effort.
   }
