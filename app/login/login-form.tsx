@@ -134,7 +134,14 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
       return;
     }
     // Registers this device; a member stays signed in on at most 2 devices (the oldest other session ends).
-    const claim = await claimSession(username).catch(() => ({ ok: true }) as { ok: boolean; message?: string });
+    type Claim = { ok: boolean; message?: string; retry?: boolean };
+    const fallback = (): Claim => ({ ok: true });
+    let claim: Claim = await claimSession(username, false).catch(fallback);
+    if (claim.retry) {
+      // Give the browser a moment to store the new sign-in, then register it once more.
+      await new Promise((r) => setTimeout(r, 800));
+      claim = await claimSession(username, true).catch(fallback);
+    }
     if (!claim.ok) {
       setPending(false);
       setError(claim.message ?? "Couldn't sign in right now. Try again.");

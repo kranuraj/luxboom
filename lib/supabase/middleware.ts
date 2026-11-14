@@ -9,7 +9,7 @@ import { REMEMBER_COOKIE, withRemember } from "@/lib/remember";
 const PUBLIC_PATHS = ["/login", "/auth", "/terms", "/privacy", "/help", "/robots.txt", "/manifest.webmanifest", "/sw.js"];
 export const ACCESS_COOKIE = "lb_access";
 // How long a member's approval state is remembered before it is checked again.
-const ACCESS_TTL_MS = 10 * 60 * 1000;
+const ACCESS_TTL_MS = 2 * 60 * 1000;
 
 type Access = { u: string; s?: string; approved: boolean; admin: boolean; needsProfile: boolean; t: number };
 
@@ -124,18 +124,16 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
       return path.startsWith("/admin") ? redirect("/") : response;
     }
     const profile = row as Profile | null;
-    // One active session per member: signing in elsewhere ends this one. Admins are exempt.
-    // Up to two sessions per member (supabase/two-sessions.sql); before that SQL, the single saved one.
-    const allowed = profile?.active_sessions?.length ? profile.active_sessions : profile?.active_session ? [profile.active_session] : [];
-    // A session that isn't on the list is only ended when it's genuinely old. Never while it's being
-    // registered (the sign-in's own server action, which adds it to the list), and never in the first
-    // two minutes after the password was entered: otherwise a fresh sign-in is thrown out before it can
-    // register. The database still refuses data to any session not on the list.
-    const isServerAction = request.method === "POST" && request.headers.has("next-action");
-    const amr = (data?.claims?.amr as { timestamp?: number }[] | undefined) ?? [];
-    const signedInAt = Math.max(0, ...amr.map((m) => (typeof m?.timestamp === "number" ? m.timestamp : 0))) * 1000;
-    const justSignedIn = signedInAt > 0 && Date.now() - signedInAt < 2 * 60 * 1000;
-    if (profile && !profile.is_admin && allowed.length > 0 && !allowed.includes(sessionId ?? "") && !isServerAction && !justSignedIn) {
+    // Sessions ended by a newer sign-in (only the two newest are kept) go to the login page. "Ended" means
+    // Supabase has deleted the session, checked in the database (supabase/login-fix.sql): a fresh sign-in
+    // always exists there, so it can never be thrown out. Admins are exempt. If the check can't be made
+    // (SQL not run yet, a network blip), the member stays signed in; the database still guards the data.
+    let ended = false;
+    if (profile && !profile.is_admin) {
+      const { data: alive, error: aliveError } = await supabase.rpc("session_alive");
+      ended = !aliveError && alive === false;
+    }
+    if (ended) {
       await supabase.auth.signOut({ scope: "local" });
       const res = redirect("/login");
       res.headers.set("location", new URL("/login?error=elsewhere", request.url).toString());

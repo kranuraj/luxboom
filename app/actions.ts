@@ -50,13 +50,15 @@ function deviceLabel(ua: string) {
  * this device is registered (or refused as a third), and any session older than the two newest is signed out.
  * Admins are exempt (the database skips them).
  */
-export async function claimSession(login = ""): Promise<{ ok: boolean; message?: string }> {
+export async function claimSession(login = "", lastTry = true): Promise<{ ok: boolean; message?: string; retry?: boolean }> {
   if (isDemo) return { ok: true };
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub as string | undefined;
   const sessionId = data?.claims?.session_id as string | undefined;
   if (!userId || !sessionId) {
+    // The browser may still be writing the new sign-in; the sign-in form asks once more before giving up.
+    if (!lastTry) return { ok: false, retry: true };
     if (login) await reportLoginFailure(login, "session_not_saved");
     return {
       ok: false,
