@@ -3387,7 +3387,7 @@ html.guarded svg { -webkit-user-drag: none; }
 }
 
 /* ───────── App-style phone layout: floating tab bar, search behind an icon ───────── */
-.topbar-search,
+.nav-search,
 .tab-short,
 .app-title,
 .tab-icon-app { display: none; }
@@ -3399,19 +3399,6 @@ html.guarded svg { -webkit-user-drag: none; }
   /* Installed app: keep the top bar clear of the notch / status bar. */
   .topbar { padding-top: env(safe-area-inset-top, 0px); }
 
-  /* Search icon in the top bar (only on pages with a search box); the box shows when it's tapped. */
-  html:has(.filters .search) .topbar-search { display: inline-flex; }
-  .topbar-search {
-    width: 40px;
-    height: 40px;
-    align-items: center;
-    justify-content: center;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    color: var(--ink);
-  }
-  .topbar-search[aria-expanded="true"] { background: #f1f2f5; }
   html:not(.search-open) .filters .search { display: none; }
 
   /* The tabs become a dark pill floating above the bottom edge: icons only. */
@@ -3468,6 +3455,28 @@ html.guarded svg { -webkit-user-drag: none; }
   .tabs.signal-tabs .tab > svg:not(.tab-icon-app) { width: 18px; height: 18px; }
   .tabs.signal-tabs .tab > svg:not(.tab-icon-app) * { fill: currentColor; }
   .tabs.signal-tabs .tab-icon-app { width: 20px; height: 20px; }
+  /* Retest: the return arrow turned so its head points up (back up off the EMA). */
+  .tabs.signal-tabs .retest-icon { transform: rotate(90deg); }
+
+  /* Search sits at the end of the bar, after a thin divider. */
+  .tabs.signal-tabs { display: flex; align-items: center; gap: 6px; }
+  .tabs.signal-tabs .tablist { flex: 1 1 auto; min-width: 0; }
+  .tabs.signal-tabs .nav-search {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 46px;
+    height: 46px;
+    margin-left: 4px;
+    padding: 0;
+    border: 0;
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 0;
+    background: none;
+    color: #7d838d;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tabs.signal-tabs .nav-search[aria-expanded="true"] { color: #fff; }
 
   /* A page title for the selected tab, like an app screen. */
   .app-title {

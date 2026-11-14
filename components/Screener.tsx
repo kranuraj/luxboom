@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, Circle, CircleHelp, Diamond, LayoutGrid, Search, Share2, TrendingUp, Undo2 } from "lucide-react";
+import { ArrowUpRight, Blend, Circle, CircleHelp, Diamond, LayoutGrid, Search, Share2, Undo2 } from "lucide-react";
+import { SearchToggle } from "@/components/SearchToggle";
 import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
@@ -373,12 +374,12 @@ export function Screener({
               ) : value === "rs" ? (
                 <>
                   <span className="tab-icon-wide"><StarMark size={12} /></span>
-                  <TrendingUp className="tab-icon-app" size={22} strokeWidth={1.9} aria-hidden="true" />
+                  <Blend className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
                 </>
               ) : value === "rt" ? (
                 <>
                   <span className="tab-icon-wide"><RetestMark size={11} /></span>
-                  <Undo2 className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
+                  <Undo2 className="tab-icon-app retest-icon" size={21} strokeWidth={1.9} aria-hidden="true" />
                 </>
               ) : (
                 <>
@@ -391,6 +392,7 @@ export function Screener({
             </button>
           ))}
         </div>
+        {tab !== "themes" && <SearchToggle />}
         <Link className="help-link" href="/help" aria-label="Help" title="Help">
           <CircleHelp size={16} strokeWidth={1.75} aria-hidden="true" />
           <span className="help-text">Help</span>

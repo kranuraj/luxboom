@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { CircleHelp, LogOut, RefreshCw, Search, Settings2, UserRound, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { CircleHelp, LogOut, RefreshCw, Settings2, UserRound } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { signOut } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
 import { Wordmark } from "@/components/Marks";
@@ -27,29 +27,6 @@ type Props = {
 
 export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo, children, menuNote, onReload, reloading }: Props) {
   const menuRef = useRef<HTMLDetailsElement>(null);
-  const [searching, setSearching] = useState(false);
-
-  // Phones: the search box hides until the search icon opens it. Closing clears it, so nothing
-  // stays filtered out of sight.
-  const toggleSearch = () => {
-    const root = document.documentElement;
-    const input = document.querySelector<HTMLInputElement>(".filters .search input");
-    if (!searching) {
-      root.classList.add("search-open");
-      setSearching(true);
-      window.scrollTo({ top: 0 });
-      requestAnimationFrame(() => input?.focus());
-    } else {
-      root.classList.remove("search-open");
-      setSearching(false);
-      if (input?.value) {
-        // React reads the value through its own setter; set it the same way, then announce the change.
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "");
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-      }
-    }
-  };
-  useEffect(() => () => document.documentElement.classList.remove("search-open"), []);
 
   // Close the account menu on a tap or click anywhere outside it, or with Escape.
   useEffect(() => {
@@ -96,15 +73,6 @@ export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo,
         </div>
 
         <div className="topbar-end">
-          <button
-            type="button"
-            className="icon-button topbar-search"
-            aria-label={searching ? "Close search" : "Search stocks"}
-            aria-expanded={searching}
-            onClick={toggleSearch}
-          >
-            {searching ? <X size={20} strokeWidth={1.9} aria-hidden="true" /> : <Search size={20} strokeWidth={1.9} aria-hidden="true" />}
-          </button>
           {children}
           <details className="menu" ref={menuRef}>
             <summary aria-label="Account menu">
