@@ -3606,3 +3606,17 @@ html.guarded svg { -webkit-user-drag: none; }
 .app-check div { display: grid; grid-template-columns: 120px 1fr; gap: 8px; padding: 3px 0; border-top: 1px solid rgba(255,255,255,0.1); }
 .app-check dt { color: rgba(255,255,255,0.6); }
 .app-check dd { margin: 0; word-break: break-word; }
+
+/* Install card: a short header, then Android and iPhone steps with a divider between. */
+.install-card { flex-direction: column; align-items: stretch; gap: 10px; padding: 14px 14px 12px; }
+.install-head { display: flex; align-items: center; gap: 12px; padding-right: 26px; }
+.install-head .install-art { width: 44px; height: 54px; }
+.install-os { display: flex; align-items: flex-start; gap: 10px; opacity: 0.78; }
+.install-os.mine { opacity: 1; }
+.install-os-logo { flex: none; margin-top: 1px; }
+.install-os h3 { margin: 0 0 2px; font-size: 13px; font-weight: 700; color: #fff; letter-spacing: 0.01em; }
+.install-os .install-steps { margin-top: 0 !important; font-size: 12.5px; line-height: 1.45; display: block; }
+.install-os .install-steps svg { vertical-align: -2px; }
+.install-divider { margin: 0; border: 0; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.install-head h2 { margin: 0 0 3px; font-size: 15.5px; font-weight: 700; letter-spacing: -0.01em; color: #fff; }
+.install-head p { margin: 0; font-size: 12.5px; line-height: 1.4; color: rgba(255, 255, 255, 0.68); }

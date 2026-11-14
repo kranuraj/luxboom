@@ -135,25 +135,66 @@ export function InstallPrompt({ demo = false }: { demo?: boolean }) {
       <button type="button" className="install-close" aria-label="Close" onClick={close}>
         <X size={16} strokeWidth={2} aria-hidden="true" />
       </button>
-      <PhoneArt />
-      <div className="install-body">
-        <h2 id="install-title">Get the LuxBoom app</h2>
-        <p>Open it from your home screen, full screen, like any other app.</p>
-        {offer ? (
-          <button type="button" className="install-go" onClick={install}>
-            Add to home screen
-          </button>
-        ) : ios ? (
+      <div className="install-head">
+        <PhoneArt />
+        <div>
+          <h2 id="install-title">Get the LuxBoom app</h2>
+          <p>Open it from your home screen, full screen, like any other app.</p>
+        </div>
+      </div>
+
+      <div className={ios ? "install-os" : "install-os mine"}>
+        <AndroidLogo />
+        <div>
+          <h3>Android</h3>
           <p className="install-steps">
-            Tap <Share size={14} strokeWidth={2} aria-label="Share" /> then <strong>Add to Home Screen</strong>
+            Open the screener in <strong>Chrome</strong> › <strong>⋮</strong> menu › <strong>Install</strong> (or <strong>Create shortcut</strong>)
           </p>
-        ) : (
+          {offer && (
+            <button type="button" className="install-go" onClick={install}>
+              Add to home screen
+            </button>
+          )}
+        </div>
+      </div>
+
+      <hr className="install-divider" />
+
+      <div className={ios ? "install-os mine" : "install-os"}>
+        <AppleLogo />
+        <div>
+          <h3>iPhone</h3>
           <p className="install-steps">
-            Open the browser menu <strong>⋮</strong> and tap <strong>Add to Home screen</strong>
+            Open the screener in <strong>Safari</strong> › <strong>☰</strong> menu next to the address bar ›{" "}
+            <Share size={13} strokeWidth={2} aria-label="Share" /> <strong>Share</strong> › <strong>Add to Home Screen</strong>
           </p>
-        )}
+        </div>
       </div>
     </aside>
+  );
+}
+
+/** Small Android robot head. */
+function AndroidLogo() {
+  return (
+    <svg className="install-os-logo" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <path fill="#3ddc84" d="M5 15.5a7 7 0 0 1 14 0V17H5v-1.5Z" />
+      <path d="m7.4 8.6-1.6-2.4M16.6 8.6l1.6-2.4" stroke="#3ddc84" strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="9.3" cy="13" r="1" fill="#0d0f12" />
+      <circle cx="14.7" cy="13" r="1" fill="#0d0f12" />
+    </svg>
+  );
+}
+
+/** Small Apple mark. */
+function AppleLogo() {
+  return (
+    <svg className="install-os-logo" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <path
+        fill="#fff"
+        d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8-.7 0-1.8-.8-3-.8-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.7ZM14.2 5.8c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3Z"
+      />
+    </svg>
   );
 }
 
