@@ -48,6 +48,41 @@ def holidays_today() -> dict[str, str]:
         return {}
 
 
+# A scheduled run right after another one has nothing new to fetch.
+RECENT_MINUTES = 45
+
+
+def already_fresh(exchanges: list[str]) -> dict[str, str]:
+    """Exchanges a scheduled run can skip, with the reason: today's close is already scanned, or a scan
+    finished in the last few minutes. Supabase starts each run on time and GitHub's backup timer often
+    repeats it hours later; this keeps the repeat from downloading everything again."""
+    url = os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/feed_meta?select=exchange,updated_at,status"
+    key = os.environ["SUPABASE_SERVICE_KEY"]
+    req = urllib.request.Request(url, headers={"apikey": key, "Authorization": f"Bearer {key}"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            rows = json.load(r)
+    except Exception as e:  # noqa: BLE001  (unreadable: scan as usual)
+        print(f"::warning::Couldn't read when each exchange was last scanned ({e}); scanning as usual.")
+        return {}
+    now = datetime.now(IST)
+    skip: dict[str, str] = {}
+    for row in rows:
+        ex = row.get("exchange")
+        if ex not in exchanges or not row.get("updated_at"):
+            continue
+        try:
+            updated = datetime.fromisoformat(row["updated_at"].replace("Z", "+00:00")).astimezone(IST)
+        except ValueError:
+            continue
+        closed_scan_today = row.get("status") == "confirmed" and updated.date() == now.date() and updated.strftime("%H:%M") >= "15:35"
+        if closed_scan_today:
+            skip[ex] = f"today's close already scanned at {updated:%H:%M} IST"
+        elif now - updated < timedelta(minutes=RECENT_MINUTES):
+            skip[ex] = f"scanned {int((now - updated).total_seconds() // 60)} min ago"
+    return skip
+
+
 def main() -> int:
     slot = os.environ.get("SLOT", "always")
     on = enabled_exchanges()
@@ -67,6 +102,13 @@ def main() -> int:
         scan = on if len(on) == 2 else []
     else:
         scan = on
+
+    # Scheduled runs with nothing new skip those exchanges, before installing or downloading anything.
+    if scan and os.environ.get("AUTOMATIC") == "true":
+        fresh = already_fresh(scan)
+        for ex, why in fresh.items():
+            print(f"::notice::{ex} not scanned: {why}.")
+        scan = [ex for ex in scan if ex not in fresh]
 
     off = [ex for ex in ALL if ex not in on]
     note = f"Slot {slot}; switched on: {' '.join(on)}" + (f"; switched off: {' '.join(off)}" if off else "")
