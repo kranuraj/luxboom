@@ -19,12 +19,17 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   openGraph: { title: "LuxBoom · Stock screener", description, siteName: "LuxBoom", type: "website", locale: "en_IN", url: "/", images: [preview] },
   twitter: { card: "summary_large_image", title: "LuxBoom · Stock screener", description, images: [preview.url] },
+  // Added to the home screen, it opens full screen with its own name.
+  appleWebApp: { capable: true, title: "LuxBoom", statusBarStyle: "default" },
+  applicationName: "LuxBoom",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: "#ffffff",
+  // Full screen on notched phones; the top bar and bottom tab bar pad themselves clear of the edges.
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

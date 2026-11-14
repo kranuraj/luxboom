@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, CircleHelp, Search, Share2 } from "lucide-react";
+import { ArrowUpRight, CircleHelp, LayoutGrid, Search, Share2, TrendingUp, Undo2 } from "lucide-react";
 import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
@@ -25,6 +25,9 @@ type Range = "all" | "session" | "week";
 type Tab = SignalType | "themes" | "rs" | "rt";
 
 const PAGE = 150;
+/** Phone bottom bar: short names under the icons. */
+const TAB_SHORT: Partial<Record<Tab, string>> = { dot: "GD", breakout: "Breakout", rt: "Retest", rs: "RS", themes: "Themes" };
+
 const SIGNAL_TABS: [Tab, string][] = [
   ["dot", "GD"],
   ["breakout", "GD Breakout"],
@@ -346,6 +349,7 @@ export function Screener({
               key={value}
               type="button"
               role="tab"
+              aria-label={label}
               id={`tab-${value}`}
               className="tab"
               aria-selected={tab === value}
@@ -356,15 +360,25 @@ export function Screener({
               {value === "dot" ? (
                 <span className="mark-dot dark" aria-hidden="true" />
               ) : value === "themes" ? (
-                <HexMark size={11} />
+                <>
+                  <span className="tab-icon-wide"><HexMark size={11} /></span>
+                  <LayoutGrid className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
+                </>
               ) : value === "rs" ? (
-                <StarMark size={12} />
+                <>
+                  <span className="tab-icon-wide"><StarMark size={12} /></span>
+                  <TrendingUp className="tab-icon-app" size={22} strokeWidth={1.9} aria-hidden="true" />
+                </>
               ) : value === "rt" ? (
-                <RetestMark size={11} />
+                <>
+                  <span className="tab-icon-wide"><RetestMark size={11} /></span>
+                  <Undo2 className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
+                </>
               ) : (
                 <DiamondMark size={11} />
               )}
-              {label}
+              <span className="tab-label">{label}</span>
+              <span className="tab-short" aria-hidden="true">{TAB_SHORT[value] ?? label}</span>
             </button>
           ))}
         </div>

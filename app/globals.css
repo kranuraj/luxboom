@@ -3385,3 +3385,90 @@ html.guarded svg { -webkit-user-drag: none; }
     font: 600 16px sans-serif;
   }
 }
+
+/* ───────── App-style phone layout: floating tab bar, search behind an icon ───────── */
+.topbar-search,
+.tab-short,
+.tab-icon-app { display: none; }
+
+@media (max-width: 759px) {
+  /* Room kept clear under the page for the floating bar. */
+  :root { --nav-h: calc(88px + env(safe-area-inset-bottom, 0px)); }
+
+  /* Installed app: keep the top bar clear of the notch / status bar. */
+  .topbar { padding-top: env(safe-area-inset-top, 0px); }
+
+  /* Search icon in the top bar (only on pages with a search box); the box shows when it's tapped. */
+  html:has(.filters .search) .topbar-search { display: inline-flex; }
+  .topbar-search {
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+  }
+  .topbar-search[aria-expanded="true"] { background: #f1f2f5; }
+  html:not(.search-open) .filters .search { display: none; }
+
+  /* The tabs become a dark pill floating above the bottom edge: icons only. */
+  .tabs.signal-tabs {
+    position: fixed;
+    left: 50%;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    z-index: 40;
+    transform: translateX(-50%);
+    width: auto;
+    margin: 0;
+    padding: 6px;
+    border: 0;
+    border-radius: 999px;
+    background: #111418;
+    box-shadow: 0 10px 30px rgba(14, 17, 22, 0.28), 0 2px 6px rgba(14, 17, 22, 0.18);
+  }
+  .tabs.signal-tabs .tablist,
+  .tabs.signal-tabs:has(#tab-rt):has(#tab-rs) .tablist {
+    display: flex;
+    gap: 4px;
+    width: auto;
+    height: auto;
+    overflow: visible;
+  }
+  .tabs.signal-tabs .tab {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 48px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    color: rgba(255, 255, 255, 0.55);
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 160ms ease, color 160ms ease;
+  }
+  .tabs.signal-tabs .tab::after { display: none; }
+  .tabs.signal-tabs .tab[aria-selected="true"] {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+  }
+  .tabs.signal-tabs .tab-label,
+  .tabs.signal-tabs .tab-short,
+  .tabs.signal-tabs .tab-icon-wide,
+  .tabs.signal-tabs .help-link { display: none; }
+  .tabs.signal-tabs .tab-icon-app { display: block; }
+
+  .tabs.signal-tabs .tablist .tab > svg,
+  .tabs.signal-tabs .tablist .tab > .mark-dot { display: block !important; flex: none; }
+  .tabs.signal-tabs .tab .mark-dot { width: 15px; height: 15px; background: #2fa84f; }
+  .tabs.signal-tabs .tab > svg:not(.tab-icon-app) { width: 19px; height: 19px; }
+  .tabs.signal-tabs .tab:not([aria-selected="true"]) .mark-dot,
+  .tabs.signal-tabs .tab:not([aria-selected="true"]) > svg:not(.tab-icon-app) { opacity: 0.6; }
+
+  /* Room for the bar under the page and the table box. */
+  body:has(.signal-tabs) { padding-bottom: var(--nav-h); }
+  .table-scroll { max-height: calc(100dvh - var(--table-top, 160px) - var(--nav-h)); }
+}
