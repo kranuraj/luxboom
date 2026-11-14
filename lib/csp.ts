@@ -18,6 +18,9 @@ export function contentSecurityPolicy(nonce: string) {
     "base-uri 'self'",
     "form-action 'self'",
     "object-src 'none'",
+    // The app's service worker (public/sw.js); 'strict-dynamic' would otherwise block it.
+    "worker-src 'self'",
+    "manifest-src 'self'",
     ...(dev ? [] : ["upgrade-insecure-requests"]),
   ].join("; ");
 }

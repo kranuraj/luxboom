@@ -1,0 +1,16 @@
+// LuxBoom service worker: makes the site installable as an app. It doesn't cache anything; pages
+// always come fresh from the network, and only a page opened with no connection gets a short note.
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+self.addEventListener("fetch", (event) => {
+  if (event.request.mode !== "navigate") return;
+  event.respondWith(
+    fetch(event.request).catch(
+      () =>
+        new Response(
+          '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>LuxBoom</title><body style="font:16px system-ui;padding:40px 24px;color:#0d0f12"><h1 style="font-size:20px">You\'re offline</h1><p>LuxBoom needs a connection. Check it and try again.</p></body>',
+          { headers: { "Content-Type": "text/html; charset=utf-8" } },
+        ),
+    ),
+  );
+});

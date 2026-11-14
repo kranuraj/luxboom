@@ -126,3 +126,14 @@ test("the update countdown sits in the account menu on phones", async ({ page })
   await page.getByLabel("Account menu").click();
   await expect(page.locator(".menu-clock").getByRole("timer")).toBeVisible();
 });
+
+test("installable as an app: service worker runs and the app is named LuxBoom", async ({ page, request }) => {
+  await page.goto("/");
+  await expect(page).toHaveTitle("LuxBoom");
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute("content", "LuxBoom");
+  const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
+  expect(scope).toMatch(/\/$/);
+  const m = await (await request.get("/manifest.webmanifest")).json();
+  expect(m.name).toBe("LuxBoom");
+  expect(m.short_name).toBe("LuxBoom");
+});

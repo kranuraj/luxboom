@@ -3,7 +3,7 @@ import { isDemo } from "@/lib/config";
 import { todayIST } from "@/lib/dates";
 import type { Exchange } from "@/lib/types";
 
-export const metadata = { title: "Screener · LuxBoom" };
+export const metadata = { title: "LuxBoom" };
 
 // The page itself is a light shell; the screener loads its data straight from the browser.
 export default async function Home({ searchParams }: { searchParams: Promise<{ ex?: string }> }) {
