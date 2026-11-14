@@ -231,9 +231,13 @@ export async function resetPassword(_: MemberState, formData: FormData): Promise
       app_metadata: { ...current.user?.app_metadata, temp_password: true },
     });
     if (error) return { ok: false, message: "Couldn't set the password. Try again." };
-    // Whoever was signed in with the old password is signed out.
+    // Whoever was signed in with the old password is signed out, and their saved devices are cleared,
+    // so they can sign in again from whichever phone or computer they have now.
     await endSessions(admin, id);
-    return { ok: true, message: "Temporary password set. They'll choose their own at next sign-in.", password };
+    await admin.from("member_devices").delete().eq("user_id", id);
+    await admin.from("profiles").update({ active_session: null }).eq("id", id);
+    await admin.from("profiles").update({ active_sessions: null }).eq("id", id);
+    return { ok: true, message: "Temporary password set and devices cleared. They'll choose their own password at next sign-in.", password };
   });
 }
 
