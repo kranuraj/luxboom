@@ -8,7 +8,7 @@ they confirm them.
 
 - [x] Run `supabase/speed.sql` in the Supabase SQL editor (fixes "statement timeout" on loading).
 - [x] Check the `copy-guard` branch (members: no select / copy / right-click / print, faint username watermark, developer-tools warning; admins unaffected), then say "merge".
-- [ ] Run `supabase/two-sessions.sql` in the Supabase SQL editor (members signed in on 2 devices at once).
+- [x] Run `supabase/two-sessions.sql` in the Supabase SQL editor (members signed in on 2 devices at once).
 - [ ] Add `ACCESS_COOKIE_SECRET` in Vercel → luxboom-txfl → Settings → Environment Variables (Production), a long random value, then redeploy.
 - [ ] Turn on two-factor login for the admin account.
 - [x] Run `supabase/devices.sql` (2 devices per member, one active session; admins exempt) and merge `devices`.
