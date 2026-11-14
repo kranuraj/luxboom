@@ -3388,8 +3388,7 @@ html.guarded svg { -webkit-user-drag: none; }
 
 /* ───────── App-style phone layout: floating tab bar, search behind an icon ───────── */
 .nav-search,
-.tab-short,
-.app-title { display: none; }
+.tab-short { display: none; }
 /* Tab icons: line icons on every screen size. */
 .tab-icon-app { display: block; flex: none; width: 16px; height: 16px; }
 .retest-icon { transform: rotate(90deg); }
@@ -3480,15 +3479,20 @@ html.guarded svg { -webkit-user-drag: none; }
   }
   .tabs.signal-tabs .nav-search[aria-expanded="true"] { color: #fff; }
 
-  /* A page title for the selected tab, like an app screen. */
-  .app-title {
-    display: block;
-    margin: 6px 0 12px;
-    font-size: 26px;
+  /* The selected tab's name sits beside the logo in the top bar, in place of "LuxBoom". */
+  html[data-app-title] .topbar .wordmark span { display: none; }
+  /* With the NSE / BSE switch showing: title, switch, then the account menu (the update time is in the menu). */
+  html[data-app-title] .topbar:not(.solo) .topbar-inner { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
+  html[data-app-title] .topbar:not(.solo) .clock { display: none; }
+  html[data-app-title] .topbar:not(.solo) .wordmark { min-width: 0; }
+  html[data-app-title] .topbar:not(.solo) .wordmark::after { font-size: 17px; overflow: hidden; text-overflow: ellipsis; }
+  html[data-app-title] .topbar .wordmark::after {
+    content: var(--app-title);
+    font-size: 19px;
     font-weight: 700;
     letter-spacing: -0.02em;
-    line-height: 1.15;
     color: var(--ink);
+    white-space: nowrap;
   }
 
   /* Room for the bar under the page and the table box. */

@@ -342,6 +342,17 @@ export function Screener({
   );
 
 
+  // Phones: the selected tab's name takes the place of "LuxBoom" beside the logo in the top bar.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--app-title", JSON.stringify(TAB_TITLE[tab] ?? ""));
+    root.dataset.appTitle = "on";
+    return () => {
+      root.style.removeProperty("--app-title");
+      delete root.dataset.appTitle;
+    };
+  }, [tab]);
+
   return (
     <>
       <div className="tabs signal-tabs">
@@ -383,10 +394,6 @@ export function Screener({
           <span className="help-text">Help</span>
         </Link>
       </div>
-
-      <h2 className="app-title" aria-hidden="true">
-        {TAB_TITLE[tab] ?? ""}
-      </h2>
 
       {tab === "themes" ? (
         <div id="results" role="tabpanel" aria-labelledby="tab-themes">
