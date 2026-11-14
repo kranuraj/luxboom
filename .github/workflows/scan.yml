@@ -60,6 +60,15 @@ jobs:
         run: python plan.py
       - if: ${{ steps.plan.outputs.exchanges != '' }}
         run: pip install -r requirements.txt
+      # Each stock's candles from the last scan, so this one downloads only the last month
+      # (scanner/price_cache.py; same results, full download at least weekly).
+      - name: Restore stored prices
+        if: ${{ steps.plan.outputs.exchanges != '' }}
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: scanner/price-cache
+          key: prices-${{ github.run_id }}
+          restore-keys: prices-
       - name: Check the engine key is set
         if: ${{ steps.plan.outputs.exchanges != '' }}
         env:
@@ -82,3 +91,9 @@ jobs:
           LUXBOOM_ENGINE_KEY: ${{ secrets.LUXBOOM_ENGINE_KEY }}
           SCHEDULED_RUN: ${{ github.event_name == 'schedule' || inputs.automatic == true }}
         run: python scan.py BSE
+      - name: Store prices for the next scan
+        if: ${{ success() && steps.plan.outputs.exchanges != '' }}
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: scanner/price-cache
+          key: prices-${{ github.run_id }}

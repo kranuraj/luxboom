@@ -25,6 +25,7 @@ import pandas as pd
 import requests
 import yfinance as yf
 
+import price_cache
 import retest
 import rs as luxrs
 import themes as theme_math
@@ -237,14 +238,15 @@ def bse_universe() -> list[tuple[str, str, str | None]]:
     raise RuntimeError("Could not download the BSE stock list.")
 
 
-def download(symbols: list[str], suffix: str) -> dict[str, pd.DataFrame]:
+def download(symbols: list[str], suffix: str, period: str = DOWNLOAD_PERIOD, min_candles: int | None = None) -> dict[str, pd.DataFrame]:
     """Daily candles per symbol from Yahoo Finance (DOWNLOAD_PERIOD; split-adjusted, not dividend-adjusted)."""
+    min_candles = MIN_CANDLES if min_candles is None else min_candles
     tickers = [f"{s}{suffix}" for s in symbols]
     for attempt in range(3):
         try:
             data = yf.download(
                 tickers,
-                period=DOWNLOAD_PERIOD,
+                period=period,
                 interval="1d",
                 auto_adjust=False,
                 group_by="ticker",
@@ -265,8 +267,30 @@ def download(symbols: list[str], suffix: str) -> dict[str, pd.DataFrame]:
         except KeyError:
             continue
         df = df[["Open", "High", "Low", "Close", "Volume"]].dropna(subset=["Open", "High", "Low", "Close"])
-        if len(df) >= MIN_CANDLES:
+        if len(df) >= min_candles:
             out[sym] = df
+    return out
+
+
+def download_with_cache(symbols: list[str], suffix: str, cache: dict, window_start, today, stats: dict) -> dict[str, pd.DataFrame]:
+    """Same candles as download(): stocks with stored history get only the last month fresh from
+    Yahoo; the rest, and any whose stored prices no longer match Yahoo's, are downloaded in full."""
+    out: dict[str, pd.DataFrame] = {}
+    recent_syms = [s for s in symbols if price_cache.usable(cache.get(s), today)]
+    full = [s for s in symbols if s not in recent_syms]
+    if recent_syms:
+        recent = download(recent_syms, suffix, period="1mo", min_candles=1)
+        for sym in recent_syms:
+            merged = price_cache.merge(cache[sym], recent.get(sym), window_start)
+            if merged is not None and len(merged) >= MIN_CANDLES:
+                out[sym] = merged
+                stats["recent"] += 1
+            else:
+                full.append(sym)
+    if full:
+        out.update(download(full, suffix))
+        stats["full"] += len(full)
+    cache.update(out)
     return out
 
 
@@ -778,12 +802,22 @@ def main() -> int:
     rs_weekly_rows: list[dict] = []
     rs_bench_weekly = weekly(pd.DataFrame({"Open": rs_closes, "High": rs_closes, "Low": rs_closes, "Close": rs_closes, "Volume": 0}))["Close"] if rs_closes is not None else None
 
+    # Stored candles from earlier scans: only the last month is downloaded for those (see price_cache.py).
+    # A full download of the reference index sets the first day of the window, same as a full download.
+    cache, built = price_cache.load(exchange, now.date())
+    reference = download(["^NSEI"], "")
+    ref = reference.get("^NSEI")
+    window_start = ref.index[0] if ref is not None and len(ref) else None
+    if window_start is None:
+        cache, built = {}, None
+    cache_stats = {"recent": 0, "full": 0}
+
     rows: list[dict] = []
     latest_bar = ""
     scanned: set[str] = set()
     for start in range(0, len(symbols), BATCH):
         batch = symbols[start : start + BATCH]
-        data = download(batch, YAHOO_SUFFIX[exchange])
+        data = download_with_cache(batch, YAHOO_SUFFIX[exchange], cache, window_start, now.date(), cache_stats)
         for sym, df in data.items():
             try:
                 rows.extend(scan_symbol(exchange, sym, names[sym], listed[sym], df, since, run_at, now.date()))
@@ -819,6 +853,14 @@ def main() -> int:
                 log(f"{sym}: {e}")
         log(f"Scanned {min(start + BATCH, len(symbols))}/{len(symbols)} · {len(rows)} signals so far")
         time.sleep(1)
+
+    # Keep the candles for the next scan (best effort; the scan never depends on it).
+    if window_start is not None:
+        try:
+            price_cache.save(exchange, {s: cache[s] for s in scanned if s in cache}, built or now.date())
+        except Exception as e:  # noqa: BLE001
+            log(f"Price cache not saved: {e}")
+    log(f"Prices: {cache_stats['recent']} stocks topped up with the last month, {cache_stats['full']} downloaded in full")
 
     # Yahoo has no data for some thinly traded BSE scrips, so BSE needs a lower floor.
     if len(scanned) < len(symbols) * (0.5 if exchange == "NSE" else 0.3):
