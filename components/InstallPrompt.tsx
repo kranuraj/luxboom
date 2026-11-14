@@ -132,52 +132,75 @@ export function InstallPrompt({ demo = false }: { demo?: boolean }) {
 
   return (
     <aside className="install-card" role="dialog" aria-labelledby="install-title">
-      <button type="button" className="install-close" aria-label="Close" onClick={close}>
-        <X size={16} strokeWidth={2} aria-hidden="true" />
-      </button>
-      <div className="install-head">
-        <PhoneArt />
-        <div>
+      <header className="install-head">
+        <span className="install-tile app" aria-hidden="true">
+          <AppMark />
+        </span>
+        <div className="install-titles">
           <h2 id="install-title">Get the LuxBoom app</h2>
-          <p>Open it from your home screen, full screen, like any other app.</p>
+          <p>Full screen, one tap from your home screen.</p>
         </div>
-      </div>
+        <button type="button" className="install-close" aria-label="Close" onClick={close}>
+          <X size={15} strokeWidth={2.25} aria-hidden="true" />
+        </button>
+      </header>
 
-      <div className={ios ? "install-os" : "install-os mine"}>
-        <AndroidLogo />
-        <div>
+      <section className={ios ? "install-os" : "install-os mine"} aria-label="Android">
+        <span className="install-tile" aria-hidden="true">
+          <AndroidLogo />
+        </span>
+        <div className="install-os-body">
           <h3>Android</h3>
-          <p className="install-steps">
-            Open the screener in <strong>Chrome</strong> › <strong>⋮</strong> menu › <strong>Install</strong> (or <strong>Create shortcut</strong>)
-          </p>
+          <ol className="install-path">
+            <li><span>Chrome</span></li>
+            <li><span>⋮ Menu</span></li>
+            <li><span>Install</span></li>
+          </ol>
           {offer && (
             <button type="button" className="install-go" onClick={install}>
               Add to home screen
             </button>
           )}
         </div>
-      </div>
+      </section>
 
-      <hr className="install-divider" />
-
-      <div className={ios ? "install-os mine" : "install-os"}>
-        <AppleLogo />
-        <div>
+      <section className={ios ? "install-os mine" : "install-os"} aria-label="iPhone">
+        <span className="install-tile" aria-hidden="true">
+          <AppleLogo />
+        </span>
+        <div className="install-os-body">
           <h3>iPhone</h3>
-          <p className="install-steps">
-            Open the screener in <strong>Safari</strong> › <strong>☰</strong> menu next to the address bar ›{" "}
-            <Share size={13} strokeWidth={2} aria-label="Share" /> <strong>Share</strong> › <strong>Add to Home Screen</strong>
-          </p>
+          <ol className="install-path">
+            <li><span>Safari</span></li>
+            <li><span>☰ Menu</span></li>
+            <li>
+              <span>
+                <Share size={12} strokeWidth={2.25} aria-hidden="true" /> Share
+              </span>
+            </li>
+            <li><span>Add to Home Screen</span></li>
+          </ol>
         </div>
-      </div>
+      </section>
     </aside>
+  );
+}
+
+/** The LuxBoom logo for the card's app tile. */
+function AppMark() {
+  return (
+    <svg viewBox="0 0 64 64" width="26" height="26" aria-hidden="true">
+      <circle cx="32" cy="32" r="30" fill="#227728" />
+      <path d="M32 13 51 32 32 51 13 32Z" fill="#fff" />
+      <path d="M32 17 47 32 32 47 17 32Z" fill="#9C27B0" />
+    </svg>
   );
 }
 
 /** Small Android robot head. */
 function AndroidLogo() {
   return (
-    <svg className="install-os-logo" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+    <svg className="install-os-logo" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
       <path fill="#3ddc84" d="M5 15.5a7 7 0 0 1 14 0V17H5v-1.5Z" />
       <path d="m7.4 8.6-1.6-2.4M16.6 8.6l1.6-2.4" stroke="#3ddc84" strokeWidth="1.5" strokeLinecap="round" />
       <circle cx="9.3" cy="13" r="1" fill="#0d0f12" />
@@ -189,7 +212,7 @@ function AndroidLogo() {
 /** Small Apple mark. */
 function AppleLogo() {
   return (
-    <svg className="install-os-logo" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+    <svg className="install-os-logo" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
       <path
         fill="#fff"
         d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8-.7 0-1.8-.8-3-.8-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.7ZM14.2 5.8c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3Z"
@@ -198,36 +221,3 @@ function AppleLogo() {
   );
 }
 
-/** A phone with a home screen of app tiles, the LuxBoom one lifted out with a "+" badge. */
-function PhoneArt() {
-  const tiles = [
-    [12, 16], [27, 16], [42, 16],
-    [12, 31], [42, 31],
-    [12, 46], [27, 46], [42, 46],
-  ];
-  return (
-    <svg className="install-art" viewBox="0 0 72 88" width="72" height="88" aria-hidden="true">
-      <defs>
-        <linearGradient id="install-glow" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#eef7ef" />
-          <stop offset="1" stopColor="#f4ecf8" />
-        </linearGradient>
-      </defs>
-      <rect x="4" y="2" width="56" height="84" rx="12" fill="url(#install-glow)" stroke="#fff" strokeWidth="2.5" />
-      <rect x="24" y="6" width="16" height="4" rx="2" fill="#0d0f12" />
-      {tiles.map(([x, y]) => (
-        <rect key={`${x}-${y}`} x={x} y={y} width="10" height="10" rx="3" fill="#d9dde3" />
-      ))}
-      <rect x="22" y="72" width="20" height="3" rx="1.5" fill="#0d0f12" opacity="0.5" />
-      {/* The LuxBoom tile, larger and lifted. */}
-      <g transform="translate(24 27)">
-        <rect x="-2" y="-2" width="20" height="20" rx="6" fill="#fff" stroke="#e3e6ea" />
-        <circle cx="8" cy="8" r="7" fill="#227728" />
-        <path d="M8 3.6 12.4 8 8 12.4 3.6 8Z" fill="#fff" />
-        <path d="M8 4.7 11.3 8 8 11.3 4.7 8Z" fill="#9C27B0" />
-      </g>
-      <circle cx="58" cy="24" r="9" fill="#fff" />
-      <path d="M58 20v8M54 24h8" stroke="#0d0f12" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}

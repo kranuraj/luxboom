@@ -3533,18 +3533,16 @@ html.guarded svg { -webkit-user-drag: none; }
   .table-scroll .results-head th { height: 30px; }
 }
 
-/* "Get the LuxBoom app" card: phones, floating just above the tab bar. */
+/* "Get the LuxBoom app" card: phones, floating just above the tab bar. Header, then one row per
+   phone type on the same grid: a 36px tile, then the name and the steps as small pills. */
 .install-card {
   position: fixed;
   left: 16px;
   right: 16px;
   bottom: calc(var(--nav-h, 88px) + 4px);
   z-index: 45;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 40px 14px 14px;
-  border-radius: 20px;
+  padding: 14px;
+  border-radius: 22px;
   background: #0d0f12;
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 14px 40px rgba(14, 17, 22, 0.3), 0 2px 8px rgba(14, 17, 22, 0.18);
@@ -3558,22 +3556,79 @@ html.guarded svg { -webkit-user-drag: none; }
 @media (prefers-reduced-motion: reduce) {
   .install-card { animation: none; }
 }
-.install-art { flex: none; }
-.install-body { min-width: 0; }
-.install-body h2 { margin: 0 0 3px; font-size: 15.5px; font-weight: 700; letter-spacing: -0.01em; color: #fff; }
-.install-body p { margin: 0; font-size: 13px; line-height: 1.4; color: rgba(255, 255, 255, 0.68); }
-.install-steps {
+.install-head,
+.install-os {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+}
+.install-tile {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.install-tile.app { background: #fff; }
+.install-titles h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; color: #fff; }
+.install-titles p { margin: 2px 0 0; font-size: 12.5px; line-height: 1.35; color: rgba(255, 255, 255, 0.62); }
+.install-close {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.8);
+}
+.install-os {
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: start;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  opacity: 0.72;
+}
+.install-os.mine { opacity: 1; }
+.install-os-body { min-width: 0; padding-top: 1px; }
+.install-os h3 { margin: 0 0 6px; font-size: 13px; font-weight: 650; line-height: 1.2; color: #fff; }
+.install-path {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: 6px 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.install-path li { display: inline-flex; align-items: center; }
+.install-path li + li::before {
+  content: "›";
+  margin: 0 5px 0 1px;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 14px;
+}
+.install-path span {
+  display: inline-flex;
+  align-items: center;
   gap: 4px;
-  margin-top: 8px !important;
-  color: #fff !important;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #fff;
 }
 .install-go {
+  width: 100%;
   margin-top: 10px;
-  height: 34px;
-  padding: 0 14px;
+  height: 36px;
   border: 0;
   border-radius: 999px;
   background: #fff;
@@ -3581,20 +3636,6 @@ html.guarded svg { -webkit-user-drag: none; }
   font-size: 13.5px;
   font-weight: 650;
 }
-.install-close {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-  color: rgba(255, 255, 255, 0.8);
-}
-
 /* ?appcheck=1 diagnostics */
 .app-check {
   position: fixed; left: 12px; right: 12px; top: 70px; z-index: 300;
@@ -3606,17 +3647,3 @@ html.guarded svg { -webkit-user-drag: none; }
 .app-check div { display: grid; grid-template-columns: 120px 1fr; gap: 8px; padding: 3px 0; border-top: 1px solid rgba(255,255,255,0.1); }
 .app-check dt { color: rgba(255,255,255,0.6); }
 .app-check dd { margin: 0; word-break: break-word; }
-
-/* Install card: a short header, then Android and iPhone steps with a divider between. */
-.install-card { flex-direction: column; align-items: stretch; gap: 10px; padding: 14px 14px 12px; }
-.install-head { display: flex; align-items: center; gap: 12px; padding-right: 26px; }
-.install-head .install-art { width: 44px; height: 54px; }
-.install-os { display: flex; align-items: flex-start; gap: 10px; opacity: 0.78; }
-.install-os.mine { opacity: 1; }
-.install-os-logo { flex: none; margin-top: 1px; }
-.install-os h3 { margin: 0 0 2px; font-size: 13px; font-weight: 700; color: #fff; letter-spacing: 0.01em; }
-.install-os .install-steps { margin-top: 0 !important; font-size: 12.5px; line-height: 1.45; display: block; }
-.install-os .install-steps svg { vertical-align: -2px; }
-.install-divider { margin: 0; border: 0; border-top: 1px solid rgba(255, 255, 255, 0.12); }
-.install-head h2 { margin: 0 0 3px; font-size: 15.5px; font-weight: 700; letter-spacing: -0.01em; color: #fff; }
-.install-head p { margin: 0; font-size: 12.5px; line-height: 1.4; color: rgba(255, 255, 255, 0.68); }
