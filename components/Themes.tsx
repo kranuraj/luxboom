@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartGantt, ChevronDown, Flame, Info, Share2, Rocket, Sprout, X, Zap } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, ChartGantt, ChevronDown, Flame, Info, Share2, Rocket, Sprout, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { DiamondMark } from "@/components/Marks";
@@ -71,6 +71,8 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [period, setPeriod] = useState<ThemePeriod>("d");
   const [sort, setSort] = useState<Sort>("score");
+  // Flips any sort: best first (default) or weakest first.
+  const [reversed, setReversed] = useState(false);
   const [open, setOpen] = useState<Set<number>>(() => new Set());
   const [ignitionOnly, setIgnitionOnly] = useState(false);
   const [rotationOpen, setRotationOpen] = useState(false);
@@ -135,8 +137,8 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
     else if (sort === "rising") list.sort((a, b) => rising(b) - rising(a) || a.rank - b.rank);
     else if (sort === "fit") list.sort((a, b) => fitShare(b) - fitShare(a) || (b.fit ?? 0) - (a.fit ?? 0) || a.rank - b.rank);
     else list.sort((a, b) => (b.ret[period] ?? -Infinity) - (a.ret[period] ?? -Infinity));
-    return list;
-  }, [feed, sort, period, ignitionOnly]);
+    return reversed ? list.reverse() : list;
+  }, [feed, sort, period, ignitionOnly, reversed]);
 
   // Bars are scaled to the biggest move in view, so the strongest theme fills its half.
   const scale = useMemo(() => Math.max(0.01, ...themes.map((t) => Math.abs(t.ret[period] ?? 0))), [themes, period]);
@@ -203,6 +205,19 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
           ))}
         </div>
         <div className="chips theme-sorts" role="group" aria-label="Sort by">
+          <button
+            type="button"
+            className="chip sort-direction"
+            aria-pressed={reversed}
+            aria-label={reversed ? "Weakest first: tap for strongest first" : "Strongest first: tap for weakest first"}
+            onClick={() => setReversed((r) => !r)}
+          >
+            {reversed ? (
+              <ArrowUpNarrowWide size={16} strokeWidth={2} aria-hidden="true" />
+            ) : (
+              <ArrowDownWideNarrow size={16} strokeWidth={2} aria-hidden="true" />
+            )}
+          </button>
           {SORTS.map(([value, label, hint]) => (
             <button key={value} type="button" className="chip" aria-pressed={sort === value} title={hint} onClick={() => setSort(value)}>
               {label}
@@ -300,7 +315,7 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
                 fileName: `luxboom-themes-${periodLabel.toLowerCase()}-${feed.asOf}.png`,
                 alt: `Themes, ${periodLabel}, ${sortLabel}, as of ${shortDate(feed.asOf)}`,
                 render: () =>
-                  renderThemesImage({ themes: shown, period, periodLabel, sortLabel: `${sortLabel}${ignitionOnly ? " · Ignition" : ""}`, asOf: feed.asOf, nifty }),
+                  renderThemesImage({ themes: shown, period, periodLabel, sortLabel: `${sortLabel}${reversed ? " · lowest first" : ""}${ignitionOnly ? " · Ignition" : ""}`, asOf: feed.asOf, nifty }),
               });
             }}
             aria-label="Share the themes as an image"
@@ -326,7 +341,7 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
       </div>
 
       {themes.length === 0 && <p className="theme-none">No theme has an Ignition right now.</p>}
-      <ul className="theme-list" aria-label={`Themes, ${SORTS.find(([s]) => s === sort)?.[1].toLowerCase()} first`}>
+      <ul className="theme-list" aria-label={`Themes by ${SORTS.find(([s]) => s === sort)?.[1].toLowerCase()}, ${reversed ? "lowest" : "highest"} first`}>
         {themes.map((t) => (
           <ThemeRow
             key={t.id}

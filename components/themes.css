@@ -1540,3 +1540,6 @@
 @media (max-width: 720px) {
   .theme-tags { display: none; }
 }
+
+/* Sort direction: one icon button after the sort chips. */
+.chip.sort-direction { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; padding: 0 10px; }

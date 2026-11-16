@@ -184,3 +184,20 @@ test("Early list opens with reasons for each stock", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
 });
+
+test("one tap flips the theme order: strongest first, then weakest first", async ({ page }) => {
+  await page.goto("/?tab=themes");
+  const rows = page.locator(".theme-row .theme-name-line");
+  await expect(rows.first()).toBeVisible();
+  const names = async () => (await rows.allTextContents()).map((t) => t.trim());
+  const before = await names();
+  const flip = page.getByRole("button", { name: /Strongest first: tap for weakest first/ });
+  await flip.click();
+  await expect(page.getByRole("button", { name: /Weakest first: tap for strongest first/ })).toHaveAttribute("aria-pressed", "true");
+  expect(await names()).toEqual([...before].reverse());
+  // Works with any sort: Move over 1M, lowest first.
+  await page.getByRole("group", { name: "Period" }).getByRole("button", { name: "1M" }).click();
+  await page.getByRole("group", { name: "Sort by" }).getByRole("button", { name: "Move" }).click();
+  const moves = await page.locator(".theme-row .theme-ret").evaluateAll((els) => els.map((e) => parseFloat((e.textContent ?? "").replace(/\u2212/g, "-").replace(/[^0-9.+-]/g, ""))));
+  for (let i = 1; i < moves.length; i++) expect(moves[i]).toBeGreaterThanOrEqual(moves[i - 1]);
+});
