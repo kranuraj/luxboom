@@ -3779,3 +3779,16 @@ th.right .sort-head { flex-direction: row; }
     overscroll-behavior-x: contain;
   }
 }
+
+/* Larger screens where the RT / RS table scrolls sideways: the pinned label copy sticks under the top
+   bar, as the labels do on the other tabs. */
+@media (min-width: 760px) {
+  .pinned-head.wide {
+    position: sticky;
+    top: 60px;
+    z-index: 7;
+    overflow: hidden;
+    background: #fff;
+    pointer-events: none;
+  }
+}

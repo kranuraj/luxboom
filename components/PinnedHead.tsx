@@ -20,8 +20,14 @@ export function PinnedHead() {
     let detach: (() => void) | null = null;
     let current: HTMLElement | null = null;
 
+    // Phones always; larger screens only when the table scrolls sideways in its own box (then its labels
+    // can't stick to the page by themselves).
+    const wanted = (box: HTMLElement | null) =>
+      Boolean(box) && (phone.matches || ["auto", "scroll"].includes(getComputedStyle(box!).overflowX));
+
     const attach = () => {
-      const box = phone.matches ? document.querySelector<HTMLElement>(".table-scroll") : null;
+      const found = document.querySelector<HTMLElement>(".table-scroll");
+      const box = wanted(found) ? found : null;
       if (box === current && (box ? box.previousElementSibling?.classList.contains("pinned-head") : true)) return;
       detach?.();
       detach = null;
@@ -32,7 +38,7 @@ export function PinnedHead() {
       if (!box || !table || !thead || !parent) return;
 
       const wrap = document.createElement("div");
-      wrap.className = LINKED ? "pinned-head linked" : "pinned-head";
+      wrap.className = `pinned-head${LINKED ? " linked" : ""}${phone.matches ? "" : " wide"}`;
       wrap.setAttribute("aria-hidden", "true");
       if (LINKED) {
         box.classList.add("scroll-linked");
@@ -92,10 +98,12 @@ export function PinnedHead() {
     const page = new MutationObserver(() => attach());
     page.observe(document.body, { childList: true, subtree: true });
     phone.addEventListener("change", attach);
+    window.addEventListener("resize", attach);
     attach();
     return () => {
       page.disconnect();
       phone.removeEventListener("change", attach);
+      window.removeEventListener("resize", attach);
       detach?.();
     };
   }, []);

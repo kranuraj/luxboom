@@ -206,8 +206,6 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
   }, [measure, visible.length]);
 
   const meta = result?.meta ?? null;
-  const latest = meta?.asOf ?? filtered[0]?.day ?? null;
-  const latestCount = latest ? (groupSizes.get(latest) ?? 0) : 0;
 
   // Column widths and labels, shared with the pinned copy of the labels on phones.
   const columns = (
@@ -351,14 +349,6 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
           )}
         </div>
       </div>
-
-      <p className="rs-context">
-        {latest && (
-          <span>
-            <strong>{latestCount}</strong> {latestCount === 1 ? "stock" : "stocks"} {latest === today ? "today" : `on ${shortDate(latest)}`}
-          </span>
-        )}
-      </p>
 
       {error && (
         <p className="notice" role="alert">

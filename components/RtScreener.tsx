@@ -12,7 +12,7 @@ import { TimeframeSelect } from "@/components/TimeframeSelect";
 import { dayLabel, shortDate } from "@/lib/dates";
 import { isStacked } from "@/lib/ema";
 import { loadFno } from "@/lib/fno";
-import { fetchRetests, RT_WINDOW, TIGHT_MIN, type RtRow } from "@/lib/retest";
+import { fetchRetests, TIGHT_MIN, type RtRow } from "@/lib/retest";
 import { renderRtImage } from "@/lib/rt-share-image";
 import { STATE_HINT, STATE_LABEL, type ThemeState } from "@/lib/themes";
 import { fetchThemes } from "@/lib/themes-query";
@@ -184,7 +184,6 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
       {label}
     </button>
   );
-  const unit = timeframe === "W" ? "weeks" : "sessions";
 
   return (
     <div className="rt">
@@ -245,9 +244,6 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
       </div>
 
       <p className="rs-context">
-        <span>
-          GD Breakouts in the last {RT_WINDOW} {unit} that came back to the 10 / 20 EMA, still above the 50 EMA and the GD low.
-        </span>
         {canShare && filtered.length > 0 && (
           <button
             type="button"
