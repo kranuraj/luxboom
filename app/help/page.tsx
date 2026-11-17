@@ -155,7 +155,7 @@ export default function HelpPage() {
           <p>
             <strong>Market mood</strong> (top of the Themes tab) is a 0–100 gauge of the whole market: under 30 extreme fear, 30–50
             fear, 50–70 greed, 70+ extreme greed. It averages five readings, each scored 0–100: momentum (Nifty&apos;s 30-day vs 90-day
-            average), breadth (stocks up vs down today, with their volume), price strength (stocks at 52-week highs vs lows),
+            average), breadth (stocks up vs down over the last 5 sessions, with their volume), price strength (stocks at 52-week highs vs lows),
             volatility (India VIX against its 50-day average) and gold demand (gold&apos;s 20-day return against Nifty&apos;s). Tap
             &quot;What&apos;s driving it&quot; to see each one.
           </p>

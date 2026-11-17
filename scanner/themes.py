@@ -466,31 +466,32 @@ def market_mood(nifty_closes: list[float], breadth: dict | None, vix_closes: lis
     b = breadth or {}
     factors: dict[str, dict] = {}
 
-    # Momentum: Nifty's 30-day EMA against its 90-day EMA; ±3% spans the scale.
+    # Momentum: Nifty's 30-day EMA against its 90-day EMA; ±2% spans the scale.
     e30, e90 = ema(nifty_closes, 30), ema(nifty_closes, 90)
     if e30 and e90:
         gap = (e30 / e90 - 1) * 100
-        factors["momentum"] = {"score": _clip(50 + gap * 50 / 3), "detail": f"Nifty 30-day EMA {gap:+.1f}% vs 90-day"}
+        factors["momentum"] = {"score": _clip(50 + gap * 25), "detail": f"Nifty 30-day EMA {gap:+.1f}% vs 90-day"}
 
-    # Breadth: advancing vs declining stocks today, and up vs down volume, half each.
+    # Breadth: advancing vs declining stocks over the last 5 sessions, and up vs down volume, half each.
     adv, dec = b.get("adv", 0), b.get("dec", 0)
     upv, dnv = b.get("upVol", 0.0), b.get("downVol", 0.0)
     if adv + dec:
         ad = adv / (adv + dec)
         vol = upv / (upv + dnv) if upv + dnv else ad
-        factors["breadth"] = {"score": _clip(100 * (ad + vol) / 2), "detail": f"{adv} up, {dec} down"}
+        factors["breadth"] = {"score": _clip(100 * (ad + vol) / 2), "detail": f"{round(100 * ad)}% of stock-days up over 5 sessions"}
 
     # Price strength: stocks at a 52-week high vs at a 52-week low.
     hi, lo = b.get("highs52", 0), b.get("lows52", 0)
     if hi + lo:
         factors["strength"] = {"score": _clip(100 * hi / (hi + lo)), "detail": f"{hi} at 52-week highs, {lo} at lows"}
 
-    # Volatility: India VIX against its own 50-day average; a 40% jump is full fear.
+    # Volatility: India VIX against its own 50-day average. Normal wobble stays near neutral; about 75%
+    # above average is full fear, about 35% below is full greed.
     vix = [v for v in (vix_closes or []) if v == v]
     if len(vix) >= 50:
         avg = sum(vix[-50:]) / 50
         ratio = vix[-1] / avg if avg else 1
-        factors["volatility"] = {"score": _clip(50 - (ratio - 1) * 125), "detail": f"India VIX {vix[-1]:.1f} ({(ratio - 1) * 100:+.0f}% vs 50-day avg)"}
+        factors["volatility"] = {"score": _clip(60 - (ratio - 1) * 80), "detail": f"India VIX {vix[-1]:.1f} ({(ratio - 1) * 100:+.0f}% vs 50-day avg)"}
 
     # Demand for gold: gold's 20-day return against Nifty's; money moving to gold is fear.
     g, n = _ret(gold_closes or [], 20), _ret(nifty_closes, 20)

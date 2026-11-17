@@ -849,14 +849,18 @@ def main() -> int:
                         breadth["total"] += 1
                         breadth["above50"] += closes[-1] > e50
                         breadth["above200"] += e200 is not None and closes[-1] > e200
-                        # Market mood: today's advance / decline (with volume) and 52-week highs / lows.
-                        if len(closes) >= 2 and closes[-1] == closes[-1] and closes[-2] == closes[-2]:
-                            vol = to_float(df["Volume"].iloc[-1])
-                            vol = vol if vol == vol else 0.0
-                            if closes[-1] > closes[-2]:
+                        # Market mood: advances / declines (with volume) over the last 5 sessions, so one
+                        # red or green day doesn't swing it, and 52-week highs / lows.
+                        vols = [to_float(v) for v in df["Volume"].iloc[-6:]]
+                        for k in range(1, min(6, len(closes))):
+                            now_c, prev_c = closes[-k], closes[-k - 1]
+                            if now_c != now_c or prev_c != prev_c:
+                                continue
+                            vol = vols[-k] if len(vols) >= k and vols[-k] == vols[-k] else 0.0
+                            if now_c > prev_c:
                                 breadth["adv"] += 1
                                 breadth["upVol"] += vol
-                            elif closes[-1] < closes[-2]:
+                            elif now_c < prev_c:
                                 breadth["dec"] += 1
                                 breadth["downVol"] += vol
                         year = df.iloc[-252:]
