@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, Blend, Circle, CircleHelp, Diamond, LayoutGrid, Search, Share2, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Blend, Circle, CircleHelp, Diamond, LayoutGrid, Search, Share2, Undo2 } from "lucide-react";
 import { SearchToggle } from "@/components/SearchToggle";
 import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
@@ -13,6 +13,7 @@ import { loadFno } from "@/lib/fno";
 import { fetchThemes } from "@/lib/themes-query";
 import { STATE_LABEL, STATE_HINT, type ThemeState } from "@/lib/themes";
 import { DiamondMark } from "@/components/Marks";
+import { adrBand } from "@/lib/adr";
 import { RtScreener } from "@/components/RtScreener";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { RsScreener } from "@/components/RsScreener";
@@ -77,6 +78,26 @@ function Stamp({ ymd, today }: { ymd: string; today: string }) {
 /** Move from the GD day's close to the latest close, in %. */
 function delta(row: SignalRow) {
   return row.dotClose ? ((row.close - row.dotClose) / row.dotClose) * 100 : null;
+}
+
+/** Sortable columns. Rows are sorted within each day, never across days. */
+type SortKey = "ema" | "vol" | "delta" | "adr" | "rsi" | "high";
+type SortDir = "desc" | "asc";
+
+/** How bullish the EMA order is: how many of the six pairs have the shorter EMA above the longer (6 = stacked). */
+function emaScore(order: number[]) {
+  let n = 0;
+  for (let i = 0; i < order.length; i++) for (let j = i + 1; j < order.length; j++) if (order[i] < order[j]) n++;
+  return n;
+}
+
+function sortValue(row: SignalRow, key: SortKey): number | null {
+  if (key === "ema") return emaScore(row.emaOrder);
+  if (key === "vol") return row.rvol;
+  if (key === "delta") return delta(row);
+  if (key === "adr") return row.adrPct;
+  if (key === "rsi") return row.rsi;
+  return row.fromHigh52;
 }
 
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(1)}%`;
@@ -162,6 +183,10 @@ export function Screener({
   const strongActive = strongOnly && tagsOn;
   const [zone, setZone] = useState<Zone>("any");
   const [range, setRange] = useState<Range>("all");
+  // Column sort within each day: none (A–Z), then high to low, then low to high.
+  const [sortBy, setSortBy] = useState<{ key: SortKey; dir: SortDir } | null>(null);
+  const cycleSort = (key: SortKey) =>
+    setSortBy((cur) => (!cur || cur.key !== key ? { key, dir: "desc" } : cur.dir === "desc" ? { key, dir: "asc" } : null));
   const [limit, setLimit] = useState(PAGE);
   const [sharing, setSharing] = useState<ShareRequest | null>(null);
   const closeShare = useCallback(() => setSharing(null), []);
@@ -225,9 +250,21 @@ export function Screener({
       return true;
     });
 
-    // Newest date first, then A–Z within a date.
-    return list.sort((a, b) => (a.date === b.date ? a.symbol.localeCompare(b.symbol) : a.date < b.date ? 1 : -1));
-  }, [rows, tab, stackedOnly, ipoOnly, fnoActive, fnoSet, strongActive, themeOf, zone, range, q, session, today]);
+    // Newest date first; within a date, by the chosen column (blanks last), else A–Z.
+    const by = sortBy && !(sortBy.key === "delta" && tab !== "breakout") ? sortBy : null;
+    return list.sort((a, b) => {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      if (by) {
+        const va = sortValue(a, by.key);
+        const vb = sortValue(b, by.key);
+        if (va == null || vb == null) {
+          if (va != null) return -1;
+          if (vb != null) return 1;
+        } else if (va !== vb) return by.dir === "desc" ? vb - va : va - vb;
+      }
+      return a.symbol.localeCompare(b.symbol);
+    });
+  }, [rows, tab, stackedOnly, ipoOnly, fnoActive, fnoSet, strongActive, themeOf, zone, range, q, session, today, sortBy]);
 
   const visible = filtered.slice(0, limit);
 
@@ -293,11 +330,40 @@ export function Screener({
 
   const sessionChip = session ? (session === today ? "Today" : shortDate(session)) : "Latest";
 
-  const Head = ({ label, right }: { label: string; right?: boolean }) => (
-    <th className={right ? "right" : undefined} scope="col" role="columnheader">
-      {label}
-    </th>
-  );
+  const Head = ({ label, right, sortKey }: { label: string; right?: boolean; sortKey?: SortKey }) => {
+    if (!sortKey)
+      return (
+        <th className={right ? "right" : undefined} scope="col" role="columnheader">
+          {label}
+        </th>
+      );
+    const active = sortBy?.key === sortKey ? sortBy.dir : null;
+    return (
+      <th
+        className={right ? "right sortable" : "sortable"}
+        scope="col"
+        role="columnheader"
+        aria-sort={active === "desc" ? "descending" : active === "asc" ? "ascending" : "none"}
+      >
+        <button
+          type="button"
+          className={active ? "sort-head on" : "sort-head"}
+          data-sort={sortKey}
+          onClick={() => cycleSort(sortKey)}
+          title={active === "desc" ? "High to low within each day. Tap for low to high" : active === "asc" ? "Low to high within each day. Tap to clear" : "Sort within each day"}
+        >
+          {label}
+          {active === "desc" ? (
+            <ArrowDown size={12} strokeWidth={2.5} aria-hidden="true" />
+          ) : active === "asc" ? (
+            <ArrowUp size={12} strokeWidth={2.5} aria-hidden="true" />
+          ) : (
+            <ArrowUpDown size={12} strokeWidth={2} aria-hidden="true" />
+          )}
+        </button>
+      </th>
+    );
+  };
 
   // Fixed column widths, so filtering never makes the columns jump. Shared with the pinned header copy on phones.
   const columns = (
@@ -326,14 +392,12 @@ export function Screener({
         {tab === "breakout" && <Head label="GD" />}
         <Head label={tab === "dot" ? "GD" : "Breakout"} />
         <Head label="LTP" right />
-        <th scope="col" role="columnheader">
-          EMA order
-        </th>
-        <Head label="Volume" right />
-        {tab === "breakout" && <Head label="Delta" right />}
-        <Head label="ADR %" right />
-        <Head label="RSI" right />
-        <Head label="52W High" right />
+        <Head label="EMA order" sortKey="ema" />
+        <Head label="Volume" right sortKey="vol" />
+        {tab === "breakout" && <Head label="Delta" right sortKey="delta" />}
+        <Head label="ADR %" right sortKey="adr" />
+        <Head label="RSI" right sortKey="rsi" />
+        <Head label="52W High" right sortKey="high" />
         <th scope="col" role="columnheader" className="c-open-head">
           <span className="sr-only">Open chart</span>
         </th>
@@ -688,8 +752,14 @@ function MetricCells({ row }: { row: SignalRow }) {
           {d == null ? "—" : signed(d)}
         </td>
       )}
-      <td role="cell" className={row.adrPct != null && row.adrPct > 4 ? "c-num metric-hot" : "c-num"}>
-        {row.adrPct == null ? "—" : `${row.adrPct.toFixed(2)}%`}
+      <td role="cell" className="c-num">
+        {row.adrPct == null ? (
+          "—"
+        ) : (
+          <span className={`adr-pill adr-${adrBand(row.adrPct).band}`} aria-label={`${row.adrPct.toFixed(2)}%, ${adrBand(row.adrPct).label}`}>
+            {row.adrPct.toFixed(2)}%
+          </span>
+        )}
       </td>
       <td role="cell" className={row.rsi != null && row.rsi >= 55 ? "c-num metric-hot" : "c-num"}>
         {row.rsi == null ? "—" : row.rsi.toFixed(1)}

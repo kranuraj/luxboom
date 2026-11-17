@@ -130,8 +130,9 @@ test("columns stay put when filters change the rows", async ({ page }) => {
   }
 });
 
-test("headers are plain labels, not sort buttons", async ({ page }) => {
-  await expect(page.getByRole("columnheader").getByRole("button")).toHaveCount(0);
+test("only EMA order, Volume, Delta, ADR %, RSI and 52W High sort (GD Breakout)", async ({ page }) => {
+  const sortable = page.locator(".table-scroll .results-head [data-sort]");
+  await expect(sortable).toHaveText([/EMA order/, /Volume/, /Delta/, /ADR %/, /RSI/, /52W High/]);
 });
 
 test("sticky date row meets the header with no seam", async ({ page }) => {
@@ -220,4 +221,38 @@ test("RT share button makes an image (admin)", async ({ page }) => {
   await page.locator(".table-scroll .row").first().waitFor();
   await page.getByRole("button", { name: "Share the retests as an image" }).click();
   await expect(page.getByRole("dialog").locator("img")).toBeVisible();
+});
+
+test("column sort works within each day: high to low, low to high, then back to A–Z", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("tbody .symbol").first()).toBeVisible();
+  // ADR % per row, grouped by the day rows above them.
+  const groups = () =>
+    page.locator("tbody tr").evaluateAll((trs) => {
+      const out: number[][] = [];
+      for (const tr of trs) {
+        if (tr.classList.contains("group-row")) out.push([]);
+        else {
+          const v = parseFloat(tr.querySelector(".adr-pill")?.textContent ?? "");
+          if (!Number.isNaN(v)) (out[out.length - 1] ?? out[out.push([]) - 1]).push(v);
+        }
+      }
+      return out;
+    });
+  const head = page.locator(".table-scroll .results-head [data-sort=adr]");
+  await head.click();
+  for (const g of await groups()) for (let i = 1; i < g.length; i++) expect(g[i]).toBeLessThanOrEqual(g[i - 1]);
+  await head.click();
+  for (const g of await groups()) for (let i = 1; i < g.length; i++) expect(g[i]).toBeGreaterThanOrEqual(g[i - 1]);
+  await head.click();
+  await expect(page.locator(".table-scroll th[aria-sort=ascending], .table-scroll th[aria-sort=descending]")).toHaveCount(0);
+});
+
+test("ADR % is coloured by band", async ({ page }) => {
+  await page.goto("/");
+  const pill = page.locator(".adr-pill").first();
+  await expect(pill).toBeVisible();
+  const value = parseFloat((await pill.textContent()) ?? "");
+  const band = value >= 8 ? "high" : value >= 5 ? "sweet" : value >= 3 ? "good" : value >= 2 ? "average" : "skip";
+  await expect(pill).toHaveClass(new RegExp(`adr-${band}`));
 });

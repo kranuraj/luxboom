@@ -2490,17 +2490,17 @@ input {
 /* Phones: a fixed total width inside the sideways scroller. */
 @media (max-width: 759px) {
   /* Each column is its widest content plus 12px (6px padding each side). */
-  .list[data-tab="breakout"] { width: 766px; min-width: 0; }
-  .list[data-tab="dot"] { width: 656px; min-width: 0; }
+  .list[data-tab="breakout"] { width: 804px; min-width: 0; }
+  .list[data-tab="dot"] { width: 694px; min-width: 0; }
 
   .col-mark { width: 32px; }
   .col-stock { width: 150px; }
   .col-date { width: 62px; }
   .col-ltp { width: 72px; }
   .col-ema { width: 122px; }
-  .col-vol { width: 52px; }
+  .col-vol { width: 70px; }
   .col-delta { width: 48px; }
-  .col-adr { width: 50px; }
+  .col-adr { width: 70px; }
   .col-rsi { width: 40px; }
   .col-high { width: 76px; }
   .col-open { width: 0; }
@@ -3669,3 +3669,61 @@ html.guarded svg { -webkit-user-drag: none; }
 }
 .password-eye:hover { color: var(--ink); }
 .password-eye:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+/* Sortable column labels (GD / GD Breakout): sorted within each day. */
+.sort-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+th.right .sort-head { flex-direction: row; }
+.sort-head svg { flex: none; opacity: 0.45; }
+.sort-head.on { color: var(--ink); }
+.sort-head.on svg { opacity: 1; }
+.sort-head:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+
+/* Phones: the pinned label copy moves sideways with the table, driven by its scroll position. */
+.pinned-head button { pointer-events: auto; }
+.scroll-linked-scope { timeline-scope: --table-x; }
+.table-scroll.scroll-linked { scroll-timeline: --table-x inline; }
+.pinned-head.linked table {
+  animation: pinned-slide linear both;
+  animation-timeline: --table-x;
+}
+/* The pinned Signal and Stock labels stay put, as in the table. */
+.pinned-head.linked .results-head th:nth-child(1),
+.pinned-head.linked .results-head th:nth-child(2) {
+  animation: pinned-hold linear both;
+  animation-timeline: --table-x;
+}
+@keyframes pinned-slide {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(-1 * var(--scroll-max, 0px))); }
+}
+@keyframes pinned-hold {
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--scroll-max, 0px)); }
+}
+
+/* ADR % bands: 8%+ high risk / high reward (dark green), 5–8% sweet spot (green), 3–5% good
+   (yellow-green), 2–3% average (yellow), under 2% skip (red). */
+.adr-pill {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.adr-high { background: #1b6b2a; color: #fff; }
+.adr-sweet { background: #cdeccf; color: #145a22; }
+.adr-good { background: #eaf5c4; color: #4d5f0e; }
+.adr-average { background: #fdf1bf; color: #7a5a00; }
+.adr-skip { background: #fde0dd; color: #a3241b; }

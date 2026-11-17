@@ -69,7 +69,14 @@ test("phone: the page scrolls and the column labels stay pinned under the filter
   await expect.poll(gap).toBe(0);
   // Sideways, the pinned labels follow the table.
   await page.locator(".table-scroll").evaluate((el) => (el.scrollLeft = 150));
-  await expect.poll(() => page.locator(".pinned-head").evaluate((el) => el.scrollLeft)).toBe(150);
+  // Each pinned label sits exactly over its column.
+  const offsets = () =>
+    page.evaluate(() => {
+      const pinned = [...document.querySelectorAll(".pinned-head th")];
+      const real = [...document.querySelectorAll(".table-scroll .results-head th")];
+      return pinned.map((th, i) => Math.round(th.getBoundingClientRect().x - real[i].getBoundingClientRect().x));
+    });
+  await expect.poll(async () => (await offsets()).every((d) => d === 0)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
 });
 

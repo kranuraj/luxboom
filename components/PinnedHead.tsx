@@ -5,8 +5,15 @@ import { useEffect } from "react";
 /**
  * Phones: the list scrolls with the page (so the browser can tuck its toolbar away), and the table
  * only scrolls sideways inside its box. A copy of the column labels sits pinned under the filters and
- * follows the table's sideways scroll. The real labels stay in the table for screen readers.
+ * moves sideways with the table. The real labels stay in the table for screen readers.
+ *
+ * Sideways movement: where the browser supports scroll-driven animations, the copy is moved by the
+ * table's own scroll position on the compositor, frame for frame with the rows (no lag). Older browsers
+ * fall back to copying the scroll position on each scroll event.
+ * Taps on a copied sort button are passed to the real one.
  */
+const LINKED = typeof CSS !== "undefined" && CSS.supports?.("animation-timeline: --a") === true;
+
 export function PinnedHead() {
   useEffect(() => {
     const phone = window.matchMedia("(max-width: 759px)");
@@ -21,11 +28,16 @@ export function PinnedHead() {
       current = box;
       const table = box?.querySelector<HTMLTableElement>("table");
       const thead = table?.querySelector("thead");
-      if (!box || !table || !thead) return;
+      const parent = box?.parentElement;
+      if (!box || !table || !thead || !parent) return;
 
       const wrap = document.createElement("div");
-      wrap.className = "pinned-head";
+      wrap.className = LINKED ? "pinned-head linked" : "pinned-head";
       wrap.setAttribute("aria-hidden", "true");
+      if (LINKED) {
+        box.classList.add("scroll-linked");
+        parent.classList.add("scroll-linked-scope");
+      }
 
       const build = () => {
         const copy = document.createElement("table");
@@ -33,30 +45,46 @@ export function PinnedHead() {
         for (const { name, value } of Array.from(table.attributes)) if (name.startsWith("data-")) copy.setAttribute(name, value);
         const cols = table.querySelector("colgroup");
         if (cols) copy.appendChild(cols.cloneNode(true));
-        copy.appendChild(thead.cloneNode(true));
+        const head = thead.cloneNode(true) as HTMLElement;
+        // The copy is for the eye only; its buttons forward taps to the real ones (see onTap).
+        head.querySelectorAll("button").forEach((b) => b.setAttribute("tabindex", "-1"));
+        copy.appendChild(head);
         copy.style.width = `${table.offsetWidth}px`;
         wrap.replaceChildren(copy);
         // Sits exactly over the real labels until the page scrolls; then stays pinned.
         wrap.style.marginBottom = `-${thead.offsetHeight}px`;
-        wrap.scrollLeft = box.scrollLeft;
+        // How far the table can scroll sideways: the length of the linked animation.
+        wrap.style.setProperty("--scroll-max", `${Math.max(0, box.scrollWidth - box.clientWidth)}px`);
+        if (!LINKED) wrap.scrollLeft = box.scrollLeft;
       };
       build();
-      box.parentElement?.insertBefore(wrap, box);
+      parent.insertBefore(wrap, box);
 
       const follow = () => {
         wrap.scrollLeft = box.scrollLeft;
       };
-      box.addEventListener("scroll", follow, { passive: true });
+      if (!LINKED) box.addEventListener("scroll", follow, { passive: true });
+
+      const onTap = (e: MouseEvent) => {
+        const key = (e.target as HTMLElement).closest<HTMLElement>("[data-sort]")?.dataset.sort;
+        if (key) thead.querySelector<HTMLButtonElement>(`[data-sort="${key}"]`)?.click();
+      };
+      wrap.addEventListener("click", onTap);
+
       const labels = new MutationObserver(build);
       labels.observe(thead, { subtree: true, childList: true, characterData: true, attributes: true });
       const size = new ResizeObserver(build);
       size.observe(table);
+      size.observe(box);
 
       detach = () => {
         box.removeEventListener("scroll", follow);
+        wrap.removeEventListener("click", onTap);
         labels.disconnect();
         size.disconnect();
         wrap.remove();
+        box.classList.remove("scroll-linked");
+        parent.classList.remove("scroll-linked-scope");
       };
     };
 
