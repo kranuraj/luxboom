@@ -157,10 +157,16 @@ test("3D period sits between Today and 1W", async ({ page }) => {
 
 test("market mood, badges and the Setups drawer", async ({ page }) => {
   await page.getByRole("tab", { name: "Themes" }).click();
-  const mood = page.getByRole("region", { name: "Market mood" });
-  await expect(mood).toContainText(/Market mood\s*(Extreme fear|Fear|Greed|Extreme greed)/);
+  // Open on every visit; the header folds it to one line and back.
+  const mood = page.locator("details.market-mood");
+  await expect(mood).toHaveAttribute("open", "");
+  await expect(mood.getByRole("img", { name: /Market mood \d{1,3} of 100, (Extreme fear|Fear|Greed|Extreme greed)/ })).toBeVisible();
   await expect(mood).toContainText(/Breadth \d+% > 50 EMA/);
-  await expect(mood.locator(".mood-score")).toHaveText(/^\d{1,3}$/);
+  await mood.locator(".mood-summary").click();
+  await expect(mood).not.toHaveAttribute("open", "");
+  await expect(mood.locator(".mood-badge")).toContainText(/(Fear|Greed)\s*\d{1,3}/);
+  await page.reload();
+  await expect(page.locator("details.market-mood")).toHaveAttribute("open", "");
   await expect(page.locator(".state-days").first()).toBeVisible();
   await page.getByRole("button", { name: /^Setups/ }).click();
   const drawer = page.getByRole("dialog", { name: "Setups in strong themes" });

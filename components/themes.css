@@ -1544,52 +1544,116 @@
 /* Sort direction: one icon button after the sort chips. */
 .chip.sort-direction { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; }
 
-/* Market mood: a small gauge beside three short facts. */
+/* Market mood: a collapsible card (open on every visit). Header line, then the dial beside the facts. */
 .market-mood {
-  display: flex;
-  max-width: 620px;
-  align-items: center;
-  gap: 16px;
+  max-width: 640px;
   margin: 4px 0 14px;
-  padding: 12px 16px;
   border: 1px solid var(--rule);
-  border-radius: 16px;
-  background: #fff;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fbfbfc 0%, #fff 60%);
 }
-.mood-dial { flex: none; display: flex; flex-direction: column; align-items: center; width: 120px; }
-.mood-arc { fill: none; stroke-width: 9; stroke-linecap: butt; }
-.mood-arc.xfear { stroke: #d64532; }
-.mood-arc.fear { stroke: #f0a63a; }
-.mood-arc.greed { stroke: #8fcf7d; }
-.mood-arc.xgreed { stroke: #1f7a34; }
-.mood-needle { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
-.mood-hub { fill: var(--ink); }
-.mood-score {
-  margin-top: -2px;
-  line-height: 1;
-  text-align: center;
-  font-size: 15px;
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
+.mood-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  cursor: pointer;
+  list-style: none;
+  -webkit-tap-highlight-color: transparent;
 }
-.mood-text { min-width: 0; }
-.mood-title { margin: 0; font-size: 13px; color: var(--ink-3); }
-.mood-name { margin-left: 8px; font-size: 16px; font-weight: 750; letter-spacing: -0.01em; }
+.mood-summary::-webkit-details-marker { display: none; }
+.mood-title { font-size: 13px; font-weight: 650; color: var(--ink-2); letter-spacing: 0.01em; }
+.mood-badge { display: inline-flex; align-items: baseline; gap: 6px; }
+.mood-name { font-size: 15px; font-weight: 750; letter-spacing: -0.01em; }
+.mood-badge-score { font-size: 13px; font-weight: 650; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.market-mood[open] .mood-badge { display: none; }
+.mood-chevron { margin-left: auto; color: var(--ink-3); transition: transform 200ms ease; }
+.market-mood[open] .mood-chevron { transform: rotate(180deg); }
 .market-mood.xfear .mood-name { color: #b3261e; }
 .market-mood.fear .mood-name { color: #8a4c00; }
 .market-mood.greed .mood-name { color: #2b7022; }
 .market-mood.xgreed .mood-name { color: #17652a; }
-.mood-facts { margin: 6px 0 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.55; color: var(--ink-2); }
+.mood-body { display: flex; align-items: center; gap: 22px; padding: 2px 18px 16px; }
+
+/* The dial: ¾ gradient ring, raised inner disc, tapered pointer, readout. */
+.mood-gauge { position: relative; flex: none; width: 150px; height: 138px; }
+.mood-ring {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 150px;
+  border-radius: 50%;
+  background: conic-gradient(from 225deg, #e5483a 0deg, #f28c2e 70deg, #f6d23a 135deg, #b5d33f 200deg, #5aaf3e 270deg, transparent 270deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 13px), #000 calc(100% - 12px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 13px), #000 calc(100% - 12px));
+}
+.mood-disc {
+  position: absolute;
+  left: 22px;
+  top: 22px;
+  width: 106px;
+  height: 106px;
+  border-radius: 50%;
+  background: #f7f7f8;
+  box-shadow: 0 8px 16px rgba(14, 17, 22, 0.12), 0 1px 2px rgba(14, 17, 22, 0.08), inset 0 1px 0 #fff;
+}
+.mood-pointer {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transition: transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.mood-pointer span {
+  position: absolute;
+  left: -7px;
+  bottom: -7px;
+  width: 14px;
+  height: 46px;
+  background: #8b9099;
+  clip-path: polygon(50% 0, 100% 84%, 92% 94%, 50% 100%, 8% 94%, 0 84%);
+  border-radius: 0 0 7px 7px;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.18));
+}
+.mood-pointer::after {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: -8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #8b9099;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.2);
+}
+.mood-readout {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  display: grid;
+  justify-items: center;
+  line-height: 1.05;
+}
+.mood-readout strong { font-size: 22px; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.mood-readout span { font-size: 10.5px; font-weight: 600; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.06em; }
+.mood-end { position: absolute; bottom: 0; font-size: 11px; font-weight: 600; color: var(--ink-3); }
+.mood-end.fear { left: 6px; }
+.mood-end.greed { right: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .mood-pointer, .mood-chevron { transition: none; }
+}
+
+.mood-text { min-width: 0; flex: 1; }
+.mood-facts { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.6; color: var(--ink-2); }
 .mood-facts strong { font-weight: 650; }
 .mood-facts strong:not([class]) { color: var(--ink); }
 .mood-asof { margin: 4px 0 0; font-size: 11.5px; color: var(--ink-3); }
 @media (max-width: 520px) {
-  .market-mood { gap: 12px; padding: 10px 12px; }
-  .mood-dial { width: 92px; }
-  .mood-gauge { width: 92px; height: 54px; }
-  .mood-name { font-size: 15px; }
-  .mood-facts { font-size: 12px; line-height: 1.5; }
+  .mood-body { gap: 10px; padding: 0 12px 14px; }
+  /* The same dial at three-quarters size, beside the facts. */
+  .mood-gauge { transform: scale(0.74); transform-origin: top left; margin: 0 -39px -36px 0; }
+  .mood-facts { font-size: 12px; line-height: 1.55; }
   .mood-ema { display: none; }
 }
 

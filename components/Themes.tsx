@@ -772,28 +772,25 @@ const MOODS = [
   { from: 0, key: "xfear", label: "Extreme fear" },
 ] as const;
 
-/** A small semicircle: four zones, a needle at the score, the score in the middle. */
-function MoodGauge({ score }: { score: number }) {
-  const cx = 60, cy = 58, r = 46;
-  const point = (v: number, rr = r) => {
-    const a = Math.PI * (1 - v / 100);
-    return [cx + rr * Math.cos(a), cy - rr * Math.sin(a)];
-  };
-  const arc = (from: number, to: number) => {
-    const [x1, y1] = point(from);
-    const [x2, y2] = point(to);
-    return `M${x1.toFixed(1)} ${y1.toFixed(1)} A${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
-  };
-  const [nx, ny] = point(score, r - 12);
+/** A ¾ ring from red (fear) to green (greed), a soft inner disc, a tapered pointer, the score inside. */
+function MoodGauge({ score, label }: { score: number; label: string }) {
+  // 0 sits at the bottom-left end of the ring, 100 at the bottom-right: 270° of travel.
+  const turn = -135 + (Math.max(0, Math.min(100, score)) / 100) * 270;
   return (
-    <svg className="mood-gauge" viewBox="0 0 120 70" width="120" height="70" aria-hidden="true">
-      <path d={arc(0, 29.5)} className="mood-arc xfear" />
-      <path d={arc(30.5, 49.5)} className="mood-arc fear" />
-      <path d={arc(50.5, 69.5)} className="mood-arc greed" />
-      <path d={arc(70.5, 100)} className="mood-arc xgreed" />
-      <line x1={cx} y1={cy} x2={nx} y2={ny} className="mood-needle" />
-      <circle cx={cx} cy={cy} r="3.5" className="mood-hub" />
-    </svg>
+    <div className="mood-gauge" role="img" aria-label={`Market mood ${score} of 100, ${label}`}>
+      <div className="mood-ring" />
+      <div className="mood-disc">
+        <div className="mood-pointer" style={{ transform: `rotate(${turn}deg)` }}>
+          <span />
+        </div>
+        <div className="mood-readout">
+          <strong>{score}</strong>
+          <span>{label}</span>
+        </div>
+      </div>
+      <span className="mood-end fear">Fear</span>
+      <span className="mood-end greed">Greed</span>
+    </div>
   );
 }
 
@@ -815,56 +812,60 @@ function MarketMood({ feed, nifty, periodLabel }: { feed: ThemeFeed; nifty: numb
           ? "above 50, below 200 EMA"
           : "below 50 & 200 EMA";
   return (
-    <section className={`market-mood ${mood?.key ?? ""}`} aria-label="Market mood">
-      {score != null && mood && (
-        <div className="mood-dial">
-          <MoodGauge score={score} />
-          <strong className="mood-score">{score}</strong>
-        </div>
-      )}
-      <div className="mood-text">
-        <p className="mood-title">
-          Market mood{mood ? <span className="mood-name">{mood.label}</span> : null}
-        </p>
-        <ul className="mood-facts">
-          <li>
-            Nifty 50 {periodLabel} <strong className={`tone-${tone(nifty)}`}>{pct(nifty)}</strong>
-            {ema ? <span className="mood-ema"> · {ema}</span> : null}
-          </li>
-          {m?.above50 != null && (
-            <li>
-              Breadth <strong>{m.above50}%</strong> &gt; 50 EMA{m.above200 != null ? <> · <strong>{m.above200}%</strong> &gt; 200</> : null}
-            </li>
-          )}
-          <li>
-            Themes <strong>{strong}</strong> of {feed.themes.length} leading or emerging
-          </li>
-        </ul>
-        <p className="mood-asof">
-          {shortDate(feed.asOf)}, {feed.status === "confirmed" ? "after the close" : "intraday"}
-        </p>
-        {scored && (
-          <details className="mood-drivers">
-            <summary>What&apos;s driving it</summary>
-            <ul>
-              {MOOD_FACTORS.filter(([k]) => scored.factors[k]).map(([k, label]) => {
-                const f = scored.factors[k]!;
-                return (
-                  <li key={k}>
-                    <span className="mood-driver-name">{label}</span>
-                    <span className="mood-driver-bar" aria-hidden="true">
-                      <span style={{ width: `${f.score}%` }} className={f.score >= 70 ? "xgreed" : f.score >= 50 ? "greed" : f.score >= 30 ? "fear" : "xfear"} />
-                    </span>
-                    <span className="mood-driver-score">{f.score}</span>
-                    <span className="mood-driver-detail">{f.detail}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </details>
+    <details className={`market-mood ${mood?.key ?? ""}`} open aria-label="Market mood">
+      <summary className="mood-summary">
+        <span className="mood-title">Market mood</span>
+        {mood && score != null && (
+          <span className="mood-badge">
+            <span className="mood-name">{mood.label}</span>
+            <span className="mood-badge-score">{score}</span>
+          </span>
         )}
+        <ChevronDown className="mood-chevron" size={16} strokeWidth={2} aria-hidden="true" />
+      </summary>
+      <div className="mood-body">
+        {score != null && mood && <MoodGauge score={score} label={mood.label} />}
+        <div className="mood-text">
+          <ul className="mood-facts">
+            <li>
+              Nifty 50 {periodLabel} <strong className={`tone-${tone(nifty)}`}>{pct(nifty)}</strong>
+              {ema ? <span className="mood-ema"> · {ema}</span> : null}
+            </li>
+            {m?.above50 != null && (
+              <li>
+                Breadth <strong>{m.above50}%</strong> &gt; 50 EMA{m.above200 != null ? <> · <strong>{m.above200}%</strong> &gt; 200</> : null}
+              </li>
+            )}
+            <li>
+              Themes <strong>{strong}</strong> of {feed.themes.length} leading or emerging
+            </li>
+          </ul>
+          <p className="mood-asof">
+            {shortDate(feed.asOf)}, {feed.status === "confirmed" ? "after the close" : "intraday"}
+          </p>
+          {scored && (
+            <details className="mood-drivers">
+              <summary>What&apos;s driving it</summary>
+              <ul>
+                {MOOD_FACTORS.filter(([k]) => scored.factors[k]).map(([k, label]) => {
+                  const f = scored.factors[k]!;
+                  return (
+                    <li key={k}>
+                      <span className="mood-driver-name">{label}</span>
+                      <span className="mood-driver-bar" aria-hidden="true">
+                        <span style={{ width: `${f.score}%` }} className={f.score >= 70 ? "xgreed" : f.score >= 50 ? "greed" : f.score >= 30 ? "fear" : "xfear"} />
+                      </span>
+                      <span className="mood-driver-score">{f.score}</span>
+                      <span className="mood-driver-detail">{f.detail}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          )}
+        </div>
       </div>
-    </section>
+    </details>
   );
 }
 
