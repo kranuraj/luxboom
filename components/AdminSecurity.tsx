@@ -1,6 +1,7 @@
 "use client";
 
-import { RefreshCw, Search } from "lucide-react";
+import { RefreshCw, Search, Trash2 } from "lucide-react";
+import { clearSecurityWarnings } from "@/app/admin/actions";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { TableLoader } from "@/components/TableLoader";
 import { createClient } from "@/lib/supabase/client";
@@ -70,6 +71,18 @@ export function AdminSecurity({ demo }: { demo: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [warningsOnly, setWarningsOnly] = useState(true);
   const [query, setQuery] = useState("");
+  const [clearing, setClearing] = useState(false);
+  const [cleared, setCleared] = useState<string | null>(null);
+
+  const clearWarnings = async () => {
+    if (!window.confirm("Delete every warning from the security log? Sign-ins and password changes stay. This can't be undone.")) return;
+    setClearing(true);
+    setCleared(null);
+    const result = await clearSecurityWarnings().catch(() => ({ ok: false, message: "Couldn't clear the warnings. Try again in a moment." }));
+    setClearing(false);
+    setCleared(result.message);
+    if (result.ok) await load();
+  };
 
   const load = useCallback(async () => {
     if (demo) {
@@ -115,11 +128,22 @@ export function AdminSecurity({ demo }: { demo: boolean }) {
             changes are limited to 5 tries per 10 minutes, terms answers to 10.
           </p>
         </div>
-        <button type="button" className="button" onClick={() => void load()}>
-          <RefreshCw size={16} strokeWidth={1.75} aria-hidden="true" />
-          Refresh
-        </button>
+        <div className="security-actions">
+          <button type="button" className="button" onClick={() => void load()}>
+            <RefreshCw size={16} strokeWidth={1.75} aria-hidden="true" />
+            Refresh
+          </button>
+          <button type="button" className="button danger-outline" onClick={() => void clearWarnings()} disabled={clearing}>
+            <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+            {clearing ? "Clearing…" : "Clear warnings"}
+          </button>
+        </div>
       </div>
+      {cleared && (
+        <p className="notice" role="status">
+          {cleared}
+        </p>
+      )}
 
       {error && (
         <p className="notice" role="alert">

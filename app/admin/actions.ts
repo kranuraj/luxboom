@@ -453,3 +453,31 @@ export async function resetDevices(_: MemberState, formData: FormData): Promise<
     };
   });
 }
+
+/** Warning entries in the security log (failed checks, blocked copying, refused sign-ins). */
+const WARNING_EVENTS = [
+  "password_wrong",
+  "rate_limited",
+  "admin_denied",
+  "device_limit",
+  "copy_attempt",
+  "devtools_open",
+  "screenshot_key",
+  "login_failed",
+];
+
+/** Deletes every warning from the security log; ordinary entries stay. The clearing itself is logged. */
+export async function clearSecurityWarnings(): Promise<{ ok: boolean; message: string }> {
+  try {
+    const supabase = await requireAdmin();
+    const { data: me } = await supabase.auth.getUser();
+    const { data, error } = await createAdminClient().from("security_events").delete().in("event", WARNING_EVENTS).select("id");
+    if (error) return { ok: false, message: "Couldn't clear the warnings. Try again in a moment." };
+    const n = data?.length ?? 0;
+    await logEvent("admin_action", { userId: me.user?.id ?? null }, `Cleared ${n} warning${n === 1 ? "" : "s"} from the security log`);
+    revalidatePath("/admin");
+    return { ok: true, message: n ? `Cleared ${n} warning${n === 1 ? "" : "s"}.` : "No warnings to clear." };
+  } catch (e) {
+    return { ok: false, message: failure(e) };
+  }
+}
