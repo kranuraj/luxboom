@@ -228,16 +228,9 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
         </div>
       </div>
 
-      {feed.market && <MarketWeather market={feed.market} />}
+      <MarketMood feed={feed} nifty={nifty ?? null} periodLabel={periodLabel} />
 
       <div className="theme-context">
-        <p className="theme-nifty">
-          Nifty 50 <span className="theme-nifty-period">{periodLabel}</span>{" "}
-          <strong className={`tone-${tone(nifty)}`}>{pct(nifty)}</strong>
-          <span className="theme-asof">
-            {" · "}As of {shortDate(feed.asOf)}, {feed.status === "confirmed" ? "after the close" : "intraday, may change"}
-          </span>
-        </p>
         {/* The four states, tucked behind a small button to save space. */}
         <details
           ref={states}
@@ -761,29 +754,94 @@ function setupsOf(themes: Theme[]): Setup[] {
   return out;
 }
 
-/** One line on the market's health: Nifty against its 50/200-day EMAs and NSE breadth. */
-function MarketWeather({ market: m }: { market: NonNullable<ThemeFeed["market"]> }) {
-  const above = m.above50 ?? 0;
-  const mood = m.niftyAbove50 && m.niftyAbove200 && above >= 50 ? "up" : !m.niftyAbove50 && !m.niftyAbove200 && above < 40 ? "down" : "mixed";
-  const label = mood === "up" ? "Uptrend" : mood === "down" ? "Downtrend" : "Mixed";
-  const nifty =
-    m.niftyAbove50 && m.niftyAbove200
-      ? "Nifty above its 50 & 200 EMA"
-      : m.niftyAbove200
-        ? "Nifty below its 50 EMA, above its 200 EMA"
-        : m.niftyAbove50
-          ? "Nifty above its 50 EMA, below its 200 EMA"
-          : "Nifty below its 50 & 200 EMA";
+/** LuxBoom's market mood, 0–100: NSE breadth (above 50 / 200 EMA), Nifty's trend, and how many themes lead. */
+function moodScore(feed: ThemeFeed): number | null {
+  const m = feed.market;
+  if (!m || m.above50 == null) return null;
+  const above200 = m.above200 ?? m.above50;
+  const trend = (Number(m.niftyAbove50) + Number(m.niftyAbove200)) * 50;
+  const themes = feed.themes.length ? (feed.themes.filter((t) => t.state === "leading" || t.state === "emerging").length / feed.themes.length) * 100 : 50;
+  return Math.round(Math.max(0, Math.min(100, m.above50 * 0.35 + above200 * 0.25 + trend * 0.2 + themes * 0.2)));
+}
+
+const MOODS = [
+  { from: 70, key: "xgreed", label: "Extreme greed" },
+  { from: 50, key: "greed", label: "Greed" },
+  { from: 30, key: "fear", label: "Fear" },
+  { from: 0, key: "xfear", label: "Extreme fear" },
+] as const;
+
+/** A small semicircle: four zones, a needle at the score, the score in the middle. */
+function MoodGauge({ score }: { score: number }) {
+  const cx = 60, cy = 58, r = 46;
+  const point = (v: number, rr = r) => {
+    const a = Math.PI * (1 - v / 100);
+    return [cx + rr * Math.cos(a), cy - rr * Math.sin(a)];
+  };
+  const arc = (from: number, to: number) => {
+    const [x1, y1] = point(from);
+    const [x2, y2] = point(to);
+    return `M${x1.toFixed(1)} ${y1.toFixed(1)} A${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+  };
+  const [nx, ny] = point(score, r - 12);
   return (
-    <p className={`market-weather ${mood}`}>
-      <span className="market-weather-label">Market: {label}</span>
-      <span>{nifty}</span>
-      {m.above50 != null && (
-        <span>
-          {m.above50}% of NSE stocks above their 50 EMA{m.above200 != null ? ` · ${m.above200}% above 200` : ""}
-        </span>
+    <svg className="mood-gauge" viewBox="0 0 120 70" width="120" height="70" aria-hidden="true">
+      <path d={arc(0, 29.5)} className="mood-arc xfear" />
+      <path d={arc(30.5, 49.5)} className="mood-arc fear" />
+      <path d={arc(50.5, 69.5)} className="mood-arc greed" />
+      <path d={arc(70.5, 100)} className="mood-arc xgreed" />
+      <line x1={cx} y1={cy} x2={nx} y2={ny} className="mood-needle" />
+      <circle cx={cx} cy={cy} r="3.5" className="mood-hub" />
+    </svg>
+  );
+}
+
+/** The top of the Themes tab: market mood gauge, with Nifty, breadth and theme counts beside it. */
+function MarketMood({ feed, nifty, periodLabel }: { feed: ThemeFeed; nifty: number | null; periodLabel: string }) {
+  const m = feed.market;
+  const score = moodScore(feed);
+  const mood = score == null ? null : MOODS.find((z) => score >= z.from)!;
+  const strong = feed.themes.filter((t) => t.state === "leading" || t.state === "emerging").length;
+  const ema = !m
+    ? null
+    : m.niftyAbove50 && m.niftyAbove200
+      ? "above 50 & 200 EMA"
+      : m.niftyAbove200
+        ? "below 50, above 200 EMA"
+        : m.niftyAbove50
+          ? "above 50, below 200 EMA"
+          : "below 50 & 200 EMA";
+  return (
+    <section className={`market-mood ${mood?.key ?? ""}`} aria-label="Market mood">
+      {score != null && mood && (
+        <div className="mood-dial">
+          <MoodGauge score={score} />
+          <strong className="mood-score">{score}</strong>
+        </div>
       )}
-    </p>
+      <div className="mood-text">
+        <p className="mood-title">
+          Market mood{mood ? <span className="mood-name">{mood.label}</span> : null}
+        </p>
+        <ul className="mood-facts">
+          <li>
+            Nifty 50 {periodLabel} <strong className={`tone-${tone(nifty)}`}>{pct(nifty)}</strong>
+            {ema ? <span className="mood-ema"> · {ema}</span> : null}
+          </li>
+          {m?.above50 != null && (
+            <li>
+              Breadth <strong>{m.above50}%</strong> &gt; 50 EMA{m.above200 != null ? <> · <strong>{m.above200}%</strong> &gt; 200</> : null}
+            </li>
+          )}
+          <li>
+            Themes <strong>{strong}</strong> of {feed.themes.length} leading or emerging
+          </li>
+        </ul>
+        <p className="mood-asof">
+          {shortDate(feed.asOf)}, {feed.status === "confirmed" ? "after the close" : "intraday"}
+        </p>
+      </div>
+    </section>
   );
 }
 

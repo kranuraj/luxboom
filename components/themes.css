@@ -1543,3 +1543,52 @@
 
 /* Sort direction: one icon button after the sort chips. */
 .chip.sort-direction { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; }
+
+/* Market mood: a small gauge beside three short facts. */
+.market-mood {
+  display: flex;
+  max-width: 620px;
+  align-items: center;
+  gap: 16px;
+  margin: 4px 0 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: #fff;
+}
+.mood-dial { flex: none; display: flex; flex-direction: column; align-items: center; width: 120px; }
+.mood-arc { fill: none; stroke-width: 9; stroke-linecap: butt; }
+.mood-arc.xfear { stroke: #d64532; }
+.mood-arc.fear { stroke: #f0a63a; }
+.mood-arc.greed { stroke: #8fcf7d; }
+.mood-arc.xgreed { stroke: #1f7a34; }
+.mood-needle { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
+.mood-hub { fill: var(--ink); }
+.mood-score {
+  margin-top: -2px;
+  line-height: 1;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.mood-text { min-width: 0; }
+.mood-title { margin: 0; font-size: 13px; color: var(--ink-3); }
+.mood-name { margin-left: 8px; font-size: 16px; font-weight: 750; letter-spacing: -0.01em; }
+.market-mood.xfear .mood-name { color: #b3261e; }
+.market-mood.fear .mood-name { color: #8a4c00; }
+.market-mood.greed .mood-name { color: #2b7022; }
+.market-mood.xgreed .mood-name { color: #17652a; }
+.mood-facts { margin: 6px 0 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.55; color: var(--ink-2); }
+.mood-facts strong { font-weight: 650; }
+.mood-facts strong:not([class]) { color: var(--ink); }
+.mood-asof { margin: 4px 0 0; font-size: 11.5px; color: var(--ink-3); }
+@media (max-width: 520px) {
+  .market-mood { gap: 12px; padding: 10px 12px; }
+  .mood-dial { width: 92px; }
+  .mood-gauge { width: 92px; height: 54px; }
+  .mood-name { font-size: 15px; }
+  .mood-facts { font-size: 12px; line-height: 1.5; }
+  .mood-ema { display: none; }
+}

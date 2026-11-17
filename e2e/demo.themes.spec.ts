@@ -155,9 +155,12 @@ test("3D period sits between Today and 1W", async ({ page }) => {
   await expect(page.getByText(/Nifty 50 3D/)).toBeVisible();
 });
 
-test("market weather, badges and the Setups drawer", async ({ page }) => {
+test("market mood, badges and the Setups drawer", async ({ page }) => {
   await page.getByRole("tab", { name: "Themes" }).click();
-  await expect(page.locator(".market-weather")).toContainText(/Market: (Uptrend|Mixed|Downtrend)/);
+  const mood = page.getByRole("region", { name: "Market mood" });
+  await expect(mood).toContainText(/Market mood\s*(Extreme fear|Fear|Greed|Extreme greed)/);
+  await expect(mood).toContainText(/Breadth \d+% > 50 EMA/);
+  await expect(mood.locator(".mood-score")).toHaveText(/^\d{1,3}$/);
   await expect(page.locator(".state-days").first()).toBeVisible();
   await page.getByRole("button", { name: /^Setups/ }).click();
   const drawer = page.getByRole("dialog", { name: "Setups in strong themes" });
