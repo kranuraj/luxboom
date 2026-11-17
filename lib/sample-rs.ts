@@ -181,6 +181,7 @@ export function sampleRs(exchange: Exchange): { rows: RsRow[]; meta: RsMeta } {
         fromHigh52: round(((price - high52) / high52) * 100),
         rvol: round(0.6 + Math.max(0, ts) / 40 + rand() * 1.4),
         rsi: round(rsi, 1),
+        adrPct: round(1.6 + ((Math.abs(ms) * 7) % 70) / 10, 2),
         emaOrder: order.split(",").map(Number),
         ltp: null,
       });

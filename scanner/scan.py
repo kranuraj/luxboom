@@ -649,10 +649,12 @@ def write_retests(table: str, exchange: str, rows: list[dict], scanned: set[str]
             sb("POST", table, json=rows[start : start + 500], headers=upsert)
     except RuntimeError as e:
         # Tightness columns not added yet (supabase/retest-tight.sql): save without them.
-        if not any(col in str(e) for col in RT_TIGHT_COLUMNS):
+        missing = [c for c in (*RT_TIGHT_COLUMNS, "adr_pct") if c in str(e)]
+        if not missing:
             raise
-        annotate("warning", f"Run supabase/retest-tight.sql: {table} lacks the tightness columns; saved without them.")
-        rows = [{k: v for k, v in r.items() if k not in RT_TIGHT_COLUMNS} for r in rows]
+        drop = set(RT_TIGHT_COLUMNS) | {"adr_pct"}
+        annotate("warning", f"Run supabase/retest-tight.sql and supabase/adr-columns.sql: {table} lacks newer columns; saved without them.")
+        rows = [{k: v for k, v in r.items() if k not in drop} for r in rows]
         for start in range(0, len(rows), 500):
             sb("POST", table, json=rows[start : start + 500], headers=upsert)
     stored: set[str] = set()
@@ -700,8 +702,16 @@ def write_rs(
 ) -> None:
     """Stores the RS tab readings (rs_daily, or rs_weekly for weekly candles). A failure here never fails the scan."""
     upsert = {"Prefer": "resolution=merge-duplicates,return=minimal"}
-    for start in range(0, len(rows), 1000):
-        sb("POST", table, json=rows[start : start + 1000], headers=upsert)
+    try:
+        for start in range(0, len(rows), 1000):
+            sb("POST", table, json=rows[start : start + 1000], headers=upsert)
+    except RuntimeError as e:
+        if "adr_pct" not in str(e):
+            raise
+        annotate("warning", f"Run supabase/adr-columns.sql: {table} lacks adr_pct; saved without it.")
+        rows = [{k: v for k, v in r.items() if k != "adr_pct"} for r in rows]
+        for start in range(0, len(rows), 1000):
+            sb("POST", table, json=rows[start : start + 1000], headers=upsert)
     days = sorted({r["day"] for r in rows})
     if days:
         cutoff = days[-luxrs.RS_DAYS] if len(days) >= luxrs.RS_DAYS else days[0]
@@ -867,21 +877,23 @@ def main() -> int:
                         if len(year) >= 200:
                             breadth["highs52"] += to_float(year["High"].iloc[-1]) >= to_float(year["High"].max())
                             breadth["lows52"] += to_float(year["Low"].iloc[-1]) <= to_float(year["Low"].min())
+                # The stock's ADR % (daily candles), shown on its RS and RT rows, daily and weekly alike.
+                adr = rounded(adr_pct([to_float(v) for v in df["High"]], [to_float(v) for v in df["Low"]]))
                 if rs_closes is not None:
                     for r in luxrs.luxrs(df, rs_closes) or []:
-                        rs_rows.append({"exchange": exchange, "symbol": sym, "name": names[sym], "scanned_at": run_at, **r})
+                        rs_rows.append({"exchange": exchange, "symbol": sym, "name": names[sym], "scanned_at": run_at, **r, "adr_pct": adr})
                 try:
-                    rt_rows.extend(rt_for(exchange, sym, names[sym], df, run_at))
+                    rt_rows.extend({**r, "adr_pct": adr} for r in rt_for(exchange, sym, names[sym], df, run_at))
                 except Exception as e:  # noqa: BLE001
                     log(f"{sym} RT: {e}")
                 try:
                     wk = weekly(df)
                     if len(wk) >= MIN_CANDLES:
                         weekly_rows.extend(scan_symbol(exchange, sym, names[sym], listed[sym], wk, weekly_since, run_at, now.date()))
-                        rt_weekly_rows.extend(rt_for(exchange, sym, names[sym], wk, run_at, "W"))
+                        rt_weekly_rows.extend({**r, "adr_pct": adr} for r in rt_for(exchange, sym, names[sym], wk, run_at, "W"))
                         if rs_bench_weekly is not None:
                             for r in luxrs.luxrs(wk, rs_bench_weekly, year=52) or []:
-                                rs_weekly_rows.append({"exchange": exchange, "symbol": sym, "name": names[sym], "scanned_at": run_at, **r})
+                                rs_weekly_rows.append({"exchange": exchange, "symbol": sym, "name": names[sym], "scanned_at": run_at, **r, "adr_pct": adr})
                 except Exception as e:  # noqa: BLE001
                     log(f"{sym} weekly: {e}")
                 latest_bar = max(latest_bar, pd.Timestamp(df.index[-1]).strftime("%Y-%m-%d"))

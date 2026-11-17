@@ -32,6 +32,8 @@ export type RtRow = {
   insideBar: boolean;
   close: number | null;
   rsi: number | null;
+  /** ADR % from daily candles (null before supabase/adr-columns.sql). */
+  adrPct: number | null;
   rvol: number | null;
   emaOrder: number[];
   /** Tightness 0–100 (higher = tighter; null before the scanner has it), and its parts on the latest candle. */
@@ -71,6 +73,7 @@ type DbRow = {
   inside_bar: boolean | null;
   close: number | null;
   rsi: number | null;
+  adr_pct?: number | null;
   rvol: number | null;
   ema_order: string | null;
   tight?: number | null;
@@ -103,6 +106,7 @@ function toRow(r: DbRow): RtRow {
     insideBar: Boolean(r.inside_bar),
     close: num(r.close),
     rsi: num(r.rsi),
+    adrPct: num(r.adr_pct),
     rvol: num(r.rvol),
     emaOrder: parseOrder(r.ema_order),
     tight: r.tight == null ? null : Number(r.tight),
@@ -164,6 +168,7 @@ export function sampleRetests(timeframe: Timeframe): RtRow[] {
       insideBar: bar,
       close,
       rsi: 54 + i * 2,
+      adrPct: [6.4, 2.6, 4.1, 9.2, 1.7, 5.3, 3.4, 7.8][i % 8],
       rvol: 0.7 + (i % 4) * 0.2,
       emaOrder: i % 3 === 2 ? [10, 20, 200, 50] : [10, 20, 50, 200],
       tight: [78, 34, 86, 64, 22, 71, 41, 55][i],

@@ -193,14 +193,14 @@
 .col-rs-bg { width: 100px; }
 .col-rs-day { width: 108px; }
 .col-rs-high { width: 72px; }
-.col-rs-ema { width: 132px; }
+.col-rs-ema { width: 146px; }
 .col-rs-vol { width: 52px; }
 .col-rs-rsi { width: 50px; }
 
 /* Tablets and small laptops: the fixed columns plus room for Stock; narrower screens scroll. */
 @media (min-width: 760px) and (max-width: 1119px) {
   .list[data-tab="rs"] {
-    min-width: 1060px;
+    min-width: 1240px;
   }
 }
 
@@ -220,7 +220,7 @@
 @media (max-width: 759px) {
   /* Each column is its widest content plus 12px (6px padding each side). */
   .list[data-tab="rs"] {
-    width: 900px;
+    width: 970px;
     min-width: 0;
   }
 

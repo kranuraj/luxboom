@@ -26,6 +26,8 @@ export type RsRow = {
   marketChange: number | null;
   fromHigh52: number | null;
   rvol: number | null;
+  /** ADR % from daily candles (null before supabase/adr-columns.sql). */
+  adrPct: number | null;
   rsi: number | null;
   /** EMAs by value, highest first. */
   emaOrder: number[];

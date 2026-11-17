@@ -1,5 +1,6 @@
 "use client";
 
+import { AdrPill } from "@/components/AdrPill";
 import { ArrowUpRight, Check, ChevronDown, Info, Search, Share2 } from "lucide-react";
 import { Fragment, type KeyboardEvent as ReactKeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
@@ -223,6 +224,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
       <col className="col-rs-high" />
       <col className="col-rs-ema" />
       <col className="col-rs-vol" />
+      <col className="col-adr" />
       <col className="col-rs-rsi" />
       <col className="col-open" />
     </colgroup>
@@ -270,6 +272,9 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
         </th>
         <th scope="col" role="columnheader" className="right">
           Vol
+        </th>
+        <th scope="col" role="columnheader" className="right">
+          ADR %
         </th>
         <th scope="col" role="columnheader" className="right">
           RSI
@@ -532,6 +537,9 @@ function RsRowView({ row }: { row: RsRow }) {
       </td>
       <td role="cell" className={row.rvol != null && row.rvol >= 2 ? "c-vol metric-hot" : "c-vol"}>
         {row.rvol == null ? "—" : `${row.rvol.toFixed(1)}×`}
+      </td>
+      <td role="cell" className="c-num">
+        <AdrPill value={row.adrPct} />
       </td>
       <td role="cell" className={row.rsi != null && row.rsi >= 55 ? "c-num metric-hot" : "c-num"}>
         {row.rsi == null ? "—" : row.rsi.toFixed(1)}

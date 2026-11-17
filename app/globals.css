@@ -3274,7 +3274,7 @@ input {
 .rt-inside.ib { background: #f1f2f5; color: #3d4350; }
 
 @media (max-width: 759px) {
-  .list[data-tab="rt"] { width: 1012px; min-width: 0; }
+  .list[data-tab="rt"] { width: 1082px; min-width: 0; }
   .col-rt-status { width: 92px; }
   .col-rt-price { width: 66px; }
   .col-rt-stop { width: 92px; }
@@ -3293,7 +3293,7 @@ input {
 }
 /* Tablets and small laptops: the RT table keeps its full width and scrolls sideways. */
 @media (min-width: 760px) and (max-width: 1119px) {
-  .list[data-tab="rt"] { width: 1140px; min-width: 0; }
+  .list[data-tab="rt"] { width: 1220px; min-width: 0; }
 }
 
 /* Tablets and small laptops: the filter chips wrap onto a second line instead of running off the page. */
@@ -3758,3 +3758,24 @@ th.right .sort-head { flex-direction: row; }
 }
 .menu-updates .menu-note { margin: 0; }
 .menu-clock-label { font-size: 12px; color: var(--ink-3); }
+
+/* RT and RS with ADR %: a minimum width on computers and tablets, so the stock column never squeezes;
+   narrower windows scroll the table sideways (the stock stays pinned). */
+@media (min-width: 760px) {
+  .list[data-tab="rt"] { min-width: 1240px; }
+  .list[data-tab="rs"] { min-width: 1240px; }
+}
+/* Wide screens: these two tabs get a wider page so the whole table fits without scrolling. */
+@media (min-width: 1120px) {
+  .wrap:has(.list[data-tab="rt"]),
+  .wrap:has(.list[data-tab="rs"]) { max-width: 1340px; }
+}
+/* Between tablet and wide: if the table still doesn't fit, it scrolls sideways (as on tablets). */
+@media (min-width: 1120px) and (max-width: 1339px) {
+  .table-scroll:has(.list[data-tab="rt"]),
+  .table-scroll:has(.list[data-tab="rs"]) {
+    position: relative;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+}

@@ -30,6 +30,7 @@ type DbRow = {
   from_high52: number | null;
   rvol: number | null;
   rsi: number | null;
+  adr_pct?: number | null;
   ema_order: string | null;
   ltp: number | null;
 };
@@ -56,6 +57,7 @@ function toRow(exchange: Exchange, r: DbRow): RsRow {
     fromHigh52: num(r.from_high52),
     rvol: num(r.rvol),
     rsi: num(r.rsi),
+    adrPct: num(r.adr_pct),
     emaOrder: parseOrder(r.ema_order),
     ltp: num(r.ltp),
   };
@@ -94,8 +96,8 @@ export async function fetchRs(
 
   const supabase = createClient();
   // The database returns at most 1,000 rows per request, so RS_LIMIT rows are read in parallel pages.
-  const page = (i: number) => {
-    let query = supabase.from(timeframe === "W" ? "rs_weekly" : "rs_daily").select(COLUMNS).eq("exchange", exchange);
+  const page = (i: number, columns = `${COLUMNS}, adr_pct`) => {
+    let query = supabase.from(timeframe === "W" ? "rs_weekly" : "rs_daily").select(columns).eq("exchange", exchange);
     for (const flag of filters.flags) query = query.eq(FLAG_COLUMN[flag], true);
     if (fno) query = query.in("symbol", fno.length ? fno : ["-"]);
     for (const [column, f] of [
@@ -111,10 +113,14 @@ export async function fetchRs(
       .order("symbol", { ascending: true })
       .range(i * 1000, i * 1000 + 999);
   };
-  const [pages, metaResult] = await Promise.all([
+  let [pages, metaResult] = await Promise.all([
     Promise.all(Array.from({ length: Math.ceil(RS_LIMIT / 1000) }, (_, i) => page(i))),
     supabase.from("rs_meta").select("updated_at, status, benchmark, benchmark_name, as_of").eq("exchange", exchange).maybeSingle(),
   ]);
+  // Before supabase/adr-columns.sql there's no adr_pct column: read again without it.
+  if (pages.some((p) => p.error && /adr_pct/.test(p.error.message))) {
+    pages = await Promise.all(Array.from({ length: Math.ceil(RS_LIMIT / 1000) }, (_, i) => page(i, COLUMNS)));
+  }
   const failed = pages.find((p) => p.error);
   if (failed) throw failed.error;
   const result = { data: pages.flatMap((p) => p.data ?? []) };
@@ -123,7 +129,7 @@ export async function fetchRs(
   const m = metaResult.data as
     | { updated_at: string; status: RsMeta["status"]; benchmark: string | null; benchmark_name: string | null; as_of: string | null }
     | null;
-  const rows = ((result.data ?? []) as DbRow[]).map((r) => toRow(exchange, r));
+  const rows = ((result.data ?? []) as unknown as DbRow[]).map((r) => toRow(exchange, r));
   return {
     rows,
     meta: m ? { updatedAt: m.updated_at, status: m.status, benchmark: m.benchmark, benchmarkName: m.benchmark_name, asOf: m.as_of } : null,

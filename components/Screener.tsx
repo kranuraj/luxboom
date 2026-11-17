@@ -13,7 +13,7 @@ import { loadFno } from "@/lib/fno";
 import { fetchThemes } from "@/lib/themes-query";
 import { STATE_LABEL, STATE_HINT, type ThemeState } from "@/lib/themes";
 import { DiamondMark } from "@/components/Marks";
-import { adrBand } from "@/lib/adr";
+import { AdrPill } from "@/components/AdrPill";
 import { RtScreener } from "@/components/RtScreener";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { RsScreener } from "@/components/RsScreener";
@@ -753,13 +753,7 @@ function MetricCells({ row }: { row: SignalRow }) {
         </td>
       )}
       <td role="cell" className="c-num">
-        {row.adrPct == null ? (
-          "—"
-        ) : (
-          <span className={`adr-pill adr-${adrBand(row.adrPct).band}`} aria-label={`${row.adrPct.toFixed(2)}%, ${adrBand(row.adrPct).label}`}>
-            {row.adrPct.toFixed(2)}%
-          </span>
-        )}
+        <AdrPill value={row.adrPct} />
       </td>
       <td role="cell" className={row.rsi != null && row.rsi >= 55 ? "c-num metric-hot" : "c-num"}>
         {row.rsi == null ? "—" : row.rsi.toFixed(1)}

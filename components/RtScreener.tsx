@@ -1,5 +1,6 @@
 "use client";
 
+import { AdrPill } from "@/components/AdrPill";
 import { Search, Share2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChipMenu } from "@/components/ChipMenu";
@@ -314,6 +315,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                   <col className="col-rt-tight" />
                   <col className="col-rt-setup" />
                   <col className="col-ema" />
+                  <col className="col-adr" />
                   <col className="col-rsi" />
                 </colgroup>
                 <thead className="results-head">
@@ -353,6 +355,9 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                     </th>
                     <th scope="col" role="columnheader">
                       EMA order
+                    </th>
+                    <th scope="col" role="columnheader" className="right">
+                      ADR %
                     </th>
                     <th scope="col" role="columnheader" className="right">
                       RSI
@@ -434,6 +439,9 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                         </td>
                         <td role="cell" className="c-ema">
                           <EmaOrder order={r.emaOrder} />
+                        </td>
+                        <td role="cell" className="c-num">
+                          <AdrPill value={r.adrPct} />
                         </td>
                         <td role="cell" className={r.rsi != null && r.rsi >= 55 ? "c-num metric-hot" : "c-num"}>
                           {r.rsi == null ? "—" : r.rsi.toFixed(1)}
