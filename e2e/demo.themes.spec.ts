@@ -191,13 +191,25 @@ test("one tap flips the theme order: strongest first, then weakest first", async
   await expect(rows.first()).toBeVisible();
   const names = async () => (await rows.allTextContents()).map((t) => t.trim());
   const before = await names();
-  const flip = page.getByRole("button", { name: /Strongest first: tap for weakest first/ });
+  const flip = page.getByRole("button", { name: /Sort: strongest first/ });
   await flip.click();
-  await expect(page.getByRole("button", { name: /Weakest first: tap for strongest first/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /Sort: weakest first/ })).toHaveAttribute("aria-pressed", "true");
   expect(await names()).toEqual([...before].reverse());
   // Works with any sort: Move over 1M, lowest first.
   await page.getByRole("group", { name: "Period" }).getByRole("button", { name: "1M" }).click();
   await page.getByRole("group", { name: "Sort by" }).getByRole("button", { name: "Move" }).click();
   const moves = await page.locator(".theme-row .theme-ret").evaluateAll((els) => els.map((e) => parseFloat((e.textContent ?? "").replace(/\u2212/g, "-").replace(/[^0-9.+-]/g, ""))));
   for (let i = 1; i < moves.length; i++) expect(moves[i]).toBeGreaterThanOrEqual(moves[i - 1]);
+});
+
+test("the Timeline has the same Sort button", async ({ page }) => {
+  await page.goto("/?tab=themes");
+  await page.getByRole("button", { name: /Timeline/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Theme timeline" });
+  const names = async () => (await dialog.locator(".timeline-row:not(.timeline-head) .timeline-name").allTextContents()).map((t) => t.trim());
+  const before = await names();
+  expect(before.length).toBeGreaterThan(1);
+  await dialog.getByRole("button", { name: /Sort: strongest first/ }).click();
+  await expect(dialog.getByRole("button", { name: /Sort: weakest first/ })).toHaveAttribute("aria-pressed", "true");
+  expect(await names()).toEqual([...before].reverse());
 });

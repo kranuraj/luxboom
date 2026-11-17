@@ -1,12 +1,13 @@
 "use client";
 
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, ChartGantt, ChevronDown, Flame, Info, Share2, Rocket, Sprout, X, Zap } from "lucide-react";
+import { ChartGantt, ChevronDown, Flame, Info, Share2, Rocket, Sprout, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { DiamondMark } from "@/components/Marks";
 import { TableLoader } from "@/components/TableLoader";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { TimelineDrawer } from "@/components/ThemeTimeline";
+import { SortToggle } from "@/components/SortToggle";
 import { renderThemesImage } from "@/lib/theme-share-image";
 import { useModalFocus } from "@/lib/use-modal-focus";
 import { shortDate } from "@/lib/dates";
@@ -205,19 +206,7 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
           ))}
         </div>
         <div className="chips theme-sorts" role="group" aria-label="Sort by">
-          <button
-            type="button"
-            className="chip sort-direction"
-            aria-pressed={reversed}
-            aria-label={reversed ? "Weakest first: tap for strongest first" : "Strongest first: tap for weakest first"}
-            onClick={() => setReversed((r) => !r)}
-          >
-            {reversed ? (
-              <ArrowUpNarrowWide size={16} strokeWidth={2} aria-hidden="true" />
-            ) : (
-              <ArrowDownWideNarrow size={16} strokeWidth={2} aria-hidden="true" />
-            )}
-          </button>
+          <SortToggle reversed={reversed} onToggle={() => setReversed((r) => !r)} />
           {SORTS.map(([value, label, hint]) => (
             <button key={value} type="button" className="chip" aria-pressed={sort === value} title={hint} onClick={() => setSort(value)}>
               {label}

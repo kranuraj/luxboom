@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { shortDate } from "@/lib/dates";
 import { STATE_HINT, STATE_LABEL, type Theme, type ThemeFeed, type ThemeState, type TrailPoint } from "@/lib/themes";
 import { useModalFocus } from "@/lib/use-modal-focus";
+import { SortToggle } from "@/components/SortToggle";
 
 // Bar colours per state: a tint with a strong accent, like phases on a project timeline.
 const TONE: Record<ThemeState, { fill: string; edge: string; ink: string }> = {
@@ -74,6 +75,8 @@ type Props = {
 export function TimelineDrawer({ open, onClose, feed, canShare, onPick }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const [sort, setSort] = useState<Sort>("rising");
+  // Flips any sort: strongest first (default) or weakest first.
+  const [reversed, setReversed] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
   useModalFocus(open, panel);
 
@@ -98,8 +101,8 @@ export function TimelineDrawer({ open, onClose, feed, canShare, onPick }: Props)
     if (sort === "rising") list.sort((a, b) => change(b.theme) - change(a.theme) || a.theme.rank - b.theme.rank);
     else if (sort === "strongest") list.sort((a, b) => a.theme.rank - b.theme.rank);
     else list.sort((a, b) => upbeat(b.theme) - upbeat(a.theme) || lastStart(b) - lastStart(a) || change(b.theme) - change(a.theme));
-    return list;
-  }, [feed, sort, filter]);
+    return reversed ? list.reverse() : list;
+  }, [feed, sort, filter, reversed]);
 
   const days = useMemo(() => {
     const longest = feed.themes.reduce<TrailPoint[]>((best, t) => ((t.trail?.length ?? 0) > best.length ? (t.trail ?? []) : best), []);
@@ -126,6 +129,7 @@ export function TimelineDrawer({ open, onClose, feed, canShare, onPick }: Props)
           <>
             <div className="timeline-controls">
               <div className="chips" role="group" aria-label="Sort by">
+                <SortToggle reversed={reversed} onToggle={() => setReversed((r) => !r)} />
                 {SORTS.map(([value, label]) => (
                   <button key={value} type="button" className="chip" aria-pressed={sort === value} onClick={() => setSort(value)}>
                     {label}
