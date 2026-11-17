@@ -793,6 +793,9 @@ function MoodGauge({ score, label }: { score: number; label: string }) {
   return (
     <div className="mood-gauge" role="img" aria-label={`Market mood ${score} of 100, ${label}`}>
       <div className="mood-ring" />
+      {/* Rounded ends on the ring. */}
+      <span className="mood-cap start" />
+      <span className="mood-cap end" />
       <div className="mood-disc">
         <div className="mood-pointer" style={{ transform: `rotate(${turn}deg)` }}>
           <span />
@@ -847,11 +850,18 @@ function MarketMood({ feed, nifty, periodLabel }: { feed: ThemeFeed; nifty: numb
             </li>
             {m?.above50 != null && (
               <li>
-                Breadth <strong>{m.above50}%</strong> &gt; 50 EMA{m.above200 != null ? <> · <strong>{m.above200}%</strong> &gt; 200</> : null}
+                Breadth <strong>{m.above50}%</strong> &gt; 50<span className="mood-long"> EMA</span>
+                {m.above200 != null ? <> · <strong>{m.above200}%</strong> &gt; 200</> : null}
               </li>
             )}
             <li>
-              Themes <strong>{strong}</strong> of {feed.themes.length} leading or emerging
+              Themes{" "}
+              <span className="mood-long">
+                <strong>{strong}</strong> of {feed.themes.length} leading or emerging
+              </span>
+              <span className="mood-short">
+                <strong>{strong}</strong>/{feed.themes.length} leading/emerging
+              </span>
             </li>
           </ul>
           <p className="mood-asof">
