@@ -3061,14 +3061,16 @@ input {
   color: var(--ink-3);
 }
 
+/* Grows with its text when a narrow column wraps it, so the words never spill outside the colour. */
 .log-pill {
   display: inline-flex;
   align-items: center;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: 999px;
+  min-height: 20px;
+  padding: 3px 9px;
+  border-radius: 10px;
   font-size: 11px;
   font-weight: 650;
+  line-height: 1.3;
 }
 
 .log-pill.agreed {

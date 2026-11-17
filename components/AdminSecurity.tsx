@@ -179,7 +179,7 @@ export function AdminSecurity({ demo }: { demo: boolean }) {
                     <td>
                       <span className={meta.warn ? "log-pill declined" : "log-pill agreed"}>{meta.label}</span>
                     </td>
-                    <td>{e.username ? `@${e.username}` : "—"}</td>
+                    <td>{e.username ? `@${e.username.replace(/^@+/, "")}` : "—"}</td>
                     <td className="nowrap mono">{e.ip ?? "—"}</td>
                     <td>{e.detail ?? ""}</td>
                   </tr>
