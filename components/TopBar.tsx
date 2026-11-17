@@ -59,6 +59,8 @@ export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo,
         <Link href="/" className="wordmark" aria-label="LuxBoom home">
           <Wordmark />
         </Link>
+        {/* Phones: room beside the title for a tab's own small control (the Themes guide). */}
+        <span className="topbar-slot" />
 
         <div className="topbar-center">
           {showSwitch && exchange && onExchange && exchanges && (

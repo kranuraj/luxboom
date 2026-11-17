@@ -1562,17 +1562,23 @@
   -webkit-tap-highlight-color: transparent;
 }
 .mood-summary::-webkit-details-marker { display: none; }
-.mood-title { font-size: 13px; font-weight: 650; color: var(--ink-2); letter-spacing: 0.01em; }
+.mood-title { font-size: 15px; font-weight: 650; color: var(--ink-2); letter-spacing: -0.01em; }
 .mood-badge { display: inline-flex; align-items: baseline; gap: 6px; }
-.mood-name { font-size: 15px; font-weight: 750; letter-spacing: -0.01em; }
-.mood-badge-score { font-size: 13px; font-weight: 650; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.mood-name,
+.mood-badge-score { font-size: 15px; font-weight: 750; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .market-mood[open] .mood-badge { display: none; }
 .mood-chevron { margin-left: auto; color: var(--ink-3); transition: transform 200ms ease; }
 .market-mood[open] .mood-chevron { transform: rotate(180deg); }
-.market-mood.xfear .mood-name { color: #b3261e; }
-.market-mood.fear .mood-name { color: #8a4c00; }
-.market-mood.greed .mood-name { color: #2b7022; }
-.market-mood.xgreed .mood-name { color: #17652a; }
+.market-mood.xfear :is(.mood-name, .mood-badge-score) { color: #b3261e; }
+.market-mood.fear :is(.mood-name, .mood-badge-score) { color: #8a4c00; }
+.market-mood.greed :is(.mood-name, .mood-badge-score) { color: #2b7022; }
+.market-mood.xgreed :is(.mood-name, .mood-badge-score) { color: #17652a; }
+/* Folded to one line, the whole card takes the mood's colour. */
+.market-mood { transition: background-color 200ms ease, border-color 200ms ease; }
+.market-mood:not([open]).xfear { background: #fdecea; border-color: #f4c7c1; }
+.market-mood:not([open]).fear { background: #fff4e0; border-color: #f3dcae; }
+.market-mood:not([open]).greed { background: #edf7ea; border-color: #cde6c5; }
+.market-mood:not([open]).xgreed { background: #e3f2e5; border-color: #b7dbbd; }
 .mood-body { display: flex; align-items: center; gap: 22px; padding: 2px 18px 16px; }
 
 /* The dial: ¾ gradient ring, raised inner disc, tapered pointer, readout. */
@@ -1606,25 +1612,27 @@
 }
 .mood-pointer span {
   position: absolute;
-  left: -7px;
-  bottom: -7px;
-  width: 14px;
-  height: 46px;
-  background: #8b9099;
-  clip-path: polygon(50% 0, 100% 84%, 92% 94%, 50% 100%, 8% 94%, 0 84%);
-  border-radius: 0 0 7px 7px;
-  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.18));
+  left: -3px;
+  bottom: 0;
+  width: 6px;
+  height: 34px;
+  background: #4b5260;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  border-radius: 3px;
 }
+/* Hub: a small ring with a white centre. */
 .mood-pointer::after {
   content: "";
   position: absolute;
-  left: -8px;
-  top: -8px;
-  width: 16px;
-  height: 16px;
+  left: -6px;
+  top: -6px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  background: #8b9099;
-  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.2);
+  background: #fff;
+  border: 3px solid #4b5260;
+  box-sizing: border-box;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
 }
 .mood-readout {
   position: absolute;
@@ -1682,3 +1690,15 @@
 .mood-driver-bar .xgreed { background: #1f7a34; }
 .mood-driver-score { text-align: right; font-variant-numeric: tabular-nums; font-weight: 650; color: var(--ink); }
 .mood-driver-detail { grid-column: 1 / -1; margin-top: -2px; font-size: 11.5px; color: var(--ink-3); }
+
+/* Phones: Timeline, Setups, Early and Share on one line (the guide moved up beside the title). */
+@media (max-width: 759px) {
+  .theme-context { flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .theme-context::-webkit-scrollbar { display: none; }
+  .theme-context .theme-map-button { flex: 1 1 auto; justify-content: center; min-width: 0; padding: 2px 6px; gap: 3px; font-size: 11.5px; white-space: nowrap; }
+  .theme-context .theme-map-button svg { width: 13px; height: 13px; flex: none; }
+  .theme-context .theme-map-button .ignition-chip-count { padding: 0 5px; min-width: 0; font-size: 10.5px; }
+  .topbar-slot .theme-states summary { min-height: 26px; padding: 2px 8px; }
+  .topbar-slot .theme-states summary span { display: none; }
+  .topbar-slot .theme-guide { position: fixed; left: 16px; right: 16px; top: calc(env(safe-area-inset-top, 0px) + 58px); width: auto; max-height: 70dvh; overflow-y: auto; }
+}

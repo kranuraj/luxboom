@@ -428,9 +428,9 @@ input {
   display: inline-flex;
   align-items: center;
   height: 16px;
-  padding: 0 5px;
+  padding: 0 6px;
   margin-left: 8px;
-  border-radius: 5px;
+  border-radius: 999px;
   border: 1px solid var(--ipo-rule);
   background: var(--ipo-tint);
   font-size: 9px;
@@ -3727,3 +3727,13 @@ th.right .sort-head { flex-direction: row; }
 .adr-good { background: #eaf5c4; color: #4d5f0e; }
 .adr-average { background: #fdf1bf; color: #7a5a00; }
 .adr-skip { background: #fde0dd; color: #a3241b; }
+
+/* Top bar slot beside the title: only used on phones (the Themes guide). */
+.topbar-slot { display: none; }
+@media (max-width: 759px) {
+  .topbar-inner { display: flex; align-items: center; gap: 8px; }
+  .topbar-center { margin-left: auto; }
+  .topbar.solo .topbar-end { margin-left: auto; }
+  .topbar-slot { display: inline-flex; align-items: center; }
+  .topbar-slot:empty { display: none; }
+}

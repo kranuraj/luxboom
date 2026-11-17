@@ -2,6 +2,7 @@
 
 import { ChartGantt, ChevronDown, Flame, Info, Share2, Rocket, Sprout, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { EmaOrder } from "@/components/EmaOrder";
 import { DiamondMark } from "@/components/Marks";
 import { TableLoader } from "@/components/TableLoader";
@@ -77,6 +78,14 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
   const [reversed, setReversed] = useState(false);
   const [open, setOpen] = useState<Set<number>>(() => new Set());
   const [ignitionOnly, setIgnitionOnly] = useState(false);
+  const [guideSlot, setGuideSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const phone = window.matchMedia("(max-width: 759px)");
+    const pick = () => setGuideSlot(phone.matches ? document.querySelector<HTMLElement>(".topbar-slot") : null);
+    pick();
+    phone.addEventListener("change", pick);
+    return () => phone.removeEventListener("change", pick);
+  }, []);
   const [rotationOpen, setRotationOpen] = useState(false);
   const [sharing, setSharing] = useState<ShareRequest | null>(null);
   const closeShare = useCallback(() => setSharing(null), []);
@@ -180,6 +189,49 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
   const periodLabel = THEME_PERIODS.find(([p]) => p === period)?.[1] ?? "";
   const nifty = feed.nifty?.ret?.[period];
 
+  // The four states, Fit and Ignition, tucked behind a small button. On phones it sits beside the
+  // tab's title in the top bar, so the buttons below fit on one line.
+  const guide = (
+    <details
+      ref={states}
+      className="theme-states"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && e.currentTarget.open) {
+          e.currentTarget.open = false;
+          e.currentTarget.querySelector("summary")?.focus();
+        }
+      }}
+    >
+      <summary title="What states, Fit and Ignition mean">
+        <Info size={14} strokeWidth={1.75} aria-hidden="true" />
+        <span>Guide</span>
+      </summary>
+      <div className="theme-guide">
+        <ul className="theme-legend" aria-label="Theme states">
+          {STATES.map((s) => (
+            <li key={s}>
+              <span className={`state-pill state-${s}`}>{STATE_LABEL[s]}</span>
+              <span className="theme-legend-hint">{STATE_HINT[s]}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="theme-guide-item">
+          <span className="fit-pill">Fit</span>
+          <span>
+            Stocks passing at least {FIT_MIN} of the LuxBoom checks: EMAs stacked, RSI 55+, ADR above 4%, volume 2× average.
+          </span>
+        </div>
+        <div className="theme-guide-item">
+          <span className="ignition-badge">
+            <Flame size={12} strokeWidth={2.25} aria-hidden="true" />
+            Ignition
+          </span>
+          <span>3 or more GDs, or 2 or more GD Breakouts, across the theme in the last 5 sessions.</span>
+        </div>
+      </div>
+    </details>
+  );
+
   return (
     <div className="themes">
       <div className="filters theme-filters">
@@ -232,45 +284,7 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
       <MarketMood feed={feed} nifty={nifty ?? null} periodLabel={periodLabel} />
 
       <div className="theme-context">
-        {/* The four states, tucked behind a small button to save space. */}
-        <details
-          ref={states}
-          className="theme-states"
-          onKeyDown={(e) => {
-            if (e.key === "Escape" && e.currentTarget.open) {
-              e.currentTarget.open = false;
-              e.currentTarget.querySelector("summary")?.focus();
-            }
-          }}
-        >
-          <summary title="What states, Fit and Ignition mean">
-            <Info size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>Guide</span>
-          </summary>
-          <div className="theme-guide">
-            <ul className="theme-legend" aria-label="Theme states">
-              {STATES.map((s) => (
-                <li key={s}>
-                  <span className={`state-pill state-${s}`}>{STATE_LABEL[s]}</span>
-                  <span className="theme-legend-hint">{STATE_HINT[s]}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="theme-guide-item">
-              <span className="fit-pill">Fit</span>
-              <span>
-                Stocks passing at least {FIT_MIN} of the LuxBoom checks: EMAs stacked, RSI 55+, ADR above 4%, volume 2× average.
-              </span>
-            </div>
-            <div className="theme-guide-item">
-              <span className="ignition-badge">
-                <Flame size={12} strokeWidth={2.25} aria-hidden="true" />
-                Ignition
-              </span>
-              <span>3 or more GDs, or 2 or more GD Breakouts, across the theme in the last 5 sessions.</span>
-            </div>
-          </div>
-        </details>
+        {guideSlot ? createPortal(guide, guideSlot) : guide}
         <button type="button" className="theme-map-button" onClick={() => setRotationOpen(true)} aria-haspopup="dialog">
           <ChartGantt size={14} strokeWidth={1.75} aria-hidden="true" />
           Timeline
