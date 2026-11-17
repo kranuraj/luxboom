@@ -3737,3 +3737,17 @@ th.right .sort-head { flex-direction: row; }
   .topbar-slot { display: inline-flex; align-items: center; }
   .topbar-slot:empty { display: none; }
 }
+
+/* IPO tag: optically centred on the capitals (measured from the rendered glyphs). */
+.ipo {
+  justify-content: center;
+  /* The I's side bearing sits on the left; the padding gives it back so the letters look centred. */
+  padding: 1px 6.3px 0 5.7px;
+  line-height: 1;
+}
+@supports (text-box: trim-both cap alphabetic) {
+  .ipo { padding-top: 1.5px; text-box: trim-both cap alphabetic; }
+}
+@media (max-width: 759px) {
+  .ipo { padding-left: 4.65px; padding-right: 5.35px; }
+}
