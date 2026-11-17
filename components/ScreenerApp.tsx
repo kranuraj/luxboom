@@ -143,14 +143,6 @@ export function ScreenerApp(props: Props) {
     cache.weekly = {};
   };
 
-  const reload = () => {
-    // Re-read settings and terms too, in case the admin changed them since this tab opened.
-    cache.me = undefined;
-    meRef.current = null;
-    dropOther();
-    void load(exchange);
-  };
-
   // At each scheduled update time, quietly pick up the new data. Each browser waits a random
   // 0–2 minutes so members don't all hit the database in the same second.
   // Settings and terms are read again too, in case the admin changed them. Scheduled scans can run
@@ -225,8 +217,6 @@ export function ScreenerApp(props: Props) {
         viewer={me?.viewer ?? null}
         demo={demo}
         menuNote={freshnessNote(daily?.meta ?? null)}
-        onReload={reload}
-        reloading={loading === exchange}
       >
         <UpdateClock meta={daily?.meta ?? null} onDue={onDue} exchangesOn={me?.exchanges.length ?? 2} holidays={holidayDays} />
       </TopBar>

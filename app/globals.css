@@ -3515,17 +3515,9 @@ html.guarded svg { -webkit-user-drag: none; }
 .menu-clock { display: none; }
 @media (max-width: 759px) {
   .topbar-end > .clock { display: none; }
-  .menu-clock {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 4px 12px 10px;
-    border-bottom: 1px solid var(--rule);
-    margin-bottom: 4px;
-  }
-  .menu-clock-label { font-size: 13px; color: var(--ink-3); }
-  .menu-clock .clock { display: inline-flex !important; background: none; padding: 0; }
+  .menu-clock { display: flex; align-items: center; gap: 5px; }
+  .menu-clock .clock { display: inline-flex !important; gap: 4px; height: auto; padding: 0; background: none; font-size: 12px; color: var(--ink-2); }
+  .menu-clock .clock svg { width: 13px; height: 13px; }
 
   .topbar-inner { height: 52px; }
   .filters { padding-top: 6px !important; padding-bottom: 6px !important; }
@@ -3753,3 +3745,16 @@ th.right .sort-head { flex-direction: row; }
 @media (max-width: 759px) {
   .ipo { padding-left: 4.65px; padding-right: 5.35px; }
 }
+
+/* Account menu: "Updated …" and "Next update in …" together, as one small block. */
+.menu-updates {
+  display: grid;
+  gap: 3px;
+  padding: 0 12px 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.menu-updates .menu-note { margin: 0; }
+.menu-clock-label { font-size: 12px; color: var(--ink-3); }

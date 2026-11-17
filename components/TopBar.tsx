@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CircleHelp, LogOut, RefreshCw, Settings2, UserRound } from "lucide-react";
+import { CircleHelp, LogOut, Settings2, UserRound } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { signOut } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
@@ -20,12 +20,9 @@ type Props = {
   children?: ReactNode;
   /** A line about data freshness, repeated in the menu for small screens. */
   menuNote?: string;
-  /** Admin-only: reload the screener data now. */
-  onReload?: () => void;
-  reloading?: boolean;
 };
 
-export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo, children, menuNote, onReload, reloading }: Props) {
+export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo, children, menuNote }: Props) {
   const menuRef = useRef<HTMLDetailsElement>(null);
 
   // Close the account menu on a tap or click anywhere outside it, or with Escape.
@@ -84,28 +81,19 @@ export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo,
               <div className="menu-who">
                 <strong>{demo ? "Demo mode" : viewer?.name ?? "Signed in"}</strong>
                 {viewer?.email && <span>{viewer.email}</span>}
-                {menuNote && <span className="menu-note">{menuNote}</span>}
               </div>
-              {/* Phones: the update countdown lives here instead of the top bar. */}
-              {children && (
-                <div className="menu-clock">
-                  <span className="menu-clock-label">Next update</span>
-                  {children}
+              {/* When the data was updated and when the next update is due, together. The countdown shows
+                  here on phones; computers keep it in the top bar. */}
+              {(menuNote || children) && (
+                <div className="menu-updates">
+                  {menuNote && <span className="menu-note">{menuNote}</span>}
+                  {children && (
+                    <span className="menu-clock">
+                      <span className="menu-clock-label">Next update in</span>
+                      {children}
+                    </span>
+                  )}
                 </div>
-              )}
-              {isAdmin && onReload && (
-                <button
-                  type="button"
-                  className="menu-item"
-                  onClick={() => {
-                    onReload();
-                    if (menuRef.current) menuRef.current.open = false;
-                  }}
-                  disabled={reloading}
-                >
-                  <RefreshCw size={16} strokeWidth={1.75} className={reloading ? "spin" : undefined} />
-                  {reloading ? "Reloading…" : "Reload data"}
-                </button>
               )}
               {!demo && (
                 <Link href="/profile" className="menu-item">
