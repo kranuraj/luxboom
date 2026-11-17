@@ -1592,3 +1592,28 @@
   .mood-facts { font-size: 12px; line-height: 1.5; }
   .mood-ema { display: none; }
 }
+
+/* Market mood: the five factors behind the score. */
+.mood-drivers { margin-top: 6px; }
+.mood-drivers summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--ink-2); list-style: none; }
+.mood-drivers summary::-webkit-details-marker { display: none; }
+.mood-drivers summary::after { content: " ›"; }
+.mood-drivers[open] summary::after { content: " ⌄"; }
+.mood-drivers ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.mood-drivers li {
+  display: grid;
+  grid-template-columns: 96px minmax(40px, 1fr) 26px;
+  align-items: center;
+  column-gap: 8px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.mood-driver-name { font-weight: 600; color: var(--ink); }
+.mood-driver-bar { height: 6px; border-radius: 3px; background: #eef0f3; overflow: hidden; }
+.mood-driver-bar span { display: block; height: 100%; border-radius: 3px; }
+.mood-driver-bar .xfear { background: #d64532; }
+.mood-driver-bar .fear { background: #f0a63a; }
+.mood-driver-bar .greed { background: #8fcf7d; }
+.mood-driver-bar .xgreed { background: #1f7a34; }
+.mood-driver-score { text-align: right; font-variant-numeric: tabular-nums; font-weight: 650; color: var(--ink); }
+.mood-driver-detail { grid-column: 1 / -1; margin-top: -2px; font-size: 11.5px; color: var(--ink-3); }

@@ -268,6 +268,8 @@ def build_feed(
     as_of: str,
     status: str,
     breadth: dict | None = None,
+    vix_closes: list[float] | None = None,
+    gold_closes: list[float] | None = None,
 ) -> dict:
     """The ThemeFeed document (see lib/themes.ts). `themes` rows: {id, name, symbols}."""
     nifty = {back: returns(nifty_closes[: len(nifty_closes) - back]) if len(nifty_closes) > back + 1 else {} for back in BACKS}
@@ -422,12 +424,12 @@ def build_feed(
         "asOf": as_of,
         "status": status,
         "nifty": {"ret": {k: rounded(v) for k, v in nifty[0].items()}},
-        "market": market_weather(nifty_closes, breadth),
+        "market": market_weather(nifty_closes, breadth, vix_closes, gold_closes),
         "themes": out,
     }
 
 
-def market_weather(nifty_closes: list[float], breadth: dict | None) -> dict:
+def market_weather(nifty_closes: list[float], breadth: dict | None, vix_closes: list[float] | None = None, gold_closes: list[float] | None = None) -> dict:
     """Nifty 50 against its 50/200-day EMAs, and the share of all scanned NSE stocks above theirs."""
     last = nifty_closes[-1] if nifty_closes else None
     e50, e200 = ema(nifty_closes, 50), ema(nifty_closes, 200)
@@ -439,13 +441,79 @@ def market_weather(nifty_closes: list[float], breadth: dict | None) -> dict:
         "above50": round(100 * b.get("above50", 0) / total) if total else None,
         "above200": round(100 * b.get("above200", 0) / total) if total else None,
         "stocks": total,
+        "mood": market_mood(nifty_closes, breadth, vix_closes, gold_closes),
     }
+
+
+# Market mood, 0–100, in the spirit of a fear/greed gauge. Five factors, each scored 0 (fear) to
+# 100 (greed) and averaged: momentum, breadth, price strength, volatility and demand for gold.
+# (FII futures positions, used by some gauges, aren't in our data.)
+MOOD_ZONES = [(70, "Extreme greed"), (50, "Greed"), (30, "Fear"), (0, "Extreme fear")]
+
+
+def _clip(x: float) -> float:
+    return max(0.0, min(100.0, x))
+
+
+def _ret(closes: list[float], days: int) -> float | None:
+    vals = [c for c in closes if c == c]
+    if len(vals) <= days or not vals[-days - 1]:
+        return None
+    return (vals[-1] / vals[-days - 1] - 1) * 100
+
+
+def market_mood(nifty_closes: list[float], breadth: dict | None, vix_closes: list[float] | None, gold_closes: list[float] | None) -> dict | None:
+    b = breadth or {}
+    factors: dict[str, dict] = {}
+
+    # Momentum: Nifty's 30-day EMA against its 90-day EMA; ±3% spans the scale.
+    e30, e90 = ema(nifty_closes, 30), ema(nifty_closes, 90)
+    if e30 and e90:
+        gap = (e30 / e90 - 1) * 100
+        factors["momentum"] = {"score": _clip(50 + gap * 50 / 3), "detail": f"Nifty 30-day EMA {gap:+.1f}% vs 90-day"}
+
+    # Breadth: advancing vs declining stocks today, and up vs down volume, half each.
+    adv, dec = b.get("adv", 0), b.get("dec", 0)
+    upv, dnv = b.get("upVol", 0.0), b.get("downVol", 0.0)
+    if adv + dec:
+        ad = adv / (adv + dec)
+        vol = upv / (upv + dnv) if upv + dnv else ad
+        factors["breadth"] = {"score": _clip(100 * (ad + vol) / 2), "detail": f"{adv} up, {dec} down"}
+
+    # Price strength: stocks at a 52-week high vs at a 52-week low.
+    hi, lo = b.get("highs52", 0), b.get("lows52", 0)
+    if hi + lo:
+        factors["strength"] = {"score": _clip(100 * hi / (hi + lo)), "detail": f"{hi} at 52-week highs, {lo} at lows"}
+
+    # Volatility: India VIX against its own 50-day average; a 40% jump is full fear.
+    vix = [v for v in (vix_closes or []) if v == v]
+    if len(vix) >= 50:
+        avg = sum(vix[-50:]) / 50
+        ratio = vix[-1] / avg if avg else 1
+        factors["volatility"] = {"score": _clip(50 - (ratio - 1) * 125), "detail": f"India VIX {vix[-1]:.1f} ({(ratio - 1) * 100:+.0f}% vs 50-day avg)"}
+
+    # Demand for gold: gold's 20-day return against Nifty's; money moving to gold is fear.
+    g, n = _ret(gold_closes or [], 20), _ret(nifty_closes, 20)
+    if g is not None and n is not None:
+        diff = g - n
+        factors["gold"] = {"score": _clip(50 - diff * 10), "detail": f"Gold {g:+.1f}% vs Nifty {n:+.1f}% over 20 days"}
+
+    if len(factors) < 3:
+        return None
+    score = round(sum(f["score"] for f in factors.values()) / len(factors))
+    for f in factors.values():
+        f["score"] = round(f["score"])
+    zone = next(label for start, label in MOOD_ZONES if score >= start)
+    return {"score": score, "zone": zone, "factors": factors}
 
 
 def history_entry(feed: dict) -> dict:
     """The compact daily record kept in theme_history."""
+    mood = (feed.get("market") or {}).get("mood")
     return {
         "asOf": feed["asOf"],
+        # Kept daily so the Themes tab can show the last few sessions' mood.
+        "mood": {"score": mood["score"], "zone": mood["zone"]} if mood else None,
         "themes": [
             {"id": t["id"], "name": t["name"], "score": t["score"], "rank": t["rank"], "state": t["state"], "ret": t["ret"], "rs": t["rs"], "breadth50": t["breadth50"]}
             for t in feed["themes"]

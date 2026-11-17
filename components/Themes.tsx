@@ -16,6 +16,7 @@ import { fetchThemes } from "@/lib/themes-query";
 import {
   FIT_CHECKS,
   FIT_MIN,
+  MOOD_FACTORS,
   STATE_HINT,
   STATE_LABEL,
   THEME_PERIODS,
@@ -799,7 +800,9 @@ function MoodGauge({ score }: { score: number }) {
 /** The top of the Themes tab: market mood gauge, with Nifty, breadth and theme counts beside it. */
 function MarketMood({ feed, nifty, periodLabel }: { feed: ThemeFeed; nifty: number | null; periodLabel: string }) {
   const m = feed.market;
-  const score = moodScore(feed);
+  // The scanner's five-factor mood when it has one; otherwise worked out here from breadth and themes.
+  const scored = m?.mood ?? null;
+  const score = scored ? scored.score : moodScore(feed);
   const mood = score == null ? null : MOODS.find((z) => score >= z.from)!;
   const strong = feed.themes.filter((t) => t.state === "leading" || t.state === "emerging").length;
   const ema = !m
@@ -840,6 +843,26 @@ function MarketMood({ feed, nifty, periodLabel }: { feed: ThemeFeed; nifty: numb
         <p className="mood-asof">
           {shortDate(feed.asOf)}, {feed.status === "confirmed" ? "after the close" : "intraday"}
         </p>
+        {scored && (
+          <details className="mood-drivers">
+            <summary>What&apos;s driving it</summary>
+            <ul>
+              {MOOD_FACTORS.filter(([k]) => scored.factors[k]).map(([k, label]) => {
+                const f = scored.factors[k]!;
+                return (
+                  <li key={k}>
+                    <span className="mood-driver-name">{label}</span>
+                    <span className="mood-driver-bar" aria-hidden="true">
+                      <span style={{ width: `${f.score}%` }} className={f.score >= 70 ? "xgreed" : f.score >= 50 ? "greed" : f.score >= 30 ? "fear" : "xfear"} />
+                    </span>
+                    <span className="mood-driver-score">{f.score}</span>
+                    <span className="mood-driver-detail">{f.detail}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </details>
+        )}
       </div>
     </section>
   );

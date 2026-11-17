@@ -270,7 +270,24 @@ export function sampleThemes(): ThemeFeed {
     asOf,
     status: "provisional",
     nifty: { ret: nifty },
-    market: { niftyAbove50: true, niftyAbove200: true, above50: 58, above200: 64, stocks: 1840 },
+    market: {
+      niftyAbove50: true,
+      niftyAbove200: true,
+      above50: 58,
+      above200: 64,
+      stocks: 1840,
+      mood: {
+        score: 64,
+        zone: "Greed",
+        factors: {
+          momentum: { score: 60, detail: "Nifty 30-day EMA +0.6% vs 90-day" },
+          breadth: { score: 58, detail: "1,402 up, 1,098 down" },
+          strength: { score: 70, detail: "96 at 52-week highs, 41 at lows" },
+          volatility: { score: 36, detail: "India VIX 15.7 (+11% vs 50-day avg)" },
+          gold: { score: 96, detail: "Gold −1.2% vs Nifty +3.4% over 20 days" },
+        },
+      },
+    },
     themes: themes.sort((a, b) => a.rank - b.rank),
   };
 }
