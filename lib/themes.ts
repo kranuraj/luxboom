@@ -117,7 +117,15 @@ export type ThemeFeed = {
   status: "confirmed" | "provisional";
   nifty: { ret: PeriodValues };
   /** Market weather: Nifty 50 against its 50/200-day EMAs, and % of NSE stocks above theirs. */
-  market?: { niftyAbove50: boolean; niftyAbove200: boolean; above50: number | null; above200: number | null; stocks: number };
+  market?: {
+    niftyAbove50: boolean;
+    niftyAbove200: boolean;
+    above50: number | null;
+    above200: number | null;
+    stocks: number;
+    /** Market mood 0–100 from the scanner: momentum, breadth, price strength, volatility, gold. */
+    mood?: MarketMood | null;
+  };
   themes: Theme[];
 };
 
@@ -142,4 +150,19 @@ export const FIT_CHECKS: [keyof FitChecks, string, string][] = [
   ["rsi", "RSI", "RSI 55 or higher"],
   ["adr", "ADR", "ADR above 4%"],
   ["vol", "Vol", "Volume 2× its 21-day average or more"],
+];
+
+export type MoodFactor = { score: number; detail: string };
+export type MarketMood = {
+  score: number;
+  zone: string;
+  factors: Partial<Record<"momentum" | "breadth" | "strength" | "volatility" | "gold", MoodFactor>>;
+};
+
+export const MOOD_FACTORS: [keyof MarketMood["factors"], string][] = [
+  ["momentum", "Momentum"],
+  ["breadth", "Breadth"],
+  ["strength", "Price strength"],
+  ["volatility", "Volatility"],
+  ["gold", "Gold demand"],
 ];

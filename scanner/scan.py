@@ -571,9 +571,27 @@ def write_themes(themes: list[dict], data: dict, rows: list[dict], as_of: str, s
     if nifty is None:
         annotate("warning", "Themes: couldn't download Nifty 50; theme readings not updated.")
         return
+    # Market mood inputs: India VIX and a gold ETF (Nippon Gold BeES). Optional; the mood uses what it gets.
+    extra = download(["^INDIAVIX", "GOLDBEES.NS"], "", min_candles=60)
+    closes_of = lambda df: [to_float(v) for v in df["Close"]] if df is not None else None  # noqa: E731
     feed = theme_math.build_feed(
-        themes, data, [to_float(v) for v in nifty["Close"]], datetime.now(timezone.utc).isoformat(), as_of, status, breadth
+        themes,
+        data,
+        [to_float(v) for v in nifty["Close"]],
+        datetime.now(timezone.utc).isoformat(),
+        as_of,
+        status,
+        breadth,
+        closes_of(extra.get("^INDIAVIX")),
+        closes_of(extra.get("GOLDBEES.NS")),
     )
+    mood = (feed.get("market") or {}).get("mood")
+    if mood:
+        annotate(
+            "notice",
+            f"Market mood {mood['score']} ({mood['zone']}): "
+            + ", ".join(f"{k} {v['score']}" for k, v in mood["factors"].items()),
+        )
     if not feed["themes"]:
         annotate("warning", "Themes: no theme had any stock data; readings not updated.")
         return
@@ -788,7 +806,7 @@ def main() -> int:
     theme_symbols = {s for t in themes for s in t["symbols"]}
     theme_data: dict[str, theme_math.StockData] = {}
     # Market weather: how many NSE stocks close above their 50 / 200-day EMAs.
-    breadth = {"total": 0, "above50": 0, "above200": 0}
+    breadth = {"total": 0, "above50": 0, "above200": 0, "adv": 0, "dec": 0, "upVol": 0.0, "downVol": 0.0, "highs52": 0, "lows52": 0}
 
     # RS tab: LuxRS readings for every stock, against the admin's benchmark.
     rs_bench, rs_closes = rs_benchmark() if exchange in RS_EXCHANGES else (None, None)
@@ -831,6 +849,20 @@ def main() -> int:
                         breadth["total"] += 1
                         breadth["above50"] += closes[-1] > e50
                         breadth["above200"] += e200 is not None and closes[-1] > e200
+                        # Market mood: today's advance / decline (with volume) and 52-week highs / lows.
+                        if len(closes) >= 2 and closes[-1] == closes[-1] and closes[-2] == closes[-2]:
+                            vol = to_float(df["Volume"].iloc[-1])
+                            vol = vol if vol == vol else 0.0
+                            if closes[-1] > closes[-2]:
+                                breadth["adv"] += 1
+                                breadth["upVol"] += vol
+                            elif closes[-1] < closes[-2]:
+                                breadth["dec"] += 1
+                                breadth["downVol"] += vol
+                        year = df.iloc[-252:]
+                        if len(year) >= 200:
+                            breadth["highs52"] += to_float(year["High"].iloc[-1]) >= to_float(year["High"].max())
+                            breadth["lows52"] += to_float(year["Low"].iloc[-1]) <= to_float(year["Low"].min())
                 if rs_closes is not None:
                     for r in luxrs.luxrs(df, rs_closes) or []:
                         rs_rows.append({"exchange": exchange, "symbol": sym, "name": names[sym], "scanned_at": run_at, **r})
