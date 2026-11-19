@@ -15,16 +15,20 @@ import { TopBar } from "@/components/TopBar";
 import { cache, loadMe, loadPeople, type Me } from "@/lib/client-data";
 import type { Person } from "@/lib/types";
 
-type Tab = "people" | "history" | "exchanges" | "terms" | "themes" | "rs" | "security";
+type Tab = "people" | "settings" | "terms" | "security";
 
 const TABS: [Tab, string][] = [
   ["people", "People"],
-  ["history", "History"],
-  ["exchanges", "Exchanges"],
+  ["settings", "Settings"],
   ["terms", "Terms"],
-  ["themes", "Themes"],
-  ["rs", "RS"],
   ["security", "Security"],
+];
+
+/** The Settings tab's sections, with a jump bar at the top. */
+const SETTING_SECTIONS: [string, string][] = [
+  ["settings-data", "Screener data"],
+  ["settings-rs", "RS"],
+  ["settings-themes", "Themes"],
 ];
 
 // Loads in the browser, straight from the database, like the screener: no wait on the server.
@@ -114,45 +118,53 @@ export function AdminApp({ demo }: { demo: boolean }) {
             </div>
           )}
 
-          {tab === "history" && (
-            <section id="admin-history" role="tabpanel" className="admin-panel admin-setting" aria-labelledby="history-title">
-              <h2 id="history-title">History</h2>
-              <p className="admin-hint">Signals older than this drop off the screener. Default is 90 days.</p>
-              {me ? <LookbackForm days={me.lookbackDays} demo={demo} onSaved={settingsSaved} /> : <div className="skeleton-row" />}
-            </section>
-          )}
+          {tab === "settings" && (
+            <div id="admin-settings" role="tabpanel" className="settings-page">
+              <nav className="settings-jump" aria-label="Settings sections">
+                {SETTING_SECTIONS.map(([id, label]) => (
+                  <a key={id} href={`#${id}`} className="chip">
+                    {label}
+                  </a>
+                ))}
+              </nav>
 
-          {tab === "exchanges" && (
-            <section id="admin-exchanges" role="tabpanel" className="admin-panel admin-setting" aria-labelledby="exchanges-title">
-              <h2 id="exchanges-title">Exchanges</h2>
-              <p className="admin-hint">
-                A switched-off exchange is hidden from members and not scanned. With one exchange on, data updates by 10:00, 12:00
-                and 14:00 during market hours and by 16:45 after the close. With both on, by 13:00 and 16:45. An exchange you switch
-                back on catches up at its next update.
-              </p>
-              {me ? <ExchangesForm exchanges={me.exchanges} demo={demo} onSaved={settingsSaved} /> : <div className="skeleton-row" />}
-            </section>
+              <section id="settings-data" className="settings-group" aria-labelledby="settings-data-title">
+                <h2 id="settings-data-title" className="settings-group-title">
+                  Screener data
+                </h2>
+                <div className="settings-card admin-setting">
+                  <h3>History</h3>
+                  <p className="admin-hint">Signals older than this drop off the screener. Default is 90 days.</p>
+                  {me ? <LookbackForm days={me.lookbackDays} demo={demo} onSaved={settingsSaved} /> : <div className="skeleton-row" />}
+                </div>
+                <div className="settings-card admin-setting">
+                  <h3>Exchanges</h3>
+                  <p className="admin-hint">
+                    A switched-off exchange is hidden from members and not scanned. With one exchange on, data updates by 10:00, 12:00
+                    and 14:00 during market hours and by 16:45 after the close. With both on, by 13:00 and 16:45. An exchange you
+                    switch back on catches up at its next update.
+                  </p>
+                  {me ? <ExchangesForm exchanges={me.exchanges} demo={demo} onSaved={settingsSaved} /> : <div className="skeleton-row" />}
+                </div>
+              </section>
+
+              <section id="settings-rs" className="settings-group" aria-label="RS settings">
+                {me ? (
+                  <AdminRs demo={demo} visible={me.rsVisible} benchmark={me.rsBenchmark} onSettingsSaved={settingsSaved} />
+                ) : (
+                  <div className="skeleton-row" />
+                )}
+              </section>
+
+              <section id="settings-themes" className="settings-group" aria-label="Themes settings">
+                <AdminThemes demo={demo} visible={me?.themesVisible ?? false} onSettingsSaved={settingsSaved} />
+              </section>
+            </div>
           )}
 
           {tab === "terms" && (
             <div id="admin-terms" role="tabpanel">
               <AdminTerms demo={demo} people={people} />
-            </div>
-          )}
-
-          {tab === "themes" && (
-            <div id="admin-themes" role="tabpanel">
-              <AdminThemes demo={demo} visible={me?.themesVisible ?? false} onSettingsSaved={settingsSaved} />
-            </div>
-          )}
-
-          {tab === "rs" && (
-            <div id="admin-rs" role="tabpanel">
-              {me ? (
-                <AdminRs demo={demo} visible={me.rsVisible} benchmark={me.rsBenchmark} onSettingsSaved={settingsSaved} />
-              ) : (
-                <div className="skeleton-row" />
-              )}
             </div>
           )}
 

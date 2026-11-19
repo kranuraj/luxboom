@@ -7,17 +7,17 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Admin", level: 1 })).toBeVisible();
 });
 
-test("People, History and Exchanges tabs each show their panel", async ({ page }) => {
+test("People and the merged Settings tab (history, exchanges, RS, themes) show their panels", async ({ page }) => {
   const tabs = page.getByRole("tablist", { name: "Admin" });
-  await expect(tabs.getByRole("tab")).toHaveText(["People", "History", "Exchanges", "Terms", "Themes", "RS", "Security"]);
+  await expect(tabs.getByRole("tab")).toHaveText(["People", "Settings", "Terms", "Security"]);
 
   await expect(page.getByRole("group", { name: "People" })).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Search people" })).toBeVisible();
 
-  await tabs.getByRole("tab", { name: "History" }).click();
+  await tabs.getByRole("tab", { name: "Settings" }).click();
+  await expect(page.getByRole("navigation", { name: "Settings sections" }).getByRole("link")).toHaveText(["Screener data", "RS", "Themes"]);
   await expect(page.getByLabel("Days of history")).toHaveValue("90");
 
-  await tabs.getByRole("tab", { name: "Exchanges" }).click();
   const exchanges = page.getByRole("group", { name: "Exchanges shown to members" });
   await expect(exchanges.getByRole("checkbox", { name: "NSE" })).toBeChecked();
   await expect(exchanges.getByRole("checkbox", { name: "BSE" })).toBeChecked();
@@ -47,7 +47,7 @@ test("Terms tab shows the current version, who still has to agree, and the agree
 });
 
 test("Themes tab lists the baskets, the members switch, and missing symbols", async ({ page }) => {
-  await page.getByRole("tablist", { name: "Admin" }).getByRole("tab", { name: "Themes" }).click();
+  await page.getByRole("tablist", { name: "Admin" }).getByRole("tab", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Themes", level: 2 })).toBeVisible();
   const list = page.getByRole("list", { name: "Themes" });
   await expect(list.getByText("Defence", { exact: true })).toBeVisible();

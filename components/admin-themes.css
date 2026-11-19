@@ -315,3 +315,39 @@
   .security-summary dd { font-size: 18px; }
   .security-summary-note { grid-column: 1 / -1; margin: 0; }
 }
+
+/* Admin → Settings: one page, grouped. A jump bar, then a titled group per area with cards inside. */
+.settings-page { display: grid; gap: 28px; }
+.settings-jump {
+  position: sticky;
+  top: 60px;
+  z-index: 5;
+  display: flex;
+  gap: 8px;
+  padding: 8px 0;
+  background: var(--bg, #fff);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.settings-jump::-webkit-scrollbar { display: none; }
+.settings-jump .chip { text-decoration: none; flex: none; }
+.settings-group { display: grid; gap: 12px; scroll-margin-top: 120px; }
+.settings-group-title { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.settings-card {
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: #fff;
+}
+.settings-card h3 { margin: 0 0 4px; font-size: 15px; font-weight: 650; }
+.settings-card .admin-hint { margin-top: 0; }
+.settings-group .admin-panel { margin: 0; }
+@media (max-width: 759px) {
+  .settings-jump { top: 52px; }
+  .settings-card { padding: 14px; }
+}
+/* Same heading sizes in every group: area titles 18px, sub-sections 15px. */
+.settings-group #rs-admin-title,
+.settings-group #themes-admin-title { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.settings-group #rs-benchmark-title { font-size: 15px; font-weight: 650; }
+.settings-group .admin-panel + .admin-panel { margin-top: 4px; }
