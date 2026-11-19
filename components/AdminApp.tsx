@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Info } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Globe, History, Info, Layers, TrendingUp } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ExchangesForm } from "@/app/admin/exchanges-form";
 import { LookbackForm } from "@/app/admin/lookback-form";
@@ -24,17 +24,25 @@ const TABS: [Tab, string][] = [
   ["security", "Security"],
 ];
 
-/** The Settings tab's sections, with a jump bar at the top. */
-const SETTING_SECTIONS: [string, string][] = [
-  ["settings-data", "Screener data"],
-  ["settings-rs", "RS"],
-  ["settings-themes", "Themes"],
+type Section = "history" | "exchanges" | "rs" | "themes";
+
+/** The Settings tab: a list of cards, each opening its own page (with a back button). */
+const SETTING_SECTIONS: { id: Section; label: string; hint: string; Icon: typeof History }[] = [
+  { id: "history", label: "History", hint: "How many days of signals the screener keeps", Icon: History },
+  { id: "exchanges", label: "Exchanges", hint: "NSE and BSE: shown to members and scanned", Icon: Globe },
+  { id: "rs", label: "RS", hint: "RS tab visibility and benchmark index", Icon: TrendingUp },
+  { id: "themes", label: "Themes", hint: "Themes tab visibility and theme baskets", Icon: Layers },
 ];
 
 // Loads in the browser, straight from the database, like the screener: no wait on the server.
 // The middleware only lets admins reach this page, and the database only returns everyone's rows to admins.
 export function AdminApp({ demo }: { demo: boolean }) {
   const [tab, setTab] = useState<Tab>("people");
+  const [section, setSection] = useState<Section | null>(null);
+  const openSection = (s: Section | null) => {
+    setSection(s);
+    window.scrollTo({ top: 0 });
+  };
   const [me, setMe] = useState<Me | undefined>(cache.me);
   const [people, setPeople] = useState<Person[] | undefined>(cache.people);
   const [error, setError] = useState<string | null>(null);
@@ -95,7 +103,10 @@ export function AdminApp({ demo }: { demo: boolean }) {
               className="tab"
               aria-selected={tab === value}
               aria-controls={`admin-${value}`}
-              onClick={() => setTab(value)}
+              onClick={() => {
+                setTab(value);
+                setSection(null);
+              }}
             >
               {label}
             </button>
@@ -120,45 +131,65 @@ export function AdminApp({ demo }: { demo: boolean }) {
 
           {tab === "settings" && (
             <div id="admin-settings" role="tabpanel" className="settings-page">
-              <nav className="settings-jump" aria-label="Settings sections">
-                {SETTING_SECTIONS.map(([id, label]) => (
-                  <a key={id} href={`#${id}`} className="chip">
-                    {label}
-                  </a>
-                ))}
-              </nav>
+              {section === null ? (
+                <nav className="settings-menu" aria-label="Settings">
+                  {SETTING_SECTIONS.map(({ id, label, hint, Icon }) => (
+                    <button key={id} type="button" className="settings-entry" onClick={() => openSection(id)}>
+                      <span className="settings-entry-icon" aria-hidden="true">
+                        <Icon size={18} strokeWidth={1.9} />
+                      </span>
+                      <span className="settings-entry-text">
+                        <strong>{label}</strong>
+                        <span>{hint}</span>
+                      </span>
+                      <ChevronRight size={18} strokeWidth={1.9} className="settings-entry-go" aria-hidden="true" />
+                    </button>
+                  ))}
+                </nav>
+              ) : (
+                <div className="settings-detail">
+                  <button type="button" className="settings-back" onClick={() => openSection(null)}>
+                    <ChevronLeft size={17} strokeWidth={2} aria-hidden="true" />
+                    Settings
+                  </button>
 
-              <section id="settings-data" className="settings-group" aria-labelledby="settings-data-title">
-                <h2 id="settings-data-title" className="settings-group-title">
-                  Screener data
-                </h2>
-                <div className="settings-card admin-setting">
-                  <h3>History</h3>
-                  <p className="admin-hint">Signals older than this drop off the screener. Default is 90 days.</p>
-                  {me ? <LookbackForm days={me.lookbackDays} demo={demo} onSaved={settingsSaved} /> : <div className="skeleton-row" />}
+                  {section === "history" && (
+                    <section className="settings-card admin-setting" aria-labelledby="settings-history-title">
+                      <h2 id="settings-history-title">History</h2>
+                      <p className="admin-hint">Signals older than this drop off the screener. Default is 90 days.</p>
+                      {me ? <LookbackForm days={me.lookbackDays} demo={demo} onSaved={settingsSaved} /> : <div className="skeleton-row" />}
+                    </section>
+                  )}
+
+                  {section === "exchanges" && (
+                    <section className="settings-card admin-setting" aria-labelledby="settings-exchanges-title">
+                      <h2 id="settings-exchanges-title">Exchanges</h2>
+                      <p className="admin-hint">
+                        A switched-off exchange is hidden from members and not scanned. With one exchange on, data updates by 10:00, 12:00
+                        and 14:00 during market hours and by 16:45 after the close. With both on, by 13:00 and 16:45. An exchange you
+                        switch back on catches up at its next update.
+                      </p>
+                      {me ? <ExchangesForm exchanges={me.exchanges} demo={demo} onSaved={settingsSaved} /> : <div className="skeleton-row" />}
+                    </section>
+                  )}
+
+                  {section === "rs" && (
+                    <section className="settings-group" aria-label="RS settings">
+                      {me ? (
+                        <AdminRs demo={demo} visible={me.rsVisible} benchmark={me.rsBenchmark} onSettingsSaved={settingsSaved} />
+                      ) : (
+                        <div className="skeleton-row" />
+                      )}
+                    </section>
+                  )}
+
+                  {section === "themes" && (
+                    <section className="settings-group" aria-label="Themes settings">
+                      <AdminThemes demo={demo} visible={me?.themesVisible ?? false} onSettingsSaved={settingsSaved} />
+                    </section>
+                  )}
                 </div>
-                <div className="settings-card admin-setting">
-                  <h3>Exchanges</h3>
-                  <p className="admin-hint">
-                    A switched-off exchange is hidden from members and not scanned. With one exchange on, data updates by 10:00, 12:00
-                    and 14:00 during market hours and by 16:45 after the close. With both on, by 13:00 and 16:45. An exchange you
-                    switch back on catches up at its next update.
-                  </p>
-                  {me ? <ExchangesForm exchanges={me.exchanges} demo={demo} onSaved={settingsSaved} /> : <div className="skeleton-row" />}
-                </div>
-              </section>
-
-              <section id="settings-rs" className="settings-group" aria-label="RS settings">
-                {me ? (
-                  <AdminRs demo={demo} visible={me.rsVisible} benchmark={me.rsBenchmark} onSettingsSaved={settingsSaved} />
-                ) : (
-                  <div className="skeleton-row" />
-                )}
-              </section>
-
-              <section id="settings-themes" className="settings-group" aria-label="Themes settings">
-                <AdminThemes demo={demo} visible={me?.themesVisible ?? false} onSettingsSaved={settingsSaved} />
-              </section>
+              )}
             </div>
           )}
 

@@ -316,23 +316,34 @@
   .security-summary-note { grid-column: 1 / -1; margin: 0; }
 }
 
-/* Admin → Settings: one page, grouped. A jump bar, then a titled group per area with cards inside. */
-.settings-page { display: grid; gap: 28px; }
-.settings-jump {
-  position: sticky;
-  top: 60px;
-  z-index: 5;
-  display: flex;
-  gap: 8px;
-  padding: 8px 0;
-  background: var(--bg, #fff);
-  overflow-x: auto;
-  scrollbar-width: none;
+/* Admin → Settings: a menu of cards; each opens its own page with a back button. */
+.settings-page { display: grid; gap: 16px; }
+.settings-menu { display: grid; gap: 10px; }
+@media (min-width: 760px) { .settings-menu { grid-template-columns: 1fr 1fr; } }
+.settings-entry {
+  display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px;
+  border: 1px solid var(--rule); border-radius: 14px; background: var(--bg);
+  color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
 }
-.settings-jump::-webkit-scrollbar { display: none; }
-.settings-jump .chip { text-decoration: none; flex: none; }
-.settings-group { display: grid; gap: 12px; scroll-margin-top: 120px; }
-.settings-group-title { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.settings-entry:hover { border-color: var(--rule-strong); background: var(--bg-sub); }
+.settings-entry:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.settings-entry-icon {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  border-radius: 11px; background: var(--green-tint); color: var(--green);
+}
+.settings-entry-text { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.settings-entry-text strong { font-size: 15px; font-weight: 650; }
+.settings-entry-text span { font-size: 13px; color: color-mix(in srgb, var(--ink) 60%, transparent); }
+.settings-entry-go { flex: none; color: color-mix(in srgb, var(--ink) 45%, transparent); }
+.settings-detail { display: grid; gap: 14px; }
+.settings-back {
+  justify-self: start; display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px 6px 4px;
+  border: 0; border-radius: 8px; background: none; color: var(--green); font: inherit; font-weight: 600; cursor: pointer;
+}
+.settings-back:hover { background: var(--green-tint); }
+.settings-card h2 { margin: 0 0 4px; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.settings-group { display: grid; gap: 12px; }
 .settings-card {
   padding: 16px;
   border: 1px solid var(--rule);
@@ -343,7 +354,6 @@
 .settings-card .admin-hint { margin-top: 0; }
 .settings-group .admin-panel { margin: 0; }
 @media (max-width: 759px) {
-  .settings-jump { top: 52px; }
   .settings-card { padding: 14px; }
 }
 /* Same heading sizes in every group: area titles 18px, sub-sections 15px. */

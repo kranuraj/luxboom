@@ -15,8 +15,12 @@ test("People and the merged Settings tab (history, exchanges, RS, themes) show t
   await expect(page.getByRole("searchbox", { name: "Search people" })).toBeVisible();
 
   await tabs.getByRole("tab", { name: "Settings" }).click();
-  await expect(page.getByRole("navigation", { name: "Settings sections" }).getByRole("link")).toHaveText(["Screener data", "RS", "Themes"]);
+  const menu = page.getByRole("navigation", { name: "Settings" });
+  await expect(menu.getByRole("button")).toHaveCount(4);
+  await menu.getByRole("button", { name: /^History/ }).click();
   await expect(page.getByLabel("Days of history")).toHaveValue("90");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await menu.getByRole("button", { name: /^Exchanges/ }).click();
 
   const exchanges = page.getByRole("group", { name: "Exchanges shown to members" });
   await expect(exchanges.getByRole("checkbox", { name: "NSE" })).toBeChecked();
@@ -48,6 +52,7 @@ test("Terms tab shows the current version, who still has to agree, and the agree
 
 test("Themes tab lists the baskets, the members switch, and missing symbols", async ({ page }) => {
   await page.getByRole("tablist", { name: "Admin" }).getByRole("tab", { name: "Settings" }).click();
+  await page.getByRole("navigation", { name: "Settings" }).getByRole("button", { name: /^Themes/ }).click();
   await expect(page.getByRole("heading", { name: "Themes", level: 2 })).toBeVisible();
   const list = page.getByRole("list", { name: "Themes" });
   await expect(list.getByText("Defence", { exact: true })).toBeVisible();
