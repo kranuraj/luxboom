@@ -361,3 +361,14 @@
 .settings-group #themes-admin-title { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
 .settings-group #rs-benchmark-title { font-size: 15px; font-weight: 650; }
 .settings-group .admin-panel + .admin-panel { margin-top: 4px; }
+
+/* Admin → Lab */
+.lab-meta { margin: 4px 0 12px; color: color-mix(in srgb, var(--ink) 60%, transparent); font-size: 13px; }
+.lab-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.lab-sub { margin: 20px 0 8px; font-size: 15px; }
+.lab-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lab-table .up { color: var(--green); }
+.lab-table .down { color: var(--danger); }
+.lab-table .lab-note { display: block; color: color-mix(in srgb, var(--ink) 60%, transparent); font-size: 12px; font-weight: 400; }
+.lab-table tr.lab-thin td { opacity: 0.55; }
+.lab-table tr.lab-base td { background: color-mix(in srgb, currentColor 5%, transparent); }

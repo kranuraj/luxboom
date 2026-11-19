@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 
 test("People and the merged Settings tab (history, exchanges, RS, themes) show their panels", async ({ page }) => {
   const tabs = page.getByRole("tablist", { name: "Admin" });
-  await expect(tabs.getByRole("tab")).toHaveText(["People", "Settings", "Terms", "Security"]);
+  await expect(tabs.getByRole("tab")).toHaveText(["People", "Settings", "Lab", "Terms", "Security"]);
 
   await expect(page.getByRole("group", { name: "People" })).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Search people" })).toBeVisible();
@@ -73,4 +73,14 @@ test("Security tab shows the 24-hour summary and the warnings log", async ({ pag
   await expect(page.getByText("Rate limit hit").first()).toBeVisible();
   await page.getByRole("button", { name: "Warnings only" }).click();
   await expect(page.getByText("Password changed").first()).toBeVisible();
+});
+
+test("Lab scores each lens against the average theme stock", async ({ page }) => {
+  await page.getByRole("tablist", { name: "Admin" }).getByRole("tab", { name: "Lab" }).click();
+  await expect(page.getByRole("heading", { name: "Lab", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Theme lenses" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stock lists" })).toBeVisible();
+  await expect(page.getByText("Average theme stock").first()).toBeVisible();
+  await page.getByRole("group", { name: "Sessions after the pick" }).getByRole("button", { name: "20d" }).click();
+  await expect(page.getByRole("group", { name: "Sessions after the pick" }).getByRole("button", { name: "20d" })).toHaveAttribute("aria-pressed", "true");
 });
