@@ -728,7 +728,7 @@ input {
 }
 
 .ema.stacked .ema-sep {
-  color: var(--green);
+  color: #145a24;
 }
 
 .stamp {
@@ -755,9 +755,20 @@ input {
 }
 
 .ema.stacked span {
-  background: var(--green-tint);
-  border-color: #cfe5d1;
-  color: var(--green);
+  background: #cdeccf;
+  border-color: #b5e0b8;
+  color: #145a24;
+}
+
+/* Nearly stacked (20 › 10 › 50 › 200): a lighter, yellow-green version. */
+.ema.near span {
+  background: #eaf5c4;
+  border-color: #d9eb9c;
+  color: #4d5f0e;
+}
+
+.ema.near .ema-sep {
+  color: #4d5f0e;
 }
 
 /* Markers */
@@ -2512,13 +2523,13 @@ input {
 
 /* Fully reversed EMAs (200 › 50 › 20 › 10): the light-red mirror of the stacked green. */
 .ema.reversed span {
-  background: #fdeeee;
-  border-color: #f4d3d5;
-  color: var(--danger);
+  background: #fad4d4;
+  border-color: #f3b9bb;
+  color: #9e1a22;
 }
 
 .ema.reversed .ema-sep {
-  color: var(--danger);
+  color: #9e1a22;
 }
 
 /* ───────── Footer, terms ───────── */

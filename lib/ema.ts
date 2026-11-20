@@ -10,6 +10,11 @@ export function isReversed(order: number[]): boolean {
   return order.length === 4 && order.every((v, i) => v === STACKED[3 - i]);
 }
 
+/** True when only the short EMAs are swapped: 20 above 10 above 50 above 200. */
+export function isNearStacked(order: number[]): boolean {
+  return order.join() === "20,10,50,200";
+}
+
 export function parseOrder(text: string | null | undefined): number[] {
   if (!text) return [];
   return text
