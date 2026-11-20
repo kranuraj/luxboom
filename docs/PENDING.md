@@ -11,6 +11,8 @@ they confirm them.
 - [x] Run `supabase/two-sessions.sql` in the Supabase SQL editor (members signed in on 2 devices at once).
 - [ ] Run `supabase/adr-columns.sql` in the Supabase SQL editor (ADR % on the RS and RT tabs).
 - [ ] Run `supabase/login-fix.sql` in the Supabase SQL editor (sign-in: sessions count as signed out only when Supabase has ended them).
+- [ ] Merge the `lab` branch (say "merge"), then run `supabase/lab.sql` in the Supabase SQL editor (Admin → Lab forward test).
+- [ ] Market mood calibration: once about two weeks of Tickertape MMI readings are in `docs/mmi-calibration.md`, compare them with LuxBoom's mood score and tune the scoring.
 - [ ] Add `ACCESS_COOKIE_SECRET` in Vercel → luxboom-txfl → Settings → Environment Variables (Production), a long random value, then redeploy.
 - [ ] Turn on two-factor login for the admin account.
 - [x] Run `supabase/devices.sql` (2 devices per member, one active session; admins exempt) and merge `devices`.
