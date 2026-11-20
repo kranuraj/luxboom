@@ -14,6 +14,7 @@ import { fetchThemes } from "@/lib/themes-query";
 import { STATE_LABEL, STATE_HINT, type ThemeState } from "@/lib/themes";
 import { DiamondMark } from "@/components/Marks";
 import { AdrPill } from "@/components/AdrPill";
+import { RsiPill } from "@/components/RsiPill";
 import { RtScreener } from "@/components/RtScreener";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { RsScreener } from "@/components/RsScreener";
@@ -755,8 +756,8 @@ function MetricCells({ row }: { row: SignalRow }) {
       <td role="cell" className="c-num">
         <AdrPill value={row.adrPct} />
       </td>
-      <td role="cell" className={row.rsi != null && row.rsi >= 55 ? "c-num metric-hot" : "c-num"}>
-        {row.rsi == null ? "—" : row.rsi.toFixed(1)}
+      <td role="cell" className="c-num">
+        <RsiPill value={row.rsi} />
       </td>
       <td role="cell" className="c-num">
         {row.fromHigh52 == null ? "—" : row.fromHigh52 > -0.05 ? "At high" : signed(row.fromHigh52)}

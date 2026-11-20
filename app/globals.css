@@ -19,9 +19,9 @@
   --purple-tint: #f6eaf8;
   --sample-tint: #fff5df;
   --sample-ink: #7a5300;
-  --ipo-tint: #fff6d6;
-  --ipo-rule: #f0dc9a;
-  --ipo-ink: #7f5400;
+  --ipo-tint: #ffe2a0;
+  --ipo-rule: #f2c35e;
+  --ipo-ink: #7a4300;
   --danger: #b22833;
 
   --radius: 10px;
@@ -3803,3 +3803,16 @@ th.right .sort-head { flex-direction: row; }
     pointer-events: none;
   }
 }
+
+/* RSI pills: the same green / red as the EMA order tags. */
+.rsi-pill {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.rsi-pos { background: #cdeccf; color: #145a24; }
+.rsi-neg { background: #fad4d4; color: #9e1a22; }
+.rsi-mid { padding: 1px 0; font-weight: 500; }

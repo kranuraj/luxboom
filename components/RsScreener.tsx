@@ -1,6 +1,7 @@
 "use client";
 
 import { AdrPill } from "@/components/AdrPill";
+import { RsiPill } from "@/components/RsiPill";
 import { ArrowUpRight, Check, ChevronDown, Info, Search, Share2 } from "lucide-react";
 import { Fragment, type KeyboardEvent as ReactKeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
@@ -531,8 +532,8 @@ function RsRowView({ row }: { row: RsRow }) {
       <td role="cell" className="c-num">
         <AdrPill value={row.adrPct} />
       </td>
-      <td role="cell" className={row.rsi != null && row.rsi >= 55 ? "c-num metric-hot" : "c-num"}>
-        {row.rsi == null ? "—" : row.rsi.toFixed(1)}
+      <td role="cell" className="c-num">
+        <RsiPill value={row.rsi} />
       </td>
       <td role="cell" className="c-open">
         <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" />

@@ -1,6 +1,7 @@
 "use client";
 
 import { AdrPill } from "@/components/AdrPill";
+import { RsiPill } from "@/components/RsiPill";
 import { Search, Share2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChipMenu } from "@/components/ChipMenu";
@@ -439,8 +440,8 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                         <td role="cell" className="c-num">
                           <AdrPill value={r.adrPct} />
                         </td>
-                        <td role="cell" className={r.rsi != null && r.rsi >= 55 ? "c-num metric-hot" : "c-num"}>
-                          {r.rsi == null ? "—" : r.rsi.toFixed(1)}
+                        <td role="cell" className="c-num">
+                          <RsiPill value={r.rsi} />
                         </td>
                       </tr>
                     );
