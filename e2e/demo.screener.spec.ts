@@ -195,7 +195,8 @@ test("Daily / Weekly dropdown: Daily by default, Weekly switches the list and th
 });
 
 test("RT tab lists retests with status, trigger and inside candles; filters work", async ({ page }) => {
-  await page.goto("/?tab=rt");
+  await page.goto("/");
+  await page.getByRole("tab", { name: "RT", exact: true }).click();
   await expect(page.getByRole("tab", { name: "RT" })).toHaveAttribute("aria-selected", "true");
   const rows = page.locator(".table-scroll .row");
   await expect(rows.first()).toBeVisible();
@@ -212,12 +213,13 @@ test("RT tab lists retests with status, trigger and inside candles; filters work
   // Tightest first; the Tight chip keeps scores of 60 or more.
   const scores = (await page.locator(".table-scroll .rt-tight").allInnerTexts()).map(Number);
   expect(scores).toEqual([...scores].sort((a, b) => b - a));
-  await page.getByRole("button", { name: "Tight", exact: true }).click();
+  await page.locator(".chips").getByRole("button", { name: "Tight", exact: true }).click();
   for (const t of (await page.locator(".table-scroll .rt-tight").allInnerTexts()).map(Number)) expect(t).toBeGreaterThanOrEqual(60);
 });
 
 test("RT share button makes an image (admin)", async ({ page }) => {
-  await page.goto("/?tab=rt");
+  await page.goto("/");
+  await page.getByRole("tab", { name: "RT", exact: true }).click();
   await page.locator(".table-scroll .row").first().waitFor();
   await page.getByRole("button", { name: "Share the retests as an image" }).click();
   await expect(page.getByRole("dialog").locator("img")).toBeVisible();
@@ -255,4 +257,20 @@ test("ADR % is coloured by band", async ({ page }) => {
   const value = parseFloat((await pill.textContent()) ?? "");
   const band = value >= 8 ? "high" : value >= 5 ? "sweet" : value >= 3 ? "good" : value >= 2 ? "average" : "skip";
   await expect(pill).toHaveClass(new RegExp(`adr-${band}`));
+});
+
+test("RT and RS columns sort within each day, and RS has a Stacked EMAs filter", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("tab", { name: "RT", exact: true }).click();
+  const rtHead = page.locator('table[data-tab="rt"] thead');
+  for (const label of ["Tight", "Setup", "EMA order", "ADR %", "RSI"]) await expect(rtHead.getByRole("button", { name: label })).toBeVisible();
+  await rtHead.getByRole("button", { name: "RSI" }).click();
+  await expect(rtHead.getByRole("columnheader", { name: "RSI" })).toHaveAttribute("aria-sort", "descending");
+
+  await page.getByRole("tab", { name: "RS", exact: true }).click();
+  const rsHead = page.locator('table[data-tab="rs"] thead');
+  await rsHead.getByRole("button", { name: "Trend" }).click();
+  await expect(rsHead.getByRole("columnheader", { name: "Trend" })).toHaveAttribute("aria-sort", "descending");
+  await page.getByRole("button", { name: "Stacked EMAs" }).click();
+  await expect(page.getByRole("button", { name: "Stacked EMAs" })).toHaveAttribute("aria-pressed", "true");
 });

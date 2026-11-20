@@ -5,6 +5,9 @@ import { RsiPill } from "@/components/RsiPill";
 import { ArrowUpRight, Check, ChevronDown, Info, Search, Share2 } from "lucide-react";
 import { Fragment, type KeyboardEvent as ReactKeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
+import { SortHead } from "@/components/SortHead";
+import { isStacked } from "@/lib/ema";
+import { byValue, emaScore, nextSort, type SortState } from "@/lib/sort";
 import { TableLoader } from "@/components/TableLoader";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { dayLabel, shortDate } from "@/lib/dates";
@@ -27,6 +30,30 @@ import type { Exchange, Timeframe } from "@/lib/types";
 import "./rs.css";
 
 const PAGE = 100;
+
+type RsSortKey = "ts" | "ms" | "rsNh" | "rsBefore" | "bg" | "high" | "ema" | "vol" | "adr" | "rsi";
+
+function rsValue(r: RsRow, key: RsSortKey): number | null {
+  switch (key) {
+    case "rsNh":
+      return Number(r.rsNh);
+    case "rsBefore":
+      return Number(r.rsBefore);
+    case "bg":
+      // Started today ranks above an ongoing background, then a crossing, then none.
+      return (r.bgStarted ? 4 : r.bg ? 2 : 0) + (r.strongBull ? 1 : r.trendUp ? 0.5 : 0);
+    case "high":
+      return r.fromHigh52;
+    case "ema":
+      return r.emaOrder.length ? emaScore(r.emaOrder) : null;
+    case "vol":
+      return r.rvol;
+    case "adr":
+      return r.adrPct;
+    default:
+      return r[key];
+  }
+}
 const price = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 
 // Results kept for the life of the tab, per exchange and filter set, so going back is instant.
@@ -81,6 +108,9 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
   const [limit, setLimit] = useState(PAGE);
   // FnO: only stocks with futures & options (NSE).
   const [fnoOnly, setFnoOnly] = useState(false);
+  const [stackedOnly, setStackedOnly] = useState(false);
+  const [sort, setSort] = useState<SortState<RsSortKey>>(null);
+  const onSort = (key: RsSortKey) => setSort((cur) => nextSort(cur, key));
   const fno = fnoOnly && exchange === "NSE";
   const key = `${exchange}|${timeframe}|${JSON.stringify(filters)}|${fno ? "fno" : "all"}`;
   const [result, setResult] = useState<RsResult | undefined>(() => memory.get(key)?.result);
@@ -128,17 +158,26 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
     sameFilter(filters.ms, DEFAULT_RS_FILTERS.ms) &&
     filters.flags.length === DEFAULT_RS_FILTERS.flags.length &&
     DEFAULT_RS_FILTERS.flags.every((f) => filters.flags.includes(f)) &&
-    !fnoOnly;
+    !fnoOnly &&
+    !stackedOnly;
   const reset = () => {
     setFilters(DEFAULT_RS_FILTERS);
     setFnoOnly(false);
+    setStackedOnly(false);
     setQuery("");
     setLimit(PAGE);
   };
 
   const filtered = useMemo(
-    () => (result?.rows ?? []).filter((r) => !q || r.symbol.includes(q) || r.name.toUpperCase().includes(q)),
-    [result, q],
+    () => {
+      const list = (result?.rows ?? []).filter(
+        (r) => (!q || r.symbol.includes(q) || r.name.toUpperCase().includes(q)) && (!stackedOnly || isStacked(r.emaOrder)),
+      );
+      // Newest day first; within a day, by the chosen column (blanks last), else as the database ordered them.
+      if (sort) list.sort((a, b) => b.day.localeCompare(a.day) || byValue(rsValue(a, sort.key), rsValue(b, sort.key), sort.dir) || a.symbol.localeCompare(b.symbol));
+      return list;
+    },
+    [result, q, stackedOnly, sort],
   );
   const visible = filtered.slice(0, limit);
   const groupSizes = useMemo(() => {
@@ -240,21 +279,11 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
         <th scope="col" role="columnheader" className="right">
           LTP
         </th>
-        <th scope="col" role="columnheader" className="right" title="Trend Score, −100 to +100">
-          Trend
-        </th>
-        <th scope="col" role="columnheader" className="right" title="Momentum Score, (RSI − 50) × 2">
-          Mom.
-        </th>
-        <th scope="col" role="columnheader" className="center" title="RS line at a new 52-week high">
-          RS NH
-        </th>
-        <th scope="col" role="columnheader" className="center" title="RS line new high before price">
-          RS &gt; P
-        </th>
-        <th scope="col" role="columnheader" title="Trend background">
-          Background
-        </th>
+        <SortHead label="Trend" sortKey="ts" sort={sort} onSort={onSort} className="right" title="Trend Score, −100 to +100" />
+        <SortHead label="Mom." sortKey="ms" sort={sort} onSort={onSort} className="right" title="Momentum Score, (RSI − 50) × 2" />
+        <SortHead label="RS NH" sortKey="rsNh" sort={sort} onSort={onSort} className="center" title="RS line at a new 52-week high" />
+        <SortHead label={<>RS &gt; P</>} sortKey="rsBefore" sort={sort} onSort={onSort} className="center" title="RS line new high before price" />
+        <SortHead label="Background" sortKey="bg" sort={sort} onSort={onSort} title="Trend background" />
         <th
           scope="col"
           role="columnheader"
@@ -263,21 +292,11 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
         >
           {timeframe === "W" ? "Week vs mkt" : "Day vs mkt"}
         </th>
-        <th scope="col" role="columnheader" className="right">
-          52W High
-        </th>
-        <th scope="col" role="columnheader">
-          EMA order
-        </th>
-        <th scope="col" role="columnheader" className="right">
-          Vol
-        </th>
-        <th scope="col" role="columnheader" className="right">
-          ADR %
-        </th>
-        <th scope="col" role="columnheader" className="right">
-          RSI
-        </th>
+        <SortHead label="52W High" sortKey="high" sort={sort} onSort={onSort} className="right" />
+        <SortHead label="EMA order" sortKey="ema" sort={sort} onSort={onSort} />
+        <SortHead label="Vol" sortKey="vol" sort={sort} onSort={onSort} className="right" />
+        <SortHead label="ADR %" sortKey="adr" sort={sort} onSort={onSort} className="right" />
+        <SortHead label="RSI" sortKey="rsi" sort={sort} onSort={onSort} className="right" />
         <th scope="col" role="columnheader" className="c-open-head">
           <span className="sr-only">Open chart</span>
         </th>
@@ -332,6 +351,18 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
               FnO
             </button>
           )}
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={stackedOnly}
+            title="Stacked EMAs: 10 › 20 › 50 › 200"
+            onClick={() => {
+              setStackedOnly((v) => !v);
+              setLimit(PAGE);
+            }}
+          >
+            Stacked EMAs
+          </button>
           <ScoreMenu label="Trend Score" short="TS" options={TS_OPTIONS} value={filters.ts} onChange={(ts) => update({ ts })} />
           <ScoreMenu label="Momentum Score" short="MS" options={MS_OPTIONS} value={filters.ms} onChange={(ms) => update({ ms })} />
           <span className="chip-sep" aria-hidden="true" />

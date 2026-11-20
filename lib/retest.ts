@@ -1,4 +1,5 @@
 // The RT (retest) tab: what the scanner writes to retests / retests_weekly (scanner/retest.py).
+import { withSignalAdr } from "@/lib/signal-adr";
 import { createClient } from "@/lib/supabase/client";
 import { parseOrder } from "@/lib/ema";
 import type { Exchange, Timeframe } from "@/lib/types";
@@ -135,28 +136,6 @@ export async function fetchRetests(exchange: Exchange, timeframe: Timeframe, dem
   return withSignalAdr(exchange, rows);
 }
 
-/**
- * ADR % for rows that don't carry it (before supabase/adr-columns.sql, or rows written before it):
- * the same value the GD and GD Breakout tabs show, from the stock's signal rows.
- */
-async function withSignalAdr(exchange: Exchange, rows: RtRow[]): Promise<RtRow[]> {
-  const missing = [...new Set(rows.filter((r) => r.adrPct === null).map((r) => r.symbol))];
-  if (!missing.length) return rows;
-  const adr = new Map<string, number>();
-  const db = createClient();
-  for (let i = 0; i < missing.length; i += 200) {
-    const { data, error } = await db
-      .from("signals")
-      .select("symbol, adr_pct, scanned_at")
-      .eq("exchange", exchange)
-      .in("symbol", missing.slice(i, i + 200))
-      .not("adr_pct", "is", null)
-      .order("scanned_at", { ascending: false });
-    if (error) return rows;
-    for (const r of (data ?? []) as { symbol: string; adr_pct: number | string }[]) if (!adr.has(r.symbol)) adr.set(r.symbol, Number(r.adr_pct));
-  }
-  return rows.map((r) => (r.adrPct === null && adr.has(r.symbol) ? { ...r, adrPct: adr.get(r.symbol)! } : r));
-}
 
 /** Demo data: made-up retests (the same on every load). */
 export function sampleRetests(timeframe: Timeframe): RtRow[] {

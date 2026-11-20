@@ -2,6 +2,7 @@
 
 import { parseOrder } from "@/lib/ema";
 import { FLAG_COLUMN, type RsFilters, type RsMeta, type RsRow, type ScoreFilter } from "@/lib/rs";
+import { withSignalAdr } from "@/lib/signal-adr";
 import { sampleRs } from "@/lib/sample-rs";
 import { createClient } from "@/lib/supabase/client";
 import type { Exchange, Timeframe } from "@/lib/types";
@@ -129,7 +130,7 @@ export async function fetchRs(
   const m = metaResult.data as
     | { updated_at: string; status: RsMeta["status"]; benchmark: string | null; benchmark_name: string | null; as_of: string | null }
     | null;
-  const rows = ((result.data ?? []) as unknown as DbRow[]).map((r) => toRow(exchange, r));
+  const rows = await withSignalAdr(exchange, ((result.data ?? []) as unknown as DbRow[]).map((r) => toRow(exchange, r)));
   return {
     rows,
     meta: m ? { updatedAt: m.updated_at, status: m.status, benchmark: m.benchmark, benchmarkName: m.benchmark_name, asOf: m.as_of } : null,

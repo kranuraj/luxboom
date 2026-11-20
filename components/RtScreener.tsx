@@ -12,6 +12,8 @@ import { TableLoader } from "@/components/TableLoader";
 import { TimeframeSelect } from "@/components/TimeframeSelect";
 import { dayLabel, shortDate } from "@/lib/dates";
 import { isStacked } from "@/lib/ema";
+import { byValue, emaScore, nextSort, type SortState } from "@/lib/sort";
+import { SortHead } from "@/components/SortHead";
 import { loadFno } from "@/lib/fno";
 import { fetchRetests, TIGHT_MIN, type RtRow } from "@/lib/retest";
 import { renderRtImage } from "@/lib/rt-share-image";
@@ -39,6 +41,16 @@ type Props = {
 };
 
 /** RT tab: GD Breakouts whose price came back to the 10 / 20 EMA, and inside candles after the breakout. */
+type RtSortKey = "tight" | "setup" | "ema" | "adr" | "rsi";
+
+function rtValue(r: RtRow, key: RtSortKey): number | null {
+  if (key === "tight") return r.tight;
+  if (key === "setup") return r.insideCount + [r.insideBar, r.nr7, r.squeeze, r.dryUp, r.pocketPivot].filter(Boolean).length;
+  if (key === "ema") return r.emaOrder.length ? emaScore(r.emaOrder) : null;
+  if (key === "adr") return r.adrPct;
+  return r.rsi;
+}
+
 export function RtScreener({ exchange, today, demo, showThemes, canShare = false, timeframe = "D", onTimeframe }: Props) {
   const [sharing, setSharing] = useState<ShareRequest | null>(null);
   const closeShare = useCallback(() => setSharing(null), []);
@@ -53,6 +65,8 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
   const [dryOnly, setDryOnly] = useState(false);
   const [squeezeOnly, setSqueezeOnly] = useState(false);
   const [stackedOnly, setStackedOnly] = useState(false);
+  const [sort, setSort] = useState<SortState<RtSortKey>>(null);
+  const onSort = (key: RtSortKey) => setSort((cur) => nextSort(cur, key));
   const [fnoOnly, setFnoOnly] = useState(false);
   const [fnoSet, setFnoSet] = useState<Set<string> | null>(null);
   const [strongOnly, setStrongOnly] = useState(false);
@@ -117,8 +131,13 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
         return true;
       })
         // Tightest first, then the newest retest.
-        .sort((a, b) => (b.tight ?? -1) - (a.tight ?? -1) || (b.touchDate ?? "").localeCompare(a.touchDate ?? "")),
-    [rows, q, status, ema, insideOnly, tightOnly, dryOnly, squeezeOnly, stackedOnly, fnoOnly, fnoSet, strongOnly, tagsOn, themeOf, exchange],
+        .sort((a, b) =>
+          sort
+            ? // Sorted column: newest retest day first, then by the column within each day.
+              (b.touchDate ?? "").localeCompare(a.touchDate ?? "") || byValue(rtValue(a, sort.key), rtValue(b, sort.key), sort.dir) || a.symbol.localeCompare(b.symbol)
+            : (b.tight ?? -1) - (a.tight ?? -1) || (b.touchDate ?? "").localeCompare(a.touchDate ?? ""),
+        ),
+    [sort, rows, q, status, ema, insideOnly, tightOnly, dryOnly, squeezeOnly, stackedOnly, fnoOnly, fnoSet, strongOnly, tagsOn, themeOf, exchange],
   );
   const visible = filtered.slice(0, limit);
   const filtersActive = q || status !== "all" || ema || insideOnly || tightOnly || dryOnly || squeezeOnly || stackedOnly || fnoOnly || strongOnly;
@@ -341,24 +360,11 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                     <th scope="col" role="columnheader" className="right">
                       From EMA
                     </th>
-                    <th scope="col" role="columnheader">
-                      Tight
-                    </th>
-                    <th
-                      scope="col"
-                      role="columnheader"
-                    >
-                      Setup
-                    </th>
-                    <th scope="col" role="columnheader">
-                      EMA order
-                    </th>
-                    <th scope="col" role="columnheader" className="right">
-                      ADR %
-                    </th>
-                    <th scope="col" role="columnheader" className="right">
-                      RSI
-                    </th>
+                    <SortHead label="Tight" sortKey="tight" sort={sort} onSort={onSort} />
+                    <SortHead label="Setup" sortKey="setup" sort={sort} onSort={onSort} />
+                    <SortHead label="EMA order" sortKey="ema" sort={sort} onSort={onSort} />
+                    <SortHead label="ADR %" sortKey="adr" sort={sort} onSort={onSort} className="right" />
+                    <SortHead label="RSI" sortKey="rsi" sort={sort} onSort={onSort} className="right" />
                   </tr>
                 </thead>
                 <tbody>

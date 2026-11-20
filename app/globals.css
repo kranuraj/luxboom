@@ -3776,10 +3776,12 @@ th.right .sort-head { flex-direction: row; }
   .list[data-tab="rt"] { min-width: 1240px; }
   .list[data-tab="rs"] { min-width: 1240px; }
 }
-/* Wide screens: these two tabs get a wider page so the whole table fits without scrolling. */
+/* Wide screens: every screener tab (GD, GD Breakout, RT, RS, Themes) uses the width the widest one
+   (RT / RS) needs, so switching tabs never changes the page width. The scrollbar's space is always
+   kept, so a short tab doesn't shift the page sideways either. */
+html { scrollbar-gutter: stable; }
 @media (min-width: 1120px) {
-  .wrap:has(.list[data-tab="rt"]),
-  .wrap:has(.list[data-tab="rs"]) { max-width: 1340px; }
+  body:has(.signal-tabs) .wrap { max-width: 1340px; }
 }
 /* Between tablet and wide: if the table still doesn't fit, it scrolls sideways (as on tablets). */
 @media (min-width: 1120px) and (max-width: 1339px) {
