@@ -78,6 +78,8 @@ class StockData:
     ema_order: str | None = None
     rsi: float | None = None
     adr: float | None = None
+    # Daily lows (the Lab's worst move after a pick); optional.
+    lows: list[float] = field(default_factory=list)
     # Dates (YYYY-MM-DD) of this stock's signals within the screener's history window.
     dot_dates: list[str] = field(default_factory=list)
     breakout_dates: list[str] = field(default_factory=list)
@@ -516,7 +518,10 @@ def history_entry(feed: dict) -> dict:
         # Kept daily so the Themes tab can show the last few sessions' mood.
         "mood": {"score": mood["score"], "zone": mood["zone"]} if mood else None,
         "themes": [
-            {"id": t["id"], "name": t["name"], "score": t["score"], "rank": t["rank"], "state": t["state"], "ret": t["ret"], "rs": t["rs"], "breadth50": t["breadth50"]}
+            {"id": t["id"], "name": t["name"], "score": t["score"], "rank": t["rank"], "state": t["state"], "ret": t["ret"], "rs": t["rs"], "breadth50": t["breadth50"],
+             # For the Lab (admin): what the other lenses saw that day.
+             "fit": t.get("fit"), "scoreW": t.get("scoreW"), "badges": t.get("badges"),
+             "ignition": bool((t.get("ignition") or {}).get("on"))}
             for t in feed["themes"]
         ],
     }

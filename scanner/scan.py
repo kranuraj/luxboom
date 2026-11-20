@@ -25,6 +25,7 @@ import pandas as pd
 import requests
 import yfinance as yf
 
+import lab
 import price_cache
 import retest
 import rs as luxrs
@@ -558,6 +559,7 @@ def theme_stock(sym: str, name: str, df: pd.DataFrame) -> theme_math.StockData:
         ema_order=ema_order(closes),
         rsi=rounded(rsi(closes), 1),
         adr=adr_pct(highs, [to_float(v) for v in df["Low"]]),
+        lows=[to_float(v) for v in df["Low"]],
     )
 
 
@@ -598,6 +600,11 @@ def write_themes(themes: list[dict], data: dict, rows: list[dict], as_of: str, s
     upsert = {"Prefer": "resolution=merge-duplicates,return=minimal"}
     sb("POST", "theme_feed", json={"exchange": "NSE", "updated_at": feed["updatedAt"], "data": feed}, headers=upsert)
     sb("POST", "theme_history", json={"day": as_of, "exchange": "NSE", "data": theme_math.history_entry(feed)}, headers=upsert)
+    if status == "confirmed":
+        try:
+            write_lab(feed, themes, data, nifty)
+        except Exception as e:  # noqa: BLE001
+            annotate("warning", f"Lab: not updated ({type(e).__name__}: {str(e)[:200]}). Run supabase/lab.sql if you haven't.")
     rising = sorted(feed["themes"], key=lambda t: -((t["score"] - t["scoreW"]) if t["scoreW"] is not None else -999))[:3]
     missing = sorted({s for t in feed["themes"] for s in t["missing"]})
     annotate(
@@ -606,6 +613,56 @@ def write_themes(themes: list[dict], data: dict, rows: list[dict], as_of: str, s
         f"Rising fastest: {', '.join(f'{t['name']} ({t['score'] - (t['scoreW'] or 0):+d})' for t in rising)}."
         + (f" Not found on NSE: {', '.join(missing)}." if missing else ""),
     )
+
+
+def write_lab(feed: dict, themes: list[dict], data: dict, nifty: pd.DataFrame) -> None:
+    """The Lab (Admin → Lab): records today's Themes-tab picks and fills in how earlier picks did."""
+    r = sb_get("lab_picks?select=day&kind=eq.theme&lens=eq.baseline")
+    if r is None:
+        annotate("notice", "Lab: table not set up yet; run supabase/lab.sql to start the forward test.")
+        return
+    known = {row["day"] for row in r}
+    picks = lab.picks_for(feed)
+    if not known:
+        # First run: rebuild what theme_history allows for past days.
+        hist = sb_get("theme_history?select=data&exchange=eq.NSE&order=day") or []
+        baskets = {t["id"]: list(t["symbols"]) for t in themes}
+        picks += lab.backfill_picks([h["data"] for h in hist], baskets, {feed["asOf"]})
+    ignore = {"Prefer": "resolution=ignore-duplicates,return=minimal"}
+    for start in range(0, len(picks), 500):
+        sb("POST", "lab_picks?on_conflict=day,kind,lens,key", json=[{**p, "key": str(p["key"])} for p in picks[start : start + 500]], headers=ignore)
+
+    n_dates = [pd.Timestamp(d).strftime("%Y-%m-%d") for d in nifty.index]
+    n_closes = [to_float(v) for v in nifty["Close"]]
+    open_rows = sb_get("lab_picks?select=*&done=eq.false") or []
+    updated = []
+    for row in open_rows:
+        out = lab.outcomes(row, data, (n_dates, n_closes))
+        # Give up on rows that can never complete (a stock delisted, or missing from today's data).
+        if not out["done"] and row["day"] in n_dates and len(n_dates) - n_dates.index(row["day"]) > 40:
+            out["done"] = True
+        updated.append({**row, **out})
+    merge = {"Prefer": "resolution=merge-duplicates,return=minimal"}
+    for start in range(0, len(updated), 500):
+        sb("POST", "lab_picks?on_conflict=id", json=updated[start : start + 500], headers=merge)
+    annotate("notice", f"Lab: {len(picks)} picks recorded, {len(updated)} open picks updated.")
+
+
+def sb_get(path: str) -> list[dict] | None:
+    """All rows (page by page), or None if the table isn't there (or can't be read)."""
+    rows: list[dict] = []
+    while True:
+        r = requests.get(
+            f"{SUPABASE_URL}/rest/v1/{path}",
+            headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}", "Range": f"{len(rows)}-{len(rows) + 999}"},
+            timeout=60,
+        )
+        if r.status_code >= 400:
+            return None if not rows else rows
+        page = r.json()
+        rows += page
+        if len(page) < 1000:
+            return rows
 
 
 def rs_benchmark() -> tuple[dict, pd.Series | None]:

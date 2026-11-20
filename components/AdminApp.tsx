@@ -5,6 +5,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Globe, History, Info, Layers, Tre
 import { useCallback, useEffect, useState } from "react";
 import { ExchangesForm } from "@/app/admin/exchanges-form";
 import { LookbackForm } from "@/app/admin/lookback-form";
+import { AdminLab } from "@/components/AdminLab";
 import { AdminPeople } from "@/components/AdminPeople";
 import { AdminRs } from "@/components/AdminRs";
 import { AdminSecurity } from "@/components/AdminSecurity";
@@ -15,11 +16,12 @@ import { TopBar } from "@/components/TopBar";
 import { cache, loadMe, loadPeople, type Me } from "@/lib/client-data";
 import type { Person } from "@/lib/types";
 
-type Tab = "people" | "settings" | "terms" | "security";
+type Tab = "people" | "settings" | "lab" | "terms" | "security";
 
 const TABS: [Tab, string][] = [
   ["people", "People"],
   ["settings", "Settings"],
+  ["lab", "Lab"],
   ["terms", "Terms"],
   ["security", "Security"],
 ];
@@ -190,6 +192,12 @@ export function AdminApp({ demo }: { demo: boolean }) {
                   )}
                 </div>
               )}
+            </div>
+          )}
+
+          {tab === "lab" && (
+            <div id="admin-lab" role="tabpanel">
+              <AdminLab demo={demo} />
             </div>
           )}
 
