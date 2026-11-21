@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowUpRight, Clock, Search, X } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, Clock, Search, X } from "lucide-react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AdrPill } from "@/components/AdrPill";
@@ -111,7 +112,11 @@ export function ThemeSearch({
     setFocus(false);
     input.current?.blur();
     if (h.kind === "theme") onTheme(h.theme.id);
-    else setCard(h.symbol);
+    else {
+      setCard(h.symbol);
+      // Phones: fold the search box away behind the card.
+      document.documentElement.classList.remove("search-open");
+    }
   };
 
   const fromRecent = (r: string) => {
@@ -281,13 +286,19 @@ function StockCard({
   const setup = setups.find((x) => x.stock.symbol === symbol);
   const earlyHit = early.find((x) => x.stock.symbol === symbol);
 
-  return (
+  // Rendered at the end of the page, so nothing on it (top bar, tab bar, pinned filters) can cover it.
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <div className="drawer" data-open={open} aria-hidden={!open} inert={!open}>
       <div className="drawer-scrim" onClick={onClose} />
       <div className="drawer-panel timeline-panel stock-card" role="dialog" aria-modal="true" aria-labelledby="stock-card-title" ref={panel}>
         {open && s && (
           <>
-            <div className="drawer-head">
+            <div className="drawer-head sc-head">
+              <button type="button" className="sc-back" onClick={onClose}>
+                <ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />
+                Back
+              </button>
               <div>
                 <h2 id="stock-card-title">{s.symbol}</h2>
                 <p className="rotation-sub">{s.name}</p>
@@ -366,7 +377,7 @@ function StockCard({
                         {elsewhere.rt.touchDate ? ` · ${shortDate(elsewhere.rt.touchDate)}` : ""}
                       </span>
                     ) : (
-                      <span className="quiet">Not retesting</span>
+                      <span className="sc-dim">Not retesting</span>
                     )}
                   </li>
                   <li>
@@ -376,10 +387,10 @@ function StockCard({
                         Trend <strong>{elsewhere.rs.ts == null ? "—" : elsewhere.rs.ts.toFixed(1)}</strong>
                         {elsewhere.rs.rsNh && <span className="sc-tag on">RS new high</span>}
                         {elsewhere.rs.bg && <span className="sc-tag on">Bullish</span>}
-                        <span className="quiet"> · {shortDate(elsewhere.rs.day)}</span>
+                        <span className="sc-dim"> · {shortDate(elsewhere.rs.day)}</span>
                       </span>
                     ) : (
-                      <span className="quiet">Not on the RS list</span>
+                      <span className="sc-dim">Not on the RS list</span>
                     )}
                   </li>
                 </ul>
@@ -415,6 +426,7 @@ function StockCard({
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

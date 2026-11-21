@@ -34,7 +34,69 @@
   --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
+  --on-ink: #ffffff;
+  --green-ink: #1d6522;
+  --track: #eef0f3;
+  --chip: #f1f2f5;
+  --glass: rgba(255, 255, 255, 0.94);
+
   color-scheme: light;
+}
+
+/* Dark theme (Profile → Appearance): the same tokens, dark. "System" follows the device. */
+:root[data-theme="dark"] {
+  --bg: #0f1115;
+  --bg-sub: #181b21;
+  --ink: #e9ebef;
+  --ink-2: #bcc1ca;
+  --ink-3: #8c939f;
+  --rule: #272b33;
+  --rule-strong: #363b45;
+  --green: #5cbf65;
+  --green-light: #3d8f45;
+  --green-tint: #14301a;
+  --purple: #d06be0;
+  --purple-tint: #2c1631;
+  --sample-tint: #2a2312;
+  --sample-ink: #ecc87a;
+  --ipo-tint: #3b2b0d;
+  --ipo-rule: #6e521b;
+  --ipo-ink: #f4c86c;
+  --danger: #f2717a;
+  --on-ink: #0f1115;
+  --green-ink: #8fdc96;
+  --track: #2a2e36;
+  --chip: #252931;
+  --glass: rgba(15, 17, 21, 0.94);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    --bg: #0f1115;
+    --bg-sub: #181b21;
+    --ink: #e9ebef;
+    --ink-2: #bcc1ca;
+    --ink-3: #8c939f;
+    --rule: #272b33;
+    --rule-strong: #363b45;
+    --green: #5cbf65;
+    --green-light: #3d8f45;
+    --green-tint: #14301a;
+    --purple: #d06be0;
+    --purple-tint: #2c1631;
+    --sample-tint: #2a2312;
+    --sample-ink: #ecc87a;
+    --ipo-tint: #3b2b0d;
+    --ipo-rule: #6e521b;
+    --ipo-ink: #f4c86c;
+    --danger: #f2717a;
+    --on-ink: #0f1115;
+  --green-ink: #8fdc96;
+  --track: #2a2e36;
+  --chip: #252931;
+  --glass: rgba(15, 17, 21, 0.94);
+    color-scheme: dark;
+  }
 }
 
 *,
@@ -128,7 +190,7 @@ input {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--glass);
   backdrop-filter: saturate(1.4) blur(10px);
   -webkit-backdrop-filter: saturate(1.4) blur(10px);
 }
@@ -243,7 +305,7 @@ input {
 
 .segmented button[aria-pressed="true"] {
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
   box-shadow: 0 1px 2px rgba(14, 17, 22, 0.24);
 }
 
@@ -282,7 +344,7 @@ input {
   top: calc(100% + 8px);
   min-width: 200px;
   padding: 6px;
-  background: #fff;
+  background: var(--bg);
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   box-shadow: 0 10px 30px -12px rgba(14, 17, 22, 0.25), 0 2px 6px -2px rgba(14, 17, 22, 0.08);
@@ -381,7 +443,7 @@ input {
   height: 36px;
   border-radius: 999px;
   border: 1px solid var(--rule);
-  background: #fff;
+  background: var(--bg);
   color: var(--ink-2);
   transition: background-color 160ms var(--ease-out);
 }
@@ -588,7 +650,7 @@ input {
 .search input:focus {
   outline: none;
   border-color: var(--ink);
-  background: #fff;
+  background: var(--bg);
 }
 
 .chips {
@@ -614,7 +676,7 @@ input {
   padding: 0 15px;
   border: 1px solid var(--rule-strong);
   border-radius: 999px;
-  background: #fff;
+  background: var(--bg);
   font-size: 13px;
   font-weight: 550;
   color: var(--ink-2);
@@ -630,7 +692,7 @@ input {
 .chip[data-active="true"] {
   background: var(--ink);
   border-color: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
 }
 
 .chip-sep {
@@ -652,7 +714,7 @@ input {
   top: 60px;
   z-index: 5;
   padding: 10px 0;
-  background: #fff;
+  background: var(--bg);
   text-align: left;
   font-size: 12px;
   font-weight: 600;
@@ -808,7 +870,7 @@ input {
   padding: 0 18px;
   border-radius: var(--radius);
   border: 1px solid var(--rule-strong);
-  background: #fff;
+  background: var(--bg);
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
@@ -827,7 +889,7 @@ input {
 
 /* Primary actions stay ink on white: amber belongs to the board alone. */
 .button.primary {
-  background: #fff;
+  background: var(--bg);
   border-color: var(--ink);
   box-shadow: inset 0 0 0 0.5px var(--ink);
   color: var(--ink);
@@ -906,7 +968,7 @@ input {
     z-index: 6;
     height: 40px;
     padding: 0 12px;
-    background: #fff;
+    background: var(--bg);
     border-bottom: 1px solid var(--rule-strong);
     text-align: left;
     font-size: 12px;
@@ -1059,7 +1121,7 @@ input {
     bottom: 0;
     width: 28px;
     pointer-events: none;
-    background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff 85%);
+    background: linear-gradient(to right, rgba(255, 255, 255, 0), var(--bg) 85%);
     transition: opacity 160ms var(--ease-out);
   }
 
@@ -1102,7 +1164,7 @@ input {
   .results-head th {
     height: 34px;
     padding: 0 6px;
-    background: #fff;
+    background: var(--bg);
     border-bottom: 1px solid var(--rule-strong);
     text-align: left;
     font-size: 11px;
@@ -1136,7 +1198,7 @@ input {
     min-width: 32px;
     max-width: 32px;
     padding: 0 6px 0 var(--gutter);
-    background: #fff;
+    background: var(--bg);
   }
 
   .results-head th:nth-child(2),
@@ -1145,7 +1207,7 @@ input {
     left: 32px;
     z-index: 2;
     padding-right: 6px;
-    background: #fff;
+    background: var(--bg);
   }
 
   /* Edge shadow once the columns slide under the pinned stock. */
@@ -1355,7 +1417,7 @@ input {
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius);
   font-size: 16px;
-  background: #fff;
+  background: var(--bg);
 }
 
 .field input:focus {
@@ -1542,7 +1604,7 @@ input {
 .toggle input:checked + span {
   background: var(--ink);
   border-color: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
 }
 
 .toggle input:focus-visible + span {
@@ -1850,7 +1912,7 @@ input {
 }
 
 .member-box .field input {
-  background: #fff;
+  background: var(--bg);
 }
 
 .input-row {
@@ -1873,7 +1935,7 @@ input {
   padding: 12px;
   border: 1px solid var(--rule);
   border-radius: var(--radius-sm);
-  background: #fff;
+  background: var(--bg);
   font-family: var(--font-mono);
   font-size: 13px;
   line-height: 1.5;
@@ -2003,7 +2065,7 @@ input {
   padding: 16px var(--gutter) 32px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: #fff;
+  background: var(--bg);
   box-shadow: -12px 0 40px -16px rgba(14, 17, 22, 0.3);
   transform: translateX(100%);
   visibility: hidden;
@@ -2044,7 +2106,7 @@ input {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: linear-gradient(180deg, #ffffff 0%, #fbfcfd 55%, #f6f5fd 100%);
+  background: linear-gradient(180deg, var(--bg) 0%, #fbfcfd 55%, #f6f5fd 100%);
   --art-h: clamp(190px, 38vh, 440px);
 }
 
@@ -2075,7 +2137,7 @@ input {
   width: 100%;
   max-width: 400px;
   padding: 28px 24px 22px;
-  background: #fff;
+  background: var(--bg);
   border: 1px solid var(--rule);
   border-radius: 16px;
   box-shadow: 0 24px 60px -28px rgba(14, 17, 22, 0.28), 0 2px 8px -4px rgba(14, 17, 22, 0.08);
@@ -2106,7 +2168,7 @@ input {
   background: var(--ink);
   border-color: var(--ink);
   box-shadow: none;
-  color: #fff;
+  color: var(--on-ink);
 }
 
 .login-card .button.primary:hover:not(:disabled) {
@@ -2220,7 +2282,7 @@ input {
   padding: 0 8px;
   border: 1px solid var(--rule-strong);
   border-radius: 999px;
-  background: #fff;
+  background: var(--bg);
   font-family: var(--font-sans);
   font-size: 11px;
   font-weight: 600;
@@ -2272,7 +2334,7 @@ input {
   width: min(520px, 100%);
   max-height: calc(100dvh - 32px);
   padding: 16px 18px 18px;
-  background: #fff;
+  background: var(--bg);
   border-radius: 16px;
   box-shadow: 0 24px 60px -20px rgba(14, 17, 22, 0.4);
 }
@@ -2370,7 +2432,7 @@ input {
   z-index: 40;
   width: 120px;
   padding: 6px;
-  background: #fff;
+  background: var(--bg);
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   box-shadow: 0 12px 32px -12px rgba(14, 17, 22, 0.28), 0 2px 6px -2px rgba(14, 17, 22, 0.08);
@@ -2600,7 +2662,7 @@ input {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: #fff;
+  background: var(--bg);
 }
 
 .terms {
@@ -2789,7 +2851,7 @@ input {
   flex-direction: column;
   width: min(760px, 100%);
   height: min(88dvh, 920px);
-  background: #fff;
+  background: var(--bg);
   border-radius: 16px;
   box-shadow: 0 30px 80px -30px rgba(14, 17, 22, 0.5);
   overflow: hidden;
@@ -2839,7 +2901,7 @@ input {
   gap: 10px;
   padding: 14px 28px 18px;
   border-top: 1px solid var(--rule);
-  background: #fff;
+  background: var(--bg);
 }
 
 .terms-gate-actions .form-msg {
@@ -2879,7 +2941,7 @@ input {
 .terms-gate-actions .button.primary {
   background: var(--ink);
   border-color: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
   box-shadow: none;
   min-width: 200px;
 }
@@ -2992,7 +3054,7 @@ input {
   font-size: 12.5px;
   line-height: 1.55;
   resize: vertical;
-  background: #fff;
+  background: var(--bg);
 }
 
 .terms-editor textarea:focus {
@@ -3019,7 +3081,7 @@ input {
   padding: 0 12px;
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius);
-  background: #fff;
+  background: var(--bg);
   font-size: 13px;
 }
 
@@ -3141,9 +3203,9 @@ input {
   text-overflow: ellipsis;
 }
 .stock-theme-tag.state-emerging { background: #f6eaf8; color: #7b1f8c; }
-.stock-theme-tag.state-leading { background: #e8f3e9; color: #1d6522; }
+.stock-theme-tag.state-leading { background: #e8f3e9; color: var(--green-ink); }
 .stock-theme-tag.state-fading { background: #fff6d6; color: #7f5400; }
-.stock-theme-tag.state-lagging { background: #f1f2f5; color: #626a78; }
+.stock-theme-tag.state-lagging { background: var(--chip); color: #626a78; }
 /* Phones: the tag sits on its own line under the short company name, cut short if the theme name is long. */
 @media (max-width: 720px) {
   .stock-theme-tag { display: block; width: fit-content; max-width: 100%; margin: 3px 0 0; }
@@ -3177,9 +3239,9 @@ input {
   .filters {
     position: sticky;
     z-index: 6;
-    background: #fff;
+    background: var(--bg);
     /* White out to the screen edges, so nothing shows beside the pinned bar. */
-    box-shadow: calc(var(--gutter) * -1) 0 0 #fff, var(--gutter) 0 0 #fff, 0 -12px 0 var(--gutter) #fff;
+    box-shadow: calc(var(--gutter) * -1) 0 0 var(--bg), var(--gutter) 0 0 var(--bg), 0 -12px 0 var(--gutter) var(--bg);
   }
 
   /* The table is its own scrolling box filling the screen below the pinned filters, with its header row
@@ -3288,7 +3350,7 @@ input {
   font-size: 11px;
   font-weight: 650;
 }
-.rt-inside.ib { background: #f1f2f5; color: #3d4350; }
+.rt-inside.ib { background: var(--chip); color: var(--ink-2); }
 
 @media (max-width: 759px) {
   .list[data-tab="rt"] { width: 1040px; min-width: 0; }
@@ -3325,16 +3387,16 @@ input {
 /* RT tightness: a score with a small bar, and setup tags. */
 .rt-tight { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .rt-tight.hot { color: #0f6157; font-weight: 650; }
-.rt-tight-bar { position: relative; width: 36px; height: 5px; border-radius: 3px; background: #eef0f3; overflow: hidden; }
+.rt-tight-bar { position: relative; width: 36px; height: 5px; border-radius: 3px; background: var(--track); overflow: hidden; }
 .rt-tight-bar span { position: absolute; inset: 0 auto 0 0; background: #99d5cf; border-radius: 3px; }
 .rt-tight.hot .rt-tight-bar span { background: #0d9488; }
 .rt-tags { display: inline-flex; flex-wrap: nowrap; gap: 2px; white-space: nowrap; }
 .rt-tag {
   display: inline-block; padding: 0 4px; border-radius: 999px;
-  background: #f1f2f5; color: #3d4350; font-size: 10.5px; font-weight: 650;
+  background: var(--chip); color: var(--ink-2); font-size: 10.5px; font-weight: 650;
 }
 .rt-tag.dry { background: #e7f0fb; color: #1b4f8f; }
-.rt-tag.pp { background: #e8f3e9; color: #1d6522; }
+.rt-tag.pp { background: #e8f3e9; color: var(--green-ink); }
 @media (max-width: 759px) {
   .rt-tight-bar { width: 22px; }
   .c-rt-setup { white-space: nowrap; }
@@ -3517,13 +3579,13 @@ html.guarded svg { -webkit-user-drag: none; }
      row clears the floating bar. The table box only scrolls sideways; PinnedHead pins its labels. */
   body:has(.signal-tabs) { padding-bottom: var(--nav-h); }
   .table-scroll { max-height: none !important; overflow-x: auto; overflow-y: hidden; }
-  .topbar { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .topbar { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .pinned-head {
     position: sticky;
     top: var(--table-top, 0px);
     z-index: 5;
     overflow: hidden;
-    background: #fff;
+    background: var(--bg);
     pointer-events: none;
   }
 }
@@ -3557,7 +3619,7 @@ html.guarded svg { -webkit-user-drag: none; }
   background: #0d0f12;
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 14px 40px rgba(14, 17, 22, 0.3), 0 2px 8px rgba(14, 17, 22, 0.18);
-  color: #fff;
+  color: var(--on-ink);
   animation: install-in 320ms var(--ease-out, ease-out) both;
 }
 @keyframes install-in {
@@ -3642,7 +3704,7 @@ html.guarded svg { -webkit-user-drag: none; }
   height: 36px;
   border: 0;
   border-radius: 999px;
-  background: #fff;
+  background: var(--bg);
   color: #0d0f12;
   font-size: 13.5px;
   font-weight: 650;
@@ -3650,7 +3712,7 @@ html.guarded svg { -webkit-user-drag: none; }
 /* ?appcheck=1 diagnostics */
 .app-check {
   position: fixed; left: 12px; right: 12px; top: 70px; z-index: 300;
-  padding: 12px 14px; border-radius: 14px; background: #0d0f12; color: #fff;
+  padding: 12px 14px; border-radius: 14px; background: #0d0f12; color: var(--on-ink);
   font-size: 12px; line-height: 1.4; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
   -webkit-user-select: text; user-select: text;
 }
@@ -3807,7 +3869,7 @@ html { scrollbar-gutter: stable; }
     top: 60px;
     z-index: 7;
     overflow: hidden;
-    background: #fff;
+    background: var(--bg);
     pointer-events: none;
   }
 }
@@ -3824,3 +3886,33 @@ html { scrollbar-gutter: stable; }
 .rsi-pos { background: #cdeccf; color: #145a24; }
 .rsi-neg { background: #fad4d4; color: #9e1a22; }
 .rsi-mid { padding: 1px 0; font-weight: 500; }
+
+/* Profile → Appearance */
+.theme-switch { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--rule); border-radius: 12px; background: var(--bg-sub); }
+.theme-switch button {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 0; border-radius: 9px;
+  background: none; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.theme-switch button[aria-checked="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+
+
+/* Dark theme: the few spots drawn with fixed light colours. */
+:root[data-theme="dark"] .wordmark,
+:root[data-theme="dark"] .topbar .wordmark span { color: var(--ink); }
+:root[data-theme="dark"] .guard-devtools { background: rgba(15, 17, 21, 0.8); }
+:root[data-theme="dark"] .mood-disc { background: radial-gradient(circle at 50% 35%, #2a2e36, #1b1e24); }
+:root[data-theme="dark"] .mood-disc * { color: var(--ink); }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .wordmark,
+  :root[data-theme="system"] .topbar .wordmark span { color: var(--ink); }
+  :root[data-theme="system"] .guard-devtools { background: rgba(15, 17, 21, 0.8); }
+  :root[data-theme="system"] .mood-disc { background: radial-gradient(circle at 50% 35%, #2a2e36, #1b1e24); }
+  :root[data-theme="system"] .mood-disc * { color: var(--ink); }
+}
+/* Dark theme: the phone tab bar is lifted off the page so it still reads as a floating bar. */
+@media (max-width: 759px) {
+  :root[data-theme="dark"] .tabs.signal-tabs { background: #23272f; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+}
+@media (max-width: 759px) and (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .tabs.signal-tabs { background: #23272f; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+}

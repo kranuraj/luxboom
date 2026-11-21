@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { ChangePassword } from "@/components/ChangePassword";
 import { ProfileForm } from "@/components/ProfileForm";
 import { SiteFooter } from "@/components/SiteFooter";
+import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { TopBar } from "@/components/TopBar";
 import { updateProfile } from "@/app/welcome/actions";
 import { isDemo } from "@/lib/config";
@@ -37,6 +38,11 @@ export default async function ProfilePage() {
             ) : (
               <p className="admin-hint">Profile details aren&apos;t available yet.</p>
             )}
+          </section>
+          <section className="profile-card" aria-labelledby="appearance-title">
+            <h2 id="appearance-title">Appearance</h2>
+            <p className="admin-hint">Light or dark, for the whole site on this device. System follows your phone or computer.</p>
+            <ThemeSwitch />
           </section>
           <section className="profile-card" aria-labelledby="password-title">
             <h2 id="password-title">Password</h2>

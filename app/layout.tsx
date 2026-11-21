@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
+import { cookies } from "next/headers";
 import "./globals.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { AppCheck } from "@/components/AppCheck";
@@ -34,9 +35,12 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Light / dark / system, picked on the profile page and kept in a cookie, so the page arrives in it.
+  const saved = (await cookies()).get("lb_theme")?.value;
+  const theme = saved === "dark" || saved === "system" ? saved : "light";
   return (
-    <html lang="en-IN" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    <html lang="en-IN" className={`${GeistSans.variable} ${GeistMono.variable}`} data-theme={theme}>
       <body>
         {children}
         <ServiceWorker />

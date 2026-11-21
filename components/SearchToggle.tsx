@@ -11,6 +11,13 @@ export function SearchToggle() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => () => document.documentElement.classList.remove("search-open"), []);
+  // Other parts of the page can fold the search away (e.g. a Themes result opening its card): follow along.
+  useEffect(() => {
+    const root = document.documentElement;
+    const watch = new MutationObserver(() => setOpen(root.classList.contains("search-open")));
+    watch.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => watch.disconnect();
+  }, []);
 
   const toggle = () => {
     const root = document.documentElement;

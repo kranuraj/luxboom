@@ -143,7 +143,7 @@
   padding: 0 8px;
   border-radius: 999px;
   background: var(--green-tint);
-  color: #1d6522;
+  color: var(--green-ink);
   font-size: 11px;
   font-weight: 650;
 }

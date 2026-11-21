@@ -84,3 +84,15 @@ test("Lab scores each lens against the average theme stock", async ({ page }) =>
   await page.getByRole("group", { name: "Sessions after the pick" }).getByRole("button", { name: "20d" }).click();
   await expect(page.getByRole("group", { name: "Sessions after the pick" }).getByRole("button", { name: "20d" })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("Profile → Appearance switches the whole site to dark and remembers it", async ({ page }) => {
+  await page.goto("/profile");
+  const group = page.getByRole("radiogroup", { name: "Appearance" });
+  await group.getByRole("radio", { name: "Dark" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.goto("/profile");
+  await page.getByRole("radiogroup", { name: "Appearance" }).getByRole("radio", { name: "Light" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});

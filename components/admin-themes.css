@@ -133,7 +133,7 @@
   font-size: 13px;
   line-height: 1.5;
   color: var(--ink);
-  background: #fff;
+  background: var(--bg);
   resize: vertical;
 }
 
@@ -348,7 +348,7 @@
   padding: 16px;
   border: 1px solid var(--rule);
   border-radius: 14px;
-  background: #fff;
+  background: var(--bg);
 }
 .settings-card h3 { margin: 0 0 4px; font-size: 15px; font-weight: 650; }
 .settings-card .admin-hint { margin-top: 0; }
