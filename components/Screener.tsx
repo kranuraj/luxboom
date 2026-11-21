@@ -453,7 +453,7 @@ export function Screener({
             </button>
           ))}
         </div>
-        {tab !== "themes" && <SearchToggle />}
+        <SearchToggle />
         <Link className="help-link" href="/help" aria-label="Help" title="Help">
           <CircleHelp size={16} strokeWidth={1.75} aria-hidden="true" />
           <span className="help-text">Help</span>

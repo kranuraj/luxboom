@@ -1835,3 +1835,10 @@
 @media (max-width: 759px) {
   .theme-search { flex: 1 1 100%; }
 }
+/* Phones: the search opens from the 🔍 button in the bottom bar, as on the other tabs. Closed, it takes
+   no space; open, it gets its own line at the top of the filters, and its results aren't clipped. */
+@media (max-width: 759px) {
+  html:not(.search-open) .theme-filters .theme-search { display: none; }
+  html.search-open .theme-filters { flex-wrap: wrap; overflow: visible; }
+  html.search-open .theme-filters .theme-search { flex: 0 0 100%; }
+}
