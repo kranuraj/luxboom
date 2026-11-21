@@ -823,6 +823,11 @@ function MarketMood({ feed, nifty, periodLabel }: { feed: ThemeFeed; nifty: numb
   const score = scored ? scored.score : moodScore(feed);
   const mood = score == null ? null : MOODS.find((z) => score >= z.from)!;
   const strong = feed.themes.filter((t) => t.state === "leading" || t.state === "emerging").length;
+  // Computers have room beside it: show "What's driving it" opened.
+  const driversRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (driversRef.current && window.matchMedia("(min-width: 1100px)").matches) driversRef.current.open = true;
+  }, []);
   const ema = !m
     ? null
     : m.niftyAbove50 && m.niftyAbove200
@@ -872,7 +877,7 @@ function MarketMood({ feed, nifty, periodLabel }: { feed: ThemeFeed; nifty: numb
             {shortDate(feed.asOf)}, {feed.status === "confirmed" ? "after the close" : "intraday"}
           </p>
           {scored && (
-            <details className="mood-drivers">
+            <details className="mood-drivers" ref={driversRef}>
               <summary>What&apos;s driving it</summary>
               <ul>
                 {MOOD_FACTORS.filter(([k]) => scored.factors[k]).map(([k, label]) => {
