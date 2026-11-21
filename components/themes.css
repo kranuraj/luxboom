@@ -1776,3 +1776,8 @@
   .mood-row .market-mood[open] { display: flex; flex-direction: column; }
   .mood-row .market-mood[open] .mood-body { flex: 1; }
 }
+@media (min-width: 1100px) {
+  /* One click on the Market mood title folds the whole row (mood and the four cards) into a single bar. */
+  .mood-row:has(> .market-mood:not([open])) { grid-template-columns: 1fr; }
+  .mood-row:has(> .market-mood:not([open])) .market-side { display: none; }
+}
