@@ -6,6 +6,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { signOut } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
 import { Wordmark } from "@/components/Marks";
+import { ThemeSwitch } from "@/components/ThemeSwitch";
 import type { Exchange, Viewer } from "@/lib/types";
 
 type Props = {
@@ -95,6 +96,10 @@ export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo,
                   )}
                 </div>
               )}
+              <div className="menu-theme">
+                <span className="menu-clock-label">Appearance</span>
+                <ThemeSwitch />
+              </div>
               {!demo && (
                 <Link href="/profile" className="menu-item">
                   <UserRound size={16} strokeWidth={1.75} />
