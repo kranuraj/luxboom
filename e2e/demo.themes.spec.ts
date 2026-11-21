@@ -222,3 +222,19 @@ test("the Timeline has the same Sort button", async ({ page }) => {
   await expect(dialog.getByRole("button", { name: /Sort: weakest first/ })).toHaveAttribute("aria-pressed", "true");
   expect(await names()).toEqual([...before].reverse());
 });
+
+test("Themes search finds a theme and a stock; a stock opens its card", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole("tab", { name: "Themes" }).click();
+  const box = page.getByRole("combobox", { name: "Search themes and stocks" });
+  await box.fill("defence");
+  await expect(page.getByRole("option", { name: /Defence/ }).first()).toBeVisible();
+  await box.fill("BEL");
+  await page.getByRole("option", { name: /^BEL/ }).first().click();
+  const card = page.getByRole("dialog", { name: "BEL" });
+  await expect(card).toBeVisible();
+  await expect(card.getByRole("heading", { name: "Themes" })).toBeVisible();
+  await expect(card.getByRole("link", { name: /Open chart/ })).toHaveAttribute("href", /NSE%3ABEL/);
+  await page.keyboard.press("Escape");
+  await expect(card).toBeHidden();
+});

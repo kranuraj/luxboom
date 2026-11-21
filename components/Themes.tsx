@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EmaOrder } from "@/components/EmaOrder";
 import { MarketSide } from "@/components/MarketSide";
+import { ThemeSearch } from "@/components/ThemeSearch";
 import { DiamondMark } from "@/components/Marks";
 import { TableLoader } from "@/components/TableLoader";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
@@ -236,6 +237,7 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
   return (
     <div className="themes">
       <div className="filters theme-filters">
+        <ThemeSearch themes={feed.themes} setups={setups} early={early} isAdmin={isAdmin} onTheme={pickTheme} />
         <div className="chips" role="group" aria-label="Period">
           {THEME_PERIODS.map(([value, label]) => (
             <button

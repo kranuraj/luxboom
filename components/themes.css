@@ -1784,3 +1784,54 @@
 
 /* Clicking (or double-clicking) the Market mood title folds it; it never selects the text around it. */
 .mood-summary, .mood-drivers > summary { -webkit-user-select: none; user-select: none; }
+
+/* Themes search: a box at the start of the filters, results in a small pop-up, stocks open a card. */
+.theme-search { position: relative; flex: 0 1 260px; min-width: 180px; }
+.theme-search .search { width: 100%; max-width: none; }
+.theme-search-pop {
+  position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; width: min(380px, calc(100vw - 32px));
+  max-height: 360px; overflow-y: auto; padding: 6px; border: 1px solid var(--rule); border-radius: 12px;
+  background: var(--bg); box-shadow: 0 12px 32px rgba(14, 17, 22, 0.14);
+}
+.ts-group { margin: 6px 8px 4px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-3); }
+.ts-hit {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: 0; border-radius: 8px;
+  background: none; color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
+}
+.ts-hit[aria-selected="true"], .ts-hit:hover { background: var(--bg-sub); }
+.ts-hit svg { color: var(--ink-3); flex: none; }
+.ts-name { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ts-meta { margin-left: auto; flex: none; max-width: 45%; font-size: 11.5px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ts-state { flex: none; font-size: 10.5px; font-weight: 650; padding: 1px 7px; border-radius: 999px; background: #f1f2f5; color: #3d4350; }
+.ts-state.state-leading { background: #cdeccf; color: #145a24; }
+.ts-state.state-emerging { background: #eaf5c4; color: #4d5f0e; }
+.ts-state.state-fading { background: #fff0d9; color: #7a4300; }
+.ts-state.state-lagging { background: #fad4d4; color: #9e1a22; }
+.ts-empty { margin: 8px; font-size: 13px; color: var(--ink-2); }
+.ts-empty a { color: var(--green); }
+
+.stock-card .sc-body { display: grid; gap: 14px; padding: 4px 20px 24px; }
+.sc-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; font-size: 13px; }
+.sc-price strong { font-size: 22px; }
+.sc-price .up { color: #145a24; font-weight: 650; }
+.sc-price .down { color: #9e1a22; font-weight: 650; }
+.sc-chart { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; color: var(--green); font-weight: 600; text-decoration: none; }
+.sc-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 0; }
+.sc-facts div { display: grid; gap: 3px; }
+.sc-facts dt { font-size: 11px; color: var(--ink-3); }
+.sc-facts dd { margin: 0; font-size: 13px; }
+.sc-checks { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.sc-checks span { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #f1f2f5; color: var(--ink-3); }
+.sc-checks span.on { background: #cdeccf; color: #145a24; font-weight: 600; }
+.stock-card h3 { margin: 4px 0 0; font-size: 14px; }
+.sc-signals, .sc-themes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
+.sc-signals li.on { color: #145a24; font-weight: 600; }
+.sc-theme {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 10px;
+  background: var(--bg); font: inherit; font-size: 13px; color: var(--ink); text-align: left; cursor: pointer;
+}
+.sc-theme:hover { background: var(--bg-sub); }
+.sc-place { margin: 4px 2px 0; font-size: 12px; color: var(--ink-3); }
+@media (max-width: 759px) {
+  .theme-search { flex: 1 1 100%; }
+}
