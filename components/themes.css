@@ -1870,3 +1870,14 @@
 @media (max-width: 759px) {
   .stock-card .sc-head .icon-button { display: none; }
 }
+@media (max-width: 759px) {
+  /* Back on its own line at the top; the stock's name and company under it. */
+  .stock-card .sc-head { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .stock-card .sc-back { margin-left: -4px; }
+}
+/* Up / down in the card follow the theme's green and red (readable in dark mode too). */
+.sc-price .up { color: var(--green); }
+.sc-price .down { color: var(--danger); }
+/* The card puts focus on Back when it opens: no heavy ring, a soft highlight instead. */
+.sc-back:focus { outline: none; }
+.sc-back:focus-visible { background: var(--green-tint); border-radius: 8px; }
