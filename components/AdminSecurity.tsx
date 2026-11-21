@@ -30,6 +30,8 @@ const EVENTS: Record<string, { label: string; warn: boolean }> = {
   password_changed: { label: "Password changed", warn: false },
   password_attempt: { label: "Password change attempt", warn: false },
   terms_answer: { label: "Terms answered", warn: false },
+  admin_action: { label: "Admin action", warn: false },
+  signed_out_elsewhere: { label: "Signed out on another device", warn: false },
 };
 
 const WARNINGS = Object.entries(EVENTS).filter(([, e]) => e.warn).map(([k]) => k);
@@ -181,7 +183,13 @@ export function AdminSecurity({ demo }: { demo: boolean }) {
       {events === null ? (
         <TableLoader label="Loading the security log" />
       ) : shown.length === 0 ? (
-        <p className="quiet">{events.length ? "No events match." : "Nothing logged yet."}</p>
+        <p className="quiet">
+          {!events.length
+            ? "Nothing logged yet."
+            : warningsOnly && !q
+              ? `No warnings. ${events.length} other event${events.length === 1 ? "" : "s"} (sign-ins, password changes, admin actions) are hidden: switch off "Warnings only" to see them.`
+              : "No events match."}
+        </p>
       ) : (
         <div className="terms-log-scroll">
           <table className="terms-log">

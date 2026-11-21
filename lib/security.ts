@@ -29,11 +29,13 @@ export async function clientIp(): Promise<string | null> {
 
 export async function logEvent(event: SecurityEvent, who: { userId?: string | null; username?: string | null } = {}, detail?: string) {
   try {
-    await createAdminClient()
+    const { error } = await createAdminClient()
       .from("security_events")
-      .insert({ event, user_id: who.userId ?? null, username: who.username ?? null, ip: await clientIp(), detail: detail?.slice(0, 600) ?? null });
-  } catch {
-    // No server key or no table: nothing to log.
+      .insert({ event, user_id: who.userId ?? null, username: who.username ?? null, ip: await clientIp(), detail: detail?.slice(0, 300) ?? null });
+    // Shows up in Vercel's runtime logs, so a broken security log never goes unnoticed.
+    if (error) console.error(`security log: ${event} not saved: ${error.message}`);
+  } catch (e) {
+    console.error(`security log: ${event} not saved:`, e);
   }
 }
 
