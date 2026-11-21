@@ -1835,3 +1835,13 @@
 @media (max-width: 759px) {
   .theme-search { flex: 1 1 100%; }
 }
+
+/* The Themes search: inside the filter row on computers and tablets; its own line above it on phones. */
+.theme-search-phone { display: none; }
+.theme-search-wide { display: contents; }
+@media (max-width: 759px) {
+  .theme-search-wide { display: none; }
+  .theme-search-phone { display: block; position: relative; z-index: 7; padding-top: 12px; }
+  .theme-search-phone .search { display: block !important; }
+  .theme-search-phone .theme-search { min-width: 0; }
+}

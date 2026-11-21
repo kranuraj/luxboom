@@ -236,8 +236,14 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
 
   return (
     <div className="themes">
-      <div className="filters theme-filters">
+      {/* Phones: the search box on its own line above the sideways-scrolling filters. */}
+      <div className="theme-search-phone">
         <ThemeSearch themes={feed.themes} setups={setups} early={early} isAdmin={isAdmin} onTheme={pickTheme} />
+      </div>
+      <div className="filters theme-filters">
+        <div className="theme-search-wide">
+          <ThemeSearch themes={feed.themes} setups={setups} early={early} isAdmin={isAdmin} onTheme={pickTheme} />
+        </div>
         <div className="chips" role="group" aria-label="Period">
           {THEME_PERIODS.map(([value, label]) => (
             <button

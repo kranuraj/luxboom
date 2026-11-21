@@ -2,7 +2,7 @@
 
 import { ArrowUpRight, Clock, Search, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AdrPill } from "@/components/AdrPill";
 import { EmaOrder } from "@/components/EmaOrder";
 import { RsiPill } from "@/components/RsiPill";
@@ -60,6 +60,8 @@ export function ThemeSearch({
   const [recent, setRecent] = useState<string[]>([]);
   const [card, setCard] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  // Phones and computers each render their own box: ids stay unique.
+  const uid = useId();
 
   // Every theme stock once, with all the themes it belongs to.
   const stocks = useMemo(() => {
@@ -94,7 +96,8 @@ export function ThemeSearch({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (e.key !== "/" || el.closest("input, textarea, select, [contenteditable='true']")) return;
+      // Only the box on screen answers (phones and computers each have one).
+      if (e.key !== "/" || el.closest("input, textarea, select, [contenteditable='true']") || !input.current?.offsetParent) return;
       e.preventDefault();
       input.current?.focus();
     };
@@ -133,9 +136,9 @@ export function ThemeSearch({
             type="search"
             role="combobox"
             aria-expanded={showList}
-            aria-controls="theme-search-list"
+            aria-controls={`${uid}-list`}
             aria-autocomplete="list"
-            aria-activedescendant={showList && hits[active] ? `theme-hit-${active}` : undefined}
+            aria-activedescendant={showList && hits[active] ? `${uid}-hit-${active}` : undefined}
             placeholder="Search a theme or stock"
             value={q}
             autoComplete="off"
@@ -166,7 +169,7 @@ export function ThemeSearch({
           />
         </label>
         {showList && (
-          <div className="theme-search-pop" id="theme-search-list" role="listbox" aria-label="Search results">
+          <div className="theme-search-pop" id={`${uid}-list`} role="listbox" aria-label="Search results">
             {!term ? (
               <>
                 <p className="ts-group">Recent</p>
@@ -194,7 +197,7 @@ export function ThemeSearch({
                   <div key={h.kind === "theme" ? `t${h.theme.id}` : h.symbol}>
                     {first && <p className="ts-group">{h.kind === "theme" ? "Themes" : "Stocks"}</p>}
                     <button
-                      id={`theme-hit-${i}`}
+                      id={`${uid}-hit-${i}`}
                       type="button"
                       role="option"
                       aria-selected={i === active}
@@ -245,6 +248,7 @@ function StockCard({
   onTheme: (id: number) => void;
 }) {
   const open = symbol != null;
+  const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
   useModalFocus(open, panel);
   useEffect(() => {
@@ -266,12 +270,12 @@ function StockCard({
   return (
     <div className="drawer" data-open={open} aria-hidden={!open} inert={!open}>
       <div className="drawer-scrim" onClick={onClose} />
-      <div className="drawer-panel timeline-panel stock-card" role="dialog" aria-modal="true" aria-labelledby="stock-card-title" ref={panel}>
+      <div className="drawer-panel timeline-panel stock-card" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={panel}>
         {open && s && (
           <>
             <div className="drawer-head">
               <div>
-                <h2 id="stock-card-title">{s.symbol}</h2>
+                <h2 id={titleId}>{s.symbol}</h2>
                 <p className="rotation-sub">{s.name}</p>
               </div>
               <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
