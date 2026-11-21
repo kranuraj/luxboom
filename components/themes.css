@@ -1781,3 +1781,6 @@
   .mood-row:has(> .market-mood:not([open])) { grid-template-columns: 1fr; }
   .mood-row:has(> .market-mood:not([open])) .market-side { display: none; }
 }
+
+/* Clicking (or double-clicking) the Market mood title folds it; it never selects the text around it. */
+.mood-summary, .mood-drivers > summary { -webkit-user-select: none; user-select: none; }

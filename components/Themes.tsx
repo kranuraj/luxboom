@@ -839,7 +839,7 @@ function MarketMood({ feed, nifty, periodLabel }: { feed: ThemeFeed; nifty: numb
           : "below 50 & 200 EMA";
   return (
     <details className={`market-mood ${mood?.key ?? ""}`} open aria-label="Market mood">
-      <summary className="mood-summary">
+      <summary className="mood-summary" onMouseDown={(e) => e.detail > 1 && e.preventDefault()}>
         <span className="mood-title">Market mood</span>
         {mood && score != null && (
           <span className="mood-badge">
