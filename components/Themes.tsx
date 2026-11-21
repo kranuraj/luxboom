@@ -4,6 +4,7 @@ import { ChartGantt, ChevronDown, Flame, Info, Share2, Rocket, Sprout, X, Zap } 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EmaOrder } from "@/components/EmaOrder";
+import { MarketSide } from "@/components/MarketSide";
 import { DiamondMark } from "@/components/Marks";
 import { TableLoader } from "@/components/TableLoader";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
@@ -281,7 +282,10 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
         </div>
       </div>
 
-      <MarketMood feed={feed} nifty={nifty ?? null} periodLabel={periodLabel} />
+      <div className="mood-row">
+        <MarketMood feed={feed} nifty={nifty ?? null} periodLabel={periodLabel} />
+        <MarketSide feed={feed} setups={setups} demo={demo} />
+      </div>
 
       <div className="theme-context">
         {guideSlot ? createPortal(guide, guideSlot) : guide}

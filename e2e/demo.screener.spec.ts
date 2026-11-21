@@ -274,3 +274,10 @@ test("RT and RS columns sort within each day, and RS has a Stacked EMAs filter",
   await page.getByRole("button", { name: "Stacked EMAs" }).click();
   await expect(page.getByRole("button", { name: "Stacked EMAs" })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("Themes on a computer shows movers, mood trend, top setups and breadth beside the mood", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Themes", exact: true }).click();
+  for (const h of ["Theme movers", "Mood trend", "Top setups", "Breadth"]) await expect(page.getByRole("heading", { name: new RegExp(`^${h}`) })).toBeVisible();
+});
