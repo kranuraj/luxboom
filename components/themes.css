@@ -1842,3 +1842,7 @@
   html.search-open .theme-filters { flex-wrap: wrap; overflow: visible; }
   html.search-open .theme-filters .theme-search { flex: 0 0 100%; }
 }
+.sc-elsewhere li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sc-elsewhere a { min-width: 28px; font-weight: 700; color: var(--green); text-decoration: none; }
+.sc-tag { margin-left: 6px; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: #f1f2f5; }
+.sc-tag.on { background: #cdeccf; color: #145a24; font-weight: 600; }

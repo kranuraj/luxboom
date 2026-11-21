@@ -237,7 +237,7 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
   return (
     <div className="themes">
       <div className="filters theme-filters">
-        <ThemeSearch themes={feed.themes} setups={setups} early={early} isAdmin={isAdmin} onTheme={pickTheme} />
+        <ThemeSearch themes={feed.themes} setups={setups} early={early} isAdmin={isAdmin} demo={demo} onTheme={pickTheme} />
         <div className="chips" role="group" aria-label="Period">
           {THEME_PERIODS.map(([value, label]) => (
             <button

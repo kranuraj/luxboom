@@ -7,6 +7,7 @@ import { AdrPill } from "@/components/AdrPill";
 import { EmaOrder } from "@/components/EmaOrder";
 import { RsiPill } from "@/components/RsiPill";
 import { shortDate } from "@/lib/dates";
+import { fetchElsewhere, type Elsewhere } from "@/lib/elsewhere";
 import { parseOrder } from "@/lib/ema";
 import { FIT_CHECKS, STATE_LABEL, type Theme, type ThemeStock } from "@/lib/themes";
 import { useModalFocus } from "@/lib/use-modal-focus";
@@ -46,12 +47,14 @@ export function ThemeSearch({
   setups,
   early,
   isAdmin,
+  demo,
   onTheme,
 }: {
   themes: Theme[];
   setups: Pick[];
   early: (Pick & { why: string })[];
   isAdmin: boolean;
+  demo: boolean;
   onTheme: (id: number) => void;
 }) {
   const [q, setQ] = useState("");
@@ -224,12 +227,13 @@ export function ThemeSearch({
           </div>
         )}
       </div>
-      <StockCard symbol={card} themes={themes} setups={setups} early={early} onClose={() => setCard(null)} onTheme={(id) => (setCard(null), onTheme(id))} />
+      <StockCard demo={demo} symbol={card} themes={themes} setups={setups} early={early} onClose={() => setCard(null)} onTheme={(id) => (setCard(null), onTheme(id))} />
     </>
   );
 }
 
 function StockCard({
+  demo,
   symbol,
   themes,
   setups,
@@ -237,6 +241,7 @@ function StockCard({
   onClose,
   onTheme,
 }: {
+  demo: boolean;
   symbol: string | null;
   themes: Theme[];
   setups: Pick[];
@@ -245,6 +250,19 @@ function StockCard({
   onTheme: (id: number) => void;
 }) {
   const open = symbol != null;
+  const [elsewhere, setElsewhere] = useState<Elsewhere | null>(null);
+  useEffect(() => {
+    setElsewhere(null);
+    if (!symbol) return;
+    let live = true;
+    fetchElsewhere(symbol, demo).then(
+      (e) => live && setElsewhere(e),
+      () => live && setElsewhere({ rt: null, rs: null }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [symbol, demo]);
   const panel = useRef<HTMLDivElement>(null);
   useModalFocus(open, panel);
   useEffect(() => {
@@ -334,6 +352,38 @@ function StockCard({
                 {setup && <li className="on">In today&apos;s Setups ({setup.theme.name})</li>}
                 {earlyHit && <li className="on">In today&apos;s Early list · {earlyHit.why}</li>}
               </ul>
+
+              <h3>Elsewhere in LuxBoom</h3>
+              {!elsewhere ? (
+                <div className="skeleton-row" />
+              ) : (
+                <ul className="sc-signals sc-elsewhere">
+                  <li>
+                    <a href="/?tab=rt">RT</a>
+                    {elsewhere.rt ? (
+                      <span className={`rt-pill ${elsewhere.rt.status}`}>
+                        {elsewhere.rt.status === "bounced" ? "Bounced" : "Retesting"} · {elsewhere.rt.ema} EMA
+                        {elsewhere.rt.touchDate ? ` · ${shortDate(elsewhere.rt.touchDate)}` : ""}
+                      </span>
+                    ) : (
+                      <span className="quiet">Not retesting</span>
+                    )}
+                  </li>
+                  <li>
+                    <a href="/?tab=rs">RS</a>
+                    {elsewhere.rs ? (
+                      <span>
+                        Trend <strong>{elsewhere.rs.ts == null ? "—" : elsewhere.rs.ts.toFixed(1)}</strong>
+                        {elsewhere.rs.rsNh && <span className="sc-tag on">RS new high</span>}
+                        {elsewhere.rs.bg && <span className="sc-tag on">Bullish</span>}
+                        <span className="quiet"> · {shortDate(elsewhere.rs.day)}</span>
+                      </span>
+                    ) : (
+                      <span className="quiet">Not on the RS list</span>
+                    )}
+                  </li>
+                </ul>
+              )}
 
               <h3>Themes</h3>
               <ul className="sc-themes">

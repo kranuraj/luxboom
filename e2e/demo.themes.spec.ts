@@ -234,6 +234,8 @@ test("Themes search finds a theme and a stock; a stock opens its card", async ({
   const card = page.getByRole("dialog", { name: "BEL" });
   await expect(card).toBeVisible();
   await expect(card.getByRole("heading", { name: "Themes" })).toBeVisible();
+  await expect(card.getByRole("heading", { name: "Elsewhere in LuxBoom" })).toBeVisible();
+  await expect(card.getByRole("link", { name: "RT", exact: true })).toHaveAttribute("href", "/?tab=rt");
   await expect(card.getByRole("link", { name: /Open chart/ })).toHaveAttribute("href", /NSE%3ABEL/);
   await page.keyboard.press("Escape");
   await expect(card).toBeHidden();
