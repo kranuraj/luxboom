@@ -77,6 +77,12 @@ FNO_LIST_URLS = [
     "https://nsearchives.nseindia.com/content/fo/fo_mktlots.csv",
     "https://archives.nseindia.com/content/fo/fo_mktlots.csv",
 ]
+# NSE Emerge (SME) companies: their own list, series SM and ST. Optional: if it can't be read, the scan
+# carries on with the main board.
+SME_LIST_URLS = [
+    "https://nsearchives.nseindia.com/emerge/corporates/content/SME_EQUITY_L.csv",
+    "https://archives.nseindia.com/emerge/corporates/content/SME_EQUITY_L.csv",
+]
 FNO_MIN = 100  # fewer symbols than this means a bad download: keep the stored list
 BSE_LIST_URL = (
     "https://api.bseindia.com/BseIndiaAPI/api/ListofScripData/w"
@@ -164,7 +170,7 @@ def last_known_nse() -> list[tuple[str, str, str | None]]:
 
 
 def nse_universe() -> list[tuple[str, str, str | None]]:
-    """NSE main-board equities (series EQ and BE) as (symbol, company name, listing date).
+    """NSE equities (main board EQ / BE, and SME SM / ST) as (symbol, company name, listing date).
 
     NSE sometimes refuses GitHub's servers for a while (403): try again a few times, then fall back to
     the stocks the previous scan covered, so one refusal doesn't stop the scan."""
@@ -183,6 +189,31 @@ def nse_universe() -> list[tuple[str, str, str | None]]:
 
 
 def _nse_list() -> list[tuple[str, str, str | None]]:
+    """Main-board stocks, plus NSE SME (Emerge) stocks when their list can be read."""
+    main = _nse_main_list()
+    seen = {s for s, _, _ in main}
+    return main + [x for x in _nse_sme_list() if x[0] not in seen]
+
+
+def _nse_sme_list() -> list[tuple[str, str, str | None]]:
+    for url in SME_LIST_URLS:
+        try:
+            r = requests.get(url, headers=HEADERS, timeout=30)
+            r.raise_for_status()
+            df = pd.read_csv(io.StringIO(r.text))
+            df.columns = [c.strip().upper() for c in df.columns]
+            df = df[df["SERIES"].astype(str).str.strip().isin(["SM", "ST"])]
+            listed = df["DATE OF LISTING"] if "DATE OF LISTING" in df.columns else [None] * len(df)
+            rows = [(str(s).strip(), str(n).strip(), parse_listing(d)) for s, n, d in zip(df["SYMBOL"], df["NAME OF COMPANY"], listed)]
+            log(f"NSE SME list: {len(rows)} stocks")
+            return rows
+        except Exception as e:  # noqa: BLE001
+            log(f"SME list from {url} failed: {e}")
+    annotate("warning", "NSE SME list not available this run; SME stocks keep their previous signals.")
+    return []
+
+
+def _nse_main_list() -> list[tuple[str, str, str | None]]:
     last_error = None
     for url in EQUITY_LIST_URLS:
         try:

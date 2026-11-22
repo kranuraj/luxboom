@@ -70,7 +70,7 @@ def main() -> int:
     names = {s: n for s, n, _ in universe}
     symbols = sorted(names)
     say(f"## Purple check · NSE · last {LOOKBACK} sessions")
-    say(f"Universe: **{len(symbols)}** NSE stocks (series EQ and BE), as in the live scan.")
+    say(f"Universe: **{len(symbols)}** NSE stocks (main board EQ / BE and SME SM / ST), as in the scan.")
 
     data: dict[str, pd.DataFrame] = {}
     for start in range(0, len(symbols), scan.BATCH):
