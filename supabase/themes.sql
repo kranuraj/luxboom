@@ -11,8 +11,13 @@ create table if not exists public.themes (
   updated_at timestamptz not null default now()
 );
 alter table public.themes enable row level security;
-drop policy if exists "members read themes" on public.themes;
-create policy "members read themes" on public.themes for select using (public.is_member());
+-- Created only on a fresh database. Never replaced here, so re-running this file can't remove the
+-- "show to members" switch that supabase/visibility.sql adds to this rule.
+do $$ begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'themes' and policyname = 'members read themes') then
+    create policy "members read themes" on public.themes for select using (public.is_member());
+  end if;
+end $$;
 drop policy if exists "admins manage themes" on public.themes;
 create policy "admins manage themes" on public.themes for all using (public.is_admin()) with check (public.is_admin());
 revoke all on public.themes from anon;
@@ -26,8 +31,13 @@ create table if not exists public.theme_feed (
   data jsonb not null
 );
 alter table public.theme_feed enable row level security;
-drop policy if exists "members read theme feed" on public.theme_feed;
-create policy "members read theme feed" on public.theme_feed for select using (public.is_member());
+-- Created only on a fresh database. Never replaced here, so re-running this file can't remove the
+-- "show to members" switch that supabase/visibility.sql adds to this rule.
+do $$ begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'theme_feed' and policyname = 'members read theme feed') then
+    create policy "members read theme feed" on public.theme_feed for select using (public.is_member());
+  end if;
+end $$;
 revoke all on public.theme_feed from anon;
 grant select on public.theme_feed to authenticated;
 grant all on public.theme_feed to service_role;
@@ -40,8 +50,13 @@ create table if not exists public.theme_history (
   primary key (day, exchange)
 );
 alter table public.theme_history enable row level security;
-drop policy if exists "members read theme history" on public.theme_history;
-create policy "members read theme history" on public.theme_history for select using (public.is_member());
+-- Created only on a fresh database. Never replaced here, so re-running this file can't remove the
+-- "show to members" switch that supabase/visibility.sql adds to this rule.
+do $$ begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'theme_history' and policyname = 'members read theme history') then
+    create policy "members read theme history" on public.theme_history for select using (public.is_member());
+  end if;
+end $$;
 revoke all on public.theme_history from anon;
 grant select on public.theme_history to authenticated;
 grant all on public.theme_history to service_role;

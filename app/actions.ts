@@ -5,8 +5,9 @@ import { redirect } from "next/navigation";
 import { isDemo } from "@/lib/config";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { logEvent } from "@/lib/security";
+import { clientIp, logEvent } from "@/lib/security";
 import { displayLogin, loginEmail } from "@/lib/members";
+import { deviceLabel } from "@/lib/device-label";
 
 export async function signOut() {
   if (!isDemo) {
@@ -20,30 +21,6 @@ export async function signOut() {
 const DEVICE_COOKIE = "lb_device";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** A short readable name for the browser, shown to the admin ("Chrome on Android"). */
-function deviceLabel(ua: string) {
-  const browser =
-    /Opera Mini|OPiOS.*Mini/.test(ua) ? "Opera Mini"
-    : /UCBrowser|UCWEB/.test(ua) ? "UC Browser"
-    : /Instagram/.test(ua) ? "Instagram in-app browser"
-    : /FBAN|FBAV|FB_IAB/.test(ua) ? "Facebook in-app browser"
-    : /WhatsApp/.test(ua) ? "WhatsApp in-app browser"
-    : /Telegram/.test(ua) ? "Telegram in-app browser"
-    : /MiuiBrowser|XiaoMi/.test(ua) ? "Mi Browser"
-    : /SamsungBrowser/.test(ua) ? "Samsung Internet"
-    : /HuaweiBrowser/.test(ua) ? "Huawei Browser"
-    : /Edg(e|A|iOS)?\//.test(ua) ? "Edge"
-    : /OPR\/|OPT\//.test(ua) ? "Opera"
-    : /CriOS/.test(ua) ? "Chrome"
-    : /FxiOS|Firefox\//.test(ua) ? "Firefox"
-    : /Chrome\//.test(ua) ? "Chrome"
-    : /Safari\//.test(ua) ? "Safari"
-    : "Browser";
-  const version = (ua.match(/(?:Chrome|CriOS|Version|Firefox|FxiOS)\/(\d+)/) ?? [])[1];
-  const os = /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "unknown";
-  const iosVersion = (ua.match(/OS (\d+)_(\d+)/) ?? []).slice(1, 3).join(".");
-  return `${browser}${version ? ` ${version}` : ""} on ${os}${os === "iOS" && iosVersion ? ` ${iosVersion}` : ""}`;
-}
 
 /**
  * Runs right after a password sign-in. Members may use at most 2 devices, signed in on both at once:
@@ -168,17 +145,29 @@ export async function reportLoginFailure(login: string, reason: string): Promise
     if (!username) return;
     const why = reason in LOGIN_REASONS ? reason : "unknown";
     const since = new Date(Date.now() - 60 * 60_000).toISOString();
-    const { count } = await createAdminClient()
+    const admin = createAdminClient();
+    const { count } = await admin
       .from("security_events")
       .select("id", { count: "exact", head: true })
       .eq("event", "login_failed")
       .eq("username", username)
       .gte("at", since);
     if ((count ?? 0) >= 20) return;
+    // Anyone can call this before signing in, so also cap it per network (30 an hour) and overall
+    // (300 an hour): changing the username can't flood the log.
+    const ip = await clientIp();
+    const recent = (column?: "ip") => {
+      let q = admin.from("security_events").select("id", { count: "exact", head: true }).eq("event", "login_failed").gte("at", since);
+      if (column && ip) q = q.eq("ip", ip);
+      return q;
+    };
+    const [{ count: fromIp }, { count: total }] = await Promise.all([recent("ip"), recent()]);
+    if ((ip && (fromIp ?? 0) >= 30) || (total ?? 0) >= 300) return;
     const where = await whereFrom();
     // Data-saver browsers break the site even when the password is right.
     const note = /Opera Mini|UC Browser/.test(where) ? " Note: this browser's data-saver mode breaks sign-in; use Chrome or Safari." : "";
-    await logEvent("login_failed", { username }, `${LOGIN_REASONS[why]}${note} [${why} · ${where}]`);
+    // Reported by the sign-in page, not checked by the server: say so, so it's never taken as proof.
+    await logEvent("login_failed", { username }, `(Reported by the sign-in page, unverified.) ${LOGIN_REASONS[why]}${note} [${why} · ${where}]`);
   } catch {
     // Logging is best effort.
   }

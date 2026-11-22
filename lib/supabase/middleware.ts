@@ -1,7 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
+import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/config";
 import { todayIST } from "@/lib/dates";
+import { deviceLabel } from "@/lib/device-label";
 import { isTempPassword } from "@/lib/members";
 import { DEFAULT_TERMS_VERSION } from "@/lib/terms-default";
 import { REMEMBER_COOKIE, withRemember } from "@/lib/remember";
@@ -140,6 +142,18 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
       res.cookies.delete(ACCESS_COOKIE);
       return res;
     }
+    // The 2-device limit, enforced here too, not only by the sign-in page: a member session the sign-in
+    // step never registered (a modified browser skipping it) is registered now, or signed out if it would
+    // be a third device. Admins are exempt. If the check can't be made, the page loads as before.
+    if (profile && !profile.is_admin && "active_sessions" in profile && sessionId && !(profile.active_sessions ?? []).includes(sessionId)) {
+      if (await claimUnregistered(request, response, userId, sessionId)) {
+        await supabase.auth.signOut({ scope: "local" });
+        const res = redirect("/login");
+        res.headers.set("location", new URL("/login?error=devices", request.url).toString());
+        res.cookies.delete(ACCESS_COOKIE);
+        return res;
+      }
+    }
     const hasDetailColumns = Boolean(profile && "tradingview_username" in profile);
     access = {
       u: userId,
@@ -172,4 +186,27 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
   if (path.startsWith("/admin") && !admin) return redirect("/");
 
   return response;
+}
+
+
+const DEVICE_COOKIE = "lb_device";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Registers a session the sign-in page didn't (same database step as app/actions.ts claimSession). True if refused as a third device. */
+async function claimUnregistered(request: NextRequest, response: NextResponse, userId: string, sessionId: string) {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) return false;
+  let device = request.cookies.get(DEVICE_COOKIE)?.value ?? "";
+  if (!UUID_RE.test(device)) {
+    device = crypto.randomUUID();
+    response.cookies.set(DEVICE_COOKIE, device, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV !== "development", path: "/", maxAge: 400 * 24 * 3600 });
+  }
+  const ua = request.headers.get("user-agent") ?? "";
+  try {
+    const service = createServiceClient(supabaseUrl, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error } = await service.rpc("claim_session", { p_user: userId, p_session: sessionId, p_device: device, p_label: deviceLabel(ua) });
+    return !error && data === "device_limit";
+  } catch {
+    return false;
+  }
 }

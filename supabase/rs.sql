@@ -30,8 +30,13 @@ create table if not exists public.rs_daily (
 create index if not exists rs_daily_day on public.rs_daily (exchange, day desc);
 create index if not exists rs_daily_nh on public.rs_daily (exchange, day desc) where rs_nh;
 alter table public.rs_daily enable row level security;
-drop policy if exists "members read rs" on public.rs_daily;
-create policy "members read rs" on public.rs_daily for select using (public.is_member());
+-- Created only on a fresh database. Never replaced here, so re-running this file can't remove the
+-- "show to members" switch that supabase/visibility.sql adds to this rule.
+do $$ begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'rs_daily' and policyname = 'members read rs') then
+    create policy "members read rs" on public.rs_daily for select using (public.is_member());
+  end if;
+end $$;
 revoke all on public.rs_daily from anon, authenticated;
 grant select on public.rs_daily to authenticated;
 grant all on public.rs_daily to service_role;
@@ -46,8 +51,13 @@ create table if not exists public.rs_meta (
   as_of date
 );
 alter table public.rs_meta enable row level security;
-drop policy if exists "members read rs meta" on public.rs_meta;
-create policy "members read rs meta" on public.rs_meta for select using (public.is_member());
+-- Created only on a fresh database. Never replaced here, so re-running this file can't remove the
+-- "show to members" switch that supabase/visibility.sql adds to this rule.
+do $$ begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'rs_meta' and policyname = 'members read rs meta') then
+    create policy "members read rs meta" on public.rs_meta for select using (public.is_member());
+  end if;
+end $$;
 revoke all on public.rs_meta from anon, authenticated;
 grant select on public.rs_meta to authenticated;
 grant all on public.rs_meta to service_role;
