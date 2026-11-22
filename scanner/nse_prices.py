@@ -54,7 +54,7 @@ def _read_zip(blob: bytes) -> pd.DataFrame:
 
 def fetch_day(d: date) -> pd.DataFrame | None:
     """One day's candles (symbol, open, high, low, close, prev, volume), or None for a holiday."""
-    cached = DIR / f"{d.isoformat()}.pkl"
+    cached = DIR / f"{d.isoformat()}.v2.pkl"
     if cached.exists():
         df = pd.read_pickle(cached)
         return None if df.empty else df
@@ -67,7 +67,7 @@ def fetch_day(d: date) -> pd.DataFrame | None:
             {
                 "symbol": raw["TckrSymb"].astype(str).str.strip(),
                 "open": raw["OpnPric"], "high": raw["HghPric"], "low": raw["LwPric"], "close": raw["ClsPric"],
-                "prev": raw["PrvsClsgPric"], "volume": raw["TtlTradgVol"],
+                "prev": raw["PrvsClsgPric"], "volume": raw["TtlTradgVol"], "last": raw["LastPric"],
             }
         )
     else:
@@ -80,7 +80,7 @@ def fetch_day(d: date) -> pd.DataFrame | None:
                 {
                     "symbol": raw["SYMBOL"].astype(str).str.strip(),
                     "open": raw["OPEN"], "high": raw["HIGH"], "low": raw["LOW"], "close": raw["CLOSE"],
-                    "prev": raw["PREVCLOSE"], "volume": raw["TOTTRDQTY"],
+                    "prev": raw["PREVCLOSE"], "volume": raw["TOTTRDQTY"], "last": raw["LAST"],
                 }
             )
     DIR.mkdir(parents=True, exist_ok=True)
@@ -117,7 +117,9 @@ def history(start: date, end: date, log=print) -> dict[str, pd.DataFrame]:
     out: dict[str, pd.DataFrame] = {}
     for sym, g in allrows.groupby("symbol", sort=False):
         g = g.set_index("date")
-        o, h, low, c, prev, v = (g[k].astype(float).to_numpy().copy() for k in ("open", "high", "low", "close", "prev", "volume"))
+        # NSE_CLOSE=last: the day's last traded price instead of NSE's official (30-minute average) close.
+        close_col = "last" if os.environ.get("NSE_CLOSE") == "last" else "close"
+        o, h, low, c, prev, v = (g[k].astype(float).to_numpy().copy() for k in ("open", "high", "low", close_col, "prev", "volume"))
         # Walk back from the newest day: each ex-date's ratio scales every earlier candle.
         factor = 1.0
         for i in range(len(c) - 1, -1, -1):
