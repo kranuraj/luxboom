@@ -31,13 +31,17 @@ jobs:
         env:
           LUXBOOM_ENGINE_KEY: ${{ secrets.LUXBOOM_ENGINE_KEY }}
         run: python engine_shape.py
-      - name: NSE price files probe
-        run: python nse_probe.py
+      # NSE's daily price files, kept between runs so only new days are downloaded.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: scanner/nse-prices
+          key: nse-prices-${{ github.run_id }}
+          restore-keys: nse-prices-
       - name: Run the check
         env:
           LUXBOOM_ENGINE_KEY: ${{ secrets.LUXBOOM_ENGINE_KEY }}
           LOOKBACK: "10"
-          SKIP_CHECK: "1"
+          PRICE_SOURCE: "nse"
           PINE_DAY: "2026-11-20"
           DETAIL: "ARIS,MAHSCOOTER,MSUMI,PIDILITIND,ROLLT,PNBGILTS"
         run: python purple_check.py

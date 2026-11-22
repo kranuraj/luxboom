@@ -65,8 +65,6 @@ def pine_symbols() -> dict[str, str | None]:
 
 
 def main() -> int:
-    if os.environ.get("SKIP_CHECK") == "1":
-        return 0
     OUT.mkdir(exist_ok=True)
     universe = scan._nse_list()
     names = {s: n for s, n, _ in universe}
@@ -75,15 +73,25 @@ def main() -> int:
     say(f"Universe: **{len(symbols)}** NSE stocks (main board EQ / BE and SME SM / ST), as in the scan.")
 
     data: dict[str, pd.DataFrame] = {}
-    for start in range(0, len(symbols), scan.BATCH):
-        data.update(scan.download(symbols[start : start + scan.BATCH], ".NS"))
-        print(f"downloaded {min(start + scan.BATCH, len(symbols))}/{len(symbols)}", flush=True)
-    # Second pass for anything missing (Yahoo sometimes refuses a burst), in small batches with pauses.
-    import time
-    missing = [x for x in symbols if x not in data]
-    for start in range(0, len(missing), 25):
-        time.sleep(3)
-        data.update(scan.download(missing[start : start + 25], ".NS"))
+    if os.environ.get("PRICE_SOURCE") == "nse":
+        # NSE's own end-of-day files, three years back (split / bonus adjusted).
+        import datetime as dt
+        import nse_prices
+        today = dt.date.today()
+        hist = nse_prices.history(today - dt.timedelta(days=3 * 365), today)
+        data = {s_: df for s_, df in hist.items() if s_ in names and len(df) >= scan.MIN_CANDLES}
+        say(f"Price source: **NSE end-of-day files** ({len(hist)} symbols in the files).")
+    else:
+        for start in range(0, len(symbols), scan.BATCH):
+            data.update(scan.download(symbols[start : start + scan.BATCH], ".NS"))
+            print(f"downloaded {min(start + scan.BATCH, len(symbols))}/{len(symbols)}", flush=True)
+        # Second pass for anything missing (Yahoo sometimes refuses a burst), in small batches with pauses.
+        import time
+        missing = [x for x in symbols if x not in data]
+        for start in range(0, len(missing), 25):
+            time.sleep(3)
+            data.update(scan.download(missing[start : start + 25], ".NS"))
+        say("Price source: **Yahoo**.")
     sme = {x for x in symbols if x not in {m for m, _, _ in scan._nse_main_list()}}
     say(f"SME stocks: {len(sme)}, with candles: {len(sme & set(data))}.")
     say(f"Candles downloaded for **{len(data)}** of {len(symbols)} ({len(symbols) - len(data)} with no or too few candles).")
