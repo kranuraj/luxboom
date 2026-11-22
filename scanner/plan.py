@@ -7,6 +7,7 @@ Slots (see .github/workflows/scan.yml and lib/schedule.ts, keep the three in ste
   single  intraday runs, only when exactly one exchange is switched on (every two hours)
   both    the midday run when both exchanges are on
   always  the after-close run, and manual runs: every exchange that is switched on
+  official  the evening run (about 7:30 pm IST), after NSE publishes the day's official prices: NSE only
 """
 
 import json
@@ -96,6 +97,14 @@ def main() -> int:
                 with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a") as out:
                     out.write("exchanges=\n")
                 return 0
+    if slot == "official":
+        # Re-scans NSE on the exchange's official end-of-day prices, even though today's close was
+        # already scanned at 4:45 pm on Yahoo's candle.
+        scan = [ex for ex in on if ex == "NSE"]
+        with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a") as out:
+            out.write(f"exchanges={' '.join(scan)}\n")
+        print(f"::notice::Slot official: {'NSE re-scanned on official prices' if scan else 'NSE is switched off'}.")
+        return 0
     if slot == "single":
         scan = on if len(on) == 1 else []
     elif slot == "both":

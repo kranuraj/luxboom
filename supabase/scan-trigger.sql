@@ -46,6 +46,7 @@ select cron.schedule('luxboom-scan-1133', '3 6 * * 1-5',  $$select public.start_
 select cron.schedule('luxboom-scan-1232', '2 7 * * 1-5',  $$select public.start_scan('both')$$);    -- by 13:00 IST
 select cron.schedule('luxboom-scan-1333', '3 8 * * 1-5',  $$select public.start_scan('single')$$);  -- by 14:00 IST
 select cron.schedule('luxboom-scan-1615', '45 10 * * 1-5', $$select public.start_scan('always')$$); -- by 16:45 IST
+select cron.schedule('luxboom-scan-1933', '3 14 * * 1-5',  $$select public.start_scan('official')$$); -- NSE official prices
 
 -- Check: the five jobs, and (after a slot passes) whether GitHub accepted the request (status 204).
 --   select jobname, schedule, active from cron.job where jobname like 'luxboom-scan-%';
