@@ -53,7 +53,7 @@ they confirm them.
 
 ## Security hardening (owner settings)
 
-- [ ] Security audit lead: run read-only in Supabase SQL editor `select tablename, policyname, qual from pg_policies where schemaname='public' and tablename in ('themes','theme_feed','theme_history','rs_daily','rs_meta');`. Any row whose qual lacks `setting_on(...)` means the Themes/RS "show to members" switch isn't enforced; tell Claude.
+- [x] Security audit lead (checked: all five read policies are the gated version, so the switch is enforced): `select tablename, policyname, qual from pg_policies where schemaname='public' and tablename in ('themes','theme_feed','theme_history','rs_daily','rs_meta');`. Any row whose qual lacks `setting_on(...)` means the Themes/RS "show to members" switch isn't enforced; tell Claude.
 - [ ] Security audit lead: run `select pg_get_functiondef('public.is_member'::regproc);` and tell Claude which version is live (device-limit check).
 - [ ] Security audit lead: check Vercel Firewall for a rate limit on POSTs to /login (forged failed-login reports).
 
