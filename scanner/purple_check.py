@@ -76,6 +76,14 @@ def main() -> int:
     for start in range(0, len(symbols), scan.BATCH):
         data.update(scan.download(symbols[start : start + scan.BATCH], ".NS"))
         print(f"downloaded {min(start + scan.BATCH, len(symbols))}/{len(symbols)}", flush=True)
+    # Second pass for anything missing (Yahoo sometimes refuses a burst), in small batches with pauses.
+    import time
+    missing = [x for x in symbols if x not in data]
+    for start in range(0, len(missing), 25):
+        time.sleep(3)
+        data.update(scan.download(missing[start : start + 25], ".NS"))
+    sme = {x for x in symbols if x not in {m for m, _, _ in scan._nse_main_list()}}
+    say(f"SME stocks: {len(sme)}, with candles: {len(sme & set(data))}.")
     say(f"Candles downloaded for **{len(data)}** of {len(symbols)} ({len(symbols) - len(data)} with no or too few candles).")
 
     # The last LOOKBACK trading days in the data (by the reference index's calendar).
