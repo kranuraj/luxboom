@@ -79,7 +79,11 @@ def main() -> int:
         import nse_prices
         today = dt.date.today()
         hist = nse_prices.history(today - dt.timedelta(days=3 * 365), today)
-        data = {s_: df for s_, df in hist.items() if s_ in names and len(df) >= scan.MIN_CANDLES}
+        # The live scan's own path: NSE files, Yahoo for today's candle and for anything NSE lacks.
+        stats = {"recent": 0, "full": 0, "nse": 0, "today": 0}
+        for start in range(0, len(symbols), scan.BATCH):
+            data.update(scan.nse_batch(symbols[start : start + scan.BATCH], hist, today, {}, None, stats))
+        say(f"Scan path: {stats['nse']} from NSE's files, {stats['today']} with today's candle from Yahoo, {stats['full']} from Yahoo only.")
         say(f"Price source: **NSE end-of-day files** ({len(hist)} symbols in the files).")
     else:
         for start in range(0, len(symbols), scan.BATCH):

@@ -8,7 +8,7 @@ on:
       slot:
         description: "Which run this is: single, both or always (after the close / by hand)"
         type: choice
-        options: [always, single, both]
+        options: [always, single, both, official]
         default: always
       automatic:
         description: "Started by the schedule (skips market holidays)"
@@ -23,6 +23,7 @@ on:
     - cron: "2 7 * * 1-5"     # 12:32 IST → by 13:00, both exchanges on (both)
     - cron: "3 8 * * 1-5"     # 13:33 IST → by 14:00, one exchange on (single)
     - cron: "45 10 * * 1-5"   # 16:15 IST → by 16:45, after the close, always (confirmed)
+    - cron: "3 14 * * 1-5"    # 19:33 IST → NSE again on NSE's official end-of-day prices (official)
 
 # The scan only needs to read this repository. Secrets are given only to the steps that use them,
 # never to `pip install`, so package install code can't read them.
@@ -56,7 +57,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           AUTOMATIC: ${{ github.event_name == 'schedule' || inputs.automatic == true }}
-          SLOT: ${{ inputs.slot || github.event.schedule == '3 4 * * 1-5' && 'single' || github.event.schedule == '3 6 * * 1-5' && 'single' || github.event.schedule == '3 8 * * 1-5' && 'single' || github.event.schedule == '2 7 * * 1-5' && 'both' || 'always' }}
+          SLOT: ${{ inputs.slot || github.event.schedule == '3 4 * * 1-5' && 'single' || github.event.schedule == '3 6 * * 1-5' && 'single' || github.event.schedule == '3 8 * * 1-5' && 'single' || github.event.schedule == '3 14 * * 1-5' && 'official' || github.event.schedule == '2 7 * * 1-5' && 'both' || 'always' }}
         run: python plan.py
       - if: ${{ steps.plan.outputs.exchanges != '' }}
         run: pip install -r requirements.txt
@@ -69,6 +70,14 @@ jobs:
           path: scanner/price-cache
           key: prices-${{ github.run_id }}
           restore-keys: prices-
+      # NSE's daily price files (scanner/nse_prices.py), kept between runs so only new days download.
+      - name: Restore NSE price files
+        if: ${{ contains(steps.plan.outputs.exchanges, 'NSE') }}
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: scanner/nse-prices
+          key: nse-prices-${{ github.run_id }}
+          restore-keys: nse-prices-
       - name: Check the engine key is set
         if: ${{ steps.plan.outputs.exchanges != '' }}
         env:
@@ -91,6 +100,12 @@ jobs:
           LUXBOOM_ENGINE_KEY: ${{ secrets.LUXBOOM_ENGINE_KEY }}
           SCHEDULED_RUN: ${{ github.event_name == 'schedule' || inputs.automatic == true }}
         run: python scan.py BSE
+      - name: Store NSE price files
+        if: ${{ !cancelled() && contains(steps.plan.outputs.exchanges, 'NSE') }}
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: scanner/nse-prices
+          key: nse-prices-${{ github.run_id }}
       - name: Store prices for the next scan
         if: ${{ success() && steps.plan.outputs.exchanges != '' }}
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0

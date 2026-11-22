@@ -26,6 +26,7 @@ import requests
 import yfinance as yf
 
 import lab
+import nse_prices
 import price_cache
 import retest
 import rs as luxrs
@@ -333,6 +334,28 @@ def download_with_cache(symbols: list[str], suffix: str, cache: dict, window_sta
 
 
 # ── Scan ────────────────────────────────────────────────────────────────────
+
+
+def nse_batch(batch: list[str], hist: dict, today, cache: dict, window_start, stats: dict) -> dict[str, pd.DataFrame]:
+    """Candles for one batch: NSE's files for past days, Yahoo for today's candle and for any stock NSE lacks."""
+    have = {s: hist[s] for s in batch if s in hist and len(hist[s]) >= MIN_CANDLES}
+    rest = [s for s in batch if s not in have]
+    out = download_with_cache(rest, ".NS", cache, window_start, today, stats) if rest else {}
+    stale = [s for s, df in have.items() if pd.Timestamp(df.index[-1]).date() < today]
+    if stale and today.weekday() < 5:
+        recent = download(stale, ".NS", period="5d", min_candles=1)
+        for s in stale:
+            r = recent.get(s)
+            if r is None:
+                continue
+            r = r[pd.to_datetime(r.index).tz_localize(None) > pd.Timestamp(have[s].index[-1])] if len(r) else r
+            if len(r):
+                r.index = pd.to_datetime(r.index).tz_localize(None)
+                have[s] = pd.concat([have[s], r[["Open", "High", "Low", "Close", "Volume"]].astype(float)])
+                stats["today"] += 1
+    stats["nse"] += len(have)
+    out.update(have)
+    return out
 
 
 def to_float(x) -> float:
@@ -932,14 +955,28 @@ def main() -> int:
     window_start = ref.index[0] if ref is not None and len(ref) else None
     if window_start is None:
         cache, built = {}, None
-    cache_stats = {"recent": 0, "full": 0}
+    cache_stats = {"recent": 0, "full": 0, "nse": 0, "today": 0}
+    # NSE: every past day from NSE's own end-of-day files (official prices, SME included; see
+    # nse_prices.py). Yahoo only adds today's candle until NSE publishes the day's file (about 7 pm),
+    # and covers any stock missing from NSE's files. NSE_PRICES=0 goes back to Yahoo for everything.
+    nse_hist = None
+    if exchange == "NSE" and window_start is not None and os.environ.get("NSE_PRICES", "1") != "0":
+        try:
+            nse_hist = nse_prices.history(pd.Timestamp(window_start).date(), now.date(), log=log)
+            log(f"NSE prices: {len(nse_hist)} symbols from NSE's daily files")
+        except Exception as e:  # noqa: BLE001
+            annotate("warning", f"NSE price files unavailable ({type(e).__name__}: {str(e)[:150]}); using Yahoo for this run.")
+            nse_hist = None
 
     rows: list[dict] = []
     latest_bar = ""
     scanned: set[str] = set()
     for start in range(0, len(symbols), BATCH):
         batch = symbols[start : start + BATCH]
-        data = download_with_cache(batch, YAHOO_SUFFIX[exchange], cache, window_start, now.date(), cache_stats)
+        if nse_hist is not None:
+            data = nse_batch(batch, nse_hist, now.date(), cache, window_start, cache_stats)
+        else:
+            data = download_with_cache(batch, YAHOO_SUFFIX[exchange], cache, window_start, now.date(), cache_stats)
         for sym, df in data.items():
             try:
                 rows.extend(scan_symbol(exchange, sym, names[sym], listed[sym], df, since, run_at, now.date()))
@@ -1002,7 +1039,10 @@ def main() -> int:
             price_cache.save(exchange, {s: cache[s] for s in scanned if s in cache}, built or now.date())
         except Exception as e:  # noqa: BLE001
             log(f"Price cache not saved: {e}")
-    log(f"Prices: {cache_stats['recent']} stocks topped up with the last month, {cache_stats['full']} downloaded in full")
+    log(
+        f"Prices: {cache_stats['nse']} from NSE's files ({cache_stats['today']} with today's candle from Yahoo), "
+        f"{cache_stats['recent']} topped up from Yahoo with the last month, {cache_stats['full']} downloaded in full"
+    )
 
     # Yahoo has no data for some thinly traded BSE scrips, so BSE needs a lower floor.
     if len(scanned) < len(symbols) * (0.5 if exchange == "NSE" else 0.3):
