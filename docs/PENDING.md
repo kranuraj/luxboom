@@ -13,6 +13,7 @@ they confirm them.
 - [ ] Run `supabase/login-fix.sql` in the Supabase SQL editor (sign-in: sessions count as signed out only when Supabase has ended them).
 - [x] Merge the `lab` branch, and run `supabase/lab.sql` in the Supabase SQL editor (Admin → Lab forward test).
 - [ ] Market mood calibration: once about two weeks of Tickertape MMI readings are in `docs/mmi-calibration.md`, compare them with LuxBoom's mood score and tune the scoring.
+- [ ] Run in the Supabase SQL editor (starts the 7:30 pm NSE official-price scan on time): `select cron.schedule('luxboom-scan-1933', '3 14 * * 1-5', $$select public.start_scan('official')$$);`
 - [ ] GD Breakout check (`purple-check` branch): send TradingView daily candles (O/H/L/C) for APTUS, HALDYNGL and ARIS on 17–20 Nov, so the remaining one-day GD differences vs NSE prices can be explained.
 - [ ] Add `ACCESS_COOKIE_SECRET` in Vercel → luxboom-txfl → Settings → Environment Variables (Production), a long random value, then redeploy.
 - [ ] Turn on two-factor login for the admin account.
