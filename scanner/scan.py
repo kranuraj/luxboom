@@ -202,9 +202,15 @@ def _nse_sme_list() -> list[tuple[str, str, str | None]]:
             r.raise_for_status()
             df = pd.read_csv(io.StringIO(r.text))
             df.columns = [c.strip().upper() for c in df.columns]
-            df = df[df["SERIES"].astype(str).str.strip().isin(["SM", "ST"])]
-            listed = df["DATE OF LISTING"] if "DATE OF LISTING" in df.columns else [None] * len(df)
-            rows = [(str(s).strip(), str(n).strip(), parse_listing(d)) for s, n, d in zip(df["SYMBOL"], df["NAME OF COMPANY"], listed)]
+            # The SME file's column names differ from the main board's (and have changed before): match loosely.
+            col = lambda *keys: next((c for c in df.columns if all(k in c for k in keys)), None)  # noqa: E731
+            sym_c, name_c, series_c, date_c = col("SYMBOL"), col("NAME"), col("SERIES"), col("LISTING")
+            if not sym_c or not name_c:
+                raise ValueError(f"unexpected columns {list(df.columns)}")
+            if series_c:
+                df = df[df[series_c].astype(str).str.strip().isin(["SM", "ST"])]
+            listed = df[date_c] if date_c else [None] * len(df)
+            rows = [(str(s).strip(), str(n).strip(), parse_listing(d)) for s, n, d in zip(df[sym_c], df[name_c], listed)]
             log(f"NSE SME list: {len(rows)} stocks")
             return rows
         except Exception as e:  # noqa: BLE001
