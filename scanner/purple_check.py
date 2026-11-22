@@ -115,7 +115,7 @@ def main() -> int:
         c = [scan.to_float(v) for v in df["Close"]]
         v = [scan.to_float(x) for x in df["Volume"]]
         sigs = scan.find_signals(o, h, c, v)
-        dots = sorted(s.index for s in sigs if s.kind == "dot")
+        dots = sorted(s.index for s in sigs if s.kind != "breakout")
         engine_first = {s.dot_index: s.index for s in sigs if s.kind == "breakout"}
         for k, d in enumerate(dots):
             end = dots[k + 1] if k + 1 < len(dots) else len(c)
