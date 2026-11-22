@@ -233,7 +233,7 @@ def main() -> int:
         gds = [x.index for x in sigs if x.kind != "breakout"][-2:]
         bos = [x.index for x in sigs if x.kind == "breakout"][-2:]
         say(f"\n**{sym}**: last GDs " + ", ".join(f"{dates[i]} (high {h[i]:.2f})" for i in gds) + "; last breakouts " + (", ".join(dates[i] for i in bos) or "-"))
-        say("candles: " + "; ".join(f"{dates[i]} O {o[i]:.2f} H {h[i]:.2f} C {c[i]:.2f}" for i in range(len(c) - 4, len(c))))
+        say("candles: " + "; ".join(f"{dates[i]} O {o[i]:.2f} H {h[i]:.2f} C {c[i]:.2f}" for i in range(len(c) - 8, len(c))))
     total = len(pine)
     say(f"\n### Against Pine Screener ({total} stocks)")
     say(f"Matched **{reasons['match']}** ({reasons['match'] / total:.1%}). Ours only: {len(extra)}.")

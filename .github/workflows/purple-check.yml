@@ -43,7 +43,7 @@ jobs:
           LOOKBACK: "10"
           PRICE_SOURCE: "nse"
           PINE_DAY: "2026-11-20"
-          DETAIL: "ARIS,MAHSCOOTER,MSUMI,PIDILITIND,ROLLT,PNBGILTS"
+          DETAIL: "EUROTEXIND,HALDYNGL,HMAAGRO,APTUS,ARIS,PIDILITIND"
         run: python purple_check.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
