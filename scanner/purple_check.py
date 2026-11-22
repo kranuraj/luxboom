@@ -101,13 +101,28 @@ def main() -> int:
             (ours_bo if s.kind == "breakout" else ours_dot).setdefault(sym, []).append(day)
             rows.append({"symbol": sym, "kind": s.kind, "date": day, "gd_date": dates[s.dot_index] if s.kind == "breakout" else ""})
 
-    # ── Every breakout, not just the first ─────────────────────────────────────────
-    # The engine keeps only the first close above each GD's high. Rebuild the rule from the engine's own
-    # GDs, check it reproduces the engine's first breakouts, then count re-crosses too: a later close back
-    # above the same GD's high after closing below it (until the next GD takes over).
-    agree = disagree = 0
-    rules = {"first": {}, "recross": {}, "above": {}}
-    rule_samples = []
+    # ── The Pine indicator's own rule (LuxBoom V5.02), rebuilt independently ─────────
+    # GD: MACD line (EMA 12 − EMA 26) crosses over its 9-bar SMA. Breakout: the first candle after the
+    # LATEST GD that closes above that GD's high and is green (close > open); a new GD resets it.
+    def pine_signals(o, h, c):
+        e12, e26 = scan._engine.ema(c, 12), scan._engine.ema(c, 26)
+        x1 = [a - b for a, b in zip(e12, e26)]
+        x2 = scan._engine.sma(x1, 9)
+        gd, bo = [], []
+        level, gbar, broken = None, None, False
+        for i in range(1, len(c)):
+            ok = all(v == v for v in (x1[i], x2[i], x1[i - 1], x2[i - 1]))
+            if ok and x1[i] > x2[i] and x1[i - 1] <= x2[i - 1]:
+                gd.append(i)
+                level, gbar, broken = h[i], i, False
+            if level is not None and not broken and i > gbar and c[i] > level and c[i] > o[i]:
+                bo.append(i)
+                broken = True
+        return gd, bo
+
+    same_gd = diff_gd = same_bo = diff_bo = 0
+    pine_bo: dict[str, set] = {}
+    samples = []
     for sym, df in data.items():
         dates = [pd.Timestamp(d).strftime("%Y-%m-%d") for d in df.index]
         o = [scan.to_float(v) for v in df["Open"]]
@@ -115,43 +130,26 @@ def main() -> int:
         c = [scan.to_float(v) for v in df["Close"]]
         v = [scan.to_float(x) for x in df["Volume"]]
         sigs = scan.find_signals(o, h, c, v)
-        dots = sorted(s.index for s in sigs if s.kind != "breakout")
-        engine_first = {s.dot_index: s.index for s in sigs if s.kind == "breakout"}
-        for k, d in enumerate(dots):
-            end = dots[k + 1] if k + 1 < len(dots) else len(c)
-            level = h[d]
-            crosses = [i for i in range(d + 1, end) if c[i] > level and c[i - 1] <= level]
-            # The rule check: our first crossing vs the engine's first breakout (whole history).
-            mine = crosses[0] if crosses else None
-            if d in engine_first or mine is not None:
-                if engine_first.get(d) == mine:
-                    agree += 1
-                else:
-                    disagree += 1
-                    if len(rule_samples) < 15:
-                        rule_samples.append(f"{sym} GD {dates[d]}: engine {dates[engine_first[d]] if d in engine_first else '-'}, rule {dates[mine] if mine is not None else '-'}")
-            for i in crosses:
-                if dates[i] in window:
-                    rules["recross"].setdefault(dates[i], set()).add(sym)
-                    if i == mine:
-                        rules["first"].setdefault(dates[i], set()).add(sym)
-            for i in range(d + 1, end):
-                if c[i] > level and dates[i] in window:
-                    rules["above"].setdefault(dates[i], set()).add(sym)
+        e_gd = {x.index for x in sigs if x.kind != "breakout"}
+        e_bo = {x.index for x in sigs if x.kind == "breakout"}
+        p_gd, p_bo = pine_signals(o, h, c)
+        same_gd += len(e_gd & set(p_gd)); diff_gd += len(e_gd ^ set(p_gd))
+        same_bo += len(e_bo & set(p_bo)); diff_bo += len(e_bo ^ set(p_bo))
+        if e_bo ^ set(p_bo) and len(samples) < 12:
+            only_e = sorted(dates[i] for i in e_bo - set(p_bo))[-2:]
+            only_p = sorted(dates[i] for i in set(p_bo) - e_bo)[-2:]
+            samples.append(f"{sym}: engine-only {only_e or '-'}, pine-only {only_p or '-'}")
+        for i in p_bo:
+            if dates[i] in window:
+                pine_bo.setdefault(dates[i], set()).add(sym)
 
-    say(f"\n### Every breakout, not just the first")
-    say(f"Rule check (close crossing above the GD's high): matches the engine's first breakout on **{agree}** GDs, differs on **{disagree}** ({agree / max(1, agree + disagree):.1%} agreement).")
-    if rule_samples:
-        say("Differences, first few: " + "; ".join(rule_samples))
-    say("\n| Day | Engine (first only) | Rule: first | Rule: every re-cross | Closed above GD high |\n|---|---|---|---|---|")
+    say("\n### Engine vs the Pine indicator's rule (whole history, our Yahoo candles)")
+    say(f"GDs: same **{same_gd}**, different {diff_gd}. Breakouts: same **{same_bo}**, different {diff_bo} ({same_bo / max(1, same_bo + diff_bo):.2%} agreement).")
+    if samples:
+        say("Examples: " + "; ".join(samples))
+    say("\n| Day | Engine | Pine rule |\n|---|---|---|")
     for d in reversed(days):
-        say(f"| {d} | {sum(d in x for x in ours_bo.values())} | {len(rules['first'].get(d, ()))} | {len(rules['recross'].get(d, ()))} | {len(rules['above'].get(d, ()))} |")
-    last = days[-1]
-    with open(OUT / f"breakouts-{last}.csv", "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["symbol", "engine_first", "recross", "above"])
-        for sym in sorted(rules["above"].get(last, set()) | rules["recross"].get(last, set())):
-            w.writerow([sym, sym in ours_bo and last in ours_bo[sym], sym in rules["recross"].get(last, set()), True])
+        say(f"| {d} | {sum(d in x for x in ours_bo.values())} | {len(pine_bo.get(d, ()))} |")
 
     with open(OUT / "purple-check.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["symbol", "kind", "date", "gd_date"])
