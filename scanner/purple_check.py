@@ -187,6 +187,8 @@ def main() -> int:
         reasons[why] += 1
         compare.append({"symbol": sym, "pine_date": pday or "", "ours": ";".join(ours_bo.get(sym, [])), "result": why})
     extra = sorted(set(ours_bo) - set(pine))
+    last_day = days[-1]
+    say(f"\nOurs on {last_day} but not in Pine: " + (", ".join(sorted(x for x in ours_bo if last_day in ours_bo[x] and x not in pine)) or "none"))
     with open(OUT / "pine-compare.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["symbol", "pine_date", "ours", "result"])
         w.writeheader()
@@ -203,6 +205,17 @@ def main() -> int:
         gd = ";".join(ours_dot.get(sym, [])) or "-"
         last = pd.Timestamp(data[sym].index[-1]).strftime("%Y-%m-%d") if sym in data else "-"
         say(f"| {sym} | {r['result']} | {gd} | {r['ours'] or '-'} | {last} |")
+    # Candle-level detail for chosen stocks: their last GDs (with the high to beat) and recent candles.
+    for sym in [x for x in os.environ.get("DETAIL", "").split(",") if x in data]:
+        df = data[sym]
+        dates = [pd.Timestamp(d).strftime("%Y-%m-%d") for d in df.index]
+        o = [scan.to_float(v) for v in df["Open"]]; h = [scan.to_float(v) for v in df["High"]]
+        c = [scan.to_float(v) for v in df["Close"]]; vv = [scan.to_float(x) for x in df["Volume"]]
+        sigs = scan.find_signals(o, h, c, vv)
+        gds = [x.index for x in sigs if x.kind != "breakout"][-2:]
+        bos = [x.index for x in sigs if x.kind == "breakout"][-2:]
+        say(f"\n**{sym}**: last GDs " + ", ".join(f"{dates[i]} (high {h[i]:.2f})" for i in gds) + "; last breakouts " + (", ".join(dates[i] for i in bos) or "-"))
+        say("candles: " + "; ".join(f"{dates[i]} O {o[i]:.2f} H {h[i]:.2f} C {c[i]:.2f}" for i in range(len(c) - 4, len(c))))
     total = len(pine)
     say(f"\n### Against Pine Screener ({total} stocks)")
     say(f"Matched **{reasons['match']}** ({reasons['match'] / total:.1%}). Ours only: {len(extra)}.")
