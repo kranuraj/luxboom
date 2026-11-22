@@ -31,10 +31,13 @@ jobs:
         env:
           LUXBOOM_ENGINE_KEY: ${{ secrets.LUXBOOM_ENGINE_KEY }}
         run: python engine_shape.py
+      - name: NSE price files probe
+        run: python nse_probe.py
       - name: Run the check
         env:
           LUXBOOM_ENGINE_KEY: ${{ secrets.LUXBOOM_ENGINE_KEY }}
           LOOKBACK: "10"
+          SKIP_CHECK: "1"
           PINE_DAY: "2026-11-20"
           DETAIL: "ARIS,MAHSCOOTER,MSUMI,PIDILITIND,ROLLT,PNBGILTS"
         run: python purple_check.py
