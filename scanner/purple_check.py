@@ -53,7 +53,8 @@ def pine_symbols() -> dict[str, str | None]:
             sym = re.sub(r"^(NSE|BSE):", "", raw).split()[0]
             if not sym or sym == "NAN":
                 continue
-            day = None
+            # Exports without a date column are from the latest session (Pine Screener reads the last candle).
+            day = os.environ.get("PINE_DAY") or None
             if date_col is not None and pd.notna(row[date_col]):
                 try:
                     day = pd.Timestamp(row[date_col]).strftime("%Y-%m-%d")
@@ -193,6 +194,15 @@ def main() -> int:
         for sym in extra:
             w.writerow({"symbol": sym, "pine_date": "", "ours": ";".join(ours_bo[sym]), "result": "ours-only"})
 
+    # Details for each stock Pine found and we didn't on that day.
+    say("\n| Stock | Result | Our last GD | Our breakouts in window | Last candle |\n|---|---|---|---|---|")
+    for r in compare:
+        if r["result"] == "match":
+            continue
+        sym = r["symbol"]
+        gd = ";".join(ours_dot.get(sym, [])) or "-"
+        last = pd.Timestamp(data[sym].index[-1]).strftime("%Y-%m-%d") if sym in data else "-"
+        say(f"| {sym} | {r['result']} | {gd} | {r['ours'] or '-'} | {last} |")
     total = len(pine)
     say(f"\n### Against Pine Screener ({total} stocks)")
     say(f"Matched **{reasons['match']}** ({reasons['match'] / total:.1%}). Ours only: {len(extra)}.")

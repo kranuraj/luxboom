@@ -35,6 +35,7 @@ jobs:
         env:
           LUXBOOM_ENGINE_KEY: ${{ secrets.LUXBOOM_ENGINE_KEY }}
           LOOKBACK: "10"
+          PINE_DAY: "2026-11-20"
         run: python purple_check.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
