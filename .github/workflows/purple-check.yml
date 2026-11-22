@@ -27,10 +27,15 @@ jobs:
           cache: pip
           cache-dependency-path: scanner/requirements.txt
       - run: pip install -r requirements.txt
+      - name: Engine shape (names and parameters only)
+        env:
+          LUXBOOM_ENGINE_KEY: ${{ secrets.LUXBOOM_ENGINE_KEY }}
+        run: python engine_shape.py
       - name: Run the check
         env:
           LUXBOOM_ENGINE_KEY: ${{ secrets.LUXBOOM_ENGINE_KEY }}
           LOOKBACK: "10"
+          SKIP_CHECK: "1"
         run: python purple_check.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()

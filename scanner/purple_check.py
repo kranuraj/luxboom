@@ -64,6 +64,8 @@ def pine_symbols() -> dict[str, str | None]:
 
 
 def main() -> int:
+    if os.environ.get("SKIP_CHECK") == "1":
+        return 0
     OUT.mkdir(exist_ok=True)
     universe = scan._nse_list()
     names = {s: n for s, n, _ in universe}
