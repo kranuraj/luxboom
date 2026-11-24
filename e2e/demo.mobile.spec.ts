@@ -155,7 +155,7 @@ test("chart page fits the phone, with a footer of controls along the bottom", as
   expect(chart.y).toBeGreaterThanOrEqual(head.y + head.height - 1);
 });
 
-test("chart footer steps through the list it was opened from, and draws with undo / redo", async ({ page, context }) => {
+test("chart footer steps through the list it was opened from, and draws with undo (no redo button)", async ({ page, context }) => {
   await page.goto("/");
   const first = page.locator("tbody .symbol").first();
   const symbol = (await first.innerText()).trim();
@@ -173,7 +173,7 @@ test("chart footer steps through the list it was opened from, and draws with und
   await expect(chartTab).toHaveURL(new RegExp(`/chart/NSE/${encodeURIComponent(nextSymbol)}$`));
   await expect(dock.getByRole("button", { name: /Show the list/ })).toContainText(nextSymbol);
 
-  // Drawing tools sit under the pencil; undo and redo work on what was drawn.
+  // Drawing tools sit under the pencil; undo removes what was drawn, and there's no redo button.
   await expect(chartTab.getByTestId("chart").locator("canvas").first()).toBeVisible();
   await dock.getByRole("button", { name: "Drawing tools" }).tap();
   await chartTab.getByRole("dialog", { name: "Drawing tools" }).getByRole("button", { name: "Horizontal line" }).tap();
@@ -184,6 +184,5 @@ test("chart footer steps through the list it was opened from, and draws with und
   await expect.poll(count).toBe(1);
   await dock.getByRole("button", { name: "Undo" }).tap();
   await expect.poll(count).toBe(0);
-  await dock.getByRole("button", { name: "Redo" }).tap();
-  await expect.poll(count).toBe(1);
+  await expect(dock.getByRole("button", { name: "Redo" })).toHaveCount(0);
 });

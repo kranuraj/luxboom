@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, Redo2, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -524,7 +524,6 @@ export function ChartApp({ payload, demo }: Props) {
     applySnapshot(next);
   };
   const canUndo = undoStack.current.length > 0;
-  const canRedo = redoStack.current.length > 0;
 
   const toggleHidden = () => {
     const chart = chartRef.current;
@@ -844,9 +843,6 @@ export function ChartApp({ payload, demo }: Props) {
           <button type="button" className="ct-tool" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>
             <Undo2 size={17} strokeWidth={1.8} aria-hidden="true" />
           </button>
-          <button type="button" className="ct-tool" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}>
-            <Redo2 size={17} strokeWidth={1.8} aria-hidden="true" />
-          </button>
           <span className="ct-sep" aria-hidden="true" />
           <button type="button" className="ct-tool" aria-pressed={magnet} aria-label="Magnet: snap to prices" title="Magnet: snap to open, high, low or close" onClick={toggleMagnet}>
             <Magnet size={17} strokeWidth={1.8} aria-hidden="true" />
@@ -954,9 +950,6 @@ export function ChartApp({ payload, demo }: Props) {
           </button>
           <button type="button" className="ct-dock-btn" aria-label="Undo" disabled={!canUndo} onClick={undo}>
             <Undo2 size={21} strokeWidth={1.8} aria-hidden="true" />
-          </button>
-          <button type="button" className="ct-dock-btn" aria-label="Redo" disabled={!canRedo} onClick={redo}>
-            <Redo2 size={21} strokeWidth={1.8} aria-hidden="true" />
           </button>
           <button type="button" className="ct-dock-btn" aria-label="More" aria-expanded={menu === "dockMore"} onClick={() => setMenu(menu === "dockMore" ? null : "dockMore")}>
             <MoreHorizontal size={21} strokeWidth={1.8} aria-hidden="true" />

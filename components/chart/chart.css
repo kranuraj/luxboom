@@ -576,7 +576,8 @@
     gap: 4px;
     flex: none;
     height: calc(60px + env(safe-area-inset-bottom));
-    padding: 0 6px env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left));
+    /* The stock name keeps clear of the screen's left edge. */
+    padding: 0 6px env(safe-area-inset-bottom) max(16px, calc(env(safe-area-inset-left) + 8px));
     border-top: 1px solid var(--rule);
     background: var(--bg);
   }
@@ -584,7 +585,11 @@
 .ct-dock-actions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
+  /* Room between the timeframe button and the pencil, so neither is tapped by mistake. */
+  margin-left: 14px;
+  padding-left: 10px;
+  border-left: 1px solid var(--rule);
 }
 .ct-dock-btn {
   display: grid;
@@ -797,8 +802,9 @@
 }
 .ct-tf-btn {
   flex: none;
-  height: 36px;
-  padding: 0 10px;
+  height: 44px;
+  min-width: 48px;
+  padding: 0 12px;
   border: 0;
   border-radius: 8px;
   background: transparent;
