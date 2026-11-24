@@ -35,6 +35,10 @@ they confirm them.
       space for three years of NSE candles plus the BSE stocks on the tabs. Size check:
       `select pg_size_pretty(pg_total_relation_size('public.chart_candles'));`
 - [x] Check the `charts` branch (chart page from every stock name), then say "merge".
+- [ ] Run `supabase/chart-links.sql` in the Supabase SQL editor (Admin → Settings → Charts: LuxChart / TradingView
+      choice; while LuxChart is off, members can't read chart candles at all). Run it before merging `chart-options`.
+- [ ] Check the `chart-options` branch (Charts setting, darker chooser beside the name, phone price-scale drag,
+      150 chart opens per member per hour), then say "merge".
 
 ## Usage safeguards (keep within the free plans)
 

@@ -1,3 +1,4 @@
+import "server-only";
 // LuxVol V03, ported from the Pine source with its default inputs.
 import { highest, lowest, sma, sum, type Series } from "./pine";
 import type { Candles } from "./types";

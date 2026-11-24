@@ -1,3 +1,4 @@
+import "server-only";
 import type { Candles } from "./types";
 
 /** Daily candles as weekly ones (Saturday to Friday, as scan.py's weekly()), each dated by its last

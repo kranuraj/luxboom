@@ -97,6 +97,17 @@ test("Share makes an image of the day's stocks", async ({ page }) => {
   await expect(dialog).toBeHidden();
 });
 
+test("with only one chart switched on, a stock opens it straight away", async ({ page }) => {
+  await expect(page.locator("tbody .symbol").first()).toBeVisible();
+  // As if the admin had switched TradingView off (Settings → Charts).
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("lb:test-chart-links", { detail: ["lux"] })));
+  const link = page.locator("tbody .symbol").first();
+  const symbol = (await link.innerText()).trim();
+  const [tab] = await Promise.all([page.context().waitForEvent("page"), link.click()]);
+  await expect(tab).toHaveURL(new RegExp(`/chart/NSE/${encodeURIComponent(symbol)}$`));
+  await expect(page.getByRole("dialog", { name: `Open ${symbol}` })).toHaveCount(0);
+});
+
 test("a stock asks LuxChart or TradingView, and LuxChart opens in a new tab", async ({ page }) => {
   const link = page.locator("tbody .symbol").first();
   const symbol = (await link.innerText()).trim();
@@ -112,8 +123,8 @@ test("a stock asks LuxChart or TradingView, and LuxChart opens in a new tab", as
   // Tapping elsewhere on the row asks too.
   await page.locator("tbody tr.row").first().locator("td").last().click();
   await expect(pick).toBeVisible();
-  await expect(pick.getByRole("link", { name: /LuxChart/ })).toHaveAttribute("target", "_blank");
-  const [tab] = await Promise.all([page.context().waitForEvent("page"), pick.getByRole("link", { name: /LuxChart/ }).click()]);
+  await expect(pick.getByRole("link", { name: "LuxChart" })).toHaveAttribute("target", "_blank");
+  const [tab] = await Promise.all([page.context().waitForEvent("page"), pick.getByRole("link", { name: "LuxChart" }).click()]);
   page = tab;
   await expect(page).toHaveURL(new RegExp(`/chart/NSE/${encodeURIComponent(symbol)}$`));
   await expect(page.getByRole("heading", { level: 1 })).toContainText(symbol);

@@ -10,6 +10,7 @@ import { loadDrawings, saveDrawings } from "@/lib/chart/drawings";
 import type { ChartPayload } from "@/lib/chart/payload";
 import { cache, loadMe, type Me } from "@/lib/client-data";
 import { ToolIcon } from "./icons";
+import { attachTouchPriceScale } from "./touchScale";
 import { DEFAULT_BOOM, registerLuxIndicators, type BoomOptions, type Extend } from "./indicators";
 import { chartStyles, palette, type ChartTheme } from "./palette";
 import { ALL_TOOLS, loadProOverlays, MAIN_TOOLS, MORE_TOOLS, registerTextOverlay, type SavedDrawing, type ToolId } from "./tools";
@@ -70,6 +71,8 @@ export function ChartApp({ payload, demo }: Props) {
   const [magnet, setMagnet] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const selectedRef = useRef<string | null>(null);
+  selectedRef.current = selected;
   const [menu, setMenu] = useState<"indicators" | "more" | null>(null);
   const [textEdit, setTextEdit] = useState<{ id: string; value: string; fresh: boolean } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -272,7 +275,10 @@ export function ChartApp({ payload, demo }: Props) {
     chart.setOffsetRightDistance(narrow ? 40 : 80);
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(box);
+    // Phones: drag the price scale / move candles up and down, as on TradingView.
+    const detachTouch = attachTouchPriceScale(chart, box, () => pendingId.current !== null || selectedRef.current !== null);
     return () => {
+      detachTouch();
       ro.disconnect();
       dispose(box);
       chartRef.current = null;

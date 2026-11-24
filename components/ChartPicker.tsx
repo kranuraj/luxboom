@@ -1,60 +1,104 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { ChartCandlestick, ExternalLink } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { isDemo, type ChartLink } from "@/lib/config";
 import { chartUrl, tradingViewUrl } from "@/lib/chart/url";
 
 type Pick = { exchange: string; symbol: string; tf: "D" | "W"; x: number; y: number };
 
 const EVENT = "lb:chart-pick";
 
+// The admin's choice (Settings → Charts); both until the settings have loaded.
+let links: ChartLink[] = ["lux", "tv"];
+export function setChartLinks(next: ChartLink[]) {
+  links = next.length ? next : ["lux", "tv"];
+}
+
 /**
- * Asks where to open a stock: LuxChart (in-app) or TradingView. Call from a click handler; a plain
- * click is intercepted, while Ctrl / Cmd / middle click keep the link's normal behaviour.
+ * Opens a stock's chart. With both charts on, asks which one; with one on, opens it straight away
+ * (in a new tab). Ctrl / Cmd / middle click keep the link's normal behaviour.
  */
 export function pickChart(e: React.MouseEvent, exchange: string, symbol: string, tf: "D" | "W" = "D") {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   e.stopPropagation();
+  if (links.length === 1) {
+    const url = links[0] === "lux" ? chartUrl(exchange, symbol, tf) : tradingViewUrl(exchange, symbol);
+    window.open(url, "_blank", "noopener");
+    return;
+  }
   window.dispatchEvent(new CustomEvent<Pick>(EVENT, { detail: { exchange, symbol, tf, x: e.clientX, y: e.clientY } }));
 }
 
 /** Mounted once in the root layout. */
 export function ChartPicker() {
   const [pick, setPick] = useState<Pick | null>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const onPick = (e: Event) => setPick((e as CustomEvent<Pick>).detail);
+    const onPick = (e: Event) => {
+      setPos(null);
+      setPick((e as CustomEvent<Pick>).detail);
+    };
     window.addEventListener(EVENT, onPick);
-    return () => window.removeEventListener(EVENT, onPick);
+    // Demo build only: lets the tests play the admin's Settings → Charts choice.
+    const onTest = (e: Event) => setChartLinks((e as CustomEvent<ChartLink[]>).detail);
+    if (isDemo) window.addEventListener("lb:test-chart-links", onTest);
+    return () => {
+      window.removeEventListener(EVENT, onPick);
+      window.removeEventListener("lb:test-chart-links", onTest);
+    };
   }, []);
+
+  // Just below the tapped name (above it when there's no room), kept fully on screen.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!pick || !el) return;
+    const { width, height } = el.getBoundingClientRect();
+    const m = 10;
+    const left = Math.max(m, Math.min(pick.x - 24, window.innerWidth - width - m));
+    const below = pick.y + 14;
+    const top = below + height + m <= window.innerHeight ? below : Math.max(m, pick.y - height - 14);
+    setPos({ left, top });
+  }, [pick]);
 
   useEffect(() => {
     if (!pick) return;
-    box.current?.querySelector("a")?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPick(null);
-    const onDown = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setPick(null);
+    box.current?.querySelector("a")?.focus({ preventScroll: true });
+    const close = () => setPick(null);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    const onDown = (e: PointerEvent) => !box.current?.contains(e.target as Node) && close();
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onDown);
+    window.addEventListener("scroll", close, { capture: true, passive: true });
+    window.addEventListener("resize", close);
     return () => {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("scroll", close, { capture: true });
+      window.removeEventListener("resize", close);
     };
   }, [pick]);
 
   if (!pick) return null;
-  // Desktop: beside the pointer, kept on screen. Phones: a sheet at the bottom (CSS).
-  const left = Math.min(pick.x, window.innerWidth - 236);
-  const top = Math.min(pick.y + 8, window.innerHeight - 140);
-  const lux = chartUrl(pick.exchange, pick.symbol, pick.tf);
   return (
-    <div ref={box} className="chart-pick" role="dialog" aria-label={`Open ${pick.symbol}`} style={{ left, top }}>
-      <p className="chart-pick-title">{pick.symbol}</p>
-      <a href={lux} target="_blank" rel="noopener" onClick={() => setPick(null)}>
-        LuxChart ↗
+    <div
+      ref={box}
+      className="chart-pick"
+      role="dialog"
+      aria-label={`Open ${pick.symbol}`}
+      style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }}
+    >
+      <p className="chart-pick-title">Open {pick.symbol} in</p>
+      <a href={chartUrl(pick.exchange, pick.symbol, pick.tf)} target="_blank" rel="noopener" onClick={() => setPick(null)}>
+        <ChartCandlestick size={18} strokeWidth={1.9} aria-hidden="true" />
+        <span>LuxChart</span>
       </a>
       <a href={tradingViewUrl(pick.exchange, pick.symbol)} target="_blank" rel="noopener noreferrer" onClick={() => setPick(null)}>
-        TradingView ↗
+        <ExternalLink size={18} strokeWidth={1.9} aria-hidden="true" />
+        <span>TradingView</span>
       </a>
     </div>
   );

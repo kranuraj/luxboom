@@ -92,7 +92,7 @@ export function AdminSecurity({ demo }: { demo: boolean }) {
       return;
     }
     setError(null);
-    const { data, error: e } = await createClient().from("security_events").select("*").order("at", { ascending: false }).limit(500);
+    const { data, error: e } = await createClient().from("security_events").select("*").neq("event", "chart_view").order("at", { ascending: false }).limit(500);
     if (e) {
       setError("Couldn't load the security log. Run supabase/security-log.sql in Supabase if you haven't yet.");
       setEvents([]);

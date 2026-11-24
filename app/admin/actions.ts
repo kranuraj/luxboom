@@ -2,7 +2,7 @@
 
 import { logEvent } from "@/lib/security";
 import { revalidatePath } from "next/cache";
-import { ALL_EXCHANGES, isDemo } from "@/lib/config";
+import { ALL_CHART_LINKS, ALL_EXCHANGES, isDemo } from "@/lib/config";
 import { checkPassword, checkUsername, memberEmail, normalizeUsername } from "@/lib/members";
 import { todayIST } from "@/lib/dates";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -92,6 +92,28 @@ export async function saveExchanges(_: unknown, formData: FormData): Promise<{ o
       on.length === 2
         ? "Saved. Members see NSE and BSE; updates by 13:00 and 16:45 IST."
         : `Saved. Members see ${on[0]} only; updates by 10:00, 12:00, 14:00 and 16:45 IST.`,
+  };
+}
+
+/** Where a stock name opens for members: LuxChart, TradingView, or a choice of both. */
+export async function saveChartLinks(_: unknown, formData: FormData): Promise<{ ok: boolean; message: string }> {
+  const on = ALL_CHART_LINKS.filter((c) => formData.get(c) === "on");
+  if (on.length === 0) return { ok: false, message: "Keep at least one chart on." };
+  try {
+    const supabase = await requireAdmin();
+    const { error } = await supabase.from("settings").upsert({ key: "chart_links", value: on });
+    if (error) return { ok: false, message: "Couldn't save. Run supabase/chart-links.sql in Supabase first, then try again." };
+  } catch (e) {
+    return { ok: false, message: failure(e) };
+  }
+  revalidatePath("/admin");
+  revalidatePath("/");
+  return {
+    ok: true,
+    message:
+      on.length === 2
+        ? "Saved. Tapping a stock asks: LuxChart or TradingView."
+        : `Saved. Tapping a stock opens ${on[0] === "lux" ? "LuxChart" : "TradingView"} straight away.`,
   };
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { DEFAULT_LOOKBACK_DAYS, parseExchanges } from "@/lib/config";
+import { ALL_CHART_LINKS, type ChartLink, DEFAULT_LOOKBACK_DAYS, parseChartLinks, parseExchanges } from "@/lib/config";
 import { addDays, todayIST } from "@/lib/dates";
 import { sampleMeta, samplePeople, sampleRows } from "@/lib/sample";
 import { displayLogin } from "@/lib/members";
@@ -25,6 +25,8 @@ export type Me = {
   /** Members see the RS tab (admins always do), and the RS benchmark. */
   rsVisible: boolean;
   rsBenchmark: { symbol: string; name: string };
+  /** Which charts a stock name opens (admin setting). */
+  chartLinks: ChartLink[];
   /** Market holidays from 10 days ago on (NSE list, also used for BSE). */
   holidays: { day: string; name: string | null }[];
 };
@@ -49,6 +51,7 @@ export async function loadMe(demo: boolean): Promise<Me> {
       themesVisible: true,
       rsVisible: true,
       rsBenchmark: DEFAULT_RS_BENCHMARK,
+      chartLinks: [...ALL_CHART_LINKS],
       holidays: [],
     };
   }
@@ -61,7 +64,7 @@ export async function loadMe(demo: boolean): Promise<Me> {
   type Profile = { is_admin?: boolean; full_name?: string | null; terms_version?: number | null };
   const [profileResult, settings, latestTerms, holidayRows] = await Promise.all([
     user ? supabase.from("profiles").select("*").eq("id", user.id).maybeSingle() : null,
-    supabase.from("settings").select("key, value").in("key", ["lookback_days", "exchanges", "themes_visible", "rs_visible", "rs_benchmark"]),
+    supabase.from("settings").select("key, value").in("key", ["lookback_days", "exchanges", "themes_visible", "rs_visible", "rs_benchmark", "chart_links"]),
     supabase.from("terms_documents").select("version").order("version", { ascending: false }).limit(1).maybeSingle(),
     // Optional: before supabase/holidays.sql is run this fails, and the site works as before.
     supabase.from("market_holidays").select("day, name").eq("exchange", "NSE").gte("day", addDays(todayIST(), -10)).order("day").limit(60),
@@ -83,6 +86,7 @@ export async function loadMe(demo: boolean): Promise<Me> {
     themesVisible: setting("themes_visible") === true,
     rsVisible: setting("rs_visible") === true,
     rsBenchmark: parseBenchmark(setting("rs_benchmark")),
+    chartLinks: parseChartLinks(setting("chart_links")),
     holidays: holidayRows.error ? [] : ((holidayRows.data ?? []) as { day: string; name: string | null }[]),
   };
 }

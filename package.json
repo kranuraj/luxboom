@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "test:e2e": "playwright test",
-    "test:unit": "playwright test -c playwright.unit.config.ts"
+    "test:unit": "NODE_OPTIONS=--conditions=react-server playwright test -c playwright.unit.config.ts"
   },
   "dependencies": {
     "@klinecharts/pro": "0.1.1",
