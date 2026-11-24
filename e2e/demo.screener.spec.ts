@@ -97,7 +97,7 @@ test("Share makes an image of the day's stocks", async ({ page }) => {
   await expect(dialog).toBeHidden();
 });
 
-test("a stock asks LuxChart or TradingView, and LuxChart opens inside LuxBoom", async ({ page }) => {
+test("a stock asks LuxChart or TradingView, and LuxChart opens in a new tab", async ({ page }) => {
   const link = page.locator("tbody .symbol").first();
   const symbol = (await link.innerText()).trim();
   await expect(link).toHaveAttribute("href", `/chart/NSE/${encodeURIComponent(symbol)}`);
@@ -112,7 +112,9 @@ test("a stock asks LuxChart or TradingView, and LuxChart opens inside LuxBoom", 
   // Tapping elsewhere on the row asks too.
   await page.locator("tbody tr.row").first().locator("td").last().click();
   await expect(pick).toBeVisible();
-  await pick.getByRole("link", { name: "LuxChart" }).click();
+  await expect(pick.getByRole("link", { name: /LuxChart/ })).toHaveAttribute("target", "_blank");
+  const [tab] = await Promise.all([page.context().waitForEvent("page"), pick.getByRole("link", { name: /LuxChart/ }).click()]);
+  page = tab;
   await expect(page).toHaveURL(new RegExp(`/chart/NSE/${encodeURIComponent(symbol)}$`));
   await expect(page.getByRole("heading", { level: 1 })).toContainText(symbol);
   await page.getByRole("link", { name: "Back to the screener" }).click();

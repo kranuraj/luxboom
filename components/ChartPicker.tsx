@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { chartUrl, tradingViewUrl } from "@/lib/chart/url";
 
@@ -21,7 +20,6 @@ export function pickChart(e: React.MouseEvent, exchange: string, symbol: string,
 
 /** Mounted once in the root layout. */
 export function ChartPicker() {
-  const router = useRouter();
   const [pick, setPick] = useState<Pick | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
@@ -52,15 +50,8 @@ export function ChartPicker() {
   return (
     <div ref={box} className="chart-pick" role="dialog" aria-label={`Open ${pick.symbol}`} style={{ left, top }}>
       <p className="chart-pick-title">{pick.symbol}</p>
-      <a
-        href={lux}
-        onClick={(e) => {
-          e.preventDefault();
-          setPick(null);
-          router.push(lux);
-        }}
-      >
-        LuxChart
+      <a href={lux} target="_blank" rel="noopener" onClick={() => setPick(null)}>
+        LuxChart ↗
       </a>
       <a href={tradingViewUrl(pick.exchange, pick.symbol)} target="_blank" rel="noopener noreferrer" onClick={() => setPick(null)}>
         TradingView ↗
