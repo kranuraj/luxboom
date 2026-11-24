@@ -55,7 +55,7 @@ they confirm them.
 
 - [x] Security audit lead (checked: all five read policies are the gated version, so the switch is enforced): `select tablename, policyname, qual from pg_policies where schemaname='public' and tablename in ('themes','theme_feed','theme_history','rs_daily','rs_meta');`. Any row whose qual lacks `setting_on(...)` means the Themes/RS "show to members" switch isn't enforced; tell Claude.
 - [x] Security audit lead: is_member checked (live-session version, no registration check).
-- [ ] Run `supabase/device-limit.sql` in the Supabase SQL editor (database enforces the 2-device limit for direct API sign-ins too).
+- [x] Run `supabase/device-limit.sql` in the Supabase SQL editor (database enforces the 2-device limit for direct API sign-ins too).
 - [ ] Security audit lead: check Vercel Firewall for a rate limit on POSTs to /login (forged failed-login reports).
 
 - [ ] Vercel → luxboom-txfl → Firewall: turn the firewall on, set **AI Bots** to Deny, turn on **Bot Protection** (Challenge), and add a rate-limit rule (300 requests per minute per IP, deny for 10 minutes). The API can't create the firewall for this project, so this is a dashboard step.
