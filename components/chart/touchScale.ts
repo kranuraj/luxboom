@@ -158,3 +158,72 @@ export function attachTouchPriceScale(
     box.removeEventListener("touchcancel", onEnd, { capture: true });
   };
 }
+
+/**
+ * Dragging the time scale (bottom axis) the TradingView way, with a mouse or a finger: drag right
+ * to spread the candles out, left to squeeze them, keeping the newest candle where it is.
+ * (KLineCharts zooms the other way round, around the pressed point.)
+ */
+export function attachTimeAxis(chart: Chart, box: HTMLElement): () => void {
+  let startX: number | null = null;
+  let startSpace = 0;
+
+  const onAxis = (clientX: number, clientY: number) => {
+    const r = box.getBoundingClientRect();
+    const b = chart.getSize("x_axis_pane", DomPosition.Root);
+    const y = clientY - r.top;
+    const x = clientX - r.left;
+    return Boolean(b) && y >= b!.top && y <= b!.top + b!.height && x >= b!.left && x <= b!.left + b!.width;
+  };
+  const begin = (clientX: number) => {
+    startX = clientX;
+    startSpace = chart.getBarSpace();
+  };
+  const move = (clientX: number) => {
+    if (startX === null) return;
+    chart.setBarSpace(Math.max(1, Math.min(50, startSpace * Math.exp((clientX - startX) / 180))));
+    box.dataset.barSpace = String(chart.getBarSpace());
+  };
+  const end = () => {
+    startX = null;
+  };
+
+  const onMouseDown = (e: MouseEvent) => {
+    if (e.button !== 0 || !onAxis(e.clientX, e.clientY)) return;
+    e.stopPropagation();
+    e.preventDefault();
+    begin(e.clientX);
+    const onMove = (m: MouseEvent) => move(m.clientX);
+    const onUp = () => {
+      end();
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
+  const onTouchStart = (e: TouchEvent) => {
+    if (e.touches.length !== 1 || !onAxis(e.touches[0].clientX, e.touches[0].clientY)) return;
+    e.stopPropagation();
+    e.preventDefault();
+    begin(e.touches[0].clientX);
+  };
+  const onTouchMove = (e: TouchEvent) => {
+    if (startX === null || e.touches.length !== 1) return;
+    e.stopPropagation();
+    e.preventDefault();
+    move(e.touches[0].clientX);
+  };
+  const onTouchEnd = () => end();
+
+  box.addEventListener("mousedown", onMouseDown, { capture: true });
+  box.addEventListener("touchstart", onTouchStart, { capture: true, passive: false });
+  box.addEventListener("touchmove", onTouchMove, { capture: true, passive: false });
+  box.addEventListener("touchend", onTouchEnd, { capture: true });
+  return () => {
+    box.removeEventListener("mousedown", onMouseDown, { capture: true });
+    box.removeEventListener("touchstart", onTouchStart, { capture: true });
+    box.removeEventListener("touchmove", onTouchMove, { capture: true });
+    box.removeEventListener("touchend", onTouchEnd, { capture: true });
+  };
+}

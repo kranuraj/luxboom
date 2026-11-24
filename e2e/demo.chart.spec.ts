@@ -130,3 +130,32 @@ test("indicator line colour and thickness can be changed, kept, and reset", asyn
   await expect(dialog.getByLabel("SMA 50 thickness")).toHaveValue("1");
   expect(await prefs()).toEqual({ colors: {}, widths: {} });
 });
+
+test("the stock name opens a search to change stock, and the timeline drags like TradingView", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "RELIANCE NSE, change stock" }).click();
+  const search = page.getByRole("dialog", { name: "Change stock" }).getByLabel("Search stocks");
+  await search.fill("tcs");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/\/chart\/NSE\/TCS$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("TCS");
+
+  // Dragging the time scale to the right spreads the candles out (fewer on screen).
+  await expect(chart(page).locator("canvas").first()).toBeVisible();
+  const box = (await chart(page).boundingBox())!;
+  const y = box.y + box.height - 10;
+  const before = await page.evaluate(() => document.querySelector("[data-testid=chart]")!.getAttribute("data-bar-space"));
+  await page.mouse.move(box.x + 400, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 600, y, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => Number(document.querySelector("[data-testid=chart]")!.getAttribute("data-bar-space")))).toBeGreaterThan(Number(before));
+});
+
+test("info table rows can be picked", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Distance from EMA 10" }).click();
+  const rows = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.tableRows);
+  expect(await rows()).toMatchObject({ adr: true, rsi: true, from52: true, high52: false, ema10: true });
+});

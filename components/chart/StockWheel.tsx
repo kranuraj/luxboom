@@ -1,0 +1,133 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { ChartListItem } from "@/lib/chart/list";
+
+/** Row height (px) of the wheel; the dock shows three rows. */
+const ROW = 20;
+const SETTLE_MS = 220;
+
+type Props = {
+  items: ChartListItem[];
+  /** Index of the stock on screen (−1 when it isn't in a list). */
+  at: number;
+  symbol: string;
+  listName: string | null;
+  onGo: (item: ChartListItem) => void;
+  onOpenList: () => void;
+  listOpen: boolean;
+};
+
+/**
+ * The footer's stock picker, like TradingView's: the names follow the finger while swiping, the
+ * one in the middle grows and the others fade, and on release it settles on the next stock.
+ */
+export function StockWheel({ items, at, symbol, listName, onGo, onOpenList, listOpen }: Props) {
+  const [offset, setOffset] = useState(0);
+  const [settling, setSettling] = useState(false);
+  const start = useRef<{ y: number; t: number } | null>(null);
+  const moved = useRef(false);
+  const timer = useRef<number | null>(null);
+
+  useEffect(() => () => void (timer.current && window.clearTimeout(timer.current)), []);
+
+  const has = (k: number) => at >= 0 && at + k >= 0 && at + k < items.length;
+  // Five rows (two each side) so the wheel never runs empty mid-swipe.
+  const rows = [-2, -1, 0, 1, 2].map((k) => ({ k, item: at >= 0 ? (has(k) ? items[at + k] : null) : k === 0 ? { exchange: "", symbol } : null }));
+  const longest = Math.max(symbol.length, ...rows.map((r) => r.item?.symbol.length ?? 0));
+
+  /** Glides one row up (+1, next) or down (−1, previous), then opens that stock. */
+  const settle = (dir: 1 | -1) => {
+    if (!has(dir) || settling) return;
+    setSettling(true);
+    setOffset(-dir * ROW);
+    timer.current = window.setTimeout(() => onGo(items[at + dir]), SETTLE_MS);
+  };
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (settling || at < 0) return;
+    start.current = { y: e.touches[0].clientY, t: e.timeStamp };
+    moved.current = false;
+  };
+  const onTouchMove = (e: React.TouchEvent) => {
+    if (!start.current) return;
+    let dy = e.touches[0].clientY - start.current.y;
+    if (Math.abs(dy) > 4) moved.current = true;
+    // Past the ends of the list it only gives a little (rubber band).
+    if ((dy < 0 && !has(1)) || (dy > 0 && !has(-1))) dy = dy / 4;
+    setOffset(Math.max(-ROW * 1.4, Math.min(ROW * 1.4, dy)));
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    if (!start.current) return;
+    const dy = e.changedTouches[0].clientY - start.current.y;
+    const speed = Math.abs(dy) / Math.max(1, e.timeStamp - start.current.t);
+    start.current = null;
+    // A plain tap: leave it to the row's click (next / previous, or the list).
+    if (!moved.current) return;
+    // Far enough, or a quick flick.
+    if ((dy < -ROW / 2 || (dy < -6 && speed > 0.35)) && has(1)) settle(1);
+    else if ((dy > ROW / 2 || (dy > 6 && speed > 0.35)) && has(-1)) settle(-1);
+    else {
+      setSettling(true);
+      setOffset(0);
+      timer.current = window.setTimeout(() => setSettling(false), SETTLE_MS);
+    }
+  };
+
+  return (
+    <div
+      className="ct-wheel"
+      style={{ width: `calc(${(longest * 1.22).toFixed(1)}ch + 10px)` }}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+      onTouchCancel={onTouchEnd}
+      role="group"
+      aria-label={listName ? `${listName}: ${at + 1} of ${items.length}` : "Stock"}
+    >
+      {rows.map(({ k, item }) => {
+        if (!item) return null;
+        const y = k * ROW + offset;
+        const t = Math.min(1, Math.abs(y) / ROW);
+        const style: React.CSSProperties = {
+          transform: `translateY(${y}px) scale(${1 - 0.34 * t})`,
+          opacity: Math.max(0, 1 - 0.62 * t - (Math.abs(y) > ROW ? 0.5 * (Math.abs(y) / ROW - 1) : 0)),
+          transition: settling ? `transform ${SETTLE_MS}ms cubic-bezier(.2,.8,.2,1), opacity ${SETTLE_MS}ms` : "none",
+        };
+        if (k === 0) {
+          return (
+            <button
+              key={`${k}:${item.symbol}`}
+              type="button"
+              className="ct-wheel-row now"
+              style={style}
+              aria-haspopup="dialog"
+              aria-expanded={listOpen}
+              aria-label={listName ? `${symbol}, ${at + 1} of ${items.length} in ${listName}. Show the list` : symbol}
+              disabled={!listName}
+              onClick={() => !moved.current && onOpenList()}
+            >
+              {item.symbol}
+            </button>
+          );
+        }
+        const near = Math.abs(k) === 1;
+        return (
+          <button
+            key={`${k}:${item.symbol}`}
+            type="button"
+            className="ct-wheel-row"
+            style={style}
+            tabIndex={near ? 0 : -1}
+            aria-hidden={near ? undefined : true}
+            aria-label={near ? `${k < 0 ? "Previous" : "Next"}: ${item.symbol}` : undefined}
+            onClick={() => !moved.current && settle(k < 0 ? -1 : 1)}
+          >
+            {item.symbol}
+          </button>
+        );
+      })}
+      {at >= 0 && !has(-1) && <span className="sr-only">No previous stock</span>}
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, Redo2, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, Redo2, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -13,8 +13,9 @@ import { readList, type ChartList } from "@/lib/chart/list";
 import { chartUrl } from "@/lib/chart/url";
 import { ToolIcon } from "./icons";
 import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel } from "./lineStyles";
-import { attachTouchPriceScale, MIN_PANE } from "./touchScale";
-import { DEFAULT_BOOM, registerLuxIndicators, type BoomOptions, type Extend } from "./indicators";
+import { StockWheel } from "./StockWheel";
+import { attachTimeAxis, attachTouchPriceScale, MIN_PANE } from "./touchScale";
+import { DEFAULT_BOOM, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend } from "./indicators";
 import { chartStyles, palette, type ChartTheme } from "./palette";
 import { ALL_TOOLS, loadProOverlays, MAIN_TOOLS, MORE_TOOLS, registerTextOverlay, type SavedDrawing, type ToolId } from "./tools";
 import "./chart.css";
@@ -54,7 +55,7 @@ function readPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!raw) return DEFAULT_PREFS;
-    return { boom: { ...DEFAULT_BOOM, ...raw.boom }, panels: { ...DEFAULT_PREFS.panels, ...raw.panels }, styles: cleanStyles(raw.styles) };
+    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...raw.panels }, styles: cleanStyles(raw.styles) };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -95,7 +96,9 @@ export function ChartApp({ payload, demo }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
   selectedRef.current = selected;
-  const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | null>(null);
+  const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | null>(null);
+  const [pickQuery, setPickQuery] = useState("");
+  const [sideOpen, setSideOpen] = useState(true);
   const [list, setList] = useState<ChartList | null>(null);
   const [textEdit, setTextEdit] = useState<{ id: string; value: string; fresh: boolean } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -346,8 +349,10 @@ export function ChartApp({ payload, demo }: Props) {
       }
     };
     box.addEventListener("mouseup", onPointerUp);
+    const detachTime = attachTimeAxis(chart, box);
     return () => {
       detachTouch();
+      detachTime();
       box.removeEventListener("mouseup", onPointerUp);
       ro.disconnect();
       dispose(box);
@@ -371,6 +376,7 @@ export function ChartApp({ payload, demo }: Props) {
     if (first || switched) {
       const width = boxRef.current?.clientWidth ?? 800;
       chart.setBarSpace(Math.max(4, Math.min(12, width / (compact ? 70 : 140))));
+      if (boxRef.current) boxRef.current.dataset.barSpace = String(chart.getBarSpace());
       chart.scrollToRealTime();
     }
     if (first) {
@@ -579,14 +585,33 @@ export function ChartApp({ payload, demo }: Props) {
   // ── The list this chart was opened from: step to the previous / next stock ──
   useEffect(() => setList(readList(payload.exchange, payload.symbol)), [payload.exchange, payload.symbol]);
   const at = list ? list.items.findIndex((i) => i.exchange === payload.exchange && i.symbol === payload.symbol) : -1;
-  const prevItem = list && at > 0 ? list.items[at - 1] : null;
-  const nextItem = list && at >= 0 && at < list.items.length - 1 ? list.items[at + 1] : null;
   const goTo = (item: { exchange: string; symbol: string } | null) => {
     if (!item) return;
     setMenu(null);
-    startTransition(() => router.push(chartUrl(item.exchange, item.symbol, tf), { scroll: false }));
+    // Replace, so Back still returns to the screener rather than through every stock.
+    startTransition(() => router.replace(chartUrl(item.exchange, item.symbol, tf), { scroll: false }));
   };
-  const swipeY = useRef<number | null>(null);
+
+  useEffect(() => {
+    try {
+      setSideOpen(window.localStorage.getItem("lb_chart_side") !== "off");
+    } catch {
+      // keep it open
+    }
+  }, []);
+  const toggleSide = () => {
+    const next = !sideOpen;
+    setSideOpen(next);
+    try {
+      window.localStorage.setItem("lb_chart_side", next ? "on" : "off");
+    } catch {
+      // this visit only
+    }
+  };
+  /** Stocks matching the picker's search; a typed symbol not in the list can still be opened. */
+  const q = pickQuery.trim().toUpperCase();
+  const pickMatches = (list?.items ?? []).filter((i) => !q || i.symbol.includes(q)).slice(0, 200);
+  const typedSymbol = /^[A-Z0-9&._-]{1,40}$/.test(q) && !pickMatches.some((i) => i.symbol === q) ? q : null;
 
   // ── Header actions ──
   const setTf = (next: "D" | "W") => {
@@ -600,7 +625,9 @@ export function ChartApp({ payload, demo }: Props) {
     document.cookie = `lb_theme=${next}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
   };
 
-  const boomOpt = (k: keyof Omit<BoomOptions, "emas">) => changePrefs({ ...prefs, boom: { ...prefs.boom, [k]: !prefs.boom[k] } });
+  const boomOpt = (k: keyof Omit<BoomOptions, "emas" | "tableRows">) => changePrefs({ ...prefs, boom: { ...prefs.boom, [k]: !prefs.boom[k] } });
+  const tableRowOpt = (k: TableRow) =>
+    changePrefs({ ...prefs, boom: { ...prefs.boom, tableRows: { ...prefs.boom.tableRows, [k]: !prefs.boom.tableRows[k] } } });
   const emaOpt = (k: number) => {
     const emas = [...prefs.boom.emas] as BoomOptions["emas"];
     emas[k] = !emas[k];
@@ -634,6 +661,55 @@ export function ChartApp({ payload, demo }: Props) {
     </button>
   );
 
+  // The Indicators menu: a drop-down on desktop, a sheet from the footer on phones.
+  const indicatorItems = (
+    <>
+                <div className="ct-ind-row">
+                  <Check on={prefs.panels.boom} onClick={() => panel("boom")} strong>
+                    LuxBoom V5.02
+                  </Check>
+                  <StyleButton name="LuxBoom" onClick={() => openStyles("boom")} />
+                </div>
+                {prefs.panels.boom && (
+                  <div className="ct-sub">
+                    {["EMA 10", "EMA 20", "EMA 50", "EMA 200"].map((l, k) => (
+                      <Check key={l} on={prefs.boom.emas[k]} onClick={() => emaOpt(k)}>
+                        {l}
+                      </Check>
+                    ))}
+                    <Check on={prefs.boom.signals} onClick={() => boomOpt("signals")}>Green / Red Dots and lines</Check>
+                    <Check on={prefs.boom.breakout} onClick={() => boomOpt("breakout")}>GD Breakout</Check>
+                    <Check on={prefs.boom.volumeCandles} onClick={() => boomOpt("volumeCandles")}>Volume candles</Check>
+                    <Check on={prefs.boom.golden} onClick={() => boomOpt("golden")}>Golden Cross</Check>
+                    <Check on={prefs.boom.ayq} onClick={() => boomOpt("ayq")}>A / Y / Q marks</Check>
+                    <Check on={prefs.boom.channel} onClick={() => boomOpt("channel")}>Deviation channel</Check>
+                    <Check on={prefs.boom.table} onClick={() => boomOpt("table")}>Info table</Check>
+                    {prefs.boom.table && (
+                      <div className="ct-sub">
+                        {TABLE_ROWS.map((row) => (
+                          <Check key={row.id} on={prefs.boom.tableRows[row.id]} onClick={() => tableRowOpt(row.id)}>
+                            {row.label}
+                          </Check>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+                <div className="ct-ind-row">
+                  <Check on={prefs.panels.rs} onClick={() => panel("rs")} strong disabled={!payload.rs}>
+                    LuxRS V05.02{payload.benchmark ? ` · vs ${payload.benchmark.replace(/^\^/, "")}` : ""}
+                  </Check>
+                  <StyleButton name="LuxRS" onClick={() => openStyles("rs")} />
+                </div>
+                <div className="ct-ind-row">
+                  <Check on={prefs.panels.vol} onClick={() => panel("vol")} strong>
+                    LuxVol V03
+                  </Check>
+                  <StyleButton name="LuxVol" onClick={() => openStyles("vol")} />
+                </div>
+    </>
+  );
+
   return (
     <div className="chart-page" data-chart-theme={theme}>
       <CopyGuard active={!demo && Boolean(me) && !me?.isAdmin} label={me?.viewer?.email ?? me?.viewer?.name ?? "LuxBoom member"} />
@@ -646,12 +722,61 @@ export function ChartApp({ payload, demo }: Props) {
         }}>
           <ArrowLeft size={20} strokeWidth={1.9} aria-hidden="true" />
         </Link>
-        <div className="ct-title">
+        <div className="ct-title ct-menu-wrap">
           <h1>
-            {symbol}
-            <span className="ct-ex">{exchange}</span>
+            <button
+              type="button"
+              className="ct-pick-btn"
+              aria-haspopup="dialog"
+              aria-expanded={menu === "pick"}
+              title="Change stock"
+              aria-label={`${symbol} ${exchange}, change stock`}
+              onClick={() => {
+                setPickQuery("");
+                setMenu(menu === "pick" ? null : "pick");
+              }}
+            >
+              {symbol}
+              <span className="ct-ex">{exchange}</span>
+              <ChevronDown size={15} strokeWidth={2} aria-hidden="true" className="ct-pick-caret" />
+            </button>
           </h1>
           {payload.name && <span className="ct-name">{payload.name}</span>}
+          {menu === "pick" && (
+            <div className="ct-pop ct-pick" role="dialog" aria-label="Change stock">
+              <input
+                autoFocus
+                className="ct-pick-search"
+                value={pickQuery}
+                onChange={(e) => setPickQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    const first = pickMatches[0] ?? (typedSymbol ? { exchange, symbol: typedSymbol } : null);
+                    goTo(first);
+                  } else if (e.key === "Escape") setMenu(null);
+                }}
+                placeholder="Search or type a symbol"
+                aria-label="Search stocks"
+                maxLength={40}
+              />
+              {list && <p className="ct-pick-title">{list.name}</p>}
+              <div className="ct-pick-list">
+                {pickMatches.map((i) => (
+                  <button key={`${i.exchange}:${i.symbol}`} type="button" aria-current={i.symbol === symbol && i.exchange === exchange ? "true" : undefined} onClick={() => goTo(i)}>
+                    <span>{i.symbol}</span>
+                    <span className="ct-sheet-state">{i.exchange}</span>
+                  </button>
+                ))}
+                {typedSymbol && (
+                  <button type="button" onClick={() => goTo({ exchange, symbol: typedSymbol })}>
+                    <span>Open {typedSymbol}</span>
+                    <span className="ct-sheet-state">{exchange}</span>
+                  </button>
+                )}
+                {!typedSymbol && !pickMatches.length && <p className="ct-pick-empty">Type a symbol, e.g. RELIANCE</p>}
+              </div>
+            </div>
+          )}
         </div>
         <div className="ct-quote" aria-label="Last close">
           <strong>{price(candles.close[last])}</strong>
@@ -673,42 +798,9 @@ export function ChartApp({ payload, demo }: Props) {
               <Layers size={17} strokeWidth={1.9} aria-hidden="true" />
               <span className="ct-btn-label">Indicators</span>
             </button>
-            {menu === "indicators" && (
+            {menu === "indicators" && !compact && (
               <div className="ct-pop ct-ind" role="menu">
-                <div className="ct-ind-row">
-                  <Check on={prefs.panels.boom} onClick={() => panel("boom")} strong>
-                    LuxBoom V5.02
-                  </Check>
-                  <StyleButton name="LuxBoom" onClick={() => openStyles("boom")} />
-                </div>
-                {prefs.panels.boom && (
-                  <div className="ct-sub">
-                    {["EMA 10", "EMA 20", "EMA 50", "EMA 200"].map((l, k) => (
-                      <Check key={l} on={prefs.boom.emas[k]} onClick={() => emaOpt(k)}>
-                        {l}
-                      </Check>
-                    ))}
-                    <Check on={prefs.boom.signals} onClick={() => boomOpt("signals")}>Green / Red Dots and lines</Check>
-                    <Check on={prefs.boom.breakout} onClick={() => boomOpt("breakout")}>GD Breakout</Check>
-                    <Check on={prefs.boom.volumeCandles} onClick={() => boomOpt("volumeCandles")}>Volume candles</Check>
-                    <Check on={prefs.boom.golden} onClick={() => boomOpt("golden")}>Golden Cross</Check>
-                    <Check on={prefs.boom.ayq} onClick={() => boomOpt("ayq")}>A / Y / Q marks</Check>
-                    <Check on={prefs.boom.channel} onClick={() => boomOpt("channel")}>Deviation channel</Check>
-                    <Check on={prefs.boom.table} onClick={() => boomOpt("table")}>Info table</Check>
-                  </div>
-                )}
-                <div className="ct-ind-row">
-                  <Check on={prefs.panels.rs} onClick={() => panel("rs")} strong disabled={!payload.rs}>
-                    LuxRS V05.02{payload.benchmark ? ` · vs ${payload.benchmark.replace(/^\^/, "")}` : ""}
-                  </Check>
-                  <StyleButton name="LuxRS" onClick={() => openStyles("rs")} />
-                </div>
-                <div className="ct-ind-row">
-                  <Check on={prefs.panels.vol} onClick={() => panel("vol")} strong>
-                    LuxVol V03
-                  </Check>
-                  <StyleButton name="LuxVol" onClick={() => openStyles("vol")} />
-                </div>
+                {indicatorItems}
               </div>
             )}
           </div>
@@ -810,38 +902,50 @@ export function ChartApp({ payload, demo }: Props) {
             )}
           </div>
         </div>
+        {list && !compact && (
+          <aside className={sideOpen ? "ct-side" : "ct-side closed"} aria-label={`${list.name} stocks`}>
+            <button type="button" className="ct-side-toggle" aria-expanded={sideOpen} aria-label={sideOpen ? "Hide the stock list" : "Show the stock list"} title={sideOpen ? "Hide the stock list" : "Show the stock list"} onClick={toggleSide}>
+              {sideOpen ? <ChevronRight size={16} strokeWidth={2} aria-hidden="true" /> : <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" />}
+            </button>
+            {sideOpen && (
+              <>
+                <p className="ct-side-title">
+                  {list.name} <span>{list.items.length}</span>
+                </p>
+                <div className="ct-side-list">
+                  {list.items.map((i, k) => (
+                    <button
+                      key={`${i.exchange}:${i.symbol}`}
+                      type="button"
+                      aria-current={k === at ? "true" : undefined}
+                      ref={k === at ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
+                      onClick={() => goTo(i)}
+                    >
+                      <span>{i.symbol}</span>
+                      {i.exchange !== "NSE" && <span className="ct-side-ex">{i.exchange}</span>}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </aside>
+        )}
       </div>
 
       {/* Phones: a footer like TradingView's app (the side toolbar is hidden there). */}
       <nav className="ct-dock" aria-label="Chart controls">
-        <div
-          className="ct-switch"
-          onTouchStart={(e) => (swipeY.current = e.touches[0].clientY)}
-          onTouchEnd={(e) => {
-            if (swipeY.current === null) return;
-            const dy = e.changedTouches[0].clientY - swipeY.current;
-            swipeY.current = null;
-            if (dy < -28) goTo(nextItem);
-            else if (dy > 28) goTo(prevItem);
-          }}
-        >
-          <button type="button" className="ct-switch-near" disabled={!prevItem} onClick={() => goTo(prevItem)} aria-label={prevItem ? `Previous: ${prevItem.symbol}` : "No previous stock"}>
-            {prevItem?.symbol ?? ""}
-          </button>
-          <button
-            type="button"
-            className="ct-switch-now"
-            aria-haspopup="dialog"
-            aria-expanded={menu === "list"}
-            aria-label={list ? `${payload.symbol}, ${at + 1} of ${list.items.length} in ${list.name}. Show the list` : payload.symbol}
-            disabled={!list}
-            onClick={() => setMenu(menu === "list" ? null : "list")}
-          >
-            <strong>{payload.symbol}</strong>
-            <span>{tf === "W" ? "1W" : "1D"}</span>
-          </button>
-          <button type="button" className="ct-switch-near" disabled={!nextItem} onClick={() => goTo(nextItem)} aria-label={nextItem ? `Next: ${nextItem.symbol}` : "No next stock"}>
-            {nextItem?.symbol ?? ""}
+        <div className="ct-dock-left">
+          <StockWheel
+            items={list?.items ?? []}
+            at={at}
+            symbol={payload.symbol}
+            listName={list?.name ?? null}
+            onGo={goTo}
+            onOpenList={() => setMenu(menu === "list" ? null : "list")}
+            listOpen={menu === "list"}
+          />
+          <button type="button" className="ct-tf-btn" aria-label={`Timeframe: ${tf === "W" ? "1 week" : "1 day"}`} aria-expanded={menu === "tf"} onClick={() => setMenu(menu === "tf" ? null : "tf")}>
+            {tf === "W" ? "1W" : "1D"}
           </button>
         </div>
         <div className="ct-dock-actions">
@@ -860,12 +964,14 @@ export function ChartApp({ payload, demo }: Props) {
         </div>
       </nav>
 
-      {(menu === "draw" || menu === "dockMore" || menu === "list") && (
+      {(menu === "draw" || menu === "dockMore" || menu === "list" || menu === "tf" || (menu === "indicators" && compact)) && (
         <div className="ct-sheet-back" onClick={() => setMenu(null)}>
           <div
             className="ct-sheet"
             role="dialog"
-            aria-label={menu === "draw" ? "Drawing tools" : menu === "list" ? (list?.name ?? "Stocks") : "More"}
+            aria-label={
+              menu === "draw" ? "Drawing tools" : menu === "list" ? (list?.name ?? "Stocks") : menu === "tf" ? "Timeframe" : menu === "indicators" ? "Indicators" : "More"
+            }
             onClick={(e) => e.stopPropagation()}
           >
             {menu === "draw" && (
@@ -882,8 +988,31 @@ export function ChartApp({ payload, demo }: Props) {
                 ))}
               </div>
             )}
+            {menu === "tf" && (
+              <div className="ct-sheet-list">
+                {(["D", "W"] as const).map((v) => (
+                  <button key={v} type="button" aria-current={tf === v ? "true" : undefined} onClick={() => { setMenu(null); setTf(v); }}>
+                    <span>{v === "D" ? "1 day" : "1 week"}</span>
+                    <span className="ct-sheet-state">{v === "D" ? "1D" : "1W"}</span>
+                  </button>
+                ))}
+                <button type="button" disabled>
+                  <span>4 hours</span>
+                  <span className="ct-sheet-state">Needs intraday data</span>
+                </button>
+              </div>
+            )}
+            {menu === "indicators" && compact && <div className="ct-ind-sheet">{indicatorItems}</div>}
             {menu === "dockMore" && (
               <div className="ct-sheet-list">
+                <button type="button" onClick={() => setMenu("indicators")}>
+                  <Layers size={18} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Indicators</span>
+                </button>
+                <button type="button" onClick={() => { flipTheme(); setMenu(null); }}>
+                  {theme === "dark" ? <Sun size={18} strokeWidth={1.8} aria-hidden="true" /> : <Moon size={18} strokeWidth={1.8} aria-hidden="true" />}
+                  <span>{theme === "dark" ? "Light theme" : "Dark theme"}</span>
+                </button>
                 <button type="button" aria-pressed={magnet} onClick={toggleMagnet}>
                   <Magnet size={18} strokeWidth={1.8} aria-hidden="true" />
                   <span>Magnet: snap to prices</span>
