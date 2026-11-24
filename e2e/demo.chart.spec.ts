@@ -12,6 +12,9 @@ async function open(page: Page, path = "/chart/NSE/RELIANCE") {
 /** Clicks at a fraction of the chart's size (main pane is the top part). */
 async function clickAt(page: Page, fx: number, fy: number) {
   const box = (await chart(page).boundingBox())!;
+  // KLineCharts treats a second press within 500 ms of the last one as a possible double-click and,
+  // when the two are far apart, drops it. A person takes longer than that to aim at the next point.
+  await page.waitForTimeout(550);
   // Moving first, in steps, as a hand would: the chart tracks the pointer while drawing.
   await page.mouse.move(box.x + box.width * fx, box.y + box.height * fy, { steps: 5 });
   await page.mouse.down();
