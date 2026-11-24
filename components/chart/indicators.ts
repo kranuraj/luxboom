@@ -2,6 +2,7 @@
 // from the server in the page's payload (indicator.extendData).
 import { registerIndicator, IndicatorSeries, type IndicatorDrawParams, type KLineData } from "klinecharts";
 import type { ChartPayload, Num } from "@/lib/chart/payload";
+import { fieldWidth, STYLE_FIELDS, type LineStyles } from "./lineStyles";
 import type { Palette } from "./palette";
 
 export interface BoomOptions {
@@ -31,6 +32,45 @@ export interface Extend {
   pal: Palette;
   boom: BoomOptions;
   compact: boolean;
+  /** The member's line thickness choices (colours are already in `pal`). */
+  styles: LineStyles;
+}
+
+/** A line's thickness: the member's choice, else the default. */
+function lw(ext: Extend, id: string): number {
+  const f = Object.values(STYLE_FIELDS).flat().find((x) => x.id === id);
+  return f ? fieldWidth(ext.styles, f, ext.compact) : 1;
+}
+
+/** Fills one full-height column per bar, joining neighbours of the same colour into one block
+ * (separate translucent columns overlap or leave hairline gaps, which look like grid lines). */
+function fillColumns(
+  ctx: CanvasRenderingContext2D,
+  from: number,
+  to: number,
+  color: (i: number) => string | null,
+  x: (i: number) => number,
+  half: number,
+  height: number,
+) {
+  let runStart = -1;
+  let runColor: string | null = null;
+  const flush = (end: number) => {
+    if (runColor === null || runStart < 0) return;
+    const left = Math.round(x(runStart) - half);
+    const right = Math.round(x(end) + half);
+    ctx.fillStyle = runColor;
+    ctx.fillRect(left, 0, right - left, height);
+  };
+  for (let i = from; i < to; i++) {
+    const c = color(i);
+    if (c !== runColor) {
+      flush(i - 1);
+      runStart = i;
+      runColor = c;
+    }
+  }
+  flush(to - 1);
 }
 
 const FONT = "Geist, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
@@ -157,8 +197,8 @@ function drawBoom({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAx
 
   // Golden Cross: full-height column on the candle.
   if (o.golden) {
-    ctx.fillStyle = pal.golden;
-    for (const i of b.golden) if (inView(i)) ctx.fillRect(x(i) - barSpace.halfBar, 0, barSpace.bar, bounding.height);
+    const golden = new Set(b.golden);
+    fillColumns(ctx, Math.max(from - 1, 0), Math.min(to, c.close.length), (i) => (golden.has(i) ? pal.golden : null), x, barSpace.halfBar, bounding.height);
   }
 
   // Deviation channel (last 128 bars): fills between the levels, then dashed lines.
@@ -215,14 +255,14 @@ function drawBoom({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAx
 
   // EMAs.
   b.ema.forEach((s, k) => {
-    if (o.emas[k]) strokeSeries(ctx, s, from, to, x, y, pal.ema[k], 1);
+    if (o.emas[k]) strokeSeries(ctx, s, from, to, x, y, pal.ema[k], lw(ext, `ema${k}`));
   });
 
   // Signal lines: the latest Green Dot's high and Red Dot's low, extended right.
   if (o.signals) {
-    ctx.lineWidth = 1;
-    for (const [lineAt, color] of [[b.greenLine, pal.greenLine], [b.redLine, pal.redLine]] as const) {
+    for (const [lineAt, color, id] of [[b.greenLine, pal.greenLine, "greenLine"], [b.redLine, pal.redLine, "redLine"]] as const) {
       if (!lineAt) continue;
+      ctx.lineWidth = lw(ext, id);
       const yy = Math.round(y(lineAt.price)) + 0.5;
       ctx.strokeStyle = color;
       ctx.beginPath();
@@ -298,12 +338,18 @@ function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis
   const end = Math.min(to, r.rs.length);
 
   // Trend background: above 20 bullish, below −20 bearish.
-  for (let i = Math.max(from, 0); i < end; i++) {
-    const t = r.trend[i];
-    if (t === null) continue;
-    ctx.fillStyle = t > 20 ? pal.bgBull : t < -20 ? pal.bgBear : pal.bgNeutral;
-    ctx.fillRect(x(i) - barSpace.halfBar, 0, barSpace.bar + 0.5, bounding.height);
-  }
+  fillColumns(
+    ctx,
+    Math.max(from - 1, 0),
+    end,
+    (i) => {
+      const t = r.trend[i];
+      return t === null ? null : t > 20 ? pal.bgBull : t < -20 ? pal.bgBear : pal.bgNeutral;
+    },
+    x,
+    barSpace.halfBar,
+    bounding.height,
+  );
 
   // Cloud between the fast EMA and slow SMA of the RS line.
   for (let i = Math.max(from, 1); i < Math.min(to + 1, r.rs.length); i++) {
@@ -318,9 +364,9 @@ function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis
     ctx.closePath();
     ctx.fill();
   }
-  strokeSeries(ctx, r.fast, from, to, x, y, pal.rsFast, 1);
-  strokeSeries(ctx, r.slow, from, to, x, y, pal.rsSlow, 1);
-  strokeSeries(ctx, r.rs, from, to, x, y, (i) => rsColor(r.trend[i], pal), compact ? 1.5 : 2);
+  strokeSeries(ctx, r.fast, from, to, x, y, pal.rsFast, lw(ext, "rsFast"));
+  strokeSeries(ctx, r.slow, from, to, x, y, pal.rsSlow, lw(ext, "rsSlow"));
+  strokeSeries(ctx, r.rs, from, to, x, y, (i) => rsColor(r.trend[i], pal), lw(ext, "rs"));
 
   const inView = (i: number) => i >= from - 1 && i <= to;
   for (const i of r.newHigh) if (inView(i) && r.rs[i] !== null) dot(ctx, x(i), y(r.rs[i]!), compact ? 2.2 : 2.8, pal.rsNewHigh);
@@ -368,7 +414,7 @@ function drawVol({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxi
     const top = y(vol[i]);
     ctx.fillRect(Math.round(x(i) - w / 2), top, Math.round(w), Math.max(1, base - top));
   }
-  strokeSeries(ctx, v.sma, from, to, x, y, pal.volSma, compact ? 1.5 : 2);
+  strokeSeries(ctx, v.sma, from, to, x, y, pal.volSma, lw(ext, "volSma"));
 
   const inView = (i: number) => i >= from && i < to;
   ctx.font = `${compact ? 8 : 9}px ${FONT}`;

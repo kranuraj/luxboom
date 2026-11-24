@@ -82,7 +82,8 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
   const font = "Geist, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
   const axisText = { color: p.muted, size: compact ? 10 : 11, family: font };
   return {
-    grid: { horizontal: { color: p.grid }, vertical: { color: p.grid } },
+    // No grid: a plain background, as the owner prefers (LuxRS keeps its trend shading).
+    grid: { show: false },
     candle: {
       bar: {
         upColor: up, downColor: down, noChangeColor: up,

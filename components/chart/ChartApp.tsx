@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, RefreshCw, Sun, Trash2, X } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, RefreshCw, Settings2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -10,7 +10,8 @@ import { loadDrawings, saveDrawings } from "@/lib/chart/drawings";
 import type { ChartPayload } from "@/lib/chart/payload";
 import { cache, loadMe, type Me } from "@/lib/client-data";
 import { ToolIcon } from "./icons";
-import { attachTouchPriceScale } from "./touchScale";
+import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel } from "./lineStyles";
+import { attachTouchPriceScale, MIN_PANE } from "./touchScale";
 import { DEFAULT_BOOM, registerLuxIndicators, type BoomOptions, type Extend } from "./indicators";
 import { chartStyles, palette, type ChartTheme } from "./palette";
 import { ALL_TOOLS, loadProOverlays, MAIN_TOOLS, MORE_TOOLS, registerTextOverlay, type SavedDrawing, type ToolId } from "./tools";
@@ -20,19 +21,38 @@ type Props = { payload: ChartPayload; demo: boolean };
 
 const GROUP = "drawings";
 const PANES = { rs: "lux_rs", vol: "lux_vol" };
+const HEIGHTS_KEY = "lb_chart_heights";
+
+/** Panel heights the member dragged to (per device). */
+function readHeights(): Record<string, number> {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(HEIGHTS_KEY) ?? "{}") as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(raw).filter(([k, v]) => Object.values(PANES).includes(k) && typeof v === "number" && v >= MIN_PANE && v <= 2000)) as Record<string, number>;
+  } catch {
+    return {};
+  }
+}
+function saveHeight(id: string, height: number) {
+  try {
+    window.localStorage.setItem(HEIGHTS_KEY, JSON.stringify({ ...readHeights(), [id]: Math.round(height) }));
+  } catch {
+    // Private mode: the size lasts for this visit.
+  }
+}
 const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
 type Panels = { boom: boolean; rs: boolean; vol: boolean };
-type Prefs = { boom: BoomOptions; panels: Panels };
-const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, rs: true, vol: true } };
+type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles };
+const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, rs: true, vol: true }, styles: EMPTY_STYLES };
+const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", rs: "LuxRS", vol: "LuxVol" };
 const PREFS_KEY = "lb_chart_prefs";
 
 function readPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!raw) return DEFAULT_PREFS;
-    return { boom: { ...DEFAULT_BOOM, ...raw.boom }, panels: { ...DEFAULT_PREFS.panels, ...raw.panels } };
+    return { boom: { ...DEFAULT_BOOM, ...raw.boom }, panels: { ...DEFAULT_PREFS.panels, ...raw.panels }, styles: cleanStyles(raw.styles) };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -76,6 +96,7 @@ export function ChartApp({ payload, demo }: Props) {
   const [menu, setMenu] = useState<"indicators" | "more" | null>(null);
   const [textEdit, setTextEdit] = useState<{ id: string; value: string; fresh: boolean } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [styleOf, setStyleOf] = useState<Panel | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [proReady, setProReady] = useState(false);
   const [me, setMe] = useState<Me | undefined>(cache.me);
@@ -114,6 +135,26 @@ export function ChartApp({ payload, demo }: Props) {
       narrow.removeEventListener("change", onSize);
     };
   }, []);
+
+  const openStyles = (p: Panel) => {
+    setMenu(null);
+    setStyleOf(p);
+  };
+  const setStyle = (id: string, change: { color?: string; width?: number }) => {
+    const st = prefs.styles;
+    changePrefs({
+      ...prefs,
+      styles: {
+        colors: change.color ? { ...st.colors, [id]: change.color } : st.colors,
+        widths: change.width ? { ...st.widths, [id]: change.width } : st.widths,
+      },
+    });
+  };
+  const resetStyles = (p: Panel) => {
+    const ids = new Set(STYLE_FIELDS[p].map((f) => f.id));
+    const keep = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => !ids.has(k)));
+    changePrefs({ ...prefs, styles: { colors: keep(prefs.styles.colors), widths: keep(prefs.styles.widths) } });
+  };
 
   const changePrefs = (next: Prefs) => {
     setPrefs(next);
@@ -240,8 +281,8 @@ export function ChartApp({ payload, demo }: Props) {
 
   // ── The chart itself ──
   const extend = useCallback(
-    (p: ChartPayload): Extend => ({ p, pal: palette(theme), boom: prefs.boom, compact }),
-    [theme, prefs.boom, compact],
+    (p: ChartPayload): Extend => ({ p, pal: styledPalette(palette(theme), prefs.styles), boom: prefs.boom, compact, styles: prefs.styles }),
+    [theme, prefs.boom, prefs.styles, compact],
   );
 
   const toData = (p: ChartPayload) =>
@@ -276,9 +317,20 @@ export function ChartApp({ payload, demo }: Props) {
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(box);
     // Phones: drag the price scale / move candles up and down, as on TradingView.
-    const detachTouch = attachTouchPriceScale(chart, box, () => pendingId.current !== null || selectedRef.current !== null);
+    const shownPanes = () => ["candle_pane", ...Object.values(PANES).filter((id) => chart.getSize(id))];
+    const detachTouch = attachTouchPriceScale(chart, box, shownPanes, () => pendingId.current !== null || selectedRef.current !== null, saveHeight);
+    // Desktop: KLineCharts resizes panels by dragging their borders itself; remember the result.
+    const onPointerUp = () => {
+      const saved = readHeights();
+      for (const id of Object.values(PANES)) {
+        const h = chart.getSize(id)?.height;
+        if (h && Math.abs(h - (saved[id] ?? 0)) > 1) saveHeight(id, h);
+      }
+    };
+    box.addEventListener("mouseup", onPointerUp);
     return () => {
       detachTouch();
+      box.removeEventListener("mouseup", onPointerUp);
       ro.disconnect();
       dispose(box);
       chartRef.current = null;
@@ -354,10 +406,11 @@ export function ChartApp({ payload, demo }: Props) {
     };
     const h = boxRef.current?.clientHeight ?? 600;
     sync("LUXBOOM", "candle_pane", prefs.panels.boom, 0, { lines: pal.ema.map((color) => ({ color, size: 1 })) });
-    sync("LUXRS", PANES.rs, prefs.panels.rs && Boolean(payload.rs), Math.round(h * (compact ? 0.2 : 0.22)), {
+    const saved = readHeights();
+    sync("LUXRS", PANES.rs, prefs.panels.rs && Boolean(payload.rs), saved[PANES.rs] ?? Math.round(h * (compact ? 0.2 : 0.22)), {
       lines: [{ color: pal.rsWeakBull }, { color: pal.rsFast }, { color: pal.rsSlow }],
     });
-    sync("LUXVOL", PANES.vol, prefs.panels.vol, Math.round(h * (compact ? 0.16 : 0.18)), {
+    sync("LUXVOL", PANES.vol, prefs.panels.vol, saved[PANES.vol] ?? Math.round(h * (compact ? 0.16 : 0.18)), {
       lines: [{ color: pal.volUp }, { color: pal.volSma }],
     });
   }, [payload, theme, compact, prefs, extend]);
@@ -546,9 +599,12 @@ export function ChartApp({ payload, demo }: Props) {
             </button>
             {menu === "indicators" && (
               <div className="ct-pop ct-ind" role="menu">
-                <Check on={prefs.panels.boom} onClick={() => panel("boom")} strong>
-                  LuxBoom V5.02
-                </Check>
+                <div className="ct-ind-row">
+                  <Check on={prefs.panels.boom} onClick={() => panel("boom")} strong>
+                    LuxBoom V5.02
+                  </Check>
+                  <StyleButton name="LuxBoom" onClick={() => openStyles("boom")} />
+                </div>
                 {prefs.panels.boom && (
                   <div className="ct-sub">
                     {["EMA 10", "EMA 20", "EMA 50", "EMA 200"].map((l, k) => (
@@ -565,12 +621,18 @@ export function ChartApp({ payload, demo }: Props) {
                     <Check on={prefs.boom.table} onClick={() => boomOpt("table")}>Info table</Check>
                   </div>
                 )}
-                <Check on={prefs.panels.rs} onClick={() => panel("rs")} strong disabled={!payload.rs}>
-                  LuxRS V05.02{payload.benchmark ? ` · vs ${payload.benchmark.replace(/^\^/, "")}` : ""}
-                </Check>
-                <Check on={prefs.panels.vol} onClick={() => panel("vol")} strong>
-                  LuxVol V03
-                </Check>
+                <div className="ct-ind-row">
+                  <Check on={prefs.panels.rs} onClick={() => panel("rs")} strong disabled={!payload.rs}>
+                    LuxRS V05.02{payload.benchmark ? ` · vs ${payload.benchmark.replace(/^\^/, "")}` : ""}
+                  </Check>
+                  <StyleButton name="LuxRS" onClick={() => openStyles("rs")} />
+                </div>
+                <div className="ct-ind-row">
+                  <Check on={prefs.panels.vol} onClick={() => panel("vol")} strong>
+                    LuxVol V03
+                  </Check>
+                  <StyleButton name="LuxVol" onClick={() => openStyles("vol")} />
+                </div>
               </div>
             )}
           </div>
@@ -667,6 +729,54 @@ export function ChartApp({ payload, demo }: Props) {
         </div>
       </div>
 
+      {styleOf && (
+        <div className="ct-modal" role="dialog" aria-modal="true" aria-labelledby="ct-style-title" onKeyDown={(e) => e.key === "Escape" && setStyleOf(null)}>
+          <div className="ct-dialog ct-style">
+            <h2 id="ct-style-title">{PANEL_NAMES[styleOf]} style</h2>
+            <div className="ct-style-rows">
+              {STYLE_FIELDS[styleOf].map((f) => {
+                const basePal = palette(theme);
+                const current = prefs.styles.colors[f.id] ?? fieldColor(basePal, f);
+                return (
+                  <div key={f.id} className="ct-style-row">
+                    <span className="ct-style-label">{f.label}</span>
+                    <input
+                      type="color"
+                      value={current}
+                      aria-label={`${f.label} colour`}
+                      onChange={(e) => setStyle(f.id, { color: e.target.value })}
+                    />
+                    {f.width !== undefined ? (
+                      <select
+                        aria-label={`${f.label} thickness`}
+                        value={String(prefs.styles.widths[f.id] ?? f.width)}
+                        onChange={(e) => setStyle(f.id, { width: Number(e.target.value) })}
+                      >
+                        {[1, 2, 3, 4].map((w) => (
+                          <option key={w} value={w}>
+                            {w} px
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span aria-hidden="true" />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="ct-dialog-actions">
+              <button type="button" className="button" onClick={() => resetStyles(styleOf)}>
+                Reset to defaults
+              </button>
+              <button type="button" className="button primary" autoFocus onClick={() => setStyleOf(null)}>
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {textEdit && (
         <div className="ct-modal" role="dialog" aria-modal="true" aria-labelledby="ct-text-title">
           <form
@@ -709,3 +819,10 @@ function Check({ on, onClick, children, strong, disabled }: { on: boolean; onCli
   );
 }
 
+function StyleButton({ name, onClick }: { name: string; onClick: () => void }) {
+  return (
+    <button type="button" className="ct-style-btn" aria-label={`${name} settings`} title={`${name} settings`} onClick={onClick}>
+      <Settings2 size={15} strokeWidth={1.9} aria-hidden="true" />
+    </button>
+  );
+}

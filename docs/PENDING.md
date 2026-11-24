@@ -39,6 +39,8 @@ they confirm them.
       choice; while LuxChart is off, members can't read chart candles at all). Run it before merging `chart-options`.
 - [x] Check the `chart-options` branch (Charts setting, darker chooser beside the name, phone price-scale drag,
       150 chart opens per member per hour), then say "merge".
+- [ ] Check the `chart-ui` branch (no grid, indicator colour / thickness settings, phone price-scale drag on LuxRS and
+      LuxVol, drag panel borders to resize), then say "merge". No SQL needed.
 
 ## Usage safeguards (keep within the free plans)
 

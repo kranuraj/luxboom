@@ -108,3 +108,25 @@ test("unknown exchanges and odd symbols are not found", async ({ page }) => {
   expect((await page.goto("/chart/NYSE/AAPL"))?.status()).toBe(404);
   expect((await page.goto("/chart/NSE/%3Cscript%3E"))?.status()).toBe(404);
 });
+
+test("indicator line colour and thickness can be changed, kept, and reset", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("button", { name: "LuxRS settings" }).click();
+  const dialog = page.getByRole("dialog", { name: "LuxRS style" });
+  await dialog.getByLabel("SMA 50 colour").fill("#123456");
+  await dialog.getByLabel("SMA 50 thickness").selectOption("3");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toBeHidden();
+  const prefs = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").styles);
+  expect(await prefs()).toEqual({ colors: { rsSlow: "#123456" }, widths: { rsSlow: 3 } });
+
+  await page.reload();
+  await expect(chart(page).locator("canvas").first()).toBeVisible();
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("button", { name: "LuxRS settings" }).click();
+  await expect(dialog.getByLabel("SMA 50 colour")).toHaveValue("#123456");
+  await dialog.getByRole("button", { name: "Reset to defaults" }).click();
+  await expect(dialog.getByLabel("SMA 50 thickness")).toHaveValue("1");
+  expect(await prefs()).toEqual({ colors: {}, widths: {} });
+});
