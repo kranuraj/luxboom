@@ -1,0 +1,54 @@
+// What the chart page receives: candles plus the indicators' finished results. No indicator logic.
+import type { Timeframe } from "./types";
+
+export type Exchange = "NSE" | "BSE";
+
+/** Number arrays travel with null for missing values. */
+export type Num = number | null;
+
+export interface ChartPayload {
+  exchange: Exchange;
+  symbol: string;
+  name: string | null;
+  tf: Timeframe;
+  /** When the scan last stored candles (ISO), and which index LuxRS compares against. */
+  updatedAt: string | null;
+  benchmark: string | null;
+  candles: { time: number[]; open: number[]; high: number[]; low: number[]; close: number[]; volume: number[] };
+  boom: {
+    ema: [Num[], Num[], Num[], Num[]];
+    /** [bar, dark] for Green and Red Dots (dark = MACD below 0), with the marker's y position. */
+    greenDots: [number, boolean, number][];
+    redDots: [number, boolean, number][];
+    /** [bar, Green Dot bar, marker y]. */
+    breakouts: [number, number, number][];
+    greenLine: { index: number; price: number } | null;
+    redLine: { index: number; price: number } | null;
+    golden: number[];
+    /** Volume colour per candle: H/N/L (high/normal/low) + u/d, or "" before the average is ready. */
+    volKey: string[];
+    /** [bar, letter, up]. */
+    ayq: [number, "A" | "Y" | "Q", boolean][];
+    channel: { from: number; to: number; start: number; end: number; sd: number } | null;
+  };
+  info: { adr: Num; rsi: Num; fromHigh52: Num; high52: Num; ema10Dist: Num };
+  rs: {
+    rs: Num[];
+    fast: Num[];
+    slow: Num[];
+    trend: Num[];
+    bullCross: number[];
+    bearCross: number[];
+    newHigh: number[];
+    beforePrice: number[];
+    table: { ts: Num; ms: Num; market: Num; stock: Num; newHigh: boolean; beforePrice: boolean };
+  } | null;
+  vol: {
+    sma: Num[];
+    /** Column colour per bar: u(p) d(own) l(ow) p(ocket) y (dry) w (lowest). */
+    color: string;
+    high: [number, string][];
+    low: [number, string][];
+    stats: { turnoverCr: Num; turnoverChange: Num; rvol: Num; dry: boolean; udRatio: Num };
+  };
+}

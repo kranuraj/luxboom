@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { chartUrl } from "@/lib/chart/url";
 import { AdrPill } from "@/components/AdrPill";
 import { RsiPill } from "@/components/RsiPill";
 import { Search, Share2 } from "lucide-react";
@@ -24,7 +26,7 @@ import type { Exchange, Timeframe } from "@/lib/types";
 const PAGE = 150;
 const price = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 const signed = (n: number | null, places = 1) => (n == null ? "—" : `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(places)}%`);
-const tvUrl = (exchange: string, s: string) => `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(`${exchange}:${s}`)}`;
+
 
 // Kept for the life of the browser tab, so switching tabs back is instant.
 const memory = new Map<string, RtRow[]>();
@@ -376,9 +378,9 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                           <span className={`rt-mark ${r.status}`} title={r.status === "bounced" ? "Bounced" : "Retesting"} />
                         </td>
                         <td role="cell" className="c-stock">
-                          <a className="symbol" href={tvUrl(exchange, r.symbol)} target="_blank" rel="noopener noreferrer">
+                          <Link className="symbol" href={chartUrl(exchange, r.symbol, timeframe)} prefetch={false}>
                             {r.symbol}
-                          </a>
+                          </Link>
                           {r.name !== r.symbol && (
                             <>
                               <span className="company">{r.name}</span>

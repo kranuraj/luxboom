@@ -51,8 +51,7 @@ test("a theme opens to show its stocks with chart links", async ({ page }) => {
   await expect(row).toHaveAttribute("aria-expanded", "true");
   const panel = page.getByRole("region", { name: /stocks$/ }).first();
   const link = panel.getByRole("link").first();
-  await expect(link).toHaveAttribute("href", /^https:\/\/www\.tradingview\.com\/chart\/\?symbol=NSE%3A/);
-  await expect(link).toHaveAttribute("rel", /noopener/);
+  await expect(link).toHaveAttribute("href", /^\/chart\/NSE\/[^/?]+$/);
   await row.click();
   await expect(row).toHaveAttribute("aria-expanded", "false");
 });

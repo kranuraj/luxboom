@@ -141,3 +141,14 @@ test("installable as an app: service worker runs and the app is named LuxBoom", 
   expect(m.name).toBe("LuxBoom");
   expect(m.short_name).toBe("LuxBoom");
 });
+
+test("chart page fits the phone, with the drawing tools along the bottom", async ({ page }) => {
+  await page.goto("/chart/NSE/RELIANCE");
+  await expect(page.getByTestId("chart").locator("canvas").first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  const tools = (await page.getByRole("navigation", { name: "Drawing tools" }).boundingBox())!;
+  const head = (await page.locator(".ct-head").boundingBox())!;
+  const chart = (await page.getByTestId("chart").boundingBox())!;
+  expect(tools.y).toBeGreaterThan(chart.y + chart.height - 1);
+  expect(chart.y).toBeGreaterThanOrEqual(head.y + head.height - 1);
+});

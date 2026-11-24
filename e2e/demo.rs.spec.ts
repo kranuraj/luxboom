@@ -51,9 +51,9 @@ test("a filter set with no matches says so and offers Reset", async ({ page }) =
   await expect(rows(page).first()).toBeVisible();
 });
 
-test("RS rows link to TradingView and the tab is reachable by arrow keys", async ({ page }) => {
+test("RS rows link to the in-app chart and the tab is reachable by arrow keys", async ({ page }) => {
   await page.goto("/?tab=rs");
-  await expect(rows(page).first().locator("a.symbol")).toHaveAttribute("href", /^https:\/\/www\.tradingview\.com\/chart\/\?symbol=NSE%3A/);
+  await expect(rows(page).first().locator("a.symbol")).toHaveAttribute("href", /^\/chart\/NSE\/[^/?]+$/);
   await page.goto("/");
   // GD Breakout → RT → RS.
   await page.getByRole("tab", { name: "GD Breakout" }).focus();

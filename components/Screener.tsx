@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { chartUrl } from "@/lib/chart/url";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Blend, Circle, CircleHelp, Diamond, LayoutGrid, Search, Share2, Undo2 } from "lucide-react";
 import { SearchToggle } from "@/components/SearchToggle";
@@ -103,9 +105,7 @@ function sortValue(row: SignalRow, key: SortKey): number | null {
 
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(1)}%`;
 
-function tvUrl(row: SignalRow) {
-  return `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(`${row.exchange}:${row.symbol}`)}`;
-}
+
 
 type Props = {
   rows: SignalRow[];
@@ -146,6 +146,7 @@ export function Screener({
   onTimeframe,
 }: Props) {
   const isWeekly = timeframe === "W";
+  const router = useRouter();
   const TABS = [...SIGNAL_TABS, RT_TAB, ...(showRs ? [RS_TAB] : []), ...(showThemes ? [THEMES_TAB] : [])];
   // GD Breakout opens first, unless the address names another tab.
   const [tab, setTab] = useState<Tab>(() => tabFromUrl(showThemes, showRs));
@@ -654,7 +655,7 @@ export function Screener({
                             </th>
                           </tr>
                         )}
-                        <tr className="row" role="row" onClick={() => window.open(tvUrl(row), "_blank", "noopener")}>
+                        <tr className="row" role="row" onClick={() => router.push(chartUrl(row.exchange, row.symbol, isWeekly ? "W" : "D"))}>
                           <td role="cell" className="c-mark">
                             {row.type === "dot" ? (
                               <span className={`mark-dot ${row.shade}`} title={row.shade === "dark" ? "Dark GD" : "Light GD"} />
@@ -663,15 +664,14 @@ export function Screener({
                             )}
                           </td>
                           <td role="cell" className="c-stock">
-                            <a
+                            <Link
                               className="symbol"
-                              href={tvUrl(row)}
-                              target="_blank"
-                              rel="noopener noreferrer"
+                              href={chartUrl(row.exchange, row.symbol, isWeekly ? "W" : "D")}
+                              prefetch={false}
                               onClick={(e) => e.stopPropagation()}
                             >
                               {row.symbol}
-                            </a>
+                            </Link>
                             {row.listedOn && row.listedOn >= ipoSince && (
                               <span className="ipo" title={`Listed ${shortDate(row.listedOn)}`}>
                                 IPO

@@ -97,10 +97,15 @@ test("Share makes an image of the day's stocks", async ({ page }) => {
   await expect(dialog).toBeHidden();
 });
 
-test("a row links to its TradingView chart", async ({ page }) => {
+test("a row opens its chart inside LuxBoom", async ({ page }) => {
   const link = page.locator("tbody .symbol").first();
-  await expect(link).toHaveAttribute("href", /^https:\/\/www\.tradingview\.com\/chart\/\?symbol=NSE%3A/);
-  await expect(link).toHaveAttribute("rel", /noopener/);
+  const symbol = (await link.innerText()).trim();
+  await expect(link).toHaveAttribute("href", `/chart/NSE/${encodeURIComponent(symbol)}`);
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`/chart/NSE/${encodeURIComponent(symbol)}$`));
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(symbol);
+  await page.getByRole("link", { name: "Back to the screener" }).click();
+  await expect(page.locator("tbody .symbol").first()).toBeVisible();
 });
 
 test("columns stay put when filters change the rows", async ({ page }) => {
