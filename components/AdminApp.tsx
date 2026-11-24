@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, ChevronLeft, ChevronRight, Globe, History, Info, Layers, TrendingUp } from "lucide-react";
+import { ArrowLeft, ChartCandlestick, ChevronLeft, ChevronRight, Globe, History, Info, Layers, TrendingUp } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { ChartLinksForm } from "@/app/admin/chart-links-form";
 import { ExchangesForm } from "@/app/admin/exchanges-form";
 import { LookbackForm } from "@/app/admin/lookback-form";
 import { AdminLab } from "@/components/AdminLab";
@@ -26,12 +27,13 @@ const TABS: [Tab, string][] = [
   ["security", "Security"],
 ];
 
-type Section = "history" | "exchanges" | "rs" | "themes";
+type Section = "history" | "exchanges" | "charts" | "rs" | "themes";
 
 /** The Settings tab: a list of cards, each opening its own page (with a back button). */
 const SETTING_SECTIONS: { id: Section; label: string; hint: string; Icon: typeof History }[] = [
   { id: "history", label: "History", hint: "How many days of signals the screener keeps", Icon: History },
   { id: "exchanges", label: "Exchanges", hint: "NSE and BSE: shown to members and scanned", Icon: Globe },
+  { id: "charts", label: "Charts", hint: "What a stock name opens: LuxChart, TradingView or both", Icon: ChartCandlestick },
   { id: "rs", label: "RS", hint: "RS tab visibility and benchmark index", Icon: TrendingUp },
   { id: "themes", label: "Themes", hint: "Themes tab visibility and theme baskets", Icon: Layers },
 ];
@@ -172,6 +174,17 @@ export function AdminApp({ demo }: { demo: boolean }) {
                         switch back on catches up at its next update.
                       </p>
                       {me ? <ExchangesForm exchanges={me.exchanges} demo={demo} onSaved={settingsSaved} /> : <div className="skeleton-row" />}
+                    </section>
+                  )}
+
+                  {section === "charts" && (
+                    <section className="settings-card admin-setting" aria-labelledby="settings-charts-title">
+                      <h2 id="settings-charts-title">Charts</h2>
+                      <p className="admin-hint">
+                        With both on, tapping a stock asks members which chart to open. With one on, it opens that chart straight
+                        away. While LuxChart is off, members can&apos;t open it at all; admins still can.
+                      </p>
+                      {me ? <ChartLinksForm links={me.chartLinks} demo={demo} onSaved={settingsSaved} /> : <div className="skeleton-row" />}
                     </section>
                   )}
 

@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Admin", level: 1 })).toBeVisible();
 });
 
-test("People and the merged Settings tab (history, exchanges, RS, themes) show their panels", async ({ page }) => {
+test("People and the merged Settings tab (history, exchanges, charts, RS, themes) show their panels", async ({ page }) => {
   const tabs = page.getByRole("tablist", { name: "Admin" });
   await expect(tabs.getByRole("tab")).toHaveText(["People", "Settings", "Lab", "Terms", "Security"]);
 
@@ -16,7 +16,7 @@ test("People and the merged Settings tab (history, exchanges, RS, themes) show t
 
   await tabs.getByRole("tab", { name: "Settings" }).click();
   const menu = page.getByRole("navigation", { name: "Settings" });
-  await expect(menu.getByRole("button")).toHaveCount(4);
+  await expect(menu.getByRole("button")).toHaveCount(5);
   await menu.getByRole("button", { name: /^History/ }).click();
   await expect(page.getByLabel("Days of history")).toHaveValue("90");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -25,6 +25,12 @@ test("People and the merged Settings tab (history, exchanges, RS, themes) show t
   const exchanges = page.getByRole("group", { name: "Exchanges shown to members" });
   await expect(exchanges.getByRole("checkbox", { name: "NSE" })).toBeChecked();
   await expect(exchanges.getByRole("checkbox", { name: "BSE" })).toBeChecked();
+
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await menu.getByRole("button", { name: /^Charts/ }).click();
+  const charts = page.getByRole("group", { name: "Charts members can open" });
+  await expect(charts.getByRole("checkbox", { name: "LuxChart" })).toBeChecked();
+  await expect(charts.getByRole("checkbox", { name: "TradingView" })).toBeChecked();
 });
 
 test("people list groups members and searches by username", async ({ page }) => {

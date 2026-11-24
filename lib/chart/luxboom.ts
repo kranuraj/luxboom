@@ -1,3 +1,4 @@
+import "server-only";
 // LuxBoom V5.02, ported from the Pine source line by line. Server-side only: the chart page receives
 // the results, never this code (see lib/chart/build.ts).
 import { crossover, crossunder, ema, highest, rsi, sma, type Series } from "./pine";

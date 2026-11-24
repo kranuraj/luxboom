@@ -14,6 +14,7 @@ import { cache, FRESH_MS, loadFeed, loadMe, loadWeeklyFeed, type Feed, type Me }
 import { DEFAULT_LOOKBACK_DAYS } from "@/lib/config";
 import { shortDate } from "@/lib/dates";
 import type { Exchange, Timeframe } from "@/lib/types";
+import { setChartLinks } from "@/components/ChartPicker";
 
 type Props = {
   exchange: Exchange;
@@ -61,6 +62,7 @@ export function ScreenerApp(props: Props) {
         // New terms published: agree first (the set-up page shows them).
         if (m.termsOutdated) window.location.assign("/welcome");
         cache.me = m;
+        setChartLinks(m.chartLinks);
         setMe(m);
         return m;
       },

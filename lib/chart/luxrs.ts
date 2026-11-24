@@ -1,3 +1,4 @@
+import "server-only";
 // LuxRS V05.02, ported from scanner/rs.py (itself a verified port of the Pine indicator), plus the
 // plotted parts rs.py doesn't need: the RS line's fast EMA 10 / slow SMA 50, their cloud and crosses.
 // Defaults as in the indicator: 52-week price high on, ATR adjustment off.

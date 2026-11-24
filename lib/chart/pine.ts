@@ -1,3 +1,4 @@
+import "server-only";
 // Pine Script built-ins, reproduced the way scanner/rs.py does (verified against TradingView):
 // - ta.ema / ta.rma are seeded with the SMA of the first `length` values; a gap (NaN) restarts them.
 // - ta.sma / ta.highest / ta.lowest / ta.stdev need a full window of values (ta.stdev: population).

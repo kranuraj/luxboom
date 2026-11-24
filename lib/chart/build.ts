@@ -112,6 +112,29 @@ function joinRows(rows: Row[], from = -Infinity): Candles {
 }
 
 /** Live data: the stored candles, read with the member's own session (members-only rules apply). */
+/** Chart opens a member may make per hour (1D / 1W switches and the quiet refresh count too). */
+export const CHART_VIEWS_PER_HOUR = 150;
+
+/**
+ * Whether this visitor may open a chart now: "off" while the admin has switched LuxChart off
+ * (admins can always open it), "limited" past the hourly limit, which stops a member scripting their
+ * way through every stock's chart.
+ */
+export async function chartAccess(): Promise<"ok" | "off" | "limited"> {
+  const { createClient } = await import("@/lib/supabase/server");
+  const { rateLimit } = await import("@/lib/security");
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return "off";
+  const [{ data: on, error }, { data: me }] = await Promise.all([
+    supabase.rpc("luxchart_on"),
+    supabase.from("profiles").select("is_admin").eq("id", auth.user.id).maybeSingle(),
+  ]);
+  if ((me as { is_admin?: boolean } | null)?.is_admin) return "ok";
+  if (!error && on === false) return "off"; // before supabase/chart-links.sql is run: on
+  return (await rateLimit("chart_view", auth.user.id, CHART_VIEWS_PER_HOUR, 60)) ? "ok" : "limited";
+}
+
 export async function loadChart(exchange: Exchange, symbol: string, tf: Timeframe): Promise<ChartPayload | null> {
   const { createClient } = await import("@/lib/supabase/server");
   const supabase = await createClient();
