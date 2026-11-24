@@ -30,7 +30,7 @@ they confirm them.
 
 - [x] Run `supabase/retest-tight.sql` in the Supabase SQL editor (RT tightness columns), then merge `rt-tight`.
 
-- [ ] Charts (`charts` branch): run `supabase/charts.sql` in the Supabase SQL editor (candles for the chart page,
+- [x] Charts (`charts` branch): run `supabase/charts.sql` in the Supabase SQL editor (candles for the chart page,
       members-only; each member's own drawings). The next scan fills the candles; expect about 90 MB of database
       space for three years of NSE candles plus the BSE stocks on the tabs. Size check:
       `select pg_size_pretty(pg_total_relation_size('public.chart_candles'));`
