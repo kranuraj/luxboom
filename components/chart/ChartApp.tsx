@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, RefreshCw, Settings2, Sun, Trash2, X } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, Redo2, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -9,6 +9,8 @@ import { CopyGuard } from "@/components/CopyGuard";
 import { loadDrawings, saveDrawings } from "@/lib/chart/drawings";
 import type { ChartPayload } from "@/lib/chart/payload";
 import { cache, loadMe, type Me } from "@/lib/client-data";
+import { readList, type ChartList } from "@/lib/chart/list";
+import { chartUrl } from "@/lib/chart/url";
 import { ToolIcon } from "./icons";
 import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel } from "./lineStyles";
 import { attachTouchPriceScale, MIN_PANE } from "./touchScale";
@@ -93,7 +95,8 @@ export function ChartApp({ payload, demo }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
   selectedRef.current = selected;
-  const [menu, setMenu] = useState<"indicators" | "more" | null>(null);
+  const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | null>(null);
+  const [list, setList] = useState<ChartList | null>(null);
   const [textEdit, setTextEdit] = useState<{ id: string; value: string; fresh: boolean } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [styleOf, setStyleOf] = useState<Panel | null>(null);
@@ -189,8 +192,23 @@ export function ChartApp({ payload, demo }: Props) {
     return [...out, ...unplaced.current].slice(0, 200);
   }, []);
 
-  const scheduleSave = useCallback(() => {
+  // ── Undo / redo: snapshots of all drawings, one per change ──
+  const snap = useRef<SavedDrawing[] | null>(null);
+  const undoStack = useRef<SavedDrawing[][]>([]);
+  const redoStack = useRef<SavedDrawing[][]>([]);
+  const [, setHistoryTick] = useState(0);
+
+  const scheduleSave = useCallback((record = true) => {
     if (!loaded.current) return;
+    if (record) {
+      const now = serialize();
+      if (snap.current && JSON.stringify(now) !== JSON.stringify(snap.current)) {
+        undoStack.current = [...undoStack.current, snap.current].slice(-50);
+        redoStack.current = [];
+      }
+      snap.current = now;
+      setHistoryTick((n) => n + 1);
+    }
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     setSaveState("saving");
     saveTimer.current = window.setTimeout(() => {
@@ -360,6 +378,7 @@ export function ChartApp({ payload, demo }: Props) {
       loadDrawings(demo, payload.exchange, payload.symbol).then(
         (list) => {
           restore(chart, list);
+          snap.current = serialize();
           loaded.current = true;
         },
         (e) => {
@@ -468,6 +487,39 @@ export function ChartApp({ payload, demo }: Props) {
     scheduleSave();
   };
 
+  /** Puts the drawings back to a snapshot (undo / redo). */
+  const applySnapshot = (list: SavedDrawing[]) => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    cancelPending();
+    setTool(null);
+    const old = [...ids.current];
+    ids.current.clear();
+    for (const id of old) chart.removeOverlay(id);
+    unplaced.current = [];
+    restore(chart, list);
+    snap.current = list;
+    setSelected(null);
+    setHistoryTick((n) => n + 1);
+    scheduleSave(false);
+  };
+  const undo = () => {
+    const prev = undoStack.current.at(-1);
+    if (!prev || !snap.current) return;
+    undoStack.current = undoStack.current.slice(0, -1);
+    redoStack.current = [...redoStack.current, snap.current];
+    applySnapshot(prev);
+  };
+  const redo = () => {
+    const next = redoStack.current.at(-1);
+    if (!next || !snap.current) return;
+    redoStack.current = redoStack.current.slice(0, -1);
+    undoStack.current = [...undoStack.current, snap.current];
+    applySnapshot(next);
+  };
+  const canUndo = undoStack.current.length > 0;
+  const canRedo = redoStack.current.length > 0;
+
   const toggleHidden = () => {
     const chart = chartRef.current;
     if (!chart) return;
@@ -486,6 +538,18 @@ export function ChartApp({ payload, demo }: Props) {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (el?.closest("input, textarea, [contenteditable='true']")) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+        return;
+      }
+      if (mod && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        redo();
+        return;
+      }
       if ((e.key === "Delete" || e.key === "Backspace") && selected) {
         e.preventDefault();
         removeSelected();
@@ -497,7 +561,7 @@ export function ChartApp({ payload, demo }: Props) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selected, removeSelected]);
+  });
 
   const saveText = (value: string) => {
     const chart = chartRef.current;
@@ -511,6 +575,18 @@ export function ChartApp({ payload, demo }: Props) {
     }
     setTextEdit(null);
   };
+
+  // ── The list this chart was opened from: step to the previous / next stock ──
+  useEffect(() => setList(readList(payload.exchange, payload.symbol)), [payload.exchange, payload.symbol]);
+  const at = list ? list.items.findIndex((i) => i.exchange === payload.exchange && i.symbol === payload.symbol) : -1;
+  const prevItem = list && at > 0 ? list.items[at - 1] : null;
+  const nextItem = list && at >= 0 && at < list.items.length - 1 ? list.items[at + 1] : null;
+  const goTo = (item: { exchange: string; symbol: string } | null) => {
+    if (!item) return;
+    setMenu(null);
+    startTransition(() => router.push(chartUrl(item.exchange, item.symbol, tf), { scroll: false }));
+  };
+  const swipeY = useRef<number | null>(null);
 
   // ── Header actions ──
   const setTf = (next: "D" | "W") => {
@@ -673,6 +749,13 @@ export function ChartApp({ payload, demo }: Props) {
             )}
           </div>
           <span className="ct-sep" aria-hidden="true" />
+          <button type="button" className="ct-tool" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>
+            <Undo2 size={17} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+          <button type="button" className="ct-tool" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}>
+            <Redo2 size={17} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+          <span className="ct-sep" aria-hidden="true" />
           <button type="button" className="ct-tool" aria-pressed={magnet} aria-label="Magnet: snap to prices" title="Magnet: snap to open, high, low or close" onClick={toggleMagnet}>
             <Magnet size={17} strokeWidth={1.8} aria-hidden="true" />
           </button>
@@ -728,6 +811,118 @@ export function ChartApp({ payload, demo }: Props) {
           </div>
         </div>
       </div>
+
+      {/* Phones: a footer like TradingView's app (the side toolbar is hidden there). */}
+      <nav className="ct-dock" aria-label="Chart controls">
+        <div
+          className="ct-switch"
+          onTouchStart={(e) => (swipeY.current = e.touches[0].clientY)}
+          onTouchEnd={(e) => {
+            if (swipeY.current === null) return;
+            const dy = e.changedTouches[0].clientY - swipeY.current;
+            swipeY.current = null;
+            if (dy < -28) goTo(nextItem);
+            else if (dy > 28) goTo(prevItem);
+          }}
+        >
+          <button type="button" className="ct-switch-near" disabled={!prevItem} onClick={() => goTo(prevItem)} aria-label={prevItem ? `Previous: ${prevItem.symbol}` : "No previous stock"}>
+            {prevItem?.symbol ?? ""}
+          </button>
+          <button
+            type="button"
+            className="ct-switch-now"
+            aria-haspopup="dialog"
+            aria-expanded={menu === "list"}
+            aria-label={list ? `${payload.symbol}, ${at + 1} of ${list.items.length} in ${list.name}. Show the list` : payload.symbol}
+            disabled={!list}
+            onClick={() => setMenu(menu === "list" ? null : "list")}
+          >
+            <strong>{payload.symbol}</strong>
+            <span>{tf === "W" ? "1W" : "1D"}</span>
+          </button>
+          <button type="button" className="ct-switch-near" disabled={!nextItem} onClick={() => goTo(nextItem)} aria-label={nextItem ? `Next: ${nextItem.symbol}` : "No next stock"}>
+            {nextItem?.symbol ?? ""}
+          </button>
+        </div>
+        <div className="ct-dock-actions">
+          <button type="button" className="ct-dock-btn" aria-label="Drawing tools" aria-pressed={tool !== null} aria-expanded={menu === "draw"} onClick={() => setMenu(menu === "draw" ? null : "draw")}>
+            <Pencil size={21} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+          <button type="button" className="ct-dock-btn" aria-label="Undo" disabled={!canUndo} onClick={undo}>
+            <Undo2 size={21} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+          <button type="button" className="ct-dock-btn" aria-label="Redo" disabled={!canRedo} onClick={redo}>
+            <Redo2 size={21} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+          <button type="button" className="ct-dock-btn" aria-label="More" aria-expanded={menu === "dockMore"} onClick={() => setMenu(menu === "dockMore" ? null : "dockMore")}>
+            <MoreHorizontal size={21} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+        </div>
+      </nav>
+
+      {(menu === "draw" || menu === "dockMore" || menu === "list") && (
+        <div className="ct-sheet-back" onClick={() => setMenu(null)}>
+          <div
+            className="ct-sheet"
+            role="dialog"
+            aria-label={menu === "draw" ? "Drawing tools" : menu === "list" ? (list?.name ?? "Stocks") : "More"}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {menu === "draw" && (
+              <div className="ct-sheet-grid">
+                <button type="button" aria-pressed={tool === null} onClick={() => { pickTool(null); setMenu(null); }}>
+                  <ToolIcon id="cursor" />
+                  <span>Cursor</span>
+                </button>
+                {[...MAIN_TOOLS, ...MORE_TOOLS].map((t) => (
+                  <button key={t.id} type="button" disabled={t.pro && !proReady} aria-pressed={tool === t.id} onClick={() => { pickTool(t.id); setMenu(null); }}>
+                    <ToolIcon id={t.id} />
+                    <span>{t.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {menu === "dockMore" && (
+              <div className="ct-sheet-list">
+                <button type="button" aria-pressed={magnet} onClick={toggleMagnet}>
+                  <Magnet size={18} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Magnet: snap to prices</span>
+                  <span className="ct-sheet-state">{magnet ? "On" : "Off"}</span>
+                </button>
+                <button type="button" onClick={() => { toggleHidden(); setMenu(null); }}>
+                  {hidden ? <EyeOff size={18} strokeWidth={1.8} aria-hidden="true" /> : <Eye size={18} strokeWidth={1.8} aria-hidden="true" />}
+                  <span>{hidden ? "Show drawings" : "Hide drawings"}</span>
+                </button>
+                <button type="button" className={confirmClear ? "danger" : ""} onClick={clearAll}>
+                  <Trash2 size={18} strokeWidth={1.8} aria-hidden="true" />
+                  <span>{confirmClear ? "Tap again to clear all drawings" : "Clear all drawings"}</span>
+                </button>
+              </div>
+            )}
+            {menu === "list" && list && (
+              <>
+                <p className="ct-sheet-title">
+                  {list.name} · {list.items.length} stocks
+                </p>
+                <div className="ct-sheet-list ct-sheet-stocks">
+                  {list.items.map((i, k) => (
+                    <button
+                      key={`${i.exchange}:${i.symbol}`}
+                      type="button"
+                      aria-current={k === at ? "true" : undefined}
+                      ref={k === at ? (el) => el?.scrollIntoView({ block: "center" }) : undefined}
+                      onClick={() => goTo(i)}
+                    >
+                      <span>{i.symbol}</span>
+                      <span className="ct-sheet-state">{i.exchange}</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {styleOf && (
         <div className="ct-modal" role="dialog" aria-modal="true" aria-labelledby="ct-style-title" onKeyDown={(e) => e.key === "Escape" && setStyleOf(null)}>

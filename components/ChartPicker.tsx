@@ -3,6 +3,7 @@
 import { ChartCandlestick, ExternalLink } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isDemo, type ChartLink } from "@/lib/config";
+import { rememberListFrom } from "@/lib/chart/list";
 import { chartUrl, tradingViewUrl } from "@/lib/chart/url";
 
 type Pick = { exchange: string; symbol: string; tf: "D" | "W"; x: number; y: number };
@@ -23,6 +24,8 @@ export function pickChart(e: React.MouseEvent, exchange: string, symbol: string,
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   e.stopPropagation();
+  // The stocks around this one, for LuxChart's next / previous.
+  rememberListFrom(e.currentTarget as Element);
   if (links.length === 1) {
     const url = links[0] === "lux" ? chartUrl(exchange, symbol, tf) : tradingViewUrl(exchange, symbol);
     window.open(url, "_blank", "noopener");

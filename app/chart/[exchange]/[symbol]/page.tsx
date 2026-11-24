@@ -50,5 +50,6 @@ export default async function ChartPage({ params, searchParams }: { params: Prom
       </div>
     );
   }
-  return <ChartApp payload={payload} demo={isDemo} />;
+  // A new stock starts a fresh chart (its own drawings); 1D / 1W keeps the same one.
+  return <ChartApp key={`${exchange}:${symbol}`} payload={payload} demo={isDemo} />;
 }
