@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { chartUrl } from "@/lib/chart/url";
+import { pickChart } from "@/components/ChartPicker";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Blend, Circle, CircleHelp, Diamond, LayoutGrid, Search, Share2, Undo2 } from "lucide-react";
 import { SearchToggle } from "@/components/SearchToggle";
@@ -146,7 +146,6 @@ export function Screener({
   onTimeframe,
 }: Props) {
   const isWeekly = timeframe === "W";
-  const router = useRouter();
   const TABS = [...SIGNAL_TABS, RT_TAB, ...(showRs ? [RS_TAB] : []), ...(showThemes ? [THEMES_TAB] : [])];
   // GD Breakout opens first, unless the address names another tab.
   const [tab, setTab] = useState<Tab>(() => tabFromUrl(showThemes, showRs));
@@ -655,7 +654,7 @@ export function Screener({
                             </th>
                           </tr>
                         )}
-                        <tr className="row" role="row" onClick={() => router.push(chartUrl(row.exchange, row.symbol, isWeekly ? "W" : "D"))}>
+                        <tr className="row" role="row" onClick={(e) => pickChart(e, row.exchange, row.symbol, isWeekly ? "W" : "D")}>
                           <td role="cell" className="c-mark">
                             {row.type === "dot" ? (
                               <span className={`mark-dot ${row.shade}`} title={row.shade === "dark" ? "Dark GD" : "Light GD"} />
@@ -668,7 +667,7 @@ export function Screener({
                               className="symbol"
                               href={chartUrl(row.exchange, row.symbol, isWeekly ? "W" : "D")}
                               prefetch={false}
-                              onClick={(e) => e.stopPropagation()}
+                              onClick={(e) => pickChart(e, row.exchange, row.symbol, isWeekly ? "W" : "D")}
                             >
                               {row.symbol}
                             </Link>

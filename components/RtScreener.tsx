@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { chartUrl } from "@/lib/chart/url";
+import { pickChart } from "@/components/ChartPicker";
 import { AdrPill } from "@/components/AdrPill";
 import { RsiPill } from "@/components/RsiPill";
 import { Search, Share2 } from "lucide-react";
@@ -378,7 +379,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                           <span className={`rt-mark ${r.status}`} title={r.status === "bounced" ? "Bounced" : "Retesting"} />
                         </td>
                         <td role="cell" className="c-stock">
-                          <Link className="symbol" href={chartUrl(exchange, r.symbol, timeframe)} prefetch={false}>
+                          <Link className="symbol" href={chartUrl(exchange, r.symbol, timeframe)} prefetch={false} onClick={(e) => pickChart(e, exchange, r.symbol, timeframe)}>
                             {r.symbol}
                           </Link>
                           {r.name !== r.symbol && (

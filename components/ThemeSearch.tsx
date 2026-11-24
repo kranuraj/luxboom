@@ -1,6 +1,7 @@
 "use client";
 
 import { chartUrl } from "@/lib/chart/url";
+import { pickChart } from "@/components/ChartPicker";
 import { ChartCandlestick, ChevronLeft, Clock, Search, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -314,7 +315,7 @@ function StockCard({
                 <strong>{s.close == null ? "—" : `₹${s.close.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`}</strong>
                 <span className={tone(s.ret.d)}>{pct(s.ret.d)} today</span>
                 <span className={tone(s.ret.m)}>{pct(s.ret.m)} 1M</span>
-                <Link className="sc-chart" href={chartUrl("NSE", s.symbol)} prefetch={false}>
+                <Link className="sc-chart" href={chartUrl("NSE", s.symbol)} prefetch={false} onClick={(e) => pickChart(e, "NSE", s.symbol)}>
                   Open chart <ChartCandlestick size={14} aria-hidden="true" />
                 </Link>
               </div>

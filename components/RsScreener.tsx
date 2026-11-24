@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { chartUrl } from "@/lib/chart/url";
+import { pickChart } from "@/components/ChartPicker";
 import { AdrPill } from "@/components/AdrPill";
 import { RsiPill } from "@/components/RsiPill";
 import { ArrowUpRight, Check, ChevronDown, Info, Search, Share2 } from "lucide-react";
@@ -479,9 +479,8 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
 
 function RsRowView({ row }: { row: RsRow }) {
   const rel = row.dayChange != null && row.marketChange != null ? row.dayChange - row.marketChange : null;
-  const router = useRouter();
   return (
-    <tr className="row" role="row" onClick={() => router.push(chartUrl(row.exchange, row.symbol))}>
+    <tr className="row" role="row" onClick={(e) => pickChart(e, row.exchange, row.symbol)}>
       <td role="cell" className="c-mark">
         {row.rsBefore ? (
           <span className="rs-mark before" title="RS line new high before price" />
@@ -490,7 +489,7 @@ function RsRowView({ row }: { row: RsRow }) {
         ) : null}
       </td>
       <td role="cell" className="c-stock">
-        <Link className="symbol" href={chartUrl(row.exchange, row.symbol)} prefetch={false} onClick={(e) => e.stopPropagation()}>
+        <Link className="symbol" href={chartUrl(row.exchange, row.symbol)} prefetch={false} onClick={(e) => pickChart(e, row.exchange, row.symbol)}>
           {row.symbol}
         </Link>
         {row.name !== row.symbol && (

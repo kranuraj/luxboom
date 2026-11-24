@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { chartUrl } from "@/lib/chart/url";
+import { pickChart } from "@/components/ChartPicker";
 import { ChartGantt, ChevronDown, Flame, Info, Share2, Rocket, Sprout, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -611,7 +612,7 @@ function StockRow({ stock: s, period }: { stock: ThemeStock; period: ThemePeriod
   return (
     <tr>
       <td>
-        <Link className="theme-symbol" href={chartUrl("NSE", s.symbol)} prefetch={false} title={`Open the ${s.symbol} chart`}>
+        <Link className="theme-symbol" href={chartUrl("NSE", s.symbol)} prefetch={false} onClick={(e) => pickChart(e, "NSE", s.symbol)} title={`Open the ${s.symbol} chart`}>
           {s.symbol}
         </Link>
         <span className="theme-company">{s.name}</span>
@@ -1010,7 +1011,7 @@ function SetupsDrawer({ open, onClose, setups }: { open: boolean; onClose: () =>
                   {setups.map(({ stock: s, theme }) => (
                     <tr key={s.symbol}>
                       <td>
-                        <Link className="theme-symbol" href={chartUrl("NSE", s.symbol)} prefetch={false} title={`Open the ${s.symbol} chart`}>
+                        <Link className="theme-symbol" href={chartUrl("NSE", s.symbol)} prefetch={false} onClick={(e) => pickChart(e, "NSE", s.symbol)} title={`Open the ${s.symbol} chart`}>
                           {s.symbol}
                         </Link>
                         <span className="theme-company setup-company">{s.name}</span>
@@ -1118,7 +1119,7 @@ function EarlyDrawer({ open, onClose, early }: { open: boolean; onClose: () => v
                   {early.map(({ stock: s, theme, why }) => (
                     <tr key={s.symbol}>
                       <td>
-                        <Link className="theme-symbol" href={chartUrl("NSE", s.symbol)} prefetch={false} title={`Open the ${s.symbol} chart`}>
+                        <Link className="theme-symbol" href={chartUrl("NSE", s.symbol)} prefetch={false} onClick={(e) => pickChart(e, "NSE", s.symbol)} title={`Open the ${s.symbol} chart`}>
                           {s.symbol}
                         </Link>
                         <span className="theme-company setup-company">{s.name}</span>
