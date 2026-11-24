@@ -1,0 +1,110 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// The in-app chart (demo build: real candles from tests/fixtures/charts, drawings in the browser).
+
+const chart = (page: Page) => page.getByTestId("chart");
+
+async function open(page: Page, path = "/chart/NSE/RELIANCE") {
+  await page.goto(path);
+  await expect(chart(page).locator("canvas").first()).toBeVisible();
+}
+
+/** Clicks at a fraction of the chart's size (main pane is the top part). */
+async function clickAt(page: Page, fx: number, fy: number) {
+  const box = (await chart(page).boundingBox())!;
+  // KLineCharts treats a second press within 500 ms of the last one as a possible double-click and,
+  // when the two are far apart, drops it. A person takes longer than that to aim at the next point.
+  await page.waitForTimeout(550);
+  // Moving first, in steps, as a hand would: the chart tracks the pointer while drawing.
+  await page.mouse.move(box.x + box.width * fx, box.y + box.height * fy, { steps: 5 });
+  await page.mouse.down();
+  await page.waitForTimeout(50);
+  await page.mouse.up();
+}
+
+test("shows the stock, its last close and the three indicators", async ({ page }) => {
+  await open(page);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("RELIANCE");
+  await expect(page.getByLabel("Last close")).toContainText("1,351.00");
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, LuxVol");
+});
+
+test("indicator logic never reaches the browser", async ({ page }) => {
+  const scripts: string[] = [];
+  page.on("response", async (r) => {
+    if (r.url().endsWith(".js")) scripts.push(await r.text().catch(() => ""));
+  });
+  await open(page);
+  await page.waitForLoadState("networkidle");
+  const all = scripts.join("\n");
+  for (const marker of ["dotHigh", "breakoutFrom", "weeklyOnDaily", "highestDown"]) expect(all).not.toContain(marker);
+});
+
+test("switches between daily and weekly candles", async ({ page }) => {
+  await open(page);
+  await page.getByRole("radio", { name: "1W" }).click();
+  await expect(page).toHaveURL(/\?tf=W$/);
+  await expect(page.getByText(/^Weekly ·/)).toBeVisible();
+  await page.getByRole("radio", { name: "1D" }).click();
+  await expect(page.getByText(/^Daily ·/)).toBeVisible();
+});
+
+test("indicators can be switched off and stay off", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("menuitemcheckbox", { name: /LuxVol/ }).click();
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS");
+  await page.reload();
+  await expect(chart(page).locator("canvas").first()).toBeVisible();
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS");
+});
+
+test("a trend line is drawn, saved, and back after a reload", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Trend line" }).click();
+  await expect(page.getByRole("status")).toContainText("Trend line");
+  await clickAt(page, 0.3, 0.3);
+  await clickAt(page, 0.6, 0.2);
+  await expect(page.getByText("Drawings saved")).toBeVisible();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]"));
+  expect(saved).toHaveLength(1);
+  expect(saved[0].name).toBe("segment");
+  expect(saved[0].points).toHaveLength(2);
+
+  await page.reload();
+  await expect(chart(page).locator("canvas").first()).toBeVisible();
+  // Clicking on the restored line selects it; delete it with the hint's button.
+  // The line runs from (0.3, 0.3) to (0.6, 0.2); press on its middle.
+  await clickAt(page, 0.45, 0.25);
+  await page.getByRole("button", { name: "Delete drawing" }).click();
+  await expect(page.getByText("Drawings saved")).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]"))).toHaveLength(0);
+});
+
+test("text labels ask for their words", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Text" }).click();
+  await clickAt(page, 0.5, 0.3);
+  const dialog = page.getByRole("dialog", { name: "Text" });
+  await dialog.getByRole("textbox").fill("Base breakout");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Drawings saved")).toBeVisible();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]"));
+  expect(saved[0]).toMatchObject({ name: "lbText", text: "Base breakout" });
+});
+
+test("clear all needs a second tap", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Horizontal line" }).click();
+  await clickAt(page, 0.5, 0.3);
+  await expect(page.getByText("Drawings saved")).toBeVisible();
+  await page.getByRole("button", { name: "Clear all drawings" }).click();
+  await expect(page.getByRole("status")).toContainText("again");
+  await page.getByRole("button", { name: /Tap again/ }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]").length)).toBe(0);
+});
+
+test("unknown exchanges and odd symbols are not found", async ({ page }) => {
+  expect((await page.goto("/chart/NYSE/AAPL"))?.status()).toBe(404);
+  expect((await page.goto("/chart/NSE/%3Cscript%3E"))?.status()).toBe(404);
+});

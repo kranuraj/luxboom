@@ -1,5 +1,8 @@
 "use client";
 
+import Link from "next/link";
+import { chartUrl } from "@/lib/chart/url";
+import { pickChart } from "@/components/ChartPicker";
 import { AdrPill } from "@/components/AdrPill";
 import { RsiPill } from "@/components/RsiPill";
 import { ArrowUpRight, Check, ChevronDown, Info, Search, Share2 } from "lucide-react";
@@ -75,9 +78,7 @@ function shortName(name: string) {
   return n;
 }
 
-function tvUrl(row: RsRow) {
-  return `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(`${row.exchange}:${row.symbol}`)}`;
-}
+
 
 /** "TS ≥ 20", "TS 10–20", or null when any. */
 function scoreLabel(prefix: string, f: ScoreFilter) {
@@ -479,7 +480,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
 function RsRowView({ row }: { row: RsRow }) {
   const rel = row.dayChange != null && row.marketChange != null ? row.dayChange - row.marketChange : null;
   return (
-    <tr className="row" role="row" onClick={() => window.open(tvUrl(row), "_blank", "noopener")}>
+    <tr className="row" role="row" onClick={(e) => pickChart(e, row.exchange, row.symbol)}>
       <td role="cell" className="c-mark">
         {row.rsBefore ? (
           <span className="rs-mark before" title="RS line new high before price" />
@@ -488,9 +489,9 @@ function RsRowView({ row }: { row: RsRow }) {
         ) : null}
       </td>
       <td role="cell" className="c-stock">
-        <a className="symbol" href={tvUrl(row)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+        <Link className="symbol" href={chartUrl(row.exchange, row.symbol)} prefetch={false} onClick={(e) => pickChart(e, row.exchange, row.symbol)}>
           {row.symbol}
-        </a>
+        </Link>
         {row.name !== row.symbol && (
           <>
             <span className="company">{row.name}</span>

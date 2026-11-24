@@ -51,8 +51,7 @@ test("a theme opens to show its stocks with chart links", async ({ page }) => {
   await expect(row).toHaveAttribute("aria-expanded", "true");
   const panel = page.getByRole("region", { name: /stocks$/ }).first();
   const link = panel.getByRole("link").first();
-  await expect(link).toHaveAttribute("href", /^https:\/\/www\.tradingview\.com\/chart\/\?symbol=NSE%3A/);
-  await expect(link).toHaveAttribute("rel", /noopener/);
+  await expect(link).toHaveAttribute("href", /^\/chart\/NSE\/[^/?]+$/);
   await row.click();
   await expect(row).toHaveAttribute("aria-expanded", "false");
 });
@@ -236,7 +235,7 @@ test("Themes search finds a theme and a stock; a stock opens its card", async ({
   await expect(card.getByRole("heading", { name: "Themes" })).toBeVisible();
   await expect(card.getByRole("heading", { name: "Elsewhere in LuxBoom" })).toBeVisible();
   await expect(card.getByRole("link", { name: "RT", exact: true })).toHaveAttribute("href", "/?tab=rt");
-  await expect(card.getByRole("link", { name: /Open chart/ })).toHaveAttribute("href", /NSE%3ABEL/);
+  await expect(card.getByRole("link", { name: /Open chart/ })).toHaveAttribute("href", "/chart/NSE/BEL");
   await page.keyboard.press("Escape");
   await expect(card).toBeHidden();
 });

@@ -1,0 +1,705 @@
+"use client";
+
+import { ArrowLeft, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, RefreshCw, Sun, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { dispose, init, OverlayMode, type Chart, type OverlayCreate } from "klinecharts";
+import { CopyGuard } from "@/components/CopyGuard";
+import { loadDrawings, saveDrawings } from "@/lib/chart/drawings";
+import type { ChartPayload } from "@/lib/chart/payload";
+import { cache, loadMe, type Me } from "@/lib/client-data";
+import { ToolIcon } from "./icons";
+import { DEFAULT_BOOM, registerLuxIndicators, type BoomOptions, type Extend } from "./indicators";
+import { chartStyles, palette, type ChartTheme } from "./palette";
+import { ALL_TOOLS, loadProOverlays, MAIN_TOOLS, MORE_TOOLS, registerTextOverlay, type SavedDrawing, type ToolId } from "./tools";
+import "./chart.css";
+
+type Props = { payload: ChartPayload; demo: boolean };
+
+const GROUP = "drawings";
+const PANES = { rs: "lux_rs", vol: "lux_vol" };
+const REFRESH_MS = 30 * 60 * 1000;
+const DAY = 86_400_000;
+
+type Panels = { boom: boolean; rs: boolean; vol: boolean };
+type Prefs = { boom: BoomOptions; panels: Panels };
+const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, rs: true, vol: true } };
+const PREFS_KEY = "lb_chart_prefs";
+
+function readPrefs(): Prefs {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
+    if (!raw) return DEFAULT_PREFS;
+    return { boom: { ...DEFAULT_BOOM, ...raw.boom }, panels: { ...DEFAULT_PREFS.panels, ...raw.panels } };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
+
+/** The site's theme as the page shows it right now (light, dark, or the device's setting). */
+function resolvedTheme(): ChartTheme {
+  const t = document.documentElement.dataset.theme;
+  if (t === "dark") return "dark";
+  if (t === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches) return "dark";
+  return "light";
+}
+
+const price = (v: number) => v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtDate = (t: number, withYear = true) =>
+  new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
+
+export function ChartApp({ payload, demo }: Props) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const boxRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<Chart | null>(null);
+  const payloadRef = useRef(payload);
+  const ids = useRef(new Set<string>());
+  const pendingId = useRef<string | null>(null);
+  const saveTimer = useRef<number | null>(null);
+  const loaded = useRef(false);
+  const proRef = useRef(false);
+  /** Saved drawings not on the chart (their tool failed to load); kept when saving. */
+  const unplaced = useRef<SavedDrawing[]>([]);
+
+  const [theme, setTheme] = useState<ChartTheme>("light");
+  const [compact, setCompact] = useState(false);
+  const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
+  const [tool, setTool] = useState<ToolId | null>(null);
+  const [magnet, setMagnet] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [menu, setMenu] = useState<"indicators" | "more" | null>(null);
+  const [textEdit, setTextEdit] = useState<{ id: string; value: string; fresh: boolean } | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [proReady, setProReady] = useState(false);
+  const [me, setMe] = useState<Me | undefined>(cache.me);
+
+  const { candles, exchange, symbol, tf } = payload;
+  const last = candles.close.length - 1;
+  const change = last > 0 ? ((candles.close[last] - candles.close[last - 1]) / candles.close[last - 1]) * 100 : 0;
+
+  // ── Who is looking (copy protection for members) and their saved preferences ──
+  useEffect(() => {
+    if (cache.me) return;
+    loadMe(demo).then(
+      (m) => {
+        cache.me = m;
+        setMe(m);
+      },
+      () => {},
+    );
+  }, [demo]);
+
+  useEffect(() => {
+    setPrefs(readPrefs());
+    setTheme(resolvedTheme());
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onTheme = () => setTheme(resolvedTheme());
+    const obs = new MutationObserver(onTheme);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    mq.addEventListener("change", onTheme);
+    const narrow = window.matchMedia("(max-width: 720px)");
+    const onSize = () => setCompact(narrow.matches);
+    onSize();
+    narrow.addEventListener("change", onSize);
+    return () => {
+      obs.disconnect();
+      mq.removeEventListener("change", onTheme);
+      narrow.removeEventListener("change", onSize);
+    };
+  }, []);
+
+  const changePrefs = (next: Prefs) => {
+    setPrefs(next);
+    try {
+      window.localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+    } catch {
+      // Private mode: preferences last for this visit.
+    }
+  };
+
+  // ── Drawings: save (debounced) ──
+  const serialize = useCallback((): SavedDrawing[] => {
+    const chart = chartRef.current;
+    const p = payloadRef.current;
+    if (!chart) return [];
+    const lastIdx = p.candles.time.length - 1;
+    const lastT = p.candles.time[lastIdx];
+    const out: SavedDrawing[] = [];
+    for (const id of ids.current) {
+      const o = chart.getOverlayById(id);
+      if (!o) continue;
+      const points = o.points.map((pt) => {
+        const v = Number(pt.value);
+        if (typeof pt.timestamp === "number") return { t: pt.timestamp, v };
+        const ahead = Math.max(1, Math.round((pt.dataIndex ?? lastIdx + 1) - lastIdx));
+        return { t: lastT, v, a: ahead };
+      });
+      if (points.some((pt) => !Number.isFinite(pt.v))) continue;
+      const text = (o.extendData as { text?: string } | null)?.text;
+      out.push({ name: o.name as ToolId, points, ...(text ? { text } : {}), ...(o.lock ? { lock: true } : {}) });
+    }
+    return [...out, ...unplaced.current].slice(0, 200);
+  }, []);
+
+  const scheduleSave = useCallback(() => {
+    if (!loaded.current) return;
+    if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    setSaveState("saving");
+    saveTimer.current = window.setTimeout(() => {
+      const p = payloadRef.current;
+      saveDrawings(demo, p.exchange, p.symbol, serialize()).then(
+        () => setSaveState("saved"),
+        (e) => {
+          console.error("save drawings:", e);
+          setSaveState("error");
+        },
+      );
+    }, 700);
+  }, [demo, serialize]);
+
+  // Callbacks every drawing gets, new or restored.
+  const handlers = useMemo<Partial<OverlayCreate>>(
+    () => ({
+      onDrawEnd: (e) => {
+        const id = e.overlay.id;
+        // A point placed on the price scale has a price but no time; KLineCharts would draw it at the
+        // left edge. Pin it one bar past the last candle, where saving puts it anyway.
+        const pts = e.overlay.points;
+        if (pts.some((pt) => typeof pt.timestamp !== "number" && typeof pt.dataIndex !== "number")) {
+          const next = payloadRef.current.candles.time.length;
+          chartRef.current?.overrideOverlay({
+            id,
+            points: pts.map((pt) =>
+              typeof pt.timestamp === "number" || typeof pt.dataIndex === "number" ? pt : { dataIndex: next, value: pt.value },
+            ),
+          });
+        }
+        ids.current.add(id);
+        pendingId.current = null;
+        setTool(null);
+        if (e.overlay.name === "lbText") setTextEdit({ id, value: "", fresh: true });
+        else scheduleSave();
+        return false;
+      },
+      onPressedMoveEnd: () => {
+        scheduleSave();
+        return false;
+      },
+      onRemoved: (e) => {
+        if (ids.current.delete(e.overlay.id)) scheduleSave();
+        setSelected((s) => (s === e.overlay.id ? null : s));
+        return false;
+      },
+      onSelected: (e) => {
+        setSelected(e.overlay.id);
+        return false;
+      },
+      onDeselected: (e) => {
+        setSelected((s) => (s === e.overlay.id ? null : s));
+        return false;
+      },
+      onDoubleClick: (e) => {
+        if (e.overlay.name === "lbText") {
+          const text = (e.overlay.extendData as { text?: string } | null)?.text ?? "";
+          setTextEdit({ id: e.overlay.id, value: text, fresh: false });
+        }
+        return false;
+      },
+    }),
+    [scheduleSave],
+  );
+
+  const restore = useCallback(
+    (chart: Chart, list: SavedDrawing[]) => {
+      const lastIdx = payloadRef.current.candles.time.length - 1;
+      for (const d of list) {
+        if (ALL_TOOLS.find((t) => t.id === d.name)?.pro && !proRef.current) {
+          unplaced.current.push(d);
+          continue;
+        }
+        const id = chart.createOverlay({
+          name: d.name,
+          groupId: GROUP,
+          points: d.points.map((pt) => (pt.a ? { dataIndex: lastIdx + pt.a, value: pt.v } : { timestamp: pt.t, value: pt.v })),
+          extendData: d.text ? { text: d.text } : undefined,
+          lock: d.lock ?? false,
+          ...handlers,
+        }) as string | null;
+        if (id) ids.current.add(id);
+      }
+    },
+    [handlers],
+  );
+
+  // ── The chart itself ──
+  const extend = useCallback(
+    (p: ChartPayload): Extend => ({ p, pal: palette(theme), boom: prefs.boom, compact }),
+    [theme, prefs.boom, compact],
+  );
+
+  const toData = (p: ChartPayload) =>
+    p.candles.time.map((timestamp, i) => ({
+      timestamp,
+      open: p.candles.open[i],
+      high: p.candles.high[i],
+      low: p.candles.low[i],
+      close: p.candles.close[i],
+      volume: Number.isFinite(p.candles.volume[i]) ? p.candles.volume[i] : 0,
+    }));
+
+  // Create once.
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    registerLuxIndicators();
+    registerTextOverlay();
+    const narrow = window.matchMedia("(max-width: 720px)").matches;
+    const chart = init(box, {
+      timezone: "UTC",
+      locale: "en-US",
+      styles: chartStyles(resolvedTheme(), readPrefs().boom.volumeCandles, narrow),
+      customApi: {
+        formatDate: (_f, ts, _fmt, type) => (type === 2 ? fmtDate(ts, false) : fmtDate(ts)),
+      },
+    });
+    if (!chart) return;
+    chartRef.current = chart;
+    chart.setPriceVolumePrecision(2, 0);
+    chart.setOffsetRightDistance(narrow ? 40 : 80);
+    const ro = new ResizeObserver(() => chart.resize());
+    ro.observe(box);
+    return () => {
+      ro.disconnect();
+      dispose(box);
+      chartRef.current = null;
+      ids.current.clear();
+      loaded.current = false;
+    };
+  }, []);
+
+  // Data and indicators: on first load and whenever the page brings new candles (refresh, D / W).
+  const lastKey = useRef("");
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    payloadRef.current = payload;
+    const key = `${payload.exchange}:${payload.symbol}:${payload.tf}`;
+    const first = lastKey.current === "";
+    const switched = key !== lastKey.current;
+    lastKey.current = key;
+    chart.applyNewData(toData(payload));
+    if (first || switched) {
+      const width = boxRef.current?.clientWidth ?? 800;
+      chart.setBarSpace(Math.max(4, Math.min(12, width / (compact ? 70 : 140))));
+      chart.scrollToRealTime();
+    }
+    if (first) {
+      // Drawings come once the chart has candles to place them on.
+      loadDrawings(demo, payload.exchange, payload.symbol).then(
+        (list) => {
+          restore(chart, list);
+          loaded.current = true;
+        },
+        (e) => {
+          console.error("load drawings:", e);
+          loaded.current = true;
+          setSaveState("error");
+        },
+      );
+      void loadProOverlays().then((ok) => {
+        proRef.current = ok;
+        setProReady(ok);
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [payload]);
+
+  // Pro's overlays arrive after the first paint: place the saved drawings that need them.
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!proReady || !chart || !loaded.current || !unplaced.current.length) return;
+    const waiting = unplaced.current;
+    unplaced.current = [];
+    restore(chart, waiting);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [proReady]);
+
+  // Indicators, panes and styles follow the payload, theme, screen size and the member's choices.
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const ext = extend(payload);
+    chart.setStyles(chartStyles(theme, prefs.panels.boom && prefs.boom.volumeCandles, compact));
+    const pal = ext.pal;
+    const version = [Date.now()];
+    const sync = (name: string, paneId: string, on: boolean, height: number, styles?: object) => {
+      const existing = chart.getIndicatorByPaneId(paneId, name);
+      if (!on) {
+        if (existing) chart.removeIndicator(paneId, name);
+        return;
+      }
+      if (existing) chart.overrideIndicator({ name, extendData: ext, calcParams: version, styles }, paneId);
+      else if (paneId === "candle_pane") chart.createIndicator({ name, extendData: ext, calcParams: version, styles }, true, { id: paneId });
+      else chart.createIndicator({ name, extendData: ext, calcParams: version, styles }, false, { id: paneId, height, minHeight: 60 });
+    };
+    const h = boxRef.current?.clientHeight ?? 600;
+    sync("LUXBOOM", "candle_pane", prefs.panels.boom, 0, { lines: pal.ema.map((color) => ({ color, size: 1 })) });
+    sync("LUXRS", PANES.rs, prefs.panels.rs && Boolean(payload.rs), Math.round(h * (compact ? 0.2 : 0.22)), {
+      lines: [{ color: pal.rsWeakBull }, { color: pal.rsFast }, { color: pal.rsSlow }],
+    });
+    sync("LUXVOL", PANES.vol, prefs.panels.vol, Math.round(h * (compact ? 0.16 : 0.18)), {
+      lines: [{ color: pal.volUp }, { color: pal.volSma }],
+    });
+  }, [payload, theme, compact, prefs, extend]);
+
+  // Quiet refresh every 30 minutes (the scan stores new candles a few times a day).
+  useEffect(() => {
+    const t = window.setInterval(() => startTransition(() => router.refresh()), REFRESH_MS);
+    return () => window.clearInterval(t);
+  }, [router]);
+
+  // ── Drawing tools ──
+  const cancelPending = () => {
+    const chart = chartRef.current;
+    if (pendingId.current && chart) chart.removeOverlay(pendingId.current);
+    pendingId.current = null;
+  };
+
+  const pickTool = (id: ToolId | null) => {
+    const chart = chartRef.current;
+    cancelPending();
+    setMenu(null);
+    setTool(id);
+    if (!chart || !id) return;
+    if (hidden) {
+      chart.overrideOverlay({ groupId: GROUP, visible: true });
+      setHidden(false);
+    }
+    pendingId.current = chart.createOverlay({
+      name: id,
+      groupId: GROUP,
+      mode: magnet ? OverlayMode.StrongMagnet : OverlayMode.Normal,
+      ...handlers,
+    }) as string | null;
+  };
+
+  const removeSelected = useCallback(() => {
+    const chart = chartRef.current;
+    if (chart && selected) chart.removeOverlay(selected);
+    setSelected(null);
+  }, [selected]);
+
+  const clearAll = () => {
+    const chart = chartRef.current;
+    if (!confirmClear) {
+      setConfirmClear(true);
+      window.setTimeout(() => setConfirmClear(false), 3000);
+      return;
+    }
+    setConfirmClear(false);
+    cancelPending();
+    if (!chart) return;
+    const list = [...ids.current];
+    ids.current.clear();
+    for (const id of list) chart.removeOverlay(id);
+    scheduleSave();
+  };
+
+  const toggleHidden = () => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    chart.overrideOverlay({ groupId: GROUP, visible: hidden });
+    setHidden(!hidden);
+  };
+
+  const toggleMagnet = () => {
+    const next = !magnet;
+    setMagnet(next);
+    chartRef.current?.overrideOverlay({ groupId: GROUP, mode: next ? OverlayMode.StrongMagnet : OverlayMode.Normal });
+  };
+
+  // Keyboard: Delete removes the selected drawing, Escape drops the tool.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el?.closest("input, textarea, [contenteditable='true']")) return;
+      if ((e.key === "Delete" || e.key === "Backspace") && selected) {
+        e.preventDefault();
+        removeSelected();
+      } else if (e.key === "Escape") {
+        cancelPending();
+        setTool(null);
+        setMenu(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected, removeSelected]);
+
+  const saveText = (value: string) => {
+    const chart = chartRef.current;
+    if (!chart || !textEdit) return;
+    const text = value.trim().slice(0, 200);
+    if (!text) {
+      if (textEdit.fresh) chart.removeOverlay(textEdit.id);
+    } else {
+      chart.overrideOverlay({ id: textEdit.id, extendData: { text } });
+      scheduleSave();
+    }
+    setTextEdit(null);
+  };
+
+  // ── Header actions ──
+  const setTf = (next: "D" | "W") => {
+    if (next === tf) return;
+    startTransition(() => router.replace(`/chart/${exchange}/${encodeURIComponent(symbol)}${next === "W" ? "?tf=W" : ""}`, { scroll: false }));
+  };
+
+  const flipTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    document.cookie = `lb_theme=${next}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+  };
+
+  const boomOpt = (k: keyof Omit<BoomOptions, "emas">) => changePrefs({ ...prefs, boom: { ...prefs.boom, [k]: !prefs.boom[k] } });
+  const emaOpt = (k: number) => {
+    const emas = [...prefs.boom.emas] as BoomOptions["emas"];
+    emas[k] = !emas[k];
+    changePrefs({ ...prefs, boom: { ...prefs.boom, emas } });
+  };
+  const panel = (k: keyof Panels) => changePrefs({ ...prefs, panels: { ...prefs.panels, [k]: !prefs.panels[k] } });
+
+  const updated = payload.updatedAt
+    ? new Date(payload.updatedAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })
+    : null;
+  const shownIndicators = [
+    prefs.panels.boom && "LuxBoom",
+    prefs.panels.rs && payload.rs && "LuxRS",
+    prefs.panels.vol && "LuxVol",
+  ].filter(Boolean) as string[];
+  const toolLabel = ALL_TOOLS.find((t) => t.id === tool)?.label;
+  const moreActive = MORE_TOOLS.some((t) => t.id === tool);
+
+  const toolButton = (t: { id: ToolId; label: string; pro?: boolean }) => (
+    <button
+      key={t.id}
+      type="button"
+      className="ct-tool"
+      aria-pressed={tool === t.id}
+      aria-label={t.label}
+      title={t.label}
+      disabled={t.pro && !proReady}
+      onClick={() => pickTool(tool === t.id ? null : t.id)}
+    >
+      <ToolIcon id={t.id} />
+    </button>
+  );
+
+  return (
+    <div className="chart-page" data-chart-theme={theme}>
+      <CopyGuard active={!demo && Boolean(me) && !me?.isAdmin} label={me?.viewer?.email ?? me?.viewer?.name ?? "LuxBoom member"} />
+      <header className="ct-head">
+        <Link href="/" className="ct-back" aria-label="Back to the screener" onClick={(e) => {
+          if (window.history.length > 1) {
+            e.preventDefault();
+            router.back();
+          }
+        }}>
+          <ArrowLeft size={20} strokeWidth={1.9} aria-hidden="true" />
+        </Link>
+        <div className="ct-title">
+          <h1>
+            {symbol}
+            <span className="ct-ex">{exchange}</span>
+          </h1>
+          {payload.name && <span className="ct-name">{payload.name}</span>}
+        </div>
+        <div className="ct-quote" aria-label="Last close">
+          <strong>{price(candles.close[last])}</strong>
+          <span className={change > 0 ? "up" : change < 0 ? "down" : ""}>
+            {change > 0 ? "+" : change < 0 ? "−" : ""}
+            {Math.abs(change).toFixed(2)}%
+          </span>
+        </div>
+        <div className="ct-actions">
+          <div className="ct-seg" role="radiogroup" aria-label="Timeframe">
+            {(["D", "W"] as const).map((v) => (
+              <button key={v} type="button" role="radio" aria-checked={tf === v} onClick={() => setTf(v)}>
+                {v === "D" ? "1D" : "1W"}
+              </button>
+            ))}
+          </div>
+          <div className="ct-menu-wrap">
+            <button type="button" className="ct-btn" aria-expanded={menu === "indicators"} aria-haspopup="true" onClick={() => setMenu(menu === "indicators" ? null : "indicators")}>
+              <Layers size={17} strokeWidth={1.9} aria-hidden="true" />
+              <span className="ct-btn-label">Indicators</span>
+            </button>
+            {menu === "indicators" && (
+              <div className="ct-pop ct-ind" role="menu">
+                <Check on={prefs.panels.boom} onClick={() => panel("boom")} strong>
+                  LuxBoom V5.02
+                </Check>
+                {prefs.panels.boom && (
+                  <div className="ct-sub">
+                    {["EMA 10", "EMA 20", "EMA 50", "EMA 200"].map((l, k) => (
+                      <Check key={l} on={prefs.boom.emas[k]} onClick={() => emaOpt(k)}>
+                        {l}
+                      </Check>
+                    ))}
+                    <Check on={prefs.boom.signals} onClick={() => boomOpt("signals")}>Green / Red Dots and lines</Check>
+                    <Check on={prefs.boom.breakout} onClick={() => boomOpt("breakout")}>GD Breakout</Check>
+                    <Check on={prefs.boom.volumeCandles} onClick={() => boomOpt("volumeCandles")}>Volume candles</Check>
+                    <Check on={prefs.boom.golden} onClick={() => boomOpt("golden")}>Golden Cross</Check>
+                    <Check on={prefs.boom.ayq} onClick={() => boomOpt("ayq")}>A / Y / Q marks</Check>
+                    <Check on={prefs.boom.channel} onClick={() => boomOpt("channel")}>Deviation channel</Check>
+                    <Check on={prefs.boom.table} onClick={() => boomOpt("table")}>Info table</Check>
+                  </div>
+                )}
+                <Check on={prefs.panels.rs} onClick={() => panel("rs")} strong disabled={!payload.rs}>
+                  LuxRS V05.02{payload.benchmark ? ` · vs ${payload.benchmark.replace(/^\^/, "")}` : ""}
+                </Check>
+                <Check on={prefs.panels.vol} onClick={() => panel("vol")} strong>
+                  LuxVol V03
+                </Check>
+              </div>
+            )}
+          </div>
+          <button type="button" className="ct-btn icon" aria-label={theme === "dark" ? "Light theme" : "Dark theme"} title={theme === "dark" ? "Light theme" : "Dark theme"} onClick={flipTheme}>
+            {theme === "dark" ? <Sun size={17} strokeWidth={1.9} aria-hidden="true" /> : <Moon size={17} strokeWidth={1.9} aria-hidden="true" />}
+          </button>
+        </div>
+      </header>
+
+      <div className="ct-body">
+        <nav className="ct-tools" aria-label="Drawing tools">
+          <button type="button" className="ct-tool" aria-pressed={tool === null} aria-label="Cursor" title="Cursor" onClick={() => pickTool(null)}>
+            <ToolIcon id="cursor" />
+          </button>
+          <span className="ct-sep" aria-hidden="true" />
+          {MAIN_TOOLS.map(toolButton)}
+          <div className="ct-menu-wrap">
+            <button
+              type="button"
+              className="ct-tool"
+              aria-pressed={moreActive}
+              aria-expanded={menu === "more"}
+              aria-label="More drawing tools"
+              title="More drawing tools"
+              onClick={() => setMenu(menu === "more" ? null : "more")}
+            >
+              <MoreHorizontal size={18} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+            {menu === "more" && (
+              <div className="ct-pop ct-more" role="menu">
+                {MORE_TOOLS.map((t) => (
+                  <button key={t.id} type="button" role="menuitem" disabled={t.pro && !proReady} aria-pressed={tool === t.id} onClick={() => pickTool(t.id)}>
+                    <ToolIcon id={t.id} />
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <span className="ct-sep" aria-hidden="true" />
+          <button type="button" className="ct-tool" aria-pressed={magnet} aria-label="Magnet: snap to prices" title="Magnet: snap to open, high, low or close" onClick={toggleMagnet}>
+            <Magnet size={17} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+          <button type="button" className="ct-tool" aria-pressed={hidden} aria-label={hidden ? "Show drawings" : "Hide drawings"} title={hidden ? "Show drawings" : "Hide drawings"} onClick={toggleHidden}>
+            {hidden ? <EyeOff size={17} strokeWidth={1.8} aria-hidden="true" /> : <Eye size={17} strokeWidth={1.8} aria-hidden="true" />}
+          </button>
+          <button type="button" className={confirmClear ? "ct-tool danger" : "ct-tool"} aria-label={confirmClear ? "Tap again to clear all drawings" : "Clear all drawings"} title={confirmClear ? "Tap again to clear all drawings" : "Clear all drawings"} onClick={clearAll}>
+            <Trash2 size={17} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+        </nav>
+
+        <div className="ct-stage">
+          <div
+            ref={boxRef}
+            className="ct-chart"
+            data-testid="chart"
+            role="img"
+            aria-label={`${symbol} ${tf === "W" ? "weekly" : "daily"} chart${shownIndicators.length ? ` with ${shownIndicators.join(", ")}` : ""}`}
+          />
+          {(toolLabel || selected || confirmClear || saveState === "error") && (
+            <div className="ct-hint" role="status">
+              {confirmClear ? (
+                <span>Tap the bin again to clear all drawings on {symbol}</span>
+              ) : toolLabel ? (
+                <>
+                  <span>{toolLabel}: {compact ? "tap" : "click"} on the chart</span>
+                  <button type="button" onClick={() => pickTool(null)} aria-label="Stop drawing">
+                    <X size={15} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </>
+              ) : selected ? (
+                <button type="button" className="ct-delete" onClick={removeSelected}>
+                  <Trash2 size={15} strokeWidth={1.9} aria-hidden="true" />
+                  Delete drawing
+                </button>
+              ) : (
+                <span className="err">Drawings couldn&apos;t be saved. Check your connection.</span>
+              )}
+            </div>
+          )}
+          <div className="ct-foot">
+            <span>
+              {tf === "W" ? "Weekly" : "Daily"} · {fmtDate(candles.time[last])}
+              {updated && ` · updated ${updated}`}
+            </span>
+            {saveState === "saving" && <span>Saving…</span>}
+            {saveState === "saved" && <span>Drawings saved</span>}
+            {pending && (
+              <span className="ct-spin">
+                <RefreshCw size={12} strokeWidth={2} aria-hidden="true" /> Loading
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {textEdit && (
+        <div className="ct-modal" role="dialog" aria-modal="true" aria-labelledby="ct-text-title">
+          <form
+            className="ct-dialog"
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveText(textEdit.value);
+            }}
+          >
+            <h2 id="ct-text-title">Text</h2>
+            <input autoFocus maxLength={200} value={textEdit.value} onChange={(e) => setTextEdit({ ...textEdit, value: e.target.value })} aria-label="Text on the chart" placeholder="Your note" />
+            <div className="ct-dialog-actions">
+              <button
+                type="button"
+                className="button"
+                onClick={() => {
+                  if (textEdit.fresh) saveText("");
+                  else setTextEdit(null);
+                }}
+              >
+                Cancel
+              </button>
+              <button type="submit" className="button primary">
+                Save
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Check({ on, onClick, children, strong, disabled }: { on: boolean; onClick: () => void; children: React.ReactNode; strong?: boolean; disabled?: boolean }) {
+  return (
+    <button type="button" role="menuitemcheckbox" aria-checked={on} className={strong ? "ct-check strong" : "ct-check"} onClick={onClick} disabled={disabled}>
+      <span className="ct-box" aria-hidden="true" />
+      {children}
+    </button>
+  );
+}
+

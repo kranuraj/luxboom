@@ -1,0 +1,125 @@
+import type { DeepPartial, Styles } from "klinecharts";
+
+export type ChartTheme = "light" | "dark";
+
+/** The indicators' own colours (from the Pine defaults), with dark-theme versions where needed. */
+export function palette(theme: ChartTheme) {
+  const dark = theme === "dark";
+  return {
+    bg: dark ? "#0f1115" : "#ffffff",
+    text: dark ? "#bcc1ca" : "#3d4452",
+    muted: dark ? "#8c939f" : "#626a78",
+    grid: dark ? "#1d2027" : "#f0f2f5",
+    rule: dark ? "#272b33" : "#e6e8ec",
+    tableBg: dark ? "rgba(24,27,33,0.92)" : "rgba(255,255,255,0.92)",
+    tableRule: dark ? "#363b45" : "#e0e0e0",
+    bull: dark ? "#5cbf65" : "#16a34a",
+    bear: dark ? "#f2717a" : "#dc2626",
+    neutral: dark ? "#a3a9b4" : "#4a4a4a",
+    accent: "#2962ff",
+    // LuxBoom
+    ema: ["#808080", "#5C9DF6", "#66BB6B", "#F77C80"],
+    greenDark: dark ? "#3fa648" : "#227728",
+    greenLight: "#81C784",
+    redDark: "#F85260",
+    redLight: "#FBA1A4",
+    greenLine: dark ? "#4caf50" : "#388E3C",
+    redLine: "#F85260",
+    purple: dark ? "#c45ad6" : "#9C27B0",
+    golden: dark ? "rgba(140,150,255,0.10)" : "#EEF0FF",
+    vol: {
+      Hu: dark ? "#4f7cf5" : "#1948CD",
+      Hd: dark ? "#d8414d" : "#B22833",
+      Nu: "#66BB6B",
+      Nd: "#F85260",
+      Lu: dark ? "#3e6e45" : "#A5D6A7",
+      Ld: dark ? "#9a6a2a" : "#FFB74D",
+    } as Record<string, string>,
+    ayqUp: dark ? "#5cbf65" : "#227728",
+    ayqDown: dark ? "#f2717a" : "#B22833",
+    channelLine: dark ? "rgba(150,150,150,0.8)" : "rgba(184,184,184,0.8)",
+    channelOuter: dark ? "rgba(76,175,80,0.08)" : "rgba(76,175,80,0.05)",
+    channelInner: dark ? "rgba(33,150,243,0.08)" : "rgba(33,150,243,0.05)",
+    watermark: dark ? "#4a505b" : "#B0B0B0",
+    // LuxRS
+    rsStrongBull: "#04e404",
+    rsWeakBull: dark ? "#64f3f3" : "#33c9c9",
+    rsNeutral: "#928e8e",
+    rsWeakBear: "#fc9a9a",
+    rsStrongBear: "#ff0000",
+    rsFast: "rgb(38,166,154)",
+    rsSlow: "rgb(0,188,212)",
+    cloudUp: "rgba(76,175,80,0.16)",
+    cloudDown: "rgba(244,67,54,0.14)",
+    bgBull: dark ? "rgba(166,234,166,0.10)" : "rgba(166,234,166,0.20)",
+    bgBear: dark ? "rgba(244,151,151,0.10)" : "rgba(244,151,151,0.20)",
+    bgNeutral: dark ? "rgba(162,156,156,0.04)" : "rgba(162,156,156,0.05)",
+    crossBull: "rgb(38,166,154)",
+    crossBear: "rgb(255,23,68)",
+    rsNewHigh: "rgba(76,175,80,0.4)",
+    rsBefore: "rgba(76,175,80,0.6)",
+    // LuxVol
+    volUp: "rgb(76,175,80)",
+    volDown: "rgb(255,82,82)",
+    volLow: dark ? "#5d6575" : "rgb(55,61,75)",
+    volPocket: "rgb(33,150,243)",
+    volDry: "rgb(255,152,0)",
+    volLowest: "rgb(255,152,0)",
+    volSma: dark ? "#9aa1ad" : "rgb(60,60,60)",
+    tblBlue: "rgb(33,150,243)",
+    tblOrange: "rgb(245,124,0)",
+  };
+}
+
+export type Palette = ReturnType<typeof palette>;
+
+/** KLineCharts styles for the whole chart in one theme. `volumeCandles` hides the stock candles so
+ * LuxBoom can draw them in volume colours. */
+export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: boolean): DeepPartial<Styles> {
+  const p = palette(theme);
+  const up = volumeCandles ? "rgba(0,0,0,0)" : p.vol.Nu;
+  const down = volumeCandles ? "rgba(0,0,0,0)" : p.vol.Nd;
+  const font = "Geist, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
+  const axisText = { color: p.muted, size: compact ? 10 : 11, family: font };
+  return {
+    grid: { horizontal: { color: p.grid }, vertical: { color: p.grid } },
+    candle: {
+      bar: {
+        upColor: up, downColor: down, noChangeColor: up,
+        upBorderColor: up, downBorderColor: down, noChangeBorderColor: up,
+        upWickColor: up, downWickColor: down, noChangeWickColor: up,
+      },
+      priceMark: {
+        high: { color: p.muted, textFamily: font },
+        low: { color: p.muted, textFamily: font },
+        last: { upColor: p.vol.Nu, downColor: p.vol.Nd, noChangeColor: p.vol.Nu, text: { family: font } },
+      },
+      tooltip: {
+        // Phones: the legend shows only while pressing on the chart, leaving room for the tables.
+        showRule: compact ? "follow_cross" : "always",
+        showType: "standard",
+        text: { color: p.text, size: compact ? 10 : 12, family: font },
+      },
+    },
+    indicator: {
+      tooltip: { showRule: compact ? "follow_cross" : "always", text: { color: p.text, size: compact ? 10 : 11, family: font }, showParams: false },
+      lastValueMark: { show: false },
+    },
+    xAxis: { axisLine: { color: p.rule }, tickLine: { color: p.rule }, tickText: axisText },
+    yAxis: { axisLine: { color: p.rule }, tickLine: { color: p.rule }, tickText: axisText },
+    separator: { color: p.rule, activeBackgroundColor: theme === "dark" ? "rgba(41,98,255,0.15)" : "rgba(41,98,255,0.08)" },
+    crosshair: {
+      horizontal: { line: { color: p.muted }, text: { backgroundColor: theme === "dark" ? "#363b45" : "#3d4452", family: font } },
+      vertical: { line: { color: p.muted }, text: { backgroundColor: theme === "dark" ? "#363b45" : "#3d4452", family: font } },
+    },
+    overlay: {
+      point: { color: p.accent, borderColor: "rgba(41,98,255,0.35)", activeColor: p.accent, activeBorderColor: "rgba(41,98,255,0.35)" },
+      line: { color: p.accent, size: 1.5 },
+      rect: { color: "rgba(41,98,255,0.12)", borderColor: p.accent, borderSize: 1.5 },
+      polygon: { color: "rgba(41,98,255,0.12)", borderColor: p.accent, borderSize: 1.5 },
+      circle: { color: "rgba(41,98,255,0.12)", borderColor: p.accent, borderSize: 1.5 },
+      text: { color: p.accent, family: font, size: 12, backgroundColor: "rgba(0,0,0,0)" },
+      rectText: { color: "#ffffff", family: font, backgroundColor: p.accent, borderColor: p.accent },
+    },
+  } as DeepPartial<Styles>;
+}

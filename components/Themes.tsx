@@ -1,5 +1,8 @@
 "use client";
 
+import Link from "next/link";
+import { chartUrl } from "@/lib/chart/url";
+import { pickChart } from "@/components/ChartPicker";
 import { ChartGantt, ChevronDown, Flame, Info, Share2, Rocket, Sprout, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -60,9 +63,7 @@ function signedNum(n: number, places = 1) {
 
 const tone = (n: number | null | undefined) => (n == null || n === 0 ? "flat" : n > 0 ? "up" : "down");
 
-function tvUrl(symbol: string) {
-  return `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(`NSE:${symbol}`)}`;
-}
+
 
 type Props = {
   demo: boolean;
@@ -611,9 +612,9 @@ function StockRow({ stock: s, period }: { stock: ThemeStock; period: ThemePeriod
   return (
     <tr>
       <td>
-        <a className="theme-symbol" href={tvUrl(s.symbol)} target="_blank" rel="noopener noreferrer" title={`Open ${s.symbol} on TradingView`}>
+        <Link className="theme-symbol" href={chartUrl("NSE", s.symbol)} prefetch={false} onClick={(e) => pickChart(e, "NSE", s.symbol)} title={`Open the ${s.symbol} chart`}>
           {s.symbol}
-        </a>
+        </Link>
         <span className="theme-company">{s.name}</span>
       </td>
       <td className={`right num tone-${tone(ret)}`}>{pct(ret, 1)}</td>
@@ -1010,9 +1011,9 @@ function SetupsDrawer({ open, onClose, setups }: { open: boolean; onClose: () =>
                   {setups.map(({ stock: s, theme }) => (
                     <tr key={s.symbol}>
                       <td>
-                        <a className="theme-symbol" href={tvUrl(s.symbol)} target="_blank" rel="noopener noreferrer" title={`Open ${s.symbol} on TradingView`}>
+                        <Link className="theme-symbol" href={chartUrl("NSE", s.symbol)} prefetch={false} onClick={(e) => pickChart(e, "NSE", s.symbol)} title={`Open the ${s.symbol} chart`}>
                           {s.symbol}
-                        </a>
+                        </Link>
                         <span className="theme-company setup-company">{s.name}</span>
                       </td>
                       <td>
@@ -1118,9 +1119,9 @@ function EarlyDrawer({ open, onClose, early }: { open: boolean; onClose: () => v
                   {early.map(({ stock: s, theme, why }) => (
                     <tr key={s.symbol}>
                       <td>
-                        <a className="theme-symbol" href={tvUrl(s.symbol)} target="_blank" rel="noopener noreferrer" title={`Open ${s.symbol} on TradingView`}>
+                        <Link className="theme-symbol" href={chartUrl("NSE", s.symbol)} prefetch={false} onClick={(e) => pickChart(e, "NSE", s.symbol)} title={`Open the ${s.symbol} chart`}>
                           {s.symbol}
-                        </a>
+                        </Link>
                         <span className="theme-company setup-company">{s.name}</span>
                       </td>
                       <td>

@@ -1,0 +1,478 @@
+// LuxBoom, LuxRS and LuxVol as KLineCharts indicators. They only draw: every value arrives finished
+// from the server in the page's payload (indicator.extendData).
+import { registerIndicator, IndicatorSeries, type IndicatorDrawParams, type KLineData } from "klinecharts";
+import type { ChartPayload, Num } from "@/lib/chart/payload";
+import type { Palette } from "./palette";
+
+export interface BoomOptions {
+  emas: [boolean, boolean, boolean, boolean];
+  volumeCandles: boolean;
+  signals: boolean;
+  breakout: boolean;
+  golden: boolean;
+  ayq: boolean;
+  channel: boolean;
+  table: boolean;
+}
+
+export const DEFAULT_BOOM: BoomOptions = {
+  emas: [true, true, true, true],
+  volumeCandles: true,
+  signals: true,
+  breakout: true,
+  golden: true,
+  ayq: true,
+  channel: true,
+  table: true,
+};
+
+export interface Extend {
+  p: ChartPayload;
+  pal: Palette;
+  boom: BoomOptions;
+  compact: boolean;
+}
+
+const FONT = "Geist, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
+
+type Cell = { text: string; color: string };
+
+/** A small table drawn on the chart (the Pine indicators' tables), in a row or a column. */
+function drawTable(
+  ctx: CanvasRenderingContext2D,
+  rows: Cell[][],
+  corner: "top-right" | "top-left" | "bottom-left" | "bottom-right",
+  width: number,
+  height: number,
+  pal: Palette,
+  size: number,
+  topOffset = 0,
+) {
+  if (!rows.length) return;
+  ctx.font = `${size}px ${FONT}`;
+  const padX = 6;
+  const rowH = size + 8;
+  const cols = Math.max(...rows.map((r) => r.length));
+  const colW = Array.from({ length: cols }, (_, c) => Math.max(...rows.map((r) => (r[c] ? ctx.measureText(r[c].text).width : 0))) + padX * 2);
+  const w = colW.reduce((a, b) => a + b, 0);
+  const h = rowH * rows.length;
+  const x0 = corner.endsWith("left") ? 8 : width - w - 8;
+  const y0 = corner.startsWith("top") ? 8 + topOffset : height - h - 8;
+  ctx.fillStyle = pal.tableBg;
+  ctx.strokeStyle = pal.tableRule;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.rect(Math.round(x0) + 0.5, Math.round(y0) + 0.5, Math.round(w), Math.round(h));
+  ctx.fill();
+  ctx.stroke();
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  rows.forEach((r, ri) => {
+    let x = x0;
+    r.forEach((cell, ci) => {
+      ctx.fillStyle = cell.color;
+      ctx.fillText(cell.text, x + padX, y0 + ri * rowH + rowH / 2 + 0.5);
+      if (ci > 0) {
+        ctx.beginPath();
+        ctx.moveTo(Math.round(x) + 0.5, y0);
+        ctx.lineTo(Math.round(x) + 0.5, y0 + h);
+        ctx.strokeStyle = pal.tableRule;
+        ctx.stroke();
+      }
+      x += colW[ci];
+    });
+    if (ri > 0) {
+      ctx.beginPath();
+      ctx.moveTo(x0, Math.round(y0 + ri * rowH) + 0.5);
+      ctx.lineTo(x0 + w, Math.round(y0 + ri * rowH) + 0.5);
+      ctx.stroke();
+    }
+  });
+}
+
+/** Draws a polyline through the visible bars of a series, breaking at gaps. */
+function strokeSeries(
+  ctx: CanvasRenderingContext2D,
+  values: Num[],
+  from: number,
+  to: number,
+  x: (i: number) => number,
+  y: (v: number) => number,
+  color: string | ((i: number) => string),
+  width: number,
+) {
+  ctx.lineWidth = width;
+  ctx.lineJoin = "round";
+  if (typeof color === "string") {
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    let open = false;
+    for (let i = Math.max(from - 1, 0); i < Math.min(to + 1, values.length); i++) {
+      const v = values[i];
+      if (v === null) {
+        open = false;
+        continue;
+      }
+      if (open) ctx.lineTo(x(i), y(v));
+      else ctx.moveTo(x(i), y(v));
+      open = true;
+    }
+    ctx.stroke();
+    return;
+  }
+  for (let i = Math.max(from, 1); i < Math.min(to + 1, values.length); i++) {
+    const a = values[i - 1];
+    const b = values[i];
+    if (a === null || b === null) continue;
+    ctx.strokeStyle = color(i);
+    ctx.beginPath();
+    ctx.moveTo(x(i - 1), y(a));
+    ctx.lineTo(x(i), y(b));
+    ctx.stroke();
+  }
+}
+
+const dot = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) => {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+};
+
+const pct = (v: Num, digits = 2) => (v === null ? "—" : `${v.toFixed(digits)}%`);
+
+// ── LuxBoom (main pane) ──────────────────────────────────────────────────────
+
+function drawBoom({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis }: IndicatorDrawParams): boolean {
+  const ext = indicator.extendData as Extend | undefined;
+  if (!ext) return true;
+  const { p, pal, boom: o, compact } = ext;
+  const { from, to } = visibleRange;
+  const x = (i: number) => xAxis.convertToPixel(i);
+  const y = (v: number) => yAxis.convertToPixel(v);
+  const c = p.candles;
+  const b = p.boom;
+  const half = barSpace.halfGapBar;
+  const inView = (i: number) => i >= from - 1 && i <= to;
+
+  // Golden Cross: full-height column on the candle.
+  if (o.golden) {
+    ctx.fillStyle = pal.golden;
+    for (const i of b.golden) if (inView(i)) ctx.fillRect(x(i) - barSpace.halfBar, 0, barSpace.bar, bounding.height);
+  }
+
+  // Deviation channel (last 128 bars): fills between the levels, then dashed lines.
+  if (o.channel && b.channel) {
+    const ch = b.channel;
+    const x1 = x(ch.from);
+    const x2 = x(ch.to);
+    const lvl = (m: number) => [ch.start + m * ch.sd, ch.end + m * ch.sd] as const;
+    const band = (a: number, z: number, color: string) => {
+      const [a1, a2] = lvl(a);
+      const [z1, z2] = lvl(z);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x1, y(a1));
+      ctx.lineTo(x2, y(a2));
+      ctx.lineTo(x2, y(z2));
+      ctx.lineTo(x1, y(z1));
+      ctx.closePath();
+      ctx.fill();
+    };
+    band(2, 1, pal.channelOuter);
+    band(-1, -2, pal.channelOuter);
+    band(1, 0, pal.channelInner);
+    band(0, -1, pal.channelInner);
+    ctx.setLineDash([4, 3]);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = pal.channelLine;
+    for (const m of [-2, -1, 0, 1, 2]) {
+      const [s, e] = lvl(m);
+      ctx.beginPath();
+      ctx.moveTo(x1, y(s));
+      ctx.lineTo(x2, y(e));
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+
+  // Volume candles (and the purple breakout candle), drawn over the hidden stock candles.
+  if (o.volumeCandles) {
+    const breakoutBars = new Set(o.breakout ? b.breakouts.map((r) => r[0]) : []);
+    const body = Math.max(1, barSpace.gapBar);
+    for (let i = Math.max(from, 0); i < Math.min(to, c.close.length); i++) {
+      const up = c.close[i] >= c.open[i];
+      const key = b.volKey[i];
+      const color = breakoutBars.has(i) ? pal.purple : key ? pal.vol[key] : up ? pal.vol.Nu : pal.vol.Nd;
+      const cx = Math.round(x(i));
+      ctx.fillStyle = color;
+      ctx.fillRect(cx - 0.5, y(c.high[i]), 1, Math.max(1, y(c.low[i]) - y(c.high[i])));
+      const top = y(Math.max(c.open[i], c.close[i]));
+      const bottom = y(Math.min(c.open[i], c.close[i]));
+      ctx.fillRect(Math.round(cx - body / 2), top, Math.round(body), Math.max(1, bottom - top));
+    }
+  }
+
+  // EMAs.
+  b.ema.forEach((s, k) => {
+    if (o.emas[k]) strokeSeries(ctx, s, from, to, x, y, pal.ema[k], 1);
+  });
+
+  // Signal lines: the latest Green Dot's high and Red Dot's low, extended right.
+  if (o.signals) {
+    ctx.lineWidth = 1;
+    for (const [lineAt, color] of [[b.greenLine, pal.greenLine], [b.redLine, pal.redLine]] as const) {
+      if (!lineAt) continue;
+      const yy = Math.round(y(lineAt.price)) + 0.5;
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x(lineAt.index), yy);
+      ctx.lineTo(bounding.width, yy);
+      ctx.stroke();
+    }
+    const r = compact ? 2.6 : 3.2;
+    for (const [i, dark, yy] of b.greenDots) if (inView(i)) dot(ctx, x(i), y(yy), r, dark ? pal.greenDark : pal.greenLight);
+    for (const [i, dark, yy] of b.redDots) if (inView(i)) dot(ctx, x(i), y(yy), r, dark ? pal.redDark : pal.redLight);
+  }
+
+  // Breakout marker: ◆ under the latest breakout candle (the indicator shows the last one).
+  if (o.breakout && b.breakouts.length) {
+    const [i, , yy] = b.breakouts[b.breakouts.length - 1];
+    if (inView(i)) {
+      ctx.font = `${compact ? 12 : 14}px ${FONT}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = pal.purple;
+      ctx.fillText("◆", x(i), y(yy));
+    }
+  }
+
+  // A / Y / Q volume records: a letter above the candle (latest 100).
+  if (o.ayq) {
+    ctx.font = `600 ${compact ? 10 : 12}px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    for (const [i, letter, up] of b.ayq.slice(-100)) {
+      if (!inView(i)) continue;
+      ctx.fillStyle = up ? pal.ayqUp : pal.ayqDown;
+      ctx.fillText(letter, x(i), y(c.high[i] + (c.high[i] - c.low[i]) * 0.1) - 2);
+    }
+  }
+
+  // Info table and watermark.
+  if (o.table) {
+    const info = p.info;
+    const rows: Cell[][] = [];
+    if (info.adr !== null) rows.push([{ text: "ADR", color: pal.neutral }, { text: pct(info.adr), color: info.adr > 4 ? pal.bull : pal.neutral }]);
+    if (info.rsi !== null) rows.push([{ text: "RSI", color: pal.neutral }, { text: info.rsi.toFixed(2), color: info.rsi > 55 ? pal.bull : pal.neutral }]);
+    if (info.fromHigh52 !== null) rows.push([{ text: "52W High", color: pal.neutral }, { text: pct(info.fromHigh52), color: pal.neutral }]);
+    drawTable(ctx, rows, compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, compact ? 10 : 11, compact ? 0 : 22);
+  }
+  ctx.font = `${compact ? 10 : 12}px ${FONT}`;
+  ctx.textAlign = "right";
+  ctx.textBaseline = "bottom";
+  ctx.fillStyle = pal.watermark;
+  ctx.fillText("©LuxBro", bounding.width - 8, bounding.height - 6);
+  return true;
+}
+
+// ── LuxRS (own pane) ─────────────────────────────────────────────────────────
+
+function rsColor(t: Num, pal: Palette) {
+  if (t === null) return pal.rsNeutral;
+  if (t > 30) return pal.rsStrongBull;
+  if (t > 10) return pal.rsWeakBull;
+  if (t < -30) return pal.rsStrongBear;
+  if (t < -10) return pal.rsWeakBear;
+  return pal.rsNeutral;
+}
+
+function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis }: IndicatorDrawParams): boolean {
+  const ext = indicator.extendData as Extend | undefined;
+  const r = ext?.p.rs;
+  if (!ext || !r) return true;
+  const { pal, compact } = ext;
+  const { from, to } = visibleRange;
+  const x = (i: number) => xAxis.convertToPixel(i);
+  const y = (v: number) => yAxis.convertToPixel(v);
+  const end = Math.min(to, r.rs.length);
+
+  // Trend background: above 20 bullish, below −20 bearish.
+  for (let i = Math.max(from, 0); i < end; i++) {
+    const t = r.trend[i];
+    if (t === null) continue;
+    ctx.fillStyle = t > 20 ? pal.bgBull : t < -20 ? pal.bgBear : pal.bgNeutral;
+    ctx.fillRect(x(i) - barSpace.halfBar, 0, barSpace.bar + 0.5, bounding.height);
+  }
+
+  // Cloud between the fast EMA and slow SMA of the RS line.
+  for (let i = Math.max(from, 1); i < Math.min(to + 1, r.rs.length); i++) {
+    const f0 = r.fast[i - 1], f1 = r.fast[i], s0 = r.slow[i - 1], s1 = r.slow[i];
+    if (f0 === null || f1 === null || s0 === null || s1 === null) continue;
+    ctx.fillStyle = f1 >= s1 ? pal.cloudUp : pal.cloudDown;
+    ctx.beginPath();
+    ctx.moveTo(x(i - 1), y(f0));
+    ctx.lineTo(x(i), y(f1));
+    ctx.lineTo(x(i), y(s1));
+    ctx.lineTo(x(i - 1), y(s0));
+    ctx.closePath();
+    ctx.fill();
+  }
+  strokeSeries(ctx, r.fast, from, to, x, y, pal.rsFast, 1);
+  strokeSeries(ctx, r.slow, from, to, x, y, pal.rsSlow, 1);
+  strokeSeries(ctx, r.rs, from, to, x, y, (i) => rsColor(r.trend[i], pal), compact ? 1.5 : 2);
+
+  const inView = (i: number) => i >= from - 1 && i <= to;
+  for (const i of r.newHigh) if (inView(i) && r.rs[i] !== null) dot(ctx, x(i), y(r.rs[i]!), compact ? 2.2 : 2.8, pal.rsNewHigh);
+  for (const i of r.beforePrice) if (inView(i) && r.rs[i] !== null) dot(ctx, x(i), y(r.rs[i]!), compact ? 3.6 : 4.5, pal.rsBefore);
+  for (const i of r.bullCross) if (inView(i)) dot(ctx, x(i), bounding.height - 5, 2.6, pal.crossBull);
+  for (const i of r.bearCross) if (inView(i)) dot(ctx, x(i), bounding.height - 5, 2.6, pal.crossBear);
+
+  // Table: TS, MS, market vs stock change, RS new high, RS new high before price.
+  const t = r.table;
+  const tone = (v: Num) => (v === null ? pal.neutral : v > 10 ? pal.bull : v < -10 ? pal.bear : pal.neutral);
+  const sym = (v: Num) => (v === null ? "" : v > 30 ? "▲▲ " : v > 10 ? "▲ " : v < -30 ? "▼▼ " : v < -10 ? "▼ " : "● ");
+  const one = (v: Num) => (v === null ? "—" : v.toFixed(1));
+  const ms = t.stock === null || t.market === null ? pal.neutral : t.stock - t.market > 0 ? pal.bull : t.stock - t.market < 0 ? pal.bear : pal.neutral;
+  const cells: Cell[] = [
+    { text: `TS ${sym(t.ts)}${one(t.ts)}`, color: tone(t.ts) },
+    { text: `MS ${one(t.ms)}`, color: tone(t.ms) },
+    { text: `M/S ${pct(t.market)} / ${pct(t.stock)}`, color: ms },
+    { text: `RS NH ${t.newHigh ? "✓" : "—"}`, color: t.newHigh ? pal.bull : pal.neutral },
+    { text: `RS > P ${t.beforePrice ? "✓" : "—"}`, color: t.beforePrice ? pal.bull : pal.neutral },
+  ];
+  drawTable(ctx, compact ? [cells.slice(0, 3), cells.slice(3)] : [cells], compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, compact ? 9 : 11, compact ? 0 : 18);
+  return true;
+}
+
+// ── LuxVol (own pane) ────────────────────────────────────────────────────────
+
+const short = (v: number) =>
+  v >= 1e9 ? `${(v / 1e9).toFixed(2)}B` : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : `${Math.round(v)}`;
+
+function drawVol({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis }: IndicatorDrawParams): boolean {
+  const ext = indicator.extendData as Extend | undefined;
+  if (!ext) return true;
+  const { p, pal, compact } = ext;
+  const v = p.vol;
+  const { from, to } = visibleRange;
+  const x = (i: number) => xAxis.convertToPixel(i);
+  const y = (val: number) => yAxis.convertToPixel(val);
+  const vol = p.candles.volume;
+  const colors: Record<string, string> = { u: pal.volUp, d: pal.volDown, l: pal.volLow, p: pal.volPocket, y: pal.volDry, w: pal.volLowest };
+  const base = y(0);
+  const w = Math.max(1, barSpace.gapBar);
+  for (let i = Math.max(from, 0); i < Math.min(to, vol.length); i++) {
+    if (!Number.isFinite(vol[i])) continue;
+    ctx.fillStyle = colors[v.color[i]] ?? pal.volLow;
+    const top = y(vol[i]);
+    ctx.fillRect(Math.round(x(i) - w / 2), top, Math.round(w), Math.max(1, base - top));
+  }
+  strokeSeries(ctx, v.sma, from, to, x, y, pal.volSma, compact ? 1.5 : 2);
+
+  const inView = (i: number) => i >= from && i < to;
+  ctx.font = `${compact ? 8 : 9}px ${FONT}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "bottom";
+  for (const [i, label] of v.high.slice(-500)) {
+    if (!inView(i)) continue;
+    ctx.fillStyle = colors[v.color[i]] ?? pal.volUp;
+    ctx.fillText(`${label} ${short(vol[i])}`, x(i), y(vol[i]) - 2);
+  }
+  for (const [i, label] of v.low.slice(-500)) {
+    if (!inView(i)) continue;
+    ctx.fillStyle = pal.volLowest;
+    ctx.fillText(label, x(i), y(vol[i]) - 2);
+  }
+
+  const s = v.stats;
+  const tUp = s.turnoverChange !== null && s.turnoverChange >= 10;
+  const tDown = s.turnoverChange !== null && s.turnoverChange <= -10;
+  const rv = s.rvol ?? 0;
+  const ud = s.udRatio;
+  const cells: Cell[] = [
+    {
+      text: `Avg₹Vol ${tUp ? "▲ " : tDown ? "▼ " : ""}${s.turnoverCr === null ? "—" : s.turnoverCr.toLocaleString("en-IN", { maximumFractionDigits: 1 })} Cr`,
+      color: tUp ? pal.bull : tDown ? pal.bear : pal.neutral,
+    },
+    {
+      text: `RVOL ${rv >= 2.5 ? "▲▲ " : rv >= 1.5 ? "▲ " : s.dry ? "▼ " : ""}${s.rvol === null ? "—" : s.rvol.toFixed(1)}x`,
+      color: rv >= 2.5 ? pal.tblBlue : rv >= 1.5 ? pal.bull : s.dry ? pal.tblOrange : pal.neutral,
+    },
+    {
+      text: `U/D ${ud === null ? "" : ud >= 1.2 ? "▲ " : ud <= 0.8 ? "▼ " : ""}${ud === null ? "—" : ud.toFixed(2)}`,
+      color: ud === null ? pal.neutral : ud >= 1.2 ? pal.bull : ud <= 0.8 ? pal.bear : pal.neutral,
+    },
+  ];
+  drawTable(ctx, [cells], compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, compact ? 9 : 11, compact ? 0 : 18);
+  return true;
+}
+
+// ── Registration ─────────────────────────────────────────────────────────────
+
+const get = (ind: { extendData: unknown }) => ind.extendData as Extend | undefined;
+
+let registered = false;
+
+export function registerLuxIndicators() {
+  if (registered) return;
+  registered = true;
+
+  registerIndicator({
+    name: "LUXBOOM",
+    shortName: "LuxBoom",
+    series: IndicatorSeries.Price,
+    precision: 2,
+    calcParams: [0],
+    figures: [
+      { key: "e10", title: "EMA 10: ", type: "line" },
+      { key: "e20", title: "EMA 20: ", type: "line" },
+      { key: "e50", title: "EMA 50: ", type: "line" },
+      { key: "e200", title: "EMA 200: ", type: "line" },
+    ],
+    calc: (data: KLineData[], ind) => {
+      const ext = get(ind);
+      return data.map((_, i) => {
+        const pick = (k: number) => (ext && ext.boom.emas[k] ? ext.p.boom.ema[k][i] ?? undefined : undefined);
+        return { e10: pick(0), e20: pick(1), e50: pick(2), e200: pick(3) };
+      });
+    },
+    draw: drawBoom,
+  });
+
+  registerIndicator({
+    name: "LUXRS",
+    shortName: "LuxRS",
+    precision: 4,
+    calcParams: [0],
+    figures: [
+      { key: "rs", title: "RS: ", type: "line" },
+      { key: "fast", title: "EMA 10: ", type: "line" },
+      { key: "slow", title: "SMA 50: ", type: "line" },
+    ],
+    calc: (data: KLineData[], ind) => {
+      const r = get(ind)?.p.rs;
+      return data.map((_, i) => ({ rs: r?.rs[i] ?? undefined, fast: r?.fast[i] ?? undefined, slow: r?.slow[i] ?? undefined }));
+    },
+    draw: drawRs,
+  });
+
+  registerIndicator({
+    name: "LUXVOL",
+    shortName: "LuxVol",
+    series: IndicatorSeries.Volume,
+    precision: 0,
+    shouldFormatBigNumber: true,
+    minValue: 0,
+    calcParams: [0],
+    figures: [
+      { key: "vol", title: "Vol: ", type: "line" },
+      { key: "sma", title: "SMA 50: ", type: "line" },
+    ],
+    calc: (data: KLineData[], ind) => {
+      const ext = get(ind);
+      return data.map((d, i) => ({ vol: d.volume, sma: ext?.p.vol.sma[i] ?? undefined }));
+    },
+    draw: drawVol,
+  });
+}

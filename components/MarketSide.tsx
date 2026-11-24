@@ -1,5 +1,8 @@
 "use client";
 
+import Link from "next/link";
+import { chartUrl } from "@/lib/chart/url";
+import { pickChart } from "@/components/ChartPicker";
 import { useEffect, useState } from "react";
 import { AdrPill } from "@/components/AdrPill";
 import { RsiPill } from "@/components/RsiPill";
@@ -111,10 +114,10 @@ function TopSetups({ setups }: { setups: Setup[] }) {
         <ul className="ms-list ms-setups">
           {top.map(({ stock: s, theme: t }) => (
             <li key={s.symbol}>
-              <a className="ms-name" href={`https://www.tradingview.com/chart/?symbol=NSE:${encodeURIComponent(s.symbol)}`} target="_blank" rel="noopener noreferrer">
+              <Link className="ms-name" href={chartUrl("NSE", s.symbol)} prefetch={false} onClick={(e) => pickChart(e, "NSE", s.symbol)}>
                 <strong>{s.symbol}</strong>
                 <span>{t.name}</span>
-              </a>
+              </Link>
               <AdrPill value={s.adr ?? null} />
               <RsiPill value={s.rsi} />
             </li>
