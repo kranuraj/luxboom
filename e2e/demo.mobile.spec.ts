@@ -185,4 +185,8 @@ test("chart footer steps through the list it was opened from, and draws with und
   await dock.getByRole("button", { name: "Undo" }).tap();
   await expect.poll(count).toBe(0);
   await expect(dock.getByRole("button", { name: "Redo" })).toHaveCount(0);
+  // The status line sits in the ⋯ menu on phones, not under the chart.
+  await expect(chartTab.locator(".ct-foot")).toBeHidden();
+  await dock.getByRole("button", { name: "More" }).tap();
+  await expect(chartTab.getByRole("dialog", { name: "More" }).getByText(/^(Daily|Weekly) ·/)).toBeVisible();
 });

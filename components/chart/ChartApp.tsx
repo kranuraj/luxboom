@@ -998,6 +998,13 @@ export function ChartApp({ payload, demo }: Props) {
             {menu === "indicators" && compact && <div className="ct-ind-sheet">{indicatorItems}</div>}
             {menu === "dockMore" && (
               <div className="ct-sheet-list">
+                {/* Phones: the chart's status line (hidden under the chart there) lives here. */}
+                <p className="ct-sheet-info">
+                  {tf === "W" ? "Weekly" : "Daily"} · {fmtDate(candles.time[last])}
+                  {updated && ` · updated ${updated}`}
+                  {saveState === "saving" && " · Saving…"}
+                  {saveState === "saved" && " · Drawings saved"}
+                </p>
                 <button type="button" onClick={() => setMenu("indicators")}>
                   <Layers size={18} strokeWidth={1.8} aria-hidden="true" />
                   <span>Indicators</span>

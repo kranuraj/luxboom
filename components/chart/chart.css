@@ -493,6 +493,18 @@
     font-size: 10px;
   }
 }
+/* Phones: the status line moves into the footer's ⋯ menu, leaving more room for the chart. */
+@media (max-width: 720px) {
+  .ct-foot { display: none; }
+}
+.ct-sheet-info {
+  margin: 0 0 6px;
+  padding: 4px 14px 10px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink-3);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
 
 /* Indicator style settings (gear beside each indicator, and its dialog) */
 .ct-ind-row {
