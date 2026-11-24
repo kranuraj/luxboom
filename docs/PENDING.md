@@ -9,8 +9,8 @@ they confirm them.
 - [x] Run `supabase/speed.sql` in the Supabase SQL editor (fixes "statement timeout" on loading).
 - [x] Check the `copy-guard` branch (members: no select / copy / right-click / print, faint username watermark, developer-tools warning; admins unaffected), then say "merge".
 - [x] Run `supabase/two-sessions.sql` in the Supabase SQL editor (members signed in on 2 devices at once).
-- [ ] Run `supabase/adr-columns.sql` in the Supabase SQL editor (ADR % on the RS and RT tabs).
-- [ ] Run `supabase/login-fix.sql` in the Supabase SQL editor (sign-in: sessions count as signed out only when Supabase has ended them).
+- [x] Run `supabase/adr-columns.sql` in the Supabase SQL editor (ADR % on the RS and RT tabs).
+- [x] Run `supabase/login-fix.sql` in the Supabase SQL editor (sign-in: sessions count as signed out only when Supabase has ended them).
 - [x] Merge the `lab` branch, and run `supabase/lab.sql` in the Supabase SQL editor (Admin → Lab forward test).
 - [ ] Market mood calibration: once about two weeks of Tickertape MMI readings are in `docs/mmi-calibration.md`, compare them with LuxBoom's mood score and tune the scoring.
 - [x] Run in the Supabase SQL editor (starts the 7:30 pm NSE official-price scan on time): `select cron.schedule('luxboom-scan-1933', '3 14 * * 1-5', $$select public.start_scan('official')$$);`
