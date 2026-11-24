@@ -25,6 +25,7 @@ import pandas as pd
 import requests
 import yfinance as yf
 
+import charts as chart_store
 import lab
 import nse_prices
 import price_cache
@@ -971,6 +972,8 @@ def main() -> int:
     rows: list[dict] = []
     latest_bar = ""
     scanned: set[str] = set()
+    # Chart page: the exact candles each stock was scanned on (see charts.py).
+    chart_data: dict[str, pd.DataFrame] = {}
     for start in range(0, len(symbols), BATCH):
         batch = symbols[start : start + BATCH]
         if nse_hist is not None:
@@ -981,6 +984,7 @@ def main() -> int:
             try:
                 rows.extend(scan_symbol(exchange, sym, names[sym], listed[sym], df, since, run_at, now.date()))
                 scanned.add(sym)
+                chart_data[sym] = df
                 if sym in theme_symbols:
                     theme_data[sym] = theme_stock(sym, names[sym], df)
                 if themes:
@@ -1120,6 +1124,19 @@ def main() -> int:
             write_rs(exchange, rs_weekly_rows, scanned, set(symbols), rs_bench, latest_bar, "confirmed" if closed else "provisional", table="rs_weekly")
         except Exception as e:  # noqa: BLE001
             annotate("warning", f"RS weekly: readings not updated ({type(e).__name__}: {str(e)[:200]}). Run supabase/weekly.sql if you haven't.")
+
+    if window_start is not None:
+        try:
+            if exchange == "NSE":
+                keep, chart_universe = chart_data, set(symbols)
+            else:
+                # BSE: only the stocks a member can tap (signals, weekly signals, RT).
+                tappable = {r["symbol"] for r in rows + weekly_rows + rt_rows + rt_weekly_rows}
+                keep, chart_universe = {s: d for s, d in chart_data.items() if s in tappable}, tappable
+            bench = (rs_bench["symbol"], rs_closes) if rs_closes is not None and rs_bench else None
+            chart_store.write(sb, sb_get, in_list, exchange, keep, pd.Timestamp(window_start).date(), bench, chart_universe, log=log)
+        except Exception as e:  # noqa: BLE001
+            annotate("warning", f"Charts: candles not stored ({type(e).__name__}: {str(e)[:200]}). Run supabase/charts.sql if you haven't.")
 
     if themes:
         try:
