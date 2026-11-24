@@ -166,6 +166,18 @@ export function ChartApp({ payload, demo }: Props) {
     () => ({
       onDrawEnd: (e) => {
         const id = e.overlay.id;
+        // A point placed on the price scale has a price but no time; KLineCharts would draw it at the
+        // left edge. Pin it one bar past the last candle, where saving puts it anyway.
+        const pts = e.overlay.points;
+        if (pts.some((pt) => typeof pt.timestamp !== "number" && typeof pt.dataIndex !== "number")) {
+          const next = payloadRef.current.candles.time.length;
+          chartRef.current?.overrideOverlay({
+            id,
+            points: pts.map((pt) =>
+              typeof pt.timestamp === "number" || typeof pt.dataIndex === "number" ? pt : { dataIndex: next, value: pt.value },
+            ),
+          });
+        }
         ids.current.add(id);
         pendingId.current = null;
         setTool(null);
