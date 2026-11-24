@@ -14,7 +14,19 @@ export interface BoomOptions {
   ayq: boolean;
   channel: boolean;
   table: boolean;
+  /** Which rows the info table shows. */
+  tableRows: TableRows;
 }
+
+export type TableRow = "adr" | "rsi" | "from52" | "high52" | "ema10";
+export type TableRows = Record<TableRow, boolean>;
+export const TABLE_ROWS: { id: TableRow; label: string }[] = [
+  { id: "adr", label: "ADR %" },
+  { id: "rsi", label: "RSI" },
+  { id: "from52", label: "From 52-week high" },
+  { id: "high52", label: "52-week high price" },
+  { id: "ema10", label: "Distance from EMA 10" },
+];
 
 export const DEFAULT_BOOM: BoomOptions = {
   emas: [true, true, true, true],
@@ -25,6 +37,7 @@ export const DEFAULT_BOOM: BoomOptions = {
   ayq: true,
   channel: true,
   table: true,
+  tableRows: { adr: true, rsi: true, from52: true, high52: false, ema10: false },
 };
 
 export interface Extend {
@@ -303,10 +316,13 @@ function drawBoom({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAx
   if (o.table) {
     const info = p.info;
     const rows: Cell[][] = [];
-    if (info.adr !== null) rows.push([{ text: "ADR", color: pal.neutral }, { text: pct(info.adr), color: info.adr > 4 ? pal.bull : pal.neutral }]);
-    if (info.rsi !== null) rows.push([{ text: "RSI", color: pal.neutral }, { text: info.rsi.toFixed(2), color: info.rsi > 55 ? pal.bull : pal.neutral }]);
-    if (info.fromHigh52 !== null) rows.push([{ text: "52W High", color: pal.neutral }, { text: pct(info.fromHigh52), color: pal.neutral }]);
-    drawTable(ctx, rows, compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, compact ? 10 : 11, compact ? 0 : 22);
+    if (o.tableRows.adr && info.adr !== null) rows.push([{ text: "ADR", color: pal.neutral }, { text: pct(info.adr), color: info.adr > 4 ? pal.bull : pal.neutral }]);
+    if (o.tableRows.rsi && info.rsi !== null) rows.push([{ text: "RSI", color: pal.neutral }, { text: info.rsi.toFixed(2), color: info.rsi > 55 ? pal.bull : pal.neutral }]);
+    if (o.tableRows.from52 && info.fromHigh52 !== null) rows.push([{ text: "52W High", color: pal.neutral }, { text: pct(info.fromHigh52), color: pal.neutral }]);
+    if (o.tableRows.high52 && info.high52 !== null) rows.push([{ text: "52W High ₹", color: pal.neutral }, { text: info.high52.toLocaleString("en-IN", { maximumFractionDigits: 2 }), color: pal.neutral }]);
+    if (o.tableRows.ema10 && info.ema10Dist !== null)
+      rows.push([{ text: "From EMA 10", color: pal.neutral }, { text: pct(info.ema10Dist), color: info.ema10Dist >= 0 ? pal.bull : pal.bear }]);
+    if (rows.length) drawTable(ctx, rows, compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, compact ? 10 : 11, compact ? 0 : 22);
   }
   ctx.font = `${compact ? 10 : 12}px ${FONT}`;
   ctx.textAlign = "right";

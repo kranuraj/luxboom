@@ -581,53 +581,6 @@
     background: var(--bg);
   }
 }
-.ct-switch {
-  display: grid;
-  grid-template-rows: 14px 26px 14px;
-  align-items: center;
-  min-width: 0;
-  flex: 1;
-  touch-action: none;
-  user-select: none;
-}
-.ct-switch button {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-  padding: 0 6px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.ct-switch-near {
-  overflow: hidden;
-  font-size: 12px;
-  line-height: 14px;
-  font-weight: 600;
-  color: var(--ink-3) !important;
-  opacity: 0.55;
-  white-space: nowrap;
-}
-.ct-switch-now strong {
-  overflow: hidden;
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.ct-switch-now span {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-.ct-switch-now:disabled {
-  cursor: default;
-}
 .ct-dock-actions {
   display: flex;
   align-items: center;
@@ -759,4 +712,260 @@
 .ct-tool:disabled {
   opacity: 0.3;
   cursor: default;
+}
+
+/* Phones: the header is just the stock and its price; the timeframe, Indicators and theme live in the footer. */
+@media (max-width: 720px) {
+  .ct-actions {
+    display: none;
+  }
+  .ct-head {
+    min-height: 56px;
+    gap: 6px;
+  }
+  .ct-title {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    flex: 1;
+  }
+  .ct-title h1 {
+    font-size: 17px;
+  }
+  .ct-name {
+    display: block;
+    max-width: 100%;
+    font-size: 12px;
+  }
+  .ct-quote {
+    align-items: flex-end;
+    margin-left: auto;
+    padding-right: 6px;
+  }
+  .ct-quote strong {
+    font-size: 17px;
+    font-weight: 650;
+  }
+  .ct-quote span {
+    font-size: 12px;
+  }
+}
+
+/* Footer: the stock wheel, then the timeframe */
+.ct-dock-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+}
+.ct-wheel {
+  position: relative;
+  flex: none;
+  /* Same size as the rows, so the width (in ch) fits the longest name. */
+  font-size: 18px;
+  font-weight: 700;
+  max-width: 46vw;
+  height: 60px;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 30%, #000 70%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 30%, #000 70%, transparent 100%);
+}
+.ct-wheel-row {
+  position: absolute;
+  top: calc(50% - 12px);
+  left: 0;
+  height: 24px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transform-origin: left center;
+  will-change: transform, opacity;
+  cursor: pointer;
+}
+.ct-wheel-row:disabled {
+  cursor: default;
+}
+.ct-tf-btn {
+  flex: none;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.ct-tf-btn[aria-expanded="true"] {
+  background: var(--chip);
+  color: #2962ff;
+}
+.ct-sheet-list button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ct-ind-sheet {
+  display: grid;
+}
+
+/* Stock name → change stock */
+.ct-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: -4px -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ct-pick-btn:hover,
+.ct-pick-btn[aria-expanded="true"] {
+  background: var(--chip);
+}
+.ct-pick-caret {
+  color: var(--ink-3);
+}
+.ct-pick {
+  top: calc(100% + 8px);
+  left: -6px;
+  width: 300px;
+  display: grid;
+  gap: 6px;
+}
+.ct-pick-search {
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  text-transform: uppercase;
+}
+.ct-pick-title {
+  margin: 4px 6px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.ct-pick-list {
+  display: grid;
+  gap: 1px;
+  max-height: min(55vh, 420px);
+  overflow-y: auto;
+}
+.ct-pick-list button,
+.ct-side-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+}
+.ct-pick-list button:hover,
+.ct-side-list button:hover {
+  background: var(--chip);
+}
+.ct-pick-list button[aria-current="true"],
+.ct-side-list button[aria-current="true"] {
+  background: var(--chip);
+  color: #2962ff;
+  font-weight: 700;
+}
+.ct-pick-empty {
+  margin: 8px 10px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+@media (max-width: 720px) {
+  .ct-pick {
+    position: fixed;
+    top: calc(64px + env(safe-area-inset-top));
+    right: 8px;
+    left: 8px;
+    width: auto;
+  }
+}
+
+/* Desktop: the list the chart was opened from, down the right */
+.ct-side {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 168px;
+  min-height: 0;
+  border-left: 1px solid var(--rule);
+  background: var(--bg);
+}
+.ct-side.closed {
+  width: 18px;
+}
+.ct-side-toggle {
+  position: absolute;
+  top: 8px;
+  left: -13px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.ct-side-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 12px 6px 16px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink-2);
+  border-bottom: 1px solid var(--rule);
+}
+.ct-side-title span {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+.ct-side-list {
+  display: grid;
+  align-content: start;
+  gap: 1px;
+  padding: 6px;
+  overflow-y: auto;
+}
+.ct-side-ex {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--ink-3);
 }

@@ -166,7 +166,7 @@ test("chart footer steps through the list it was opened from, and draws with und
   ]);
   const dock = chartTab.getByRole("navigation", { name: "Chart controls" });
   await expect(dock.getByRole("button", { name: /Show the list/ })).toContainText(symbol);
-  await expect(dock.getByRole("button", { name: "No previous stock" })).toBeDisabled();
+  await expect(dock.getByRole("button", { name: /^Previous:/ })).toHaveCount(0);
   const next = dock.getByRole("button", { name: /^Next:/ });
   const nextSymbol = ((await next.getAttribute("aria-label")) ?? "").replace("Next: ", "");
   await next.tap();
