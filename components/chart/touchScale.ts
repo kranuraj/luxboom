@@ -1,7 +1,9 @@
-// TradingView-style price scale on touch screens. KLineCharts 9 only does this with a mouse:
-// - drag the price scale up / down: stretch or squeeze the candles (the scale stops auto-fitting);
-// - then drag the chart up / down: move the candles up / down (sideways still scrolls in time);
-// - double-tap the price scale: back to auto-fit.
+// TradingView-style touch handling that KLineCharts 9 only offers with a mouse, for every panel
+// (candles, LuxRS, LuxVol):
+// - drag a panel's price scale up / down: squeeze or stretch it (it stops auto-fitting);
+// - then drag inside that panel up / down: move it up / down (sideways still scrolls in time);
+// - double-tap a price scale: back to auto-fit;
+// - drag the border between two panels: make the lower one taller or shorter.
 import { DomPosition, type Chart } from "klinecharts";
 
 type Range = { from: number; to: number; range: number; realFrom: number; realTo: number; realRange: number };
@@ -17,23 +19,37 @@ type Internal = Chart & {
   getDrawPaneById(id: string): { getAxisComponent(): YAxis } | null;
   adjustPaneViewport(h: boolean, w: boolean, update: boolean, adjustY: boolean, force?: boolean): void;
 };
+type Box = { left: number; top: number; width: number; height: number };
 
-const PANE = "candle_pane";
+const CANDLE = "candle_pane";
 const DOUBLE_TAP_MS = 320;
+/** How far from a border (px) a touch still grabs it. */
+const BORDER_GRAB = 12;
+export const MIN_PANE = 48;
 
-export function attachTouchPriceScale(chart: Chart, box: HTMLElement, busy: () => boolean): () => void {
+export function attachTouchPriceScale(
+  chart: Chart,
+  box: HTMLElement,
+  /** The panels on screen, top to bottom (candles first). */
+  panes: () => string[],
+  /** True while drawing or a drawing is selected (then the chart's own handling wins). */
+  busy: () => boolean,
+  /** After a panel was resized: its id and new height. */
+  onResized: (id: string, height: number) => void,
+): () => void {
   const c = chart as Internal;
-  const axis = () => c.getDrawPaneById?.(PANE)?.getAxisComponent() ?? null;
-  let mode: "scale" | "pan" | null = null;
-  let startY = 0;
-  let start: Range | null = null;
-  let lastAxisTap = 0;
+  const axisOf = (id: string) => c.getDrawPaneById?.(id)?.getAxisComponent() ?? null;
+  type Drag =
+    | { kind: "scale" | "pan"; pane: string; startY: number; start: Range }
+    | { kind: "border"; upper: string; lower: string; startY: number; upperH: number; lowerH: number };
+  let drag: Drag | null = null;
+  let lastTap = { pane: "", at: 0 };
 
   const local = (t: Touch) => {
     const r = box.getBoundingClientRect();
     return { x: t.clientX - r.left, y: t.clientY - r.top };
   };
-  const inside = (p: { x: number; y: number }, b: { left: number; top: number; width: number; height: number } | null) =>
+  const inside = (p: { x: number; y: number }, b: Box | null) =>
     Boolean(b) && p.x >= b!.left && p.x <= b!.left + b!.width && p.y >= b!.top && p.y <= b!.top + b!.height;
 
   const apply = (y: YAxis, from: number, to: number) => {
@@ -45,55 +61,90 @@ export function attachTouchPriceScale(chart: Chart, box: HTMLElement, busy: () =
   };
 
   const onStart = (e: TouchEvent) => {
-    mode = null;
+    drag = null;
     if (e.touches.length !== 1) return;
-    const y = axis();
-    if (!y) return;
     const p = local(e.touches[0]);
-    const pane = c.getSize(PANE, DomPosition.Root);
-    const scale = c.getSize(PANE, DomPosition.YAxis);
-    // The price scale's strip, using the whole candle pane's height.
-    const onScale = scale && pane ? inside(p, { left: scale.left, top: pane.top, width: scale.width, height: pane.height }) : false;
-    if (onScale) {
-      const now = e.timeStamp;
-      if (now - lastAxisTap < DOUBLE_TAP_MS) {
-        lastAxisTap = 0;
-        y.setAutoCalcTickFlag(true);
-        c.adjustPaneViewport(false, true, true, true);
+    const ids = panes();
+
+    // A border between two panels (the top of every panel below the candles).
+    for (let k = 1; k < ids.length; k++) {
+      const lower = c.getSize(ids[k], DomPosition.Root);
+      const upper = c.getSize(ids[k - 1], DomPosition.Root);
+      if (lower && upper && Math.abs(p.y - lower.top) <= BORDER_GRAB && p.x <= lower.left + lower.width) {
+        drag = { kind: "border", upper: ids[k - 1], lower: ids[k], startY: p.y, upperH: upper.height, lowerH: lower.height };
         e.preventDefault();
+        e.stopPropagation();
         return;
       }
-      lastAxisTap = now;
-      mode = "scale";
-    } else if (!y.getAutoCalcTickFlag() && !busy() && inside(p, c.getSize(PANE, DomPosition.Main))) {
-      mode = "pan";
-    } else return;
-    startY = p.y;
-    start = { ...y.getRange() };
+    }
+
+    for (const id of ids) {
+      const pane = c.getSize(id, DomPosition.Root);
+      if (!pane || p.y < pane.top || p.y > pane.top + pane.height) continue;
+      const y = axisOf(id);
+      if (!y) return;
+      const scale = c.getSize(id, DomPosition.YAxis);
+      if (scale && inside(p, { left: scale.left, top: pane.top, width: scale.width, height: pane.height })) {
+        if (lastTap.pane === id && e.timeStamp - lastTap.at < DOUBLE_TAP_MS) {
+          lastTap = { pane: "", at: 0 };
+          y.setAutoCalcTickFlag(true);
+          c.adjustPaneViewport(false, true, true, true);
+          e.preventDefault();
+          return;
+        }
+        lastTap = { pane: id, at: e.timeStamp };
+        drag = { kind: "scale", pane: id, startY: p.y, start: { ...y.getRange() } };
+      } else if (!y.getAutoCalcTickFlag() && !busy() && inside(p, c.getSize(id, DomPosition.Main))) {
+        drag = { kind: "pan", pane: id, startY: p.y, start: { ...y.getRange() } };
+      }
+      return;
+    }
   };
 
   const onMove = (e: TouchEvent) => {
-    if (!mode || !start || e.touches.length !== 1) return;
-    if (mode === "pan" && busy()) return;
-    const y = axis();
-    const main = c.getSize(PANE, DomPosition.Main);
+    if (!drag || e.touches.length !== 1) return;
+    const dy = local(e.touches[0]).y - drag.startY;
+    if (drag.kind === "border") {
+      // The candles take whatever is left; between two indicator panels, one grows as the other shrinks.
+      const lowerH = Math.max(MIN_PANE, drag.lowerH - dy);
+      if (drag.upper === CANDLE) {
+        // Keep at least 120 px of candles.
+        chart.setPaneOptions({ id: drag.lower, height: Math.min(lowerH, drag.lowerH + drag.upperH - 120) });
+      } else {
+        const total = drag.upperH + drag.lowerH;
+        const lower = Math.min(total - MIN_PANE, lowerH);
+        chart.setPaneOptions({ id: drag.upper, height: total - lower });
+        chart.setPaneOptions({ id: drag.lower, height: lower });
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if (drag.kind === "pan" && busy()) return;
+    const y = axisOf(drag.pane);
+    const main = c.getSize(drag.pane, DomPosition.Main);
     if (!y || !main) return;
-    const dy = local(e.touches[0]).y - startY;
-    if (mode === "scale") {
-      // Down squeezes the candles (more price range), up stretches them, around the middle.
-      const range = start.range * Math.exp(dy / 160);
-      const mid = (start.from + start.to) / 2;
+    if (drag.kind === "scale") {
+      // Down squeezes (more range), up stretches, around the middle.
+      const range = drag.start.range * Math.exp(dy / 160);
+      const mid = (drag.start.from + drag.start.to) / 2;
       apply(y, mid - range / 2, mid + range / 2);
       e.preventDefault();
     } else {
-      const shift = (start.range * dy) / main.height;
-      apply(y, start.from + shift, start.to + shift);
+      const shift = (drag.start.range * dy) / main.height;
+      apply(y, drag.start.from + shift, drag.start.to + shift);
     }
   };
 
   const onEnd = () => {
-    mode = null;
-    start = null;
+    if (drag?.kind === "border") {
+      for (const id of [drag.upper, drag.lower]) {
+        if (id === CANDLE) continue;
+        const h = c.getSize(id, DomPosition.Root)?.height;
+        if (h) onResized(id, Math.round(h));
+      }
+    }
+    drag = null;
   };
 
   box.addEventListener("touchstart", onStart, { capture: true, passive: false });
