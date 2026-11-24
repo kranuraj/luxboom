@@ -41,6 +41,8 @@ they confirm them.
       150 chart opens per member per hour), then say "merge".
 - [x] Check the `chart-ui` branch (no grid, indicator colour / thickness settings, phone price-scale drag on LuxRS and
       LuxVol, drag panel borders to resize), then say "merge". No SQL needed.
+- [ ] Check the `chart-footer` branch on your phone (footer: stock switcher for the list you came from, pencil for
+      drawing tools, undo / redo, more), then say "merge". No SQL needed.
 
 ## Usage safeguards (keep within the free plans)
 

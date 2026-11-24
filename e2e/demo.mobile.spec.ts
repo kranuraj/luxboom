@@ -142,13 +142,48 @@ test("installable as an app: service worker runs and the app is named LuxBoom", 
   expect(m.short_name).toBe("LuxBoom");
 });
 
-test("chart page fits the phone, with the drawing tools along the bottom", async ({ page }) => {
+test("chart page fits the phone, with a footer of controls along the bottom", async ({ page }) => {
   await page.goto("/chart/NSE/RELIANCE");
   await expect(page.getByTestId("chart").locator("canvas").first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  const tools = (await page.getByRole("navigation", { name: "Drawing tools" }).boundingBox())!;
+  await expect(page.getByRole("navigation", { name: "Drawing tools" })).toBeHidden();
+  const dock = (await page.getByRole("navigation", { name: "Chart controls" }).boundingBox())!;
   const head = (await page.locator(".ct-head").boundingBox())!;
   const chart = (await page.getByTestId("chart").boundingBox())!;
-  expect(tools.y).toBeGreaterThan(chart.y + chart.height - 1);
+  expect(dock.y).toBeGreaterThan(chart.y + chart.height - 1);
+  expect(dock.y + dock.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
   expect(chart.y).toBeGreaterThanOrEqual(head.y + head.height - 1);
+});
+
+test("chart footer steps through the list it was opened from, and draws with undo / redo", async ({ page, context }) => {
+  await page.goto("/");
+  const first = page.locator("tbody .symbol").first();
+  const symbol = (await first.innerText()).trim();
+  await first.tap();
+  const [chartTab] = await Promise.all([
+    context.waitForEvent("page"),
+    page.getByRole("dialog", { name: `Open ${symbol}` }).getByRole("link", { name: "LuxChart" }).tap(),
+  ]);
+  const dock = chartTab.getByRole("navigation", { name: "Chart controls" });
+  await expect(dock.getByRole("button", { name: /Show the list/ })).toContainText(symbol);
+  await expect(dock.getByRole("button", { name: "No previous stock" })).toBeDisabled();
+  const next = dock.getByRole("button", { name: /^Next:/ });
+  const nextSymbol = ((await next.getAttribute("aria-label")) ?? "").replace("Next: ", "");
+  await next.tap();
+  await expect(chartTab).toHaveURL(new RegExp(`/chart/NSE/${encodeURIComponent(nextSymbol)}$`));
+  await expect(dock.getByRole("button", { name: /Show the list/ })).toContainText(nextSymbol);
+
+  // Drawing tools sit under the pencil; undo and redo work on what was drawn.
+  await expect(chartTab.getByTestId("chart").locator("canvas").first()).toBeVisible();
+  await dock.getByRole("button", { name: "Drawing tools" }).tap();
+  await chartTab.getByRole("dialog", { name: "Drawing tools" }).getByRole("button", { name: "Horizontal line" }).tap();
+  const box = (await chartTab.getByTestId("chart").boundingBox())!;
+  await chartTab.touchscreen.tap(box.x + box.width * 0.4, box.y + box.height * 0.3);
+  const key = `lb_drawings:NSE:${nextSymbol}`;
+  const count = () => chartTab.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "[]").length, key);
+  await expect.poll(count).toBe(1);
+  await dock.getByRole("button", { name: "Undo" }).tap();
+  await expect.poll(count).toBe(0);
+  await dock.getByRole("button", { name: "Redo" }).tap();
+  await expect.poll(count).toBe(1);
 });
