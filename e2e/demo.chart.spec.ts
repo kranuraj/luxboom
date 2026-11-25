@@ -170,3 +170,33 @@ test("chart type: Candles, Volume candles or Heikin Ashi, remembered", async ({ 
   await page.reload();
   await expect(page.getByRole("button", { name: "Chart type: Heikin Ashi" })).toBeVisible();
 });
+
+test("A puts a hand-scaled price scale back to auto, L switches to log, » returns to the latest candle", async ({ page }) => {
+  await open(page);
+  const A = page.getByRole("button", { name: "Auto-fit price scale" });
+  await expect(A).toHaveAttribute("aria-pressed", "true");
+  // Drag the price scale (squeeze it): auto-fit goes off.
+  const scale = (await A.boundingBox())!;
+  await page.mouse.move(scale.x + 10, scale.y - 200);
+  await page.mouse.down();
+  await page.mouse.move(scale.x + 10, scale.y - 120, { steps: 8 });
+  await page.mouse.up();
+  await expect(A).toHaveAttribute("aria-pressed", "false");
+  await A.click();
+  await expect(A).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "Logarithmic price scale" }).click();
+  await expect(page.getByRole("button", { name: "Logarithmic price scale" })).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").logScale)).toBe(true);
+
+  // Scroll back in time: » appears and brings the latest candle back.
+  const box = (await chart(page).boundingBox())!;
+  await page.mouse.move(box.x + 200, box.y + 150);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 700, box.y + 150, { steps: 10 });
+  await page.mouse.up();
+  const latest = page.getByRole("button", { name: "Scroll to the latest candle" });
+  await expect(latest).toBeVisible();
+  await latest.click();
+  await expect(latest).toBeHidden();
+});

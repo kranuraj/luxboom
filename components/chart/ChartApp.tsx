@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowLeft, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
+import { ArrowLeft, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { ActionType, dispose, init, OverlayMode, type Chart, type KLineData, type OverlayCreate } from "klinecharts";
+import { ActionType, DomPosition, dispose, init, OverlayMode, type Chart, type KLineData, type OverlayCreate } from "klinecharts";
 import { CopyGuard } from "@/components/CopyGuard";
 import { loadDrawings, saveDrawings } from "@/lib/chart/drawings";
 import type { ChartPayload } from "@/lib/chart/payload";
@@ -47,7 +47,7 @@ const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
 type Panels = { boom: boolean; rs: boolean; vol: boolean };
-type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles };
+type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean };
 const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, rs: true, vol: true }, styles: EMPTY_STYLES };
 const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", rs: "LuxRS", vol: "LuxVol" };
 const PREFS_KEY = "lb_chart_prefs";
@@ -80,7 +80,7 @@ function readPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!raw) return DEFAULT_PREFS;
-    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...raw.panels }, styles: cleanStyles(raw.styles) };
+    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -129,6 +129,9 @@ export function ChartApp({ payload, demo }: Props) {
   const [textEdit, setTextEdit] = useState<{ id: string; value: string; fresh: boolean } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [styleOf, setStyleOf] = useState<Panel | null>(null);
+  /** Each panel's price scale (for its A / L buttons) and whether it is auto-fitting. */
+  const [scales, setScales] = useState<{ id: string; left: number; top: number; width: number; auto: boolean }[]>([]);
+  const [awayFromLatest, setAwayFromLatest] = useState(false);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [proReady, setProReady] = useState(false);
   const [me, setMe] = useState<Me | undefined>(cache.me);
@@ -360,7 +363,7 @@ export function ChartApp({ payload, demo }: Props) {
     const chart = init(box, {
       timezone: "UTC",
       locale: "en-US",
-      styles: chartStyles(resolvedTheme(), readPrefs().panels.boom, narrow),
+      styles: chartStyles(resolvedTheme(), readPrefs().panels.boom, narrow, readPrefs().logScale === true),
       customApi: {
         formatDate: (_f, ts, _fmt, type) => (type === 2 ? fmtDate(ts, false) : fmtDate(ts)),
       },
@@ -466,7 +469,7 @@ export function ChartApp({ payload, demo }: Props) {
     const chart = chartRef.current;
     if (!chart) return;
     const ext = extend(payload);
-    chart.setStyles(chartStyles(theme, prefs.panels.boom, compact));
+    chart.setStyles(chartStyles(theme, prefs.panels.boom, compact, prefs.logScale === true));
     const pal = ext.pal;
     const version = [Date.now()];
     const sync = (name: string, paneId: string, on: boolean, height: number, styles?: object) => {
@@ -729,6 +732,59 @@ export function ChartApp({ payload, demo }: Props) {
     </button>
   );
 
+  // ── TradingView's price-scale buttons: A (auto-fit) on every panel, L (log) on the candles,
+  //    and » back to the latest candle when scrolled away ──
+  const measureScales = useCallback(() => {
+    const chart = chartRef.current as (Chart & { getDrawPaneById?(id: string): { getAxisComponent(): { getAutoCalcTickFlag(): boolean } } | null }) | null;
+    const box = boxRef.current;
+    if (!chart || !box) return;
+    const next = ["candle_pane", PANES.rs, PANES.vol].flatMap((id) => {
+      const y = chart.getSize(id, DomPosition.YAxis);
+      if (!y || y.height < 40) return [];
+      const auto = chart.getDrawPaneById?.(id)?.getAxisComponent().getAutoCalcTickFlag() ?? true;
+      return [{ id, left: box.offsetLeft + y.left, top: box.offsetTop + y.top + y.height, width: y.width, auto }];
+    });
+    setScales((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    const range = chart.getVisibleRange();
+    setAwayFromLatest(range.realTo < chart.getDataList().length - 0.5);
+  }, []);
+  const autoScale = (id: string) => {
+    const chart = chartRef.current as (Chart & {
+      getDrawPaneById?(id: string): { getAxisComponent(): { setAutoCalcTickFlag(on: boolean): void } } | null;
+      adjustPaneViewport?(h: boolean, w: boolean, u: boolean, y: boolean): void;
+    }) | null;
+    chart?.getDrawPaneById?.(id)?.getAxisComponent().setAutoCalcTickFlag(true);
+    chart?.adjustPaneViewport?.(false, true, true, true);
+    measureScales();
+  };
+  const toggleLog = () => changePrefs({ ...prefs, logScale: !prefs.logScale });
+  useEffect(() => {
+    const chart = chartRef.current;
+    const box = boxRef.current;
+    if (!chart || !box) return;
+    const run = () => requestAnimationFrame(measureScales);
+    chart.subscribeAction(ActionType.OnVisibleRangeChange, run);
+    chart.subscribeAction(ActionType.OnPaneDrag, run);
+    const ro = new ResizeObserver(run);
+    ro.observe(box);
+    // Scales changed by hand (dragged, double-tapped) report back when the finger or button lifts.
+    box.addEventListener("mouseup", run);
+    box.addEventListener("touchend", run);
+    run();
+    return () => {
+      chart.unsubscribeAction(ActionType.OnVisibleRangeChange, run);
+      chart.unsubscribeAction(ActionType.OnPaneDrag, run);
+      ro.disconnect();
+      box.removeEventListener("mouseup", run);
+      box.removeEventListener("touchend", run);
+    };
+  }, [measureScales]);
+  // Panels come and go with the Indicators menu, and the log switch rescales.
+  useEffect(() => {
+    const t = window.setTimeout(measureScales, 60);
+    return () => window.clearTimeout(t);
+  }, [prefs, payload, compact, measureScales]);
+
   // The Indicators menu: a drop-down on desktop, a sheet from the footer on phones.
   const indicatorItems = (
     <>
@@ -970,6 +1026,36 @@ export function ChartApp({ payload, demo }: Props) {
             role="img"
             aria-label={`${symbol} ${tf === "W" ? "weekly" : "daily"} chart${shownIndicators.length ? ` with ${shownIndicators.join(", ")}` : ""}`}
           />
+          {scales.map((sc) => (
+            <div key={sc.id} className="ct-scale-btns" style={{ left: sc.left, top: sc.top - 24, width: sc.width }}>
+              {sc.id === "candle_pane" && (
+                <button type="button" aria-pressed={prefs.logScale === true} aria-label="Logarithmic price scale" title="Logarithmic scale (L)" onClick={toggleLog}>
+                  L
+                </button>
+              )}
+              <button
+                type="button"
+                aria-pressed={sc.auto}
+                aria-label={`Auto-fit ${sc.id === "candle_pane" ? "price" : sc.id === PANES.rs ? "LuxRS" : "LuxVol"} scale`}
+                title="Auto (fits the data to the screen)"
+                onClick={() => autoScale(sc.id)}
+              >
+                A
+              </button>
+            </div>
+          ))}
+          {awayFromLatest && scales[0] && (
+            <button
+              type="button"
+              className="ct-to-latest"
+              style={{ left: scales[0].left - 40, top: scales[0].top - 34 }}
+              aria-label="Scroll to the latest candle"
+              title="Scroll to the latest candle"
+              onClick={() => chartRef.current?.scrollToRealTime(250)}
+            >
+              <ChevronsRight size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
+          )}
           {(toolLabel || selected || confirmClear || saveState === "error") && (
             <div className="ct-hint" role="status">
               {confirmClear ? (

@@ -1047,3 +1047,60 @@
 .ct-title { align-items: stretch; }
 .ct-title h1 { width: 100%; }
 .ct-title .ct-pick-btn { justify-content: flex-start; }
+
+/* TradingView's price-scale buttons: L (log) and A (auto-fit), at the foot of each scale */
+.ct-scale-btns {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 0 3px;
+  pointer-events: none;
+}
+.ct-scale-btns button {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--ink-3);
+  font: 600 11px/1 -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif;
+  cursor: pointer;
+}
+.ct-scale-btns button:hover {
+  background: var(--chip);
+  color: var(--ink);
+}
+.ct-scale-btns button[aria-pressed="true"] {
+  color: #2962ff;
+}
+.ct-to-latest {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink-2);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+}
+.ct-to-latest:hover {
+  color: #2962ff;
+}
+@media (max-width: 720px) {
+  .ct-scale-btns button {
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+  }
+}

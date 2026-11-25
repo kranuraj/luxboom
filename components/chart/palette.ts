@@ -81,7 +81,7 @@ export const TV_DOWN = "#f23645";
 
 /** KLineCharts styles for the whole chart in one theme. `volumeCandles` hides the stock candles so
  * LuxBoom can draw them in volume colours. */
-export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: boolean): DeepPartial<Styles> {
+export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: boolean, logScale = false): DeepPartial<Styles> {
   const p = palette(theme);
   const up = volumeCandles ? "rgba(0,0,0,0)" : p.vol.Nu;
   const down = volumeCandles ? "rgba(0,0,0,0)" : p.vol.Nd;
@@ -125,7 +125,8 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
     },
     xAxis: { axisLine: { color: p.rule }, tickLine: { color: p.rule }, tickText: axisText },
     // Tight right edge (no extra space after the labels), TradingView's font and weight.
-    yAxis: { axisLine: { color: p.rule }, tickLine: { show: false }, tickText: { ...priceText, marginStart: 3, marginEnd: 2 } },
+    // The candles' scale can be logarithmic (the L button); indicator panels are always linear.
+    yAxis: { type: logScale ? "log" : "normal", axisLine: { color: p.rule }, tickLine: { show: false }, tickText: { ...priceText, marginStart: 3, marginEnd: 2 } },
     separator: { color: p.rule, activeBackgroundColor: theme === "dark" ? "rgba(41,98,255,0.15)" : "rgba(41,98,255,0.08)" },
     crosshair: {
       horizontal: { line: { color: p.muted }, text: { backgroundColor: theme === "dark" ? "#363b45" : "#3d4452", family: font, size: axisText.size, paddingLeft: 3, paddingRight: 3 } },
