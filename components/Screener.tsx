@@ -4,7 +4,7 @@ import { chartUrl } from "@/lib/chart/url";
 import { pickChart } from "@/components/ChartPicker";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Blend, Circle, CircleHelp, Diamond, LayoutGrid, Search, Share2, Undo2 } from "lucide-react";
-import { SearchToggle } from "@/components/SearchToggle";
+import { ChartShortcut } from "@/components/ChartShortcut";
 import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
@@ -453,7 +453,7 @@ export function Screener({
             </button>
           ))}
         </div>
-        <SearchToggle />
+        <ChartShortcut exchange={exchange ?? "NSE"} fallback={rows[0]?.symbol ?? null} />
         <Link className="help-link" href="/help" aria-label="Help" title="Help">
           <CircleHelp size={16} strokeWidth={1.75} aria-hidden="true" />
           <span className="help-text">Help</span>

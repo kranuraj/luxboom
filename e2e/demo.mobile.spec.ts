@@ -217,3 +217,12 @@ test("two-finger pinch zooms with the fingers and doesn't jump when they lift", 
   await page.waitForTimeout(300);
   expect(await space()).toBeCloseTo(zoomed, 3);
 });
+
+test("phone: search sits in the top bar; the bottom bar's chart button opens a chart, and back returns", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".topbar").getByRole("button", { name: "Search stocks" })).toBeVisible();
+  await page.getByRole("button", { name: "Open chart" }).tap();
+  await expect(page).toHaveURL(/\/chart\/NSE\//);
+  await page.getByRole("link", { name: "Back to the screener" }).tap();
+  await expect(page).toHaveURL(/localhost:\d+\/(\?.*)?$/);
+});

@@ -168,6 +168,14 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
   // The candle under the crosshair (pressing or hovering), shown in the header as TradingView does.
   const [hover, setHover] = useState<{ k: KLineData; prev: number | null } | null>(null);
   useEffect(() => setHover(null), [payload]);
+  // The screener's chart button reopens the chart last viewed.
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("lb_last_chart", JSON.stringify({ exchange: payload.exchange, symbol: payload.symbol }));
+    } catch {
+      // Private mode: the chart button opens the tab's first stock instead.
+    }
+  }, [payload.exchange, payload.symbol]);
   const change = last > 0 ? ((candles.close[last] - candles.close[last - 1]) / candles.close[last - 1]) * 100 : 0;
 
   // ── Who is looking (copy protection for members) and their saved preferences ──
