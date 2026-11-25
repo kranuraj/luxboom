@@ -442,3 +442,11 @@ test("a drawing tool stays on: draw again and again until another tool or Escape
   await page.keyboard.press("Escape");
   await expect(tools.getByRole("button", { name: "Horizontal line" })).toHaveAttribute("aria-pressed", "false");
 });
+
+test("watermark: position (corners or centre) and size, kept with the settings", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Chart settings" }).click();
+  await page.getByRole("radiogroup", { name: "Watermark position" }).getByRole("radio", { name: "Bottom right" }).click();
+  await page.getByRole("radiogroup", { name: "Watermark size" }).getByRole("radio", { name: "M" }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom)).toMatchObject({ watermarkPos: "br", watermarkSize: 2 });
+});
