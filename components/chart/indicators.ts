@@ -47,6 +47,8 @@ export interface Extend {
   compact: boolean;
   /** The member's line thickness choices (colours are already in `pal`). */
   styles: LineStyles;
+  /** Chart type: plain candles, volume candles (width by volume, as on TradingView) or Heikin Ashi. */
+  kind?: "candles" | "volume" | "ha";
 }
 
 /** A line's thickness: the member's choice, else the default. */
@@ -197,7 +199,7 @@ const pct = (v: Num, digits = 2) => (v === null ? "—" : `${v.toFixed(digits)}%
 
 // ── LuxBoom (main pane) ──────────────────────────────────────────────────────
 
-function drawBoom({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis }: IndicatorDrawParams): boolean {
+function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSpace, xAxis, yAxis }: IndicatorDrawParams): boolean {
   const ext = indicator.extendData as Extend | undefined;
   if (!ext) return true;
   const { p, pal, boom: o, compact } = ext;
@@ -250,20 +252,35 @@ function drawBoom({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAx
     ctx.setLineDash([]);
   }
 
-  // Volume candles (and the purple breakout candle), drawn over the hidden stock candles.
+  // The candles, in LuxBoom's volume colours (and the purple breakout candle) for every chart type, drawn
+  // over the hidden stock candles. Prices come from the chart's own data, so Heikin Ashi draws its
+  // averaged candles. Volume candles: each body is as wide as its volume compared with the biggest
+  // volume on screen (TradingView's volume candles), from a fifth of the bar up to its full width.
   if (o.volumeCandles) {
     const breakoutBars = new Set(o.breakout ? b.breakouts.map((r) => r[0]) : []);
-    const body = Math.max(1, barSpace.gapBar);
-    for (let i = Math.max(from, 0); i < Math.min(to, c.close.length); i++) {
-      const up = c.close[i] >= c.open[i];
+    const data = kLineDataList.length === c.close.length ? kLineDataList : null;
+    const open = (i: number) => (data ? data[i].open : c.open[i]);
+    const high = (i: number) => (data ? data[i].high : c.high[i]);
+    const low = (i: number) => (data ? data[i].low : c.low[i]);
+    const close = (i: number) => (data ? data[i].close : c.close[i]);
+    const first = Math.max(from, 0);
+    const end = Math.min(to, c.close.length);
+    let maxVol = 0;
+    if (ext.kind === "volume") for (let i = first; i < end; i++) maxVol = Math.max(maxVol, c.volume[i] || 0);
+    const full = Math.max(1, barSpace.bar);
+    const plain = Math.max(1, barSpace.gapBar);
+    for (let i = first; i < end; i++) {
+      const up = close(i) >= open(i);
       const key = b.volKey[i];
       const color = breakoutBars.has(i) ? pal.purple : key ? pal.vol[key] : up ? pal.vol.Nu : pal.vol.Nd;
+      // Never thinner than a fifth of the bar, so a single huge day doesn't turn the rest into hairlines.
+      const body = ext.kind === "volume" && maxVol > 0 ? Math.max(1, full * (0.2 + (0.8 * (c.volume[i] || 0)) / maxVol)) : plain;
       const cx = Math.round(x(i));
       ctx.fillStyle = color;
-      ctx.fillRect(cx - 0.5, y(c.high[i]), 1, Math.max(1, y(c.low[i]) - y(c.high[i])));
-      const top = y(Math.max(c.open[i], c.close[i]));
-      const bottom = y(Math.min(c.open[i], c.close[i]));
-      ctx.fillRect(Math.round(cx - body / 2), top, Math.round(body), Math.max(1, bottom - top));
+      ctx.fillRect(cx - 0.5, y(high(i)), 1, Math.max(1, y(low(i)) - y(high(i))));
+      const top = y(Math.max(open(i), close(i)));
+      const bottom = y(Math.min(open(i), close(i)));
+      ctx.fillRect(Math.round(cx - body / 2), top, Math.max(1, Math.round(body)), Math.max(1, bottom - top));
     }
   }
 

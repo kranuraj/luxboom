@@ -54,14 +54,14 @@ const PREFS_KEY = "lb_chart_prefs";
 type Kind = "candles" | "volume" | "ha";
 const KINDS: [Kind, string][] = [["candles", "Candles"], ["volume", "Volume candles"], ["ha", "Heikin Ashi"]];
 const KIND_KEY = "lb_chart_kind";
-function readKind(volumeCandles: boolean): Kind {
+function readKind(): Kind {
   try {
     const k = window.localStorage.getItem(KIND_KEY);
     if (k === "candles" || k === "volume" || k === "ha") return k;
   } catch {
-    // Private mode: fall back to the LuxBoom setting.
+    // Private mode: plain candles.
   }
-  return volumeCandles ? "volume" : "candles";
+  return "candles";
 }
 /** Heikin Ashi candles: averaged bars that smooth out the noise (same formula as TradingView). */
 function heikinAshi(o: number[], h: number[], l: number[], c: number[]) {
@@ -154,7 +154,7 @@ export function ChartApp({ payload, demo }: Props) {
   useEffect(() => {
     const saved = readPrefs();
     setPrefs(saved);
-    setKind(readKind(saved.boom.volumeCandles));
+    setKind(readKind());
     setTheme(resolvedTheme());
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const onTheme = () => setTheme(resolvedTheme());
@@ -332,8 +332,8 @@ export function ChartApp({ payload, demo }: Props) {
 
   // ── The chart itself ──
   const extend = useCallback(
-    (p: ChartPayload): Extend => ({ p, pal: styledPalette(palette(theme), prefs.styles), boom: prefs.boom, compact, styles: prefs.styles }),
-    [theme, prefs.boom, prefs.styles, compact],
+    (p: ChartPayload): Extend => ({ p, pal: styledPalette(palette(theme), prefs.styles), boom: { ...prefs.boom, volumeCandles: true }, compact, styles: prefs.styles, kind }),
+    [theme, prefs.boom, prefs.styles, compact, kind],
   );
 
   const toData = (p: ChartPayload, ha: boolean) => {
@@ -359,7 +359,7 @@ export function ChartApp({ payload, demo }: Props) {
     const chart = init(box, {
       timezone: "UTC",
       locale: "en-US",
-      styles: chartStyles(resolvedTheme(), readPrefs().boom.volumeCandles, narrow),
+      styles: chartStyles(resolvedTheme(), readPrefs().panels.boom, narrow),
       customApi: {
         formatDate: (_f, ts, _fmt, type) => (type === 2 ? fmtDate(ts, false) : fmtDate(ts)),
       },
@@ -459,7 +459,7 @@ export function ChartApp({ payload, demo }: Props) {
     const chart = chartRef.current;
     if (!chart) return;
     const ext = extend(payload);
-    chart.setStyles(chartStyles(theme, prefs.panels.boom && prefs.boom.volumeCandles, compact));
+    chart.setStyles(chartStyles(theme, prefs.panels.boom, compact));
     const pal = ext.pal;
     const version = [Date.now()];
     const sync = (name: string, paneId: string, on: boolean, height: number, styles?: object) => {
@@ -668,8 +668,8 @@ export function ChartApp({ payload, demo }: Props) {
   };
 
   const boomOpt = (k: keyof Omit<BoomOptions, "emas" | "tableRows">) =>
-    k === "volumeCandles" ? pickKind(prefs.boom.volumeCandles ? "candles" : "volume") : changePrefs({ ...prefs, boom: { ...prefs.boom, [k]: !prefs.boom[k] } });
-  /** Candles, Volume candles (LuxBoom's volume colours) or Heikin Ashi. Only one at a time. */
+    changePrefs({ ...prefs, boom: { ...prefs.boom, [k]: !prefs.boom[k] } });
+  /** Candles, Volume candles (width by volume) or Heikin Ashi, all in LuxBoom's volume colours. */
   const pickKind = (k: Kind) => {
     setKind(k);
     try {
@@ -677,7 +677,6 @@ export function ChartApp({ payload, demo }: Props) {
     } catch {
       // Private mode: the choice lasts for this visit.
     }
-    if (prefs.boom.volumeCandles !== (k === "volume")) changePrefs({ ...prefs, boom: { ...prefs.boom, volumeCandles: k === "volume" } });
   };
   const tableRowOpt = (k: TableRow) =>
     changePrefs({ ...prefs, boom: { ...prefs.boom, tableRows: { ...prefs.boom.tableRows, [k]: !prefs.boom.tableRows[k] } } });
@@ -732,7 +731,6 @@ export function ChartApp({ payload, demo }: Props) {
                     ))}
                     <Check on={prefs.boom.signals} onClick={() => boomOpt("signals")}>Green / Red Dots and lines</Check>
                     <Check on={prefs.boom.breakout} onClick={() => boomOpt("breakout")}>GD Breakout</Check>
-                    <Check on={prefs.boom.volumeCandles} onClick={() => boomOpt("volumeCandles")}>Volume candles</Check>
                     <Check on={prefs.boom.golden} onClick={() => boomOpt("golden")}>Golden Cross</Check>
                     <Check on={prefs.boom.ayq} onClick={() => boomOpt("ayq")}>A / Y / Q marks</Check>
                     <Check on={prefs.boom.channel} onClick={() => boomOpt("channel")}>Deviation channel</Check>
