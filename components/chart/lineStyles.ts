@@ -8,7 +8,7 @@ export type Panel = "boom" | "rs" | "vol";
  * One editable part of an indicator: a palette colour, a thickness when it is a line, the group it
  * is listed under, and (`toggle`) the LuxBoom option that shows or hides it.
  */
-export type StyleField = { id: string; label: string; color: string; width?: number; group: string; toggle?: string };
+export type StyleField = { id: string; label: string; color: string; width?: number; group: string; toggle?: string; /** `width` is a dot size, not a line. */ dot?: boolean };
 
 /** `color` is the palette key ("ema0" → pal.ema[0], "vol.Hu" → pal.vol.Hu); `width` the default thickness. */
 export const STYLE_FIELDS: Record<Panel, StyleField[]> = {
@@ -50,8 +50,8 @@ export const STYLE_FIELDS: Record<Panel, StyleField[]> = {
     { id: "bgBull", label: "Uptrend", color: "bgBull", group: "Background" },
     { id: "bgBear", label: "Downtrend", color: "bgBear", group: "Background" },
     { id: "bgNeutral", label: "Sideways", color: "bgNeutral", group: "Background" },
-    { id: "rsNewHigh", label: "RS new high", color: "rsNewHigh", group: "Marks" },
-    { id: "rsBefore", label: "RS new high before price", color: "rsBefore", group: "Marks" },
+    { id: "rsNewHigh", label: "RS new high", color: "rsNewHigh", width: 2, dot: true, group: "Marks" },
+    { id: "rsBefore", label: "RS new high before price", color: "rsBefore", width: 2, dot: true, group: "Marks" },
     { id: "crossBull", label: "Bullish cross", color: "crossBull", group: "Marks" },
     { id: "crossBear", label: "Bearish cross", color: "crossBear", group: "Marks" },
   ],

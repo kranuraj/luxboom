@@ -1381,6 +1381,9 @@
   border-radius: 2px;
   background: currentColor;
 }
+.cp-widths button span.cp-dot {
+  border-radius: 50%;
+}
 .cp-widths button[aria-checked="true"] {
   background: var(--chip);
   color: var(--ink);

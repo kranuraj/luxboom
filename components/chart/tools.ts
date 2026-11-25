@@ -1,6 +1,7 @@
 // Drawing tools: KLineCharts' own overlays, KLineCharts Pro's extra ones (rectangle, arrow, Fibonacci
 // extension, triangle, circle) and a text label of our own.
 import { registerOverlay, type OverlayCreate } from "klinecharts";
+import { TV_FONT } from "./palette";
 
 export type ToolId =
   | "segment"
@@ -266,9 +267,22 @@ export function registerTextOverlay() {
     totalStep: 2,
     needDefaultPointFigure: true,
     needDefaultXAxisFigure: false,
-    needDefaultYAxisFigure: true,
+    needDefaultYAxisFigure: false,
     createPointFigures: ({ coordinates, bounding }) =>
       coordinates[0] ? [{ type: "line", attrs: { coordinates: [coordinates[0], { x: bounding.width, y: coordinates[0].y }] } }] : [],
+    createYAxisFigures: priceTag,
+  });
+
+  // Horizontal line: across the whole chart.
+  registerOverlay({
+    name: "horizontalStraightLine",
+    totalStep: 2,
+    needDefaultPointFigure: true,
+    needDefaultXAxisFigure: false,
+    needDefaultYAxisFigure: false,
+    createPointFigures: ({ coordinates, bounding }) =>
+      coordinates[0] ? [{ type: "line", attrs: { coordinates: [{ x: 0, y: coordinates[0].y }, { x: bounding.width, y: coordinates[0].y }] } }] : [],
+    createYAxisFigures: priceTag,
   });
 
   // Emoji: one character at a point, from the picker (extendData.emoji).
@@ -316,6 +330,23 @@ export function smoothPath(raw: Pt[]): Pt[] {
   }
   out.push(pts[pts.length - 1]);
   return out;
+}
+
+/** A horizontal line's price, always shown on the price scale in the line's colour (the scale's own
+ *  font and size), as TradingView does. */
+function priceTag({ overlay, coordinates, precision, bounding }: { overlay: { extendData: unknown; points: { value?: number }[] }; coordinates: Pt[]; precision: { price: number }; bounding: { width: number } }) {
+  const v = Number(overlay.points[0]?.value);
+  if (!coordinates[0] || !Number.isFinite(v)) return [];
+  const color = extOf(overlay).style?.color ?? "#2962ff";
+  const text = v.toLocaleString("en-US", { minimumFractionDigits: precision.price, maximumFractionDigits: precision.price });
+  return [
+    {
+      type: "text",
+      ignoreEvent: true,
+      attrs: { x: 0, y: coordinates[0].y, text, align: "left", baseline: "middle", width: bounding.width },
+      styles: { color: "#ffffff", backgroundColor: color, size: 12, family: TV_FONT, weight: 600, paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3, borderRadius: 2, borderSize: 0 },
+    },
+  ];
 }
 
 let proLoaded: Promise<boolean> | null = null;
