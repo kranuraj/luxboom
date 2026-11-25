@@ -1,35 +1,26 @@
 "use client";
 
-import { Lock, LockOpen, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { ColorPicker, WidthPicker } from "./ColorPicker";
-import { SHAPES, SIZED, type Dash, type DrawStyle, type ToolId } from "./tools";
+import { SHAPES, SIZED, type DrawStyle, type ToolId } from "./tools";
 
-// The floating toolbar over a selected drawing, as on TradingView: line (or outline) colour,
-// thickness and style; for shapes an outline and a fill, each switchable, the fill with its own
-// opacity; for text its colour, size and background; then lock and delete.
+// The bar over a selected drawing, kept simple: a colour and a 1 or 2 px line. Shapes: outline
+// on/off with its colour, inside fill on/off with its colour (the colour picker has opacity).
 
-const DASHES: { id: Dash; label: string }[] = [
-  { id: "solid", label: "Solid line" },
-  { id: "dashed", label: "Dashed line" },
-  { id: "dotted", label: "Dotted line" },
-];
 const SIZES = [10, 12, 14, 16, 20, 24, 28, 32, 40, 48];
 
 type Props = {
   tool: ToolId;
   style: DrawStyle;
-  locked: boolean;
   onChange: (s: DrawStyle) => void;
-  onLock: () => void;
   onDelete: () => void;
 };
 
-export function DrawingBar({ tool, style: s, locked, onChange, onLock, onDelete }: Props) {
+export function DrawingBar({ tool, style: s, onChange, onDelete }: Props) {
   const shape = SHAPES.has(tool);
   const text = tool === "lbText";
   const emoji = tool === "lbEmoji";
-  const set = (patch: Partial<DrawStyle>) => onChange({ ...s, ...patch });
-  const fill = s.fill ?? "#2962ff33";
+  const set = (patch: Partial<DrawStyle>) => onChange({ ...s, ...patch, dash: "solid" });
 
   return (
     <div className="db" role="toolbar" aria-label="Drawing style" onMouseDown={(e) => e.stopPropagation()}>
@@ -39,31 +30,19 @@ export function DrawingBar({ tool, style: s, locked, onChange, onLock, onDelete 
           <ColorPicker label={shape ? "Outline" : text ? "Text" : "Line"} value={s.color} onChange={(color) => set({ color, ...(shape ? { lineOn: true } : {}) })} />
         </div>
       )}
-      {(shape || text) && (
+      {shape && (
         <div className="db-group">
-          <Toggle on={Boolean(s.fillOn)} label={text ? "Background" : "Fill"} onClick={() => set({ fillOn: !s.fillOn })} />
-          <ColorPicker label={text ? "Background" : "Fill"} value={fill} onChange={(f) => set({ fill: f, fillOn: true })} />
+          <Toggle on={Boolean(s.fillOn)} label="Fill" onClick={() => set({ fillOn: !s.fillOn })} />
+          <ColorPicker label="Fill" value={s.fill ?? "#2962ff33"} onChange={(f) => set({ fill: f, fillOn: true })} />
         </div>
       )}
       {!text && !emoji && (
-        <>
-          <div className="db-group">
-            <WidthPicker label={shape ? "Outline" : "Line"} value={s.width} onChange={(width) => set({ width })} />
-          </div>
-          <div className="db-group db-dashes" role="radiogroup" aria-label="Line style">
-            {DASHES.map((d) => (
-              <button key={d.id} type="button" role="radio" aria-checked={s.dash === d.id} aria-label={d.label} title={d.label} onClick={() => set({ dash: d.id })}>
-                <svg width="22" height="10" viewBox="0 0 22 10" aria-hidden="true">
-                  <line x1="1" y1="5" x2="21" y2="5" stroke="currentColor" strokeWidth="2" strokeLinecap={d.id === "dotted" ? "round" : "butt"} strokeDasharray={d.id === "dashed" ? "5 3" : d.id === "dotted" ? "0.1 4" : undefined} />
-                </svg>
-              </button>
-            ))}
-          </div>
-        </>
+        <div className="db-group">
+          <WidthPicker label={shape ? "Outline" : "Line"} widths={[1, 2]} value={s.width >= 2 ? 2 : 1} onChange={(width) => set({ width })} />
+        </div>
       )}
       {SIZED.has(tool) && (
         <label className="db-group db-size" title="Size">
-          <span className="sr-only">Size</span>
           <select value={s.size ?? (emoji ? 28 : 14)} onChange={(e) => set({ size: Number(e.target.value) })} aria-label="Size">
             {SIZES.map((n) => (
               <option key={n} value={n}>
@@ -74,9 +53,6 @@ export function DrawingBar({ tool, style: s, locked, onChange, onLock, onDelete 
         </label>
       )}
       <div className="db-group">
-        <button type="button" className="db-btn" aria-pressed={locked} aria-label={locked ? "Unlock drawing" : "Lock drawing"} title={locked ? "Unlock" : "Lock"} onClick={onLock}>
-          {locked ? <Lock size={16} strokeWidth={1.8} aria-hidden="true" /> : <LockOpen size={16} strokeWidth={1.8} aria-hidden="true" />}
-        </button>
         <button type="button" className="db-btn" aria-label="Delete drawing" title="Delete" onClick={onDelete}>
           <Trash2 size={16} strokeWidth={1.8} aria-hidden="true" />
         </button>

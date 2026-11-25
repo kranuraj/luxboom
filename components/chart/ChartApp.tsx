@@ -1717,9 +1717,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
             <DrawingBar
               tool={selInfo.tool}
               style={selInfo.style}
-              locked={selInfo.locked}
               onChange={restyleSelected}
-              onLock={lockSelected}
               onDelete={removeSelected}
             />
           )}
@@ -1911,7 +1909,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
                     {kind === k && <span className="ct-sheet-state">✓</span>}
                   </button>
                 ))}
-                <p className="ct-sheet-sub" />
                 <button type="button" onClick={() => setMenu("indicators")}>
                   <Layers size={18} strokeWidth={1.8} aria-hidden="true" />
                   <span>Indicators</span>
