@@ -12,6 +12,16 @@ export function palette(theme: ChartTheme) {
     grid: dark ? "#1d2027" : "#f0f2f5",
     rule: dark ? "#272b33" : "#e6e8ec",
     tableBg: dark ? "rgba(24,27,33,0.92)" : "rgba(255,255,255,0.92)",
+    /** Table labels (ADR, RSI, TS…): plain black / light grey; values carry the colours. */
+    label: dark ? "#d1d4dc" : "#131722",
+    /** The scanner's ADR bands (lib/adr.ts), as text colours. */
+    adr: {
+      high: dark ? "#5cbf65" : "#1b6b2a",
+      sweet: dark ? "#7fd48a" : "#2e7d32",
+      good: dark ? "#b5cc5a" : "#6b8e23",
+      average: dark ? "#e0b84a" : "#a07800",
+      skip: dark ? "#f2717a" : "#c62828",
+    } as Record<"high" | "sweet" | "good" | "average" | "skip", string>,
     tableRule: dark ? "#363b45" : "#e0e0e0",
     bull: dark ? "#5cbf65" : "#16a34a",
     bear: dark ? "#f2717a" : "#dc2626",
@@ -89,6 +99,7 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
   const axisText = { color: p.muted, size: compact ? 10 : 11, family: font };
   // The price scale the way TradingView draws it: its font, darker and a little larger
   // (every other step is made bold by axisFont.ts).
+  const crossLine = { color: theme === "dark" ? "rgba(149,152,161,0.55)" : "rgba(149,152,161,0.75)", size: 1, style: "dashed", dashedValue: [5, 4] };
   const priceText = { color: AXIS_INK[theme], size: compact ? 11 : 12, family: TV_FONT, weight: 400 };
   return {
     // No grid: a plain background, as the owner prefers (LuxRS keeps its trend shading).
@@ -107,7 +118,7 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
           upColor: TV_UP,
           downColor: TV_DOWN,
           noChangeColor: TV_UP,
-          line: { style: "dashed", dashedValue: [2, 2], size: 1 },
+          line: { show: false },
           text: { family: TV_FONT, size: compact ? 11 : 12, weight: 400, color: "#ffffff", paddingLeft: 4, paddingRight: 4, paddingTop: 3, paddingBottom: 3, borderRadius: 2 },
         },
       },
@@ -126,11 +137,12 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
     xAxis: { axisLine: { color: p.rule }, tickLine: { color: p.rule }, tickText: axisText },
     // Tight right edge (no extra space after the labels), TradingView's font and weight.
     // The candles' scale can be logarithmic (the L button); indicator panels are always linear.
-    yAxis: { type: logScale ? "log" : "normal", axisLine: { color: p.rule }, tickLine: { show: false }, tickText: { ...priceText, marginStart: 3, marginEnd: 2 } },
+    yAxis: { type: logScale ? "log" : "normal", axisLine: { color: p.rule }, tickLine: { show: false }, tickText: { ...priceText, marginStart: 3, marginEnd: 8 } },
     separator: { color: p.rule, activeBackgroundColor: theme === "dark" ? "rgba(41,98,255,0.15)" : "rgba(41,98,255,0.08)" },
     crosshair: {
-      horizontal: { line: { color: p.muted }, text: { backgroundColor: theme === "dark" ? "#363b45" : "#3d4452", family: font, size: axisText.size, paddingLeft: 3, paddingRight: 3 } },
-      vertical: { line: { color: p.muted }, text: { backgroundColor: theme === "dark" ? "#363b45" : "#3d4452", family: font } },
+      // TradingView's crosshair: a light grey dashed line.
+      horizontal: { line: crossLine, text: { backgroundColor: theme === "dark" ? "#363b45" : "#3d4452", family: font, size: axisText.size, paddingLeft: 3, paddingRight: 3 } },
+      vertical: { line: crossLine, text: { backgroundColor: theme === "dark" ? "#363b45" : "#3d4452", family: font } },
     },
     overlay: {
       point: { color: p.accent, borderColor: "rgba(41,98,255,0.35)", activeColor: p.accent, activeBorderColor: "rgba(41,98,255,0.35)" },

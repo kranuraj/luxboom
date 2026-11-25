@@ -2,6 +2,7 @@
 // from the server in the page's payload (indicator.extendData).
 import { registerIndicator, IndicatorSeries, type IndicatorDrawParams, type KLineData } from "klinecharts";
 import type { ChartPayload, Num } from "@/lib/chart/payload";
+import { adrBand } from "@/lib/adr";
 import { fieldWidth, STYLE_FIELDS, type LineStyles } from "./lineStyles";
 import type { Palette } from "./palette";
 
@@ -90,11 +91,21 @@ function fillColumns(
 
 const FONT = "Geist, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
 
-type Cell = { text: string; color: string };
+/** A table cell: its label in the plain text colour, then its value in `color`. */
+type Cell = { label: string; value: string; color: string };
 
-/** All three panels' tables share one look: one row of up to 4 cells, anything more on a second row. */
-const fourPerRow = (cells: Cell[]) => Array.from({ length: Math.ceil(cells.length / 4) }, (_, k) => cells.slice(k * 4, k * 4 + 4));
-const tableSize = (compact: boolean) => (compact ? 10 : 11);
+/** All three panels' tables share one look: everything on one row. */
+const oneRow = (cells: Cell[]) => (cells.length ? [cells] : []);
+const tableSize = (compact: boolean) => (compact ? 11 : 12);
+
+/** ADR % in the scanner's five bands (lib/adr.ts): skip · average · good · sweet spot · high. */
+function adrColor(v: number, pal: Palette) {
+  return pal.adr[adrBand(v).band];
+}
+/** RSI as on the scanner: green at 55 and above, red below 45. */
+function rsiColor(v: number, pal: Palette) {
+  return v >= 55 ? pal.bull : v < 45 ? pal.bear : pal.neutral;
+}
 
 /** A small table drawn on the chart (the Pine indicators' tables), in a row or a column. */
 function drawTable(
@@ -112,7 +123,8 @@ function drawTable(
   const padX = 6;
   const rowH = size + 8;
   const cols = Math.max(...rows.map((r) => r.length));
-  const colW = Array.from({ length: cols }, (_, c) => Math.max(...rows.map((r) => (r[c] ? ctx.measureText(r[c].text).width : 0))) + padX * 2);
+  const textW = (cell: Cell) => ctx.measureText(`${cell.label} `).width + ctx.measureText(cell.value).width;
+  const colW = Array.from({ length: cols }, (_, c) => Math.max(...rows.map((r) => (r[c] ? textW(r[c]) : 0))) + padX * 2);
   const w = colW.reduce((a, b) => a + b, 0);
   const h = rowH * rows.length;
   // Flush against the panel's edge (top corner of its section), with no gap around it.
@@ -134,8 +146,11 @@ function drawTable(
     ctx.stroke();
     let x = rx;
     r.forEach((cell, ci) => {
+      const ty = ry + rowH / 2 + 0.5;
+      ctx.fillStyle = pal.label;
+      ctx.fillText(`${cell.label} `, x + padX, ty);
       ctx.fillStyle = cell.color;
-      ctx.fillText(cell.text, x + padX, ry + rowH / 2 + 0.5);
+      ctx.fillText(cell.value, x + padX + ctx.measureText(`${cell.label} `).width, ty);
       if (ci > 0) {
         ctx.beginPath();
         ctx.moveTo(Math.round(x) + 0.5, ry);
@@ -336,12 +351,14 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
   if (o.table) {
     const info = p.info;
     const cells: Cell[] = [];
-    if (o.tableRows.adr && info.adr !== null) cells.push({ text: `ADR ${pct(info.adr)}`, color: info.adr > 4 ? pal.bull : pal.neutral });
-    if (o.tableRows.rsi && info.rsi !== null) cells.push({ text: `RSI ${info.rsi.toFixed(2)}`, color: info.rsi > 55 ? pal.bull : pal.neutral });
-    if (o.tableRows.from52 && info.fromHigh52 !== null) cells.push({ text: `52W High ${pct(info.fromHigh52)}`, color: pal.neutral });
-    if (o.tableRows.high52 && info.high52 !== null) cells.push({ text: `52W High ₹${info.high52.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`, color: pal.neutral });
-    if (o.tableRows.ema10 && info.ema10Dist !== null) cells.push({ text: `From EMA 10 ${pct(info.ema10Dist)}`, color: info.ema10Dist >= 0 ? pal.bull : pal.bear });
-    const rows = fourPerRow(cells);
+    if (o.tableRows.adr && info.adr !== null) cells.push({ label: "ADR", value: pct(info.adr), color: adrColor(info.adr, pal) });
+    if (o.tableRows.rsi && info.rsi !== null) cells.push({ label: "RSI", value: info.rsi.toFixed(2), color: rsiColor(info.rsi, pal) });
+    if (o.tableRows.from52 && info.fromHigh52 !== null) cells.push({ label: "52W High", value: pct(info.fromHigh52), color: pal.neutral });
+    if (o.tableRows.high52 && info.high52 !== null)
+      cells.push({ label: "52W High", value: `₹${info.high52.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`, color: pal.neutral });
+    if (o.tableRows.ema10 && info.ema10Dist !== null)
+      cells.push({ label: "From EMA 10 –", value: pct(info.ema10Dist), color: info.ema10Dist >= 0 ? pal.bull : pal.bear });
+    const rows = oneRow(cells);
     if (rows.length) drawTable(ctx, rows, compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
   }
   ctx.font = `${compact ? 10 : 12}px ${FONT}`;
@@ -417,13 +434,13 @@ function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis
   const one = (v: Num) => (v === null ? "—" : v.toFixed(1));
   const ms = t.stock === null || t.market === null ? pal.neutral : t.stock - t.market > 0 ? pal.bull : t.stock - t.market < 0 ? pal.bear : pal.neutral;
   const cells: Cell[] = [
-    { text: `TS ${sym(t.ts)}${one(t.ts)}`, color: tone(t.ts) },
-    { text: `MS ${one(t.ms)}`, color: tone(t.ms) },
-    { text: `M/S ${pct(t.market)} / ${pct(t.stock)}`, color: ms },
-    { text: `RS NH ${t.newHigh ? "✓" : "—"}`, color: t.newHigh ? pal.bull : pal.neutral },
-    { text: `RS > P ${t.beforePrice ? "✓" : "—"}`, color: t.beforePrice ? pal.bull : pal.neutral },
+    { label: "TS", value: `${sym(t.ts)}${one(t.ts)}`, color: tone(t.ts) },
+    { label: "MS", value: one(t.ms), color: tone(t.ms) },
+    { label: "M/S", value: `${pct(t.market)} / ${pct(t.stock)}`, color: ms },
+    { label: "RS NH", value: t.newHigh ? "✓" : "—", color: t.newHigh ? pal.bull : pal.neutral },
+    { label: "RS > P", value: t.beforePrice ? "✓" : "—", color: t.beforePrice ? pal.bull : pal.neutral },
   ];
-  drawTable(ctx, fourPerRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
+  drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
   return true;
 }
 
@@ -474,19 +491,22 @@ function drawVol({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxi
   const ud = s.udRatio;
   const cells: Cell[] = [
     {
-      text: `Avg₹Vol ${tUp ? "▲ " : tDown ? "▼ " : ""}${s.turnoverCr === null ? "—" : s.turnoverCr.toLocaleString("en-IN", { maximumFractionDigits: 1 })} Cr`,
+      label: "Avg₹Vol",
+      value: `${tUp ? "▲ " : tDown ? "▼ " : ""}${s.turnoverCr === null ? "—" : s.turnoverCr.toLocaleString("en-IN", { maximumFractionDigits: 1 })} Cr`,
       color: tUp ? pal.bull : tDown ? pal.bear : pal.neutral,
     },
     {
-      text: `RVOL ${rv >= 2.5 ? "▲▲ " : rv >= 1.5 ? "▲ " : s.dry ? "▼ " : ""}${s.rvol === null ? "—" : s.rvol.toFixed(1)}x`,
+      label: "RVOL",
+      value: `${rv >= 2.5 ? "▲▲ " : rv >= 1.5 ? "▲ " : s.dry ? "▼ " : ""}${s.rvol === null ? "—" : s.rvol.toFixed(1)}x`,
       color: rv >= 2.5 ? pal.tblBlue : rv >= 1.5 ? pal.bull : s.dry ? pal.tblOrange : pal.neutral,
     },
     {
-      text: `U/D ${ud === null ? "" : ud >= 1.2 ? "▲ " : ud <= 0.8 ? "▼ " : ""}${ud === null ? "—" : ud.toFixed(2)}`,
+      label: "U/D",
+      value: `${ud === null ? "" : ud >= 1.2 ? "▲ " : ud <= 0.8 ? "▼ " : ""}${ud === null ? "—" : ud.toFixed(2)}`,
       color: ud === null ? pal.neutral : ud >= 1.2 ? pal.bull : ud <= 0.8 ? pal.bear : pal.neutral,
     },
   ];
-  drawTable(ctx, fourPerRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
+  drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
   return true;
 }
 
