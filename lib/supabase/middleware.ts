@@ -145,7 +145,15 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
     // The 2-device limit, enforced here too, not only by the sign-in page: a member session the sign-in
     // step never registered (a modified browser skipping it) is registered now, or signed out if it would
     // be a third device. Admins are exempt. If the check can't be made, the page loads as before.
-    if (profile && !profile.is_admin && "active_sessions" in profile && sessionId && !(profile.active_sessions ?? []).includes(sessionId)) {
+    // Only on an ordinary page visit: never on the sign-in page or its own registration call (a server
+    // action POST), which registers the device itself. Doing it there too registered one browser as two
+    // devices and could sign a member out mid-sign-in ("browser didn't keep the login").
+    if (
+      request.method === "GET" &&
+      !isPublic &&
+      !request.headers.has("next-action") &&
+      profile && !profile.is_admin && "active_sessions" in profile && sessionId && !(profile.active_sessions ?? []).includes(sessionId)
+    ) {
       if (await claimUnregistered(request, response, userId, sessionId)) {
         await supabase.auth.signOut({ scope: "local" });
         const res = redirect("/login");
