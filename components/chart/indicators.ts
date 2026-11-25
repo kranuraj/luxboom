@@ -17,6 +17,8 @@ export interface BoomOptions {
   table: boolean;
   /** Which rows the info table shows. */
   tableRows: TableRows;
+  /** The ticker and timeframe, large and faint behind the candles (TradingView's symbol watermark). */
+  watermark: boolean;
 }
 
 export type TableRow = "adr" | "rsi" | "from52" | "high52" | "ema10";
@@ -39,6 +41,7 @@ export const DEFAULT_BOOM: BoomOptions = {
   channel: true,
   table: true,
   tableRows: { adr: true, rsi: true, from52: true, high52: false, ema10: false },
+  watermark: true,
 };
 
 export interface Extend {
@@ -271,6 +274,24 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
   const b = p.boom;
   const half = barSpace.halfGapBar;
   const inView = (i: number) => i >= from - 1 && i <= to;
+
+  // Watermark: the ticker and timeframe, large and very faint in the middle, behind everything.
+  if (o.watermark) {
+    const label = `${p.symbol} · 1${p.tf}`;
+    let size = Math.min(72, Math.max(22, bounding.width / 7));
+    ctx.font = `600 ${size}px ${FONT}`;
+    while (size > 18 && ctx.measureText(label).width > bounding.width * 0.85) {
+      size -= 2;
+      ctx.font = `600 ${size}px ${FONT}`;
+    }
+    ctx.save();
+    ctx.globalAlpha = 0.07;
+    ctx.fillStyle = pal.text;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, bounding.width / 2, bounding.height / 2);
+    ctx.restore();
+  }
 
   // Golden Cross: full-height column on the candle.
   if (o.golden) {
