@@ -1,6 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { GeistMono } from "geist/font/mono";
-import { GeistSans } from "geist/font/sans";
 import { cookies } from "next/headers";
 import "./globals.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
@@ -41,7 +39,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const saved = (await cookies()).get("lb_theme")?.value;
   const theme = saved === "dark" || saved === "system" ? saved : "light";
   return (
-    <html lang="en-IN" className={`${GeistSans.variable} ${GeistMono.variable}`} data-theme={theme}>
+    <html lang="en-IN" data-theme={theme}>
       <body>
         {children}
         <ServiceWorker />

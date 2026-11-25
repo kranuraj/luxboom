@@ -1614,7 +1614,7 @@ label.sd-row.sd-check {
      and the toolbar beside it must not shift with it. */
   .ct-head > .ct-title {
     flex: none;
-    width: 400px;
+    width: 440px;
   }
   /* The price line (and the hovered candle's O / H / L / C) stays on one row, so the header never
      changes height and the chart below never moves. */
@@ -1679,10 +1679,10 @@ label.sd-row.sd-check {
 .tb-btn:hover:not(:disabled):not([aria-disabled="true"]) {
   background: var(--chip);
 }
+/* Selected or open: a background only (bold text would widen the button and shift the toolbar). */
 .tb-btn[aria-checked="true"],
 .tb-btn[aria-expanded="true"] {
   background: var(--chip);
-  font-weight: 650;
 }
 .tb-btn:disabled {
   opacity: 0.35;
@@ -1731,6 +1731,6 @@ label.sd-row.sd-check {
 
 @media (min-width: 721px) and (max-width: 1280px) {
   .ct-head > .ct-title {
-    width: 380px;
+    width: 400px;
   }
 }

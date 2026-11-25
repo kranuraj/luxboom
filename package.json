@@ -14,7 +14,6 @@
     "@klinecharts/pro": "0.1.1",
     "@supabase/ssr": "0.7.0",
     "@supabase/supabase-js": "2.75.0",
-    "geist": "1.5.1",
     "klinecharts": "9.8.12",
     "lucide-react": "0.545.0",
     "next": "15.5.28",

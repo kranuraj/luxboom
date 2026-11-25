@@ -1,6 +1,6 @@
 "use client";
 
-import { AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
+import { ChartColumnBig, ChartColumnStacked, ChartLine, AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -1141,7 +1141,7 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
           <span className="tb-sep" aria-hidden="true" />
           <div className="ct-menu-wrap">
             <button type="button" className="tb-btn tb-wide" aria-label="Indicators" data-tip="Indicators" aria-expanded={menu === "indicators"} aria-haspopup="true" onClick={() => setMenu(menu === "indicators" ? null : "indicators")}>
-              <Layers size={18} strokeWidth={1.7} aria-hidden="true" />
+              <Layers size={18} strokeWidth={1.8} aria-hidden="true" />
               <span>Indicators</span>
             </button>
             {menu === "indicators" && !compact && (
@@ -1152,29 +1152,29 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
           </div>
           <span className="tb-sep" aria-hidden="true" />
           <button type="button" className="tb-btn tb-wide tb-soon" aria-disabled="true" data-tip="Coming soon" aria-label="Alert: coming soon">
-            <AlarmClockPlus size={18} strokeWidth={1.7} aria-hidden="true" />
+            <AlarmClockPlus size={18} strokeWidth={1.8} aria-hidden="true" />
             <span>Alert</span>
           </button>
           <button type="button" className="tb-btn tb-wide tb-soon" aria-disabled="true" data-tip="Coming soon" aria-label="Replay: coming soon">
-            <Rewind size={18} strokeWidth={1.7} aria-hidden="true" />
+            <Rewind size={18} strokeWidth={1.8} aria-hidden="true" />
             <span>Replay</span>
           </button>
           <span className="tb-sep" aria-hidden="true" />
           <button type="button" className="tb-btn tb-icon" aria-label="Undo" data-tip="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>
-            <Undo2 size={18} strokeWidth={1.7} aria-hidden="true" />
+            <Undo2 size={18} strokeWidth={1.8} aria-hidden="true" />
           </button>
           <button type="button" className="tb-btn tb-icon" aria-label="Redo" data-tip="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}>
-            <Redo2 size={18} strokeWidth={1.7} aria-hidden="true" />
+            <Redo2 size={18} strokeWidth={1.8} aria-hidden="true" />
           </button>
           <span className="tb-fill" aria-hidden="true" />
           <button type="button" className="tb-btn tb-icon" aria-label={fullscreen ? "Exit full screen" : "Full screen"} data-tip={fullscreen ? "Exit full screen" : "Full screen"} onClick={toggleFullscreen}>
-            {fullscreen ? <Minimize size={18} strokeWidth={1.7} aria-hidden="true" /> : <Maximize size={18} strokeWidth={1.7} aria-hidden="true" />}
+            {fullscreen ? <Minimize size={18} strokeWidth={1.8} aria-hidden="true" /> : <Maximize size={18} strokeWidth={1.8} aria-hidden="true" />}
           </button>
           <button type="button" className="tb-btn tb-icon" aria-label="Save a picture of the chart" data-tip="Snapshot" onClick={snapshot}>
-            <Camera size={18} strokeWidth={1.7} aria-hidden="true" />
+            <Camera size={18} strokeWidth={1.8} aria-hidden="true" />
           </button>
           <button type="button" className="tb-btn tb-icon" aria-label={theme === "dark" ? "Light theme" : "Dark theme"} data-tip={theme === "dark" ? "Light theme" : "Dark theme"} onClick={flipTheme}>
-            {theme === "dark" ? <Sun size={18} strokeWidth={1.7} aria-hidden="true" /> : <Moon size={18} strokeWidth={1.7} aria-hidden="true" />}
+            {theme === "dark" ? <Sun size={18} strokeWidth={1.8} aria-hidden="true" /> : <Moon size={18} strokeWidth={1.8} aria-hidden="true" />}
           </button>
         </div>
       </header>
@@ -1611,33 +1611,9 @@ function StyleButton({ name, onClick }: { name: string; onClick: () => void }) {
   );
 }
 
-/** The chart types as small pictures, as in TradingView's toolbar. */
+/** The chart types, in the same icon set, size and stroke as the drawing toolbar. */
+const KIND_ICONS: Record<Kind, typeof ChartLine> = { candles: ChartCandlestick, volume: ChartColumnBig, ha: ChartColumnStacked, line: ChartLine };
 function KindIcon({ kind }: { kind: Kind }) {
-  const S = { fill: "none", stroke: "currentColor", strokeWidth: 1.4, strokeLinecap: "round" as const };
-  return (
-    <svg width={20} height={20} viewBox="0 0 20 20" aria-hidden="true">
-      {kind === "candles" && (
-        <>
-          <path {...S} d="M6 3v3M6 14v3M14 2v4M14 13v4" />
-          <rect {...S} x={4} y={6} width={4} height={8} rx={0.5} />
-          <rect x={12} y={6} width={4} height={7} rx={0.5} fill="currentColor" />
-        </>
-      )}
-      {kind === "volume" && (
-        <>
-          <path {...S} d="M5 3v3M5 14v3M14 2v3M14 14v4" />
-          <rect {...S} x={3.5} y={6} width={3} height={8} rx={0.5} />
-          <rect x={10} y={5} width={8} height={9} rx={0.5} fill="currentColor" />
-        </>
-      )}
-      {kind === "ha" && (
-        <>
-          <path {...S} d="M6 2v4M6 13v5M14 3v3M14 14v3" />
-          <rect {...S} x={4} y={6} width={4} height={7} rx={2} />
-          <rect x={12} y={6} width={4} height={8} rx={2} fill="currentColor" />
-        </>
-      )}
-      {kind === "line" && <path {...S} strokeWidth={1.6} strokeLinejoin="round" d="M2 15l4.5-5 3.5 3 4-6 4 3" />}
-    </svg>
-  );
+  const Icon = KIND_ICONS[kind];
+  return <Icon size={18} strokeWidth={1.8} aria-hidden="true" />;
 }
