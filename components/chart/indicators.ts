@@ -325,21 +325,9 @@ function drawPacZones(ctx: CanvasRenderingContext2D, a: Pac, o: BoomOptions, pal
     zone(ctx, x1, right, y(top), y(top - h * 0.05), pal.pacPremium);
     zone(ctx, x1, right, y(bottom + h * 0.525), y(bottom + h * 0.475), pal.pacEquilibrium);
     zone(ctx, x1, right, y(bottom + h * 0.05), y(bottom), pal.pacDiscount);
-    const size = compact ? 9 : 10;
-    // Faint labels pinned to the chart's right edge (they stay there however the chart is scrolled).
-    const cx = right - 6;
-    ctx.font = `500 ${size}px ${FONT}`;
-    ctx.textAlign = "right";
-    ctx.textBaseline = "middle";
-    ctx.globalAlpha = 0.45;
-    ctx.fillStyle = pal.pacBear;
-    ctx.fillText("Premium", cx, y(top - h * 0.025));
-    ctx.fillStyle = pal.muted;
-    ctx.fillText("Equilibrium", cx, y(bottom + h * 0.5));
-    ctx.fillStyle = pal.pacBull;
-    ctx.fillText("Discount", cx, y(bottom + h * 0.025));
-    ctx.globalAlpha = 1;
   }
+  // The order blocks' figures on the right, so the zones' names can keep clear of them.
+  const taken: { y: number; left: number }[] = [];
   const boxes = (list: (PacZone | PacOb)[], bull: string, bear: string) => {
     for (const b of list) {
       const [from, top, bottom, up] = b;
@@ -362,12 +350,19 @@ function drawPacZones(ctx: CanvasRenderingContext2D, a: Pac, o: BoomOptions, pal
         const [, , , , vol, buy] = b as PacOb;
         const solid = c.slice(0, 7);
         const mid = Math.round(y1 + h / 2) + 0.5;
+        const vols0 = list.map((o) => (o.length === 6 ? (o as PacOb)[4] : 0));
+        const total0 = vols0.reduce((acc, v) => acc + v, 0);
+        const label = `${volM(vol)} (${total0 > 0 ? Math.round((vol / total0) * 100) : 0}%)`;
+        ctx.font = `500 ${compact ? 10 : 11}px ${FONT}`;
+        const textLeft = right - 6 - ctx.measureText(label).width;
+        taken.push({ y: mid, left: textLeft });
+        // The dashed line stops short of the figure, so the text reads cleanly.
         ctx.strokeStyle = solid;
         ctx.globalAlpha = 0.7;
         ctx.setLineDash([5, 4]);
         ctx.beginPath();
         ctx.moveTo(x(from), mid);
-        ctx.lineTo(right, mid);
+        ctx.lineTo(Math.max(x(from), textLeft - 8), mid);
         ctx.stroke();
         ctx.setLineDash([]);
         // Buying (top half) and selling (bottom half) as bars, scaled to the biggest block shown: a
@@ -387,13 +382,36 @@ function drawPacZones(ctx: CanvasRenderingContext2D, a: Pac, o: BoomOptions, pal
         ctx.fillStyle = solid;
         ctx.textAlign = "right";
         ctx.textBaseline = "middle";
-        ctx.fillText(`${volM(vol)} (${total > 0 ? Math.round((vol / total) * 100) : 0}%)`, right - 6, mid);
+        ctx.fillText(label, right - 6, mid);
+        void total;
       }
     }
   };
   if (o.pacFvg) boxes(a.fvg, pal.pacFvgBull, pal.pacFvgBear);
   if (o.pacIob) boxes(a.internalOb, pal.pacIobBull, pal.pacIobBear);
   if (o.pacOb) boxes(a.swingOb, pal.pacObBull, pal.pacObBear);
+
+  // The zones' names: faint, pinned to the right edge, moved left of an order block's figure that
+  // sits on the same line.
+  if (o.pacZones && a.range) {
+    const { top, bottom } = a.range;
+    const h = top - bottom;
+    ctx.font = `500 ${compact ? 9 : 10}px ${FONT}`;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.globalAlpha = 0.45;
+    for (const [text, at, color] of [
+      ["Premium", y(top - h * 0.025), pal.pacBear],
+      ["Equilibrium", y(bottom + h * 0.5), pal.muted],
+      ["Discount", y(bottom + h * 0.025), pal.pacBull],
+    ] as const) {
+      const clash = taken.filter((t) => Math.abs(t.y - at) < 13);
+      const edge = clash.length ? Math.min(...clash.map((t) => t.left)) - 12 : right - 6;
+      ctx.fillStyle = color;
+      ctx.fillText(text, edge, at);
+    }
+    ctx.globalAlpha = 1;
+  }
 }
 
 /** Lines and labels over the candles: BOS / CHoCH, EQH / EQL, strong / weak high and low. */
@@ -442,17 +460,19 @@ function drawPacLines(ctx: CanvasRenderingContext2D, a: Pac, o: BoomOptions, pal
     ctx.lineWidth = 1;
     for (const [[i, price], isHigh] of [[high, true], [low, false]] as const) {
       const c = isHigh ? pal.pacBear : pal.pacBull;
+      const strong = isHigh ? !trendUp : trendUp;
+      ctx.font = `600 ${compact ? 9 : 10}px ${FONT}`;
+      // The line stops short of its name.
+      const nameLeft = right - 6 - ctx.measureText(`${strong ? "Strong" : "Weak"} ${isHigh ? "High" : "Low"}`).width;
       ctx.strokeStyle = c;
       ctx.beginPath();
       ctx.moveTo(x(i), y(price));
-      ctx.lineTo(right, y(price));
+      ctx.lineTo(Math.max(x(i), nameLeft - 8), y(price));
       ctx.stroke();
-      const strong = isHigh ? !trendUp : trendUp;
-      ctx.font = `600 ${compact ? 9 : 10}px ${FONT}`;
       ctx.fillStyle = c;
       ctx.textAlign = "right";
-      ctx.textBaseline = isHigh ? "bottom" : "top";
-      ctx.fillText(`${strong ? "Strong" : "Weak"} ${isHigh ? "High" : "Low"}`, right - 6, y(price) + (isHigh ? -2 : 2));
+      ctx.textBaseline = "middle";
+      ctx.fillText(`${strong ? "Strong" : "Weak"} ${isHigh ? "High" : "Low"}`, right - 6, y(price));
     }
   }
 }
