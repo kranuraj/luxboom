@@ -12,22 +12,22 @@
   },
   "dependencies": {
     "@klinecharts/pro": "0.1.1",
-    "@supabase/ssr": "0.7.0",
-    "@supabase/supabase-js": "2.75.0",
-    "klinecharts": "9.8.12",
-    "lucide-react": "0.545.0",
-    "next": "15.5.28",
-    "react": "19.1.1",
-    "react-colorful": "5.6.1",
-    "react-dom": "19.1.1",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.119.2",
+    "klinecharts": "10.1.1",
+    "lucide-react": "1.77.0",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-colorful": "5.8.1",
+    "react-dom": "19.3.1",
     "server-only": "0.0.1"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.10.2",
-    "@playwright/test": "1.56.1",
-    "@types/node": "22.18.8",
-    "@types/react": "19.1.17",
-    "@types/react-dom": "19.1.11",
-    "typescript": "5.9.3"
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.65.1",
+    "@types/node": "26.6.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.0.2"
   }
 }
