@@ -490,3 +490,18 @@ test("right panel: ticker only, and the up / down keys step through its stocks",
   await page.keyboard.press("ArrowUp");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(sym);
 });
+
+test("scrolling back to the first candle loads the older years, with the view kept", async ({ page }) => {
+  await open(page);
+  const box = (await chart(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.3);
+  for (let i = 0; i < 12; i++) await page.mouse.wheel(0, 300);
+  for (let i = 0; i < 10 && !(await page.getByText(/Loaded .* of RELIANCE history/).isVisible()); i++) {
+    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.3, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+  }
+  await expect(page.getByText(/Loaded .* of RELIANCE history/)).toBeVisible();
+});

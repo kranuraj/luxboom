@@ -145,19 +145,75 @@ export async function chartAccess(): Promise<"ok" | "off" | "limited"> {
   return (await rateLimit("chart_view", auth.user.id, CHART_VIEWS_PER_HOUR, 60)) ? "ok" : "limited";
 }
 
-export async function loadChart(exchange: Exchange, symbol: string, tf: Timeframe): Promise<ChartPayload | null> {
+/** First stored quarter of a day (supabase/charts.sql: year × 10 + quarter). */
+const periodOf = (day: string) => Number(day.slice(0, 4)) * 10 + Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1;
+
+/** A stock's years before its stored quarters (supabase/chart-history.sql), or nothing. */
+async function olderYears(supabase: Awaited<ReturnType<typeof import("@/lib/supabase/server").createClient>>, exchange: string, symbol: string): Promise<Row | null> {
+  const { data, error } = await supabase.storage.from("chart-history").download(`${exchange}/${symbol}.json.gz`);
+  if (error || !data) return null;
+  try {
+    const { gunzipSync } = await import("node:zlib");
+    const raw = JSON.parse(gunzipSync(Buffer.from(await data.arrayBuffer())).toString("utf8")) as Row;
+    return Array.isArray(raw.days) && Array.isArray(raw.close) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The history file comes from another source than the stored candles (Yahoo vs NSE's own files):
+ *  on the days both have, it's scaled to the stored closes (a median ratio), so there's no step at the
+ *  join. Ratios within 0.5% are left alone. */
+function alignOlder(older: Row, stored: Row[]) {
+  const at = new Map<number, number>();
+  for (const r of stored) r.days.forEach((d, k) => r.close[k] !== null && at.set(d, r.close[k]!));
+  const ratios: number[] = [];
+  older.days.forEach((d, k) => {
+    const a = at.get(d);
+    const b = older.close[k];
+    if (a && b) ratios.push(a / b);
+  });
+  if (ratios.length < 5) return;
+  ratios.sort((x, y) => x - y);
+  const m = ratios[Math.floor(ratios.length / 2)];
+  if (Math.abs(m - 1) < 0.005) return;
+  const scale = (a: Num[]) => a.map((v) => (v === null ? null : v * m));
+  older.open = scale(older.open);
+  older.high = scale(older.high);
+  older.low = scale(older.low);
+  older.close = scale(older.close);
+}
+
+/**
+ * `full`: the whole history (older stored quarters and the stock's history file), for when a member
+ * scrolls back past the usual three years. The indicators are worked out over everything shown.
+ */
+export async function loadChart(exchange: Exchange, symbol: string, tf: Timeframe, full = false): Promise<ChartPayload | null> {
   const { createClient } = await import("@/lib/supabase/server");
   const supabase = await createClient();
   const cols = "period, days, open, high, low, close, volume";
-  const [{ data: meta }, { data: rows, error }, { data: named }] = await Promise.all([
-    supabase.from("chart_meta").select("window_start, benchmark, updated_at").eq("exchange", exchange).maybeSingle(),
-    supabase.from("chart_candles").select(cols).eq("exchange", exchange).eq("symbol", symbol).order("period"),
+  const { data: meta } = await supabase.from("chart_meta").select("window_start, benchmark, updated_at").eq("exchange", exchange).maybeSingle();
+  const first = meta?.window_start ? periodOf(meta.window_start) : 0;
+  let candleQuery = supabase.from("chart_candles").select(cols).eq("exchange", exchange).eq("symbol", symbol).order("period");
+  // Usually just the window (older quarters stay stored for the full history).
+  if (!full && first) candleQuery = candleQuery.gte("period", first);
+  const [{ data: rows, error }, { data: named }, older] = await Promise.all([
+    candleQuery,
     supabase.from("signals").select("name").eq("exchange", exchange).eq("symbol", symbol).limit(1).maybeSingle(),
+    full ? olderYears(supabase, exchange, symbol) : Promise.resolve(null),
   ]);
   if (error) throw new Error(error.message);
   if (!rows?.length) return null;
-  const from = meta?.window_start ? Math.floor(dayToTime(meta.window_start) / 86_400_000) : -Infinity;
-  const daily = joinRows(rows as Row[], from);
+  const from = full || !meta?.window_start ? -Infinity : Math.floor(dayToTime(meta.window_start) / 86_400_000);
+  // The history file ends where the stored quarters begin; anything overlapping is dropped.
+  const firstDay = (rows as Row[])[0].days[0];
+  if (older) alignOlder(older, rows as Row[]);
+  const n = older ? older.days.findIndex((d) => d >= firstDay) : 0;
+  const cut = n < 0 ? older?.days.length ?? 0 : n;
+  const head: Row[] = older
+    ? [{ days: older.days.slice(0, cut), open: older.open.slice(0, cut), high: older.high.slice(0, cut), low: older.low.slice(0, cut), close: older.close.slice(0, cut), volume: older.volume.slice(0, cut) }]
+    : [];
+  const daily = joinRows([...head, ...(rows as Row[])], from);
   if (daily.close.length < 2) return null;
 
   // LuxRS compares against the benchmark the NSE scan used (BSE stocks too).
@@ -171,15 +227,22 @@ export async function loadChart(exchange: Exchange, symbol: string, tf: Timefram
     // The same for every member and stock: kept in this server's memory until the next scan
     // (keyed by its update time), and only the closes are read. Saves most of a chart view's
     // database traffic.
-    const key = `${benchmark}|${meta?.updated_at ?? ""}`;
+    const key = `${benchmark}|${meta?.updated_at ?? ""}|${full ? "all" : first}`;
     const hit = benchCache.get(key);
     if (hit && Date.now() - hit.at < BENCH_TTL_MS) bench = hit.bench;
     else {
-      const { data: b } = await supabase.from("chart_candles").select("period, days, close").eq("exchange", "INDEX").eq("symbol", benchmark).order("period");
+      let q = supabase.from("chart_candles").select("period, days, close").eq("exchange", "INDEX").eq("symbol", benchmark).order("period");
+      if (!full && first) q = q.gte("period", first);
+      const [{ data: b }, olderBench] = await Promise.all([q, full ? olderYears(supabase, "INDEX", benchmark) : Promise.resolve(null)]);
       if (b?.length) {
+        const bFirst = (b as { days: number[] }[])[0].days[0];
+        const parts = [
+          ...(olderBench ? [{ days: olderBench.days.filter((d) => d < bFirst), close: olderBench.close.slice(0, olderBench.days.filter((d) => d < bFirst).length) }] : []),
+          ...(b as { days: number[]; close: Num[] }[]),
+        ];
         // Closes only: the other prices stand in as the close (LuxRS uses just the close).
-        bench = joinRows((b as { days: number[]; close: Num[] }[]).map((r) => ({ days: r.days, open: r.close, high: r.close, low: r.close, close: r.close, volume: [] })));
-        benchCache.clear();
+        bench = joinRows(parts.map((r) => ({ days: r.days, open: r.close, high: r.close, low: r.close, close: r.close, volume: [] })));
+        for (const k of benchCache.keys()) if (!k.startsWith(`${benchmark}|${meta?.updated_at ?? ""}|`)) benchCache.delete(k);
         benchCache.set(key, { at: Date.now(), bench });
       }
     }
@@ -189,13 +252,16 @@ export async function loadChart(exchange: Exchange, symbol: string, tf: Timefram
     const { data: r } = await supabase.from("rs_daily").select("name").eq("exchange", exchange).eq("symbol", symbol).limit(1).maybeSingle();
     name = (r as { name?: string } | null)?.name ?? null;
   }
-  return buildPayload({ exchange, symbol, name, updatedAt: meta?.updated_at ?? null, benchmark }, daily, bench, tf);
+  const payload = buildPayload({ exchange, symbol, name, updatedAt: meta?.updated_at ?? null, benchmark }, daily, bench, tf);
+  // Older years exist when the stock's candles reach back to the window's first quarter.
+  const reachesStart = first > 0 && (rows as { period: number }[])[0].period <= first;
+  return { ...payload, history: full ? "all" : reachesStart ? "more" : "all" };
 }
 
 // ── Demo mode ────────────────────────────────────────────────────────────────
 
 /** Demo: real candles from the test fixtures where there are some, otherwise a made-up series. */
-export function demoChart(exchange: Exchange, symbol: string, tf: Timeframe): ChartPayload {
+export function demoChart(exchange: Exchange, symbol: string, tf: Timeframe, full = false): ChartPayload {
   const file = path.join(process.cwd(), "tests", "fixtures", "charts", `${symbol}.json`);
   type Fixture = {
     candles: { date: string[]; open: number[]; high: number[]; low: number[]; close: number[]; volume: number[] };
@@ -214,13 +280,37 @@ export function demoChart(exchange: Exchange, symbol: string, tf: Timeframe): Ch
   } else {
     ({ daily, bench } = madeUp(symbol));
   }
+  if (full) ({ daily, bench } = withOlder(symbol, daily, bench));
   const last = new Date(daily.time[daily.time.length - 1]);
-  return buildPayload(
+  const payload = buildPayload(
     { exchange, symbol, name: `${symbol} (sample)`, updatedAt: new Date(last.getTime() + 14 * 3_600_000).toISOString(), benchmark },
     daily,
     bench,
     tf,
   );
+  return { ...payload, history: full ? "all" : "more" };
+}
+
+/** Demo: two made-up years before the sample's first candle, joined on its first price. */
+function withOlder(symbol: string, daily: Candles, bench: { time: number[]; close: number[] } | null) {
+  const { daily: m, bench: mb } = madeUp(`${symbol}-older`);
+  const startT = daily.time[0];
+  const take = m.time.map((_, i) => i).slice(-500);
+  const k = daily.open[0] / m.close[take[take.length - 1]];
+  const shift = startT - 86_400_000 - m.time[take[take.length - 1]];
+  const pick = (a: number[], scale = k) => take.map((i) => a[i] * scale);
+  const older: Candles = { time: take.map((i) => m.time[i] + shift), open: pick(m.open), high: pick(m.high), low: pick(m.low), close: pick(m.close), volume: pick(m.volume, 1) };
+  // Weekends after the shift are fine for a sample.
+  const joined: Candles = {
+    time: [...older.time, ...daily.time], open: [...older.open, ...daily.open], high: [...older.high, ...daily.high],
+    low: [...older.low, ...daily.low], close: [...older.close, ...daily.close], volume: [...older.volume, ...daily.volume],
+  };
+  let b = bench;
+  if (bench && bench.time.length) {
+    const kb = bench.close[0] / mb.close[take[take.length - 1]];
+    b = { time: [...take.map((i) => mb.time[i] + shift), ...bench.time], close: [...take.map((i) => mb.close[i] * kb), ...bench.close] };
+  }
+  return { daily: joined, bench: b };
 }
 
 /** A repeatable random walk (seeded by the symbol), about three years of weekdays. */
