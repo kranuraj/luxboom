@@ -93,11 +93,12 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
       priceMark: {
         high: { color: p.muted, textFamily: font },
         low: { color: p.muted, textFamily: font },
-        last: { upColor: p.vol.Nu, downColor: p.vol.Nd, noChangeColor: p.vol.Nu, text: { family: font } },
+        // Same text size as the price scale (and tight padding), so this label doesn't widen the scale.
+        last: { upColor: p.vol.Nu, downColor: p.vol.Nd, noChangeColor: p.vol.Nu, text: { family: font, size: axisText.size, paddingLeft: 3, paddingRight: 3 } },
       },
       tooltip: {
-        // Phones: the legend shows only while pressing on the chart, leaving room for the tables.
-        showRule: compact ? "follow_cross" : "always",
+        // The page header shows the candle's open / high / low / close (as TradingView does), so the chart's own legend is off.
+        showRule: "none",
         showType: "standard",
         text: { color: p.text, size: compact ? 10 : 12, family: font },
       },
@@ -107,10 +108,11 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
       lastValueMark: { show: false },
     },
     xAxis: { axisLine: { color: p.rule }, tickLine: { color: p.rule }, tickText: axisText },
-    yAxis: { axisLine: { color: p.rule }, tickLine: { color: p.rule }, tickText: axisText },
+    // Tight right edge: the scale is as wide as its labels, with no extra space after them.
+    yAxis: { axisLine: { color: p.rule }, tickLine: { color: p.rule, length: 2 }, tickText: { ...axisText, marginStart: 3, marginEnd: 2 } },
     separator: { color: p.rule, activeBackgroundColor: theme === "dark" ? "rgba(41,98,255,0.15)" : "rgba(41,98,255,0.08)" },
     crosshair: {
-      horizontal: { line: { color: p.muted }, text: { backgroundColor: theme === "dark" ? "#363b45" : "#3d4452", family: font } },
+      horizontal: { line: { color: p.muted }, text: { backgroundColor: theme === "dark" ? "#363b45" : "#3d4452", family: font, size: axisText.size, paddingLeft: 3, paddingRight: 3 } },
       vertical: { line: { color: p.muted }, text: { backgroundColor: theme === "dark" ? "#363b45" : "#3d4452", family: font } },
     },
     overlay: {
