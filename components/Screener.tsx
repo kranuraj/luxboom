@@ -1,5 +1,7 @@
 "use client";
 
+import { WatchStar } from "@/components/WatchStar";
+
 import { chartUrl } from "@/lib/chart/url";
 import { pickChart } from "@/components/ChartPicker";
 import Link from "next/link";
@@ -671,6 +673,7 @@ export function Screener({
                             >
                               {row.symbol}
                             </Link>
+                            <WatchStar demo={demo} exchange={row.exchange} symbol={row.symbol} />
                             {row.listedOn && row.listedOn >= ipoSince && (
                               <span className="ipo" title={`Listed ${shortDate(row.listedOn)}`}>
                                 IPO
