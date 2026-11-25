@@ -40,7 +40,9 @@ export function attachTouchPriceScale(
   const c = chart as Internal;
   const axisOf = (id: string) => c.getDrawPaneById?.(id)?.getAxisComponent() ?? null;
   type Drag =
-    | { kind: "scale" | "pan"; pane: string; startY: number; start: Range }
+    | { kind: "scale"; pane: string; startY: number; start: Range }
+    /** `engaged`: the drag has clearly gone up or down (until then it's a sideways scroll). */
+    | { kind: "pan"; pane: string; startY: number; startX: number; start: Range; engaged: boolean }
     | { kind: "border"; upper: string; lower: string; startY: number; upperH: number; lowerH: number };
   let drag: Drag | null = null;
   let lastTap = { pane: "", at: 0 };
@@ -94,8 +96,9 @@ export function attachTouchPriceScale(
         }
         lastTap = { pane: id, at: e.timeStamp };
         drag = { kind: "scale", pane: id, startY: p.y, start: { ...y.getRange() } };
-      } else if (!y.getAutoCalcTickFlag() && !busy() && inside(p, c.getSize(id, DomPosition.Main))) {
-        drag = { kind: "pan", pane: id, startY: p.y, start: { ...y.getRange() } };
+      } else if (!busy() && inside(p, c.getSize(id, DomPosition.Main))) {
+        // Like TradingView: the chart moves up / down straight away (auto-fit turns off; A brings it back).
+        drag = { kind: "pan", pane: id, startY: p.y, startX: p.x, start: { ...y.getRange() }, engaged: !y.getAutoCalcTickFlag() };
       }
       return;
     }
@@ -124,6 +127,17 @@ export function attachTouchPriceScale(
     const y = axisOf(drag.pane);
     const main = c.getSize(drag.pane, DomPosition.Main);
     if (!y || !main) return;
+    if (drag.kind === "pan" && !drag.engaged) {
+      const p = local(e.touches[0]);
+      const ady = Math.abs(p.y - drag.startY);
+      const adx = Math.abs(p.x - drag.startX);
+      if (ady < 12 || ady < adx * 0.6) return; // still a sideways scroll
+      // Starts from here, so the candles don't jump.
+      drag.engaged = true;
+      drag.startY = p.y;
+      drag.start = { ...y.getRange() };
+      return;
+    }
     if (drag.kind === "scale") {
       // Down squeezes (more range), up stretches, around the middle.
       const range = drag.start.range * Math.exp(dy / 160);
@@ -229,6 +243,8 @@ export function attachTimeAxis(chart: Chart, box: HTMLElement): () => void {
 }
 
 type TimeScale = {
+  startScroll?(): void;
+  scroll?(distance: number): void;
   setBarSpace(space: number, adjustBefore?: () => void): void;
   coordinateToFloatIndex(x: number): number;
   _lastBarRightSideDiffBarCount: number;
@@ -324,5 +340,75 @@ export function attachPinch(chart: Chart, box: HTMLElement): () => void {
     box.removeEventListener("touchmove", onMove, { capture: true });
     box.removeEventListener("touchend", onEnd, { capture: true });
     box.removeEventListener("touchcancel", onEnd, { capture: true });
+  };
+}
+
+/**
+ * With a mouse, dragging the chart up or down moves it straight away, as on TradingView (KLineCharts
+ * only does that once the price scale has been dragged by hand). A mostly sideways drag stays a time
+ * scroll with auto-fit on; once it clearly goes up or down, auto-fit turns off and this moves the
+ * chart both ways from that point, so nothing jumps.
+ */
+export function attachMousePan(chart: Chart, box: HTMLElement, panes: () => string[], busy: () => boolean): () => void {
+  const c = chart as Internal & WithStore;
+  let drag: { pane: string; x0: number; y0: number; engaged: boolean; start: Range | null; ex: number; ey: number } | null = null;
+
+  const local = (e: MouseEvent) => {
+    const r = box.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  const onDown = (e: MouseEvent) => {
+    drag = null;
+    if (e.button !== 0 || busy()) return;
+    const p = local(e);
+    for (const id of panes()) {
+      const m = chart.getSize(id, DomPosition.Main);
+      if (m && p.x >= m.left && p.x <= m.left + m.width && p.y >= m.top && p.y <= m.top + m.height) {
+        const axis = c.getDrawPaneById?.(id)?.getAxisComponent();
+        // Already hand-scaled: KLineCharts moves it up / down itself.
+        if (!axis || !axis.getAutoCalcTickFlag()) return;
+        drag = { pane: id, x0: p.x, y0: p.y, engaged: false, start: null, ex: 0, ey: 0 };
+        return;
+      }
+    }
+  };
+  const onMove = (e: MouseEvent) => {
+    if (!drag || (e.buttons & 1) === 0) return;
+    const p = local(e);
+    const axis = c.getDrawPaneById?.(drag.pane)?.getAxisComponent();
+    const main = chart.getSize(drag.pane, DomPosition.Main);
+    if (!axis || !main) return;
+    if (!drag.engaged) {
+      const ady = Math.abs(p.y - drag.y0);
+      if (ady < 12 || ady < Math.abs(p.x - drag.x0) * 0.6) return;
+      drag.engaged = true;
+      drag.start = { ...axis.getRange() };
+      drag.ex = p.x;
+      drag.ey = p.y;
+      c.getChartStore().getTimeScaleStore().startScroll?.();
+    }
+    // From here on this drag is ours (the library would replay it from the press point).
+    e.stopPropagation();
+    const s = drag.start!;
+    const shift = (s.range * (p.y - drag.ey)) / main.height;
+    const from = s.from + shift;
+    const to = s.to + shift;
+    const realFrom = axis.convertToRealValue(from);
+    const realTo = axis.convertToRealValue(to);
+    axis.setAutoCalcTickFlag(false);
+    axis.setRange({ from, to, range: to - from, realFrom, realTo, realRange: realTo - realFrom });
+    c.getChartStore().getTimeScaleStore().scroll?.(p.x - drag.ex);
+    c.adjustPaneViewport(false, true, true, true);
+  };
+  const onUp = () => {
+    drag = null;
+  };
+  box.addEventListener("mousedown", onDown, { capture: true });
+  window.addEventListener("mousemove", onMove, { capture: true });
+  window.addEventListener("mouseup", onUp, { capture: true });
+  return () => {
+    box.removeEventListener("mousedown", onDown, { capture: true });
+    window.removeEventListener("mousemove", onMove, { capture: true });
+    window.removeEventListener("mouseup", onUp, { capture: true });
   };
 }

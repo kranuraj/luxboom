@@ -170,3 +170,54 @@ test("chart type: Candles, Volume candles or Heikin Ashi, remembered", async ({ 
   await page.reload();
   await expect(page.getByRole("button", { name: "Chart type: Heikin Ashi" })).toBeVisible();
 });
+
+test("A puts a hand-scaled price scale back to auto, L switches to log, » returns to the latest candle", async ({ page }) => {
+  await open(page);
+  const A = page.getByRole("button", { name: "Auto-fit price scale" });
+  await expect(A).toHaveAttribute("aria-pressed", "true");
+  // Drag the price scale (squeeze it): auto-fit goes off.
+  const scale = (await A.boundingBox())!;
+  await page.mouse.move(scale.x + 10, scale.y - 200);
+  await page.mouse.down();
+  await page.mouse.move(scale.x + 10, scale.y - 120, { steps: 8 });
+  await page.mouse.up();
+  await expect(A).toHaveAttribute("aria-pressed", "false");
+  await A.click();
+  await expect(A).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "Logarithmic price scale" }).click();
+  await expect(page.getByRole("button", { name: "Logarithmic price scale" })).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").logScale)).toBe(true);
+
+  // Scroll back in time: » appears and brings the latest candle back.
+  const box = (await chart(page).boundingBox())!;
+  await page.mouse.move(box.x + 200, box.y + 150);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 700, box.y + 150, { steps: 10 });
+  await page.mouse.up();
+  const latest = page.getByRole("button", { name: "Scroll to the latest candle" });
+  await expect(latest).toBeVisible();
+  await latest.click();
+  await expect(latest).toBeHidden();
+});
+
+test("changing stock swaps the candles in the same chart, keeps the zoom, and each stock keeps its own drawings", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Horizontal line" }).click();
+  await clickAt(page, 0.5, 0.3);
+  await expect(page.getByText("Drawings saved")).toBeVisible();
+  // Mark the canvas: a rebuilt chart would come with new canvases.
+  await chart(page).locator("canvas").first().evaluate((c) => c.setAttribute("data-mark", "same"));
+  const zoom = await chart(page).getAttribute("data-bar-space");
+
+  await page.getByRole("button", { name: "RELIANCE NSE, change stock" }).click();
+  const search = page.getByRole("dialog", { name: "Change stock" }).getByLabel("Search stocks");
+  await search.fill("TCS");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/\/chart\/NSE\/TCS$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("TCS");
+  await expect(chart(page).locator("canvas[data-mark=same]")).toHaveCount(1);
+  expect(await chart(page).getAttribute("data-bar-space")).toBe(zoom);
+  expect(await page.evaluate(() => localStorage.getItem("lb_drawings:NSE:TCS"))).toBeNull();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]").length)).toBe(1);
+});

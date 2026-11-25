@@ -1,20 +1,21 @@
 "use client";
 
-import { ArrowLeft, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
+import { ArrowLeft, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { ActionType, dispose, init, OverlayMode, type Chart, type KLineData, type OverlayCreate } from "klinecharts";
+import { ActionType, DomPosition, dispose, init, OverlayMode, type Chart, type KLineData, type OverlayCreate } from "klinecharts";
 import { CopyGuard } from "@/components/CopyGuard";
 import { loadDrawings, saveDrawings } from "@/lib/chart/drawings";
 import type { ChartPayload } from "@/lib/chart/payload";
 import { cache, loadMe, type Me } from "@/lib/client-data";
 import { readList, type ChartList } from "@/lib/chart/list";
+import { chartData } from "@/app/chart/actions";
 import { chartUrl } from "@/lib/chart/url";
 import { ToolIcon } from "./icons";
 import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel } from "./lineStyles";
 import { StockWheel } from "./StockWheel";
-import { attachPinch, attachTimeAxis, attachTouchPriceScale, MIN_PANE } from "./touchScale";
+import { attachMousePan, attachPinch, attachTimeAxis, attachTouchPriceScale, MIN_PANE } from "./touchScale";
 import { DEFAULT_BOOM, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend } from "./indicators";
 import { AXIS_INK, chartStyles, palette, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
@@ -47,7 +48,7 @@ const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
 type Panels = { boom: boolean; rs: boolean; vol: boolean };
-type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles };
+type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean };
 const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, rs: true, vol: true }, styles: EMPTY_STYLES };
 const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", rs: "LuxRS", vol: "LuxVol" };
 const PREFS_KEY = "lb_chart_prefs";
@@ -80,7 +81,7 @@ function readPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!raw) return DEFAULT_PREFS;
-    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...raw.panels }, styles: cleanStyles(raw.styles) };
+    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -98,7 +99,10 @@ const price = (v: number) => v.toLocaleString("en-IN", { minimumFractionDigits: 
 const fmtDate = (t: number, withYear = true) =>
   new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
 
-export function ChartApp({ payload, demo }: Props) {
+export function ChartApp({ payload: fromPage, demo }: Props) {
+  // The stock on screen: from the page, then swapped in place when switching stock or timeframe.
+  const [payload, setPayload] = useState(fromPage);
+  useEffect(() => setPayload(fromPage), [fromPage]);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const boxRef = useRef<HTMLDivElement>(null);
@@ -129,6 +133,9 @@ export function ChartApp({ payload, demo }: Props) {
   const [textEdit, setTextEdit] = useState<{ id: string; value: string; fresh: boolean } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [styleOf, setStyleOf] = useState<Panel | null>(null);
+  /** Each panel's price scale (for its A / L buttons) and whether it is auto-fitting. */
+  const [scales, setScales] = useState<{ id: string; left: number; top: number; width: number; auto: boolean }[]>([]);
+  const [awayFromLatest, setAwayFromLatest] = useState(false);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [proReady, setProReady] = useState(false);
   const [me, setMe] = useState<Me | undefined>(cache.me);
@@ -360,7 +367,7 @@ export function ChartApp({ payload, demo }: Props) {
     const chart = init(box, {
       timezone: "UTC",
       locale: "en-US",
-      styles: chartStyles(resolvedTheme(), readPrefs().panels.boom, narrow),
+      styles: chartStyles(resolvedTheme(), readPrefs().panels.boom, narrow, readPrefs().logScale === true),
       customApi: {
         formatDate: (_f, ts, _fmt, type) => (type === 2 ? fmtDate(ts, false) : fmtDate(ts)),
       },
@@ -394,11 +401,13 @@ export function ChartApp({ payload, demo }: Props) {
     box.addEventListener("mouseup", onPointerUp);
     const detachTime = attachTimeAxis(chart, box);
     const detachPinch = attachPinch(chart, box);
+    const detachMousePan = attachMousePan(chart, box, shownPanes, () => pendingId.current !== null || selectedRef.current !== null);
     return () => {
       chart.unsubscribeAction(ActionType.OnCrosshairChange, onCross);
       detachTouch();
       detachTime();
       detachPinch();
+      detachMousePan();
       box.removeEventListener("mouseup", onPointerUp);
       ro.disconnect();
       dispose(box);
@@ -413,13 +422,38 @@ export function ChartApp({ payload, demo }: Props) {
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
-    payloadRef.current = payload;
+    const prev = payloadRef.current;
     const key = `${payload.exchange}:${payload.symbol}:${payload.tf}`;
     const first = lastKey.current === "";
     const switched = key !== lastKey.current;
+    // Another stock in the same chart (as TradingView does it: no rebuild, the zoom stays).
+    const newStock = !first && (prev.exchange !== payload.exchange || prev.symbol !== payload.symbol);
+    if (newStock) {
+      // A drawing change still waiting to be saved belongs to the stock we're leaving.
+      if (saveTimer.current) {
+        window.clearTimeout(saveTimer.current);
+        saveTimer.current = null;
+        if (loaded.current) void saveDrawings(demo, prev.exchange, prev.symbol, serialize()).catch((e) => console.error("save drawings:", e));
+      }
+      cancelPending();
+      setTool(null);
+      setSelected(null);
+      setTextEdit(null);
+      loaded.current = false;
+      const old = [...ids.current];
+      ids.current.clear();
+      for (const id of old) chart.removeOverlay(id);
+      unplaced.current = [];
+      undoStack.current = [];
+      redoStack.current = [];
+      snap.current = null;
+      setHistoryTick((n) => n + 1);
+      setSaveState("idle");
+    }
+    payloadRef.current = payload;
     lastKey.current = key;
     chart.applyNewData(toData(payload, kind === "ha"));
-    if (first || switched) {
+    if (first) {
       const width = boxRef.current?.clientWidth ?? 800;
       // Phones open on about a month of candles, like TradingView's app (22 trading days across
       // the plot, which leaves out the price scale and the space right of the last candle);
@@ -427,12 +461,16 @@ export function ChartApp({ payload, demo }: Props) {
       const phone = window.matchMedia("(max-width: 720px)").matches;
       chart.setBarSpace(phone ? Math.max(6, Math.min(40, (width - 100) / 22)) : Math.max(4, Math.min(12, width / 140)));
       if (boxRef.current) boxRef.current.dataset.barSpace = String(chart.getBarSpace());
-      chart.scrollToRealTime();
     }
-    if (first) {
+    if (first || switched) chart.scrollToRealTime();
+    if (first || newStock) {
       // Drawings come once the chart has candles to place them on.
+      const forStock = `${payload.exchange}:${payload.symbol}`;
+      const stillHere = () => `${payloadRef.current.exchange}:${payloadRef.current.symbol}` === forStock;
       loadDrawings(demo, payload.exchange, payload.symbol).then(
         (list) => {
+          // Moved on to another stock meanwhile: these drawings aren't for this chart.
+          if (!stillHere()) return;
           restore(chart, list);
           snap.current = serialize();
           loaded.current = true;
@@ -443,10 +481,11 @@ export function ChartApp({ payload, demo }: Props) {
           setSaveState("error");
         },
       );
-      void loadProOverlays().then((ok) => {
-        proRef.current = ok;
-        setProReady(ok);
-      });
+      if (first)
+        void loadProOverlays().then((ok) => {
+          proRef.current = ok;
+          setProReady(ok);
+        });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [payload, kind]);
@@ -466,7 +505,7 @@ export function ChartApp({ payload, demo }: Props) {
     const chart = chartRef.current;
     if (!chart) return;
     const ext = extend(payload);
-    chart.setStyles(chartStyles(theme, prefs.panels.boom, compact));
+    chart.setStyles(chartStyles(theme, prefs.panels.boom, compact, prefs.logScale === true));
     const pal = ext.pal;
     const version = [Date.now()];
     const sync = (name: string, paneId: string, on: boolean, height: number, styles?: object) => {
@@ -501,7 +540,15 @@ export function ChartApp({ payload, demo }: Props) {
 
   // Quiet refresh every 30 minutes (the scan stores new candles a few times a day).
   useEffect(() => {
-    const t = window.setInterval(() => startTransition(() => router.refresh()), REFRESH_MS);
+    // Fresh candles for the stock on screen, swapped in place like a switch (no page rebuild).
+    const t = window.setInterval(() => {
+      const p = payloadRef.current;
+      startTransition(async () => {
+        const res = await chartData(p.exchange, p.symbol, p.tf).catch(() => null);
+        const now = payloadRef.current;
+        if (res?.ok && now.exchange === p.exchange && now.symbol === p.symbol && now.tf === p.tf) setPayload(res.payload);
+      });
+    }, REFRESH_MS);
     return () => window.clearInterval(t);
   }, [router]);
 
@@ -643,11 +690,32 @@ export function ChartApp({ payload, demo }: Props) {
   // ── The list this chart was opened from: step to the previous / next stock ──
   useEffect(() => setList(readList(payload.exchange, payload.symbol)), [payload.exchange, payload.symbol]);
   const at = list ? list.items.findIndex((i) => i.exchange === payload.exchange && i.symbol === payload.symbol) : -1;
+  /**
+   * Another stock or timeframe in the same chart, as TradingView does it: the candles are swapped in
+   * place (no page change, the zoom stays) and the address bar follows. Back still returns to the
+   * screener rather than through every stock.
+   */
+  const switchSeq = useRef(0);
+  const switchTo = (ex: string, sym: string, nextTf: "D" | "W") => {
+    const url = chartUrl(ex, sym, nextTf);
+    const seq = ++switchSeq.current;
+    startTransition(async () => {
+      const res = await chartData(ex, sym, nextTf).catch(() => null);
+      if (seq !== switchSeq.current) return; // a newer switch won
+      if (res?.ok) {
+        setPayload(res.payload);
+        window.history.replaceState(window.history.state, "", url);
+        document.title = `${sym} · Chart · LuxBoom`;
+      } else {
+        // Not available here (no candles yet, the hourly limit…): the page says why.
+        router.replace(url, { scroll: false });
+      }
+    });
+  };
   const goTo = (item: { exchange: string; symbol: string } | null) => {
     if (!item) return;
     setMenu(null);
-    // Replace, so Back still returns to the screener rather than through every stock.
-    startTransition(() => router.replace(chartUrl(item.exchange, item.symbol, tf), { scroll: false }));
+    switchTo(item.exchange, item.symbol, tf);
   };
 
   useEffect(() => {
@@ -674,7 +742,7 @@ export function ChartApp({ payload, demo }: Props) {
   // ── Header actions ──
   const setTf = (next: "D" | "W") => {
     if (next === tf) return;
-    startTransition(() => router.replace(`/chart/${exchange}/${encodeURIComponent(symbol)}${next === "W" ? "?tf=W" : ""}`, { scroll: false }));
+    switchTo(exchange, symbol, next);
   };
 
   const flipTheme = () => {
@@ -728,6 +796,59 @@ export function ChartApp({ payload, demo }: Props) {
       <ToolIcon id={t.id} />
     </button>
   );
+
+  // ── TradingView's price-scale buttons: A (auto-fit) on every panel, L (log) on the candles,
+  //    and » back to the latest candle when scrolled away ──
+  const measureScales = useCallback(() => {
+    const chart = chartRef.current as (Chart & { getDrawPaneById?(id: string): { getAxisComponent(): { getAutoCalcTickFlag(): boolean } } | null }) | null;
+    const box = boxRef.current;
+    if (!chart || !box) return;
+    const next = ["candle_pane", PANES.rs, PANES.vol].flatMap((id) => {
+      const y = chart.getSize(id, DomPosition.YAxis);
+      if (!y || y.height < 40) return [];
+      const auto = chart.getDrawPaneById?.(id)?.getAxisComponent().getAutoCalcTickFlag() ?? true;
+      return [{ id, left: box.offsetLeft + y.left, top: box.offsetTop + y.top + y.height, width: y.width, auto }];
+    });
+    setScales((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    const range = chart.getVisibleRange();
+    setAwayFromLatest(range.realTo < chart.getDataList().length - 0.5);
+  }, []);
+  const autoScale = (id: string) => {
+    const chart = chartRef.current as (Chart & {
+      getDrawPaneById?(id: string): { getAxisComponent(): { setAutoCalcTickFlag(on: boolean): void } } | null;
+      adjustPaneViewport?(h: boolean, w: boolean, u: boolean, y: boolean): void;
+    }) | null;
+    chart?.getDrawPaneById?.(id)?.getAxisComponent().setAutoCalcTickFlag(true);
+    chart?.adjustPaneViewport?.(false, true, true, true);
+    measureScales();
+  };
+  const toggleLog = () => changePrefs({ ...prefs, logScale: !prefs.logScale });
+  useEffect(() => {
+    const chart = chartRef.current;
+    const box = boxRef.current;
+    if (!chart || !box) return;
+    const run = () => requestAnimationFrame(measureScales);
+    chart.subscribeAction(ActionType.OnVisibleRangeChange, run);
+    chart.subscribeAction(ActionType.OnPaneDrag, run);
+    const ro = new ResizeObserver(run);
+    ro.observe(box);
+    // Scales changed by hand (dragged, double-tapped) report back when the finger or button lifts.
+    box.addEventListener("mouseup", run);
+    box.addEventListener("touchend", run);
+    run();
+    return () => {
+      chart.unsubscribeAction(ActionType.OnVisibleRangeChange, run);
+      chart.unsubscribeAction(ActionType.OnPaneDrag, run);
+      ro.disconnect();
+      box.removeEventListener("mouseup", run);
+      box.removeEventListener("touchend", run);
+    };
+  }, [measureScales]);
+  // Panels come and go with the Indicators menu, and the log switch rescales.
+  useEffect(() => {
+    const t = window.setTimeout(measureScales, 60);
+    return () => window.clearTimeout(t);
+  }, [prefs, payload, compact, measureScales]);
 
   // The Indicators menu: a drop-down on desktop, a sheet from the footer on phones.
   const indicatorItems = (
@@ -970,6 +1091,36 @@ export function ChartApp({ payload, demo }: Props) {
             role="img"
             aria-label={`${symbol} ${tf === "W" ? "weekly" : "daily"} chart${shownIndicators.length ? ` with ${shownIndicators.join(", ")}` : ""}`}
           />
+          {scales.map((sc) => (
+            <div key={sc.id} className="ct-scale-btns" style={{ left: sc.left, top: sc.top - 24, width: sc.width }}>
+              {sc.id === "candle_pane" && (
+                <button type="button" aria-pressed={prefs.logScale === true} aria-label="Logarithmic price scale" title="Logarithmic scale (L)" onClick={toggleLog}>
+                  L
+                </button>
+              )}
+              <button
+                type="button"
+                aria-pressed={sc.auto}
+                aria-label={`Auto-fit ${sc.id === "candle_pane" ? "price" : sc.id === PANES.rs ? "LuxRS" : "LuxVol"} scale`}
+                title="Auto (fits the data to the screen)"
+                onClick={() => autoScale(sc.id)}
+              >
+                A
+              </button>
+            </div>
+          ))}
+          {awayFromLatest && scales[0] && (
+            <button
+              type="button"
+              className="ct-to-latest"
+              style={{ left: scales[0].left - 40, top: scales[0].top - 34 }}
+              aria-label="Scroll to the latest candle"
+              title="Scroll to the latest candle"
+              onClick={() => chartRef.current?.scrollToRealTime(250)}
+            >
+              <ChevronsRight size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
+          )}
           {(toolLabel || selected || confirmClear || saveState === "error") && (
             <div className="ct-hint" role="status">
               {confirmClear ? (
