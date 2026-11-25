@@ -600,9 +600,8 @@
   align-items: center;
   gap: 6px;
   /* Room between the timeframe button and the pencil, so neither is tapped by mistake. */
-  margin-left: 14px;
-  padding-left: 10px;
-  border-left: 1px solid var(--rule);
+  /* Clear room before the tools (no divider line). */
+  margin-left: 24px;
 }
 .ct-dock-btn {
   display: grid;
@@ -774,7 +773,7 @@
   display: flex;
   align-items: center;
   /* Room between the stock and the timeframe, as in TradingView's app. */
-  gap: 32px;
+  gap: 14px;
   min-width: 0;
   flex: 1;
 }

@@ -84,7 +84,7 @@ export function StockWheel({ items, at, symbol, listName, onGo, onOpenList, list
   return (
     <div
       className={className ? `ct-wheel ${className}` : "ct-wheel"}
-      style={{ width: `min(calc(${(longest * 1.22).toFixed(1)}ch + 30px), ${maxWidth})` }}
+      style={{ width: `min(calc(${(longest * 1.1).toFixed(1)}ch + 14px), ${maxWidth})` }}
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
