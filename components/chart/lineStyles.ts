@@ -4,43 +4,73 @@ import type { Palette } from "./palette";
 
 export type Panel = "boom" | "rs" | "vol";
 
-/** One editable line or mark: a palette colour, and a thickness when it is a line. */
-export type StyleField = { id: string; label: string; color: string; width?: number };
+/**
+ * One editable part of an indicator: a palette colour, a thickness when it is a line, the group it
+ * is listed under, and (`toggle`) the LuxBoom option that shows or hides it.
+ */
+export type StyleField = { id: string; label: string; color: string; width?: number; group: string; toggle?: string };
 
-/** `color` is the palette key ("ema0" → pal.ema[0]); `width` is the default thickness. */
+/** `color` is the palette key ("ema0" → pal.ema[0], "vol.Hu" → pal.vol.Hu); `width` the default thickness. */
 export const STYLE_FIELDS: Record<Panel, StyleField[]> = {
   boom: [
-    { id: "ema0", label: "EMA 10", color: "ema0", width: 1 },
-    { id: "ema1", label: "EMA 20", color: "ema1", width: 1 },
-    { id: "ema2", label: "EMA 50", color: "ema2", width: 1 },
-    { id: "ema3", label: "EMA 200", color: "ema3", width: 1 },
-    { id: "greenLine", label: "Green signal line", color: "greenLine", width: 1 },
-    { id: "redLine", label: "Red signal line", color: "redLine", width: 1 },
-    { id: "greenDark", label: "Green Dot", color: "greenDark" },
-    { id: "redDark", label: "Red Dot", color: "redDark" },
-    { id: "purple", label: "GD Breakout", color: "purple" },
+    { id: "ema0", label: "EMA 10", color: "ema0", width: 1, group: "Moving averages", toggle: "emas.0" },
+    { id: "ema1", label: "EMA 20", color: "ema1", width: 1, group: "Moving averages", toggle: "emas.1" },
+    { id: "ema2", label: "EMA 50", color: "ema2", width: 1, group: "Moving averages", toggle: "emas.2" },
+    { id: "ema3", label: "EMA 200", color: "ema3", width: 1, group: "Moving averages", toggle: "emas.3" },
+    { id: "greenDark", label: "Green Dot (MACD below 0)", color: "greenDark", group: "Signals", toggle: "signals" },
+    { id: "greenLight", label: "Green Dot (MACD above 0)", color: "greenLight", group: "Signals" },
+    { id: "redDark", label: "Red Dot (MACD above 0)", color: "redDark", group: "Signals" },
+    { id: "redLight", label: "Red Dot (MACD below 0)", color: "redLight", group: "Signals" },
+    { id: "greenLine", label: "Green signal line", color: "greenLine", width: 1, group: "Signals" },
+    { id: "redLine", label: "Red signal line", color: "redLine", width: 1, group: "Signals" },
+    { id: "purple", label: "GD Breakout", color: "purple", group: "Signals", toggle: "breakout" },
+    { id: "golden", label: "Golden Cross", color: "golden", group: "Signals", toggle: "golden" },
+    { id: "vHu", label: "High volume up", color: "vol.Hu", group: "Volume candles", toggle: "volumeCandles" },
+    { id: "vHd", label: "High volume down", color: "vol.Hd", group: "Volume candles" },
+    { id: "vNu", label: "Normal volume up", color: "vol.Nu", group: "Volume candles" },
+    { id: "vNd", label: "Normal volume down", color: "vol.Nd", group: "Volume candles" },
+    { id: "vLu", label: "Low volume up", color: "vol.Lu", group: "Volume candles" },
+    { id: "vLd", label: "Low volume down", color: "vol.Ld", group: "Volume candles" },
+    { id: "ayqUp", label: "A / Y / Q on an up day", color: "ayqUp", group: "Volume records", toggle: "ayq" },
+    { id: "ayqDown", label: "A / Y / Q on a down day", color: "ayqDown", group: "Volume records" },
+    { id: "channelLine", label: "Channel lines", color: "channelLine", group: "Deviation channel", toggle: "channel" },
+    { id: "channelOuter", label: "Outer fill", color: "channelOuter", group: "Deviation channel" },
+    { id: "channelInner", label: "Inner fill", color: "channelInner", group: "Deviation channel" },
   ],
   rs: [
-    { id: "rs", label: "RS line", color: "rsWeakBull", width: 2 },
-    { id: "rsStrongBull", label: "RS line: strong up", color: "rsStrongBull" },
-    { id: "rsStrongBear", label: "RS line: strong down", color: "rsStrongBear" },
-    { id: "rsNeutral", label: "RS line: neutral", color: "rsNeutral" },
-    { id: "rsFast", label: "EMA 10", color: "rsFast", width: 1 },
-    { id: "rsSlow", label: "SMA 50", color: "rsSlow", width: 1 },
+    { id: "rs", label: "RS line", color: "rsWeakBull", width: 2, group: "RS line" },
+    { id: "rsStrongBull", label: "Strong up", color: "rsStrongBull", group: "RS line" },
+    { id: "rsWeakBear", label: "Weak down", color: "rsWeakBear", group: "RS line" },
+    { id: "rsStrongBear", label: "Strong down", color: "rsStrongBear", group: "RS line" },
+    { id: "rsNeutral", label: "Neutral", color: "rsNeutral", group: "RS line" },
+    { id: "rsFast", label: "EMA 10", color: "rsFast", width: 1, group: "Averages" },
+    { id: "rsSlow", label: "SMA 50", color: "rsSlow", width: 1, group: "Averages" },
+    { id: "cloudUp", label: "Cloud (EMA above SMA)", color: "cloudUp", group: "Averages" },
+    { id: "cloudDown", label: "Cloud (EMA below SMA)", color: "cloudDown", group: "Averages" },
+    { id: "bgBull", label: "Uptrend", color: "bgBull", group: "Background" },
+    { id: "bgBear", label: "Downtrend", color: "bgBear", group: "Background" },
+    { id: "bgNeutral", label: "Sideways", color: "bgNeutral", group: "Background" },
+    { id: "rsNewHigh", label: "RS new high", color: "rsNewHigh", group: "Marks" },
+    { id: "rsBefore", label: "RS new high before price", color: "rsBefore", group: "Marks" },
+    { id: "crossBull", label: "Bullish cross", color: "crossBull", group: "Marks" },
+    { id: "crossBear", label: "Bearish cross", color: "crossBear", group: "Marks" },
   ],
   vol: [
-    { id: "volUp", label: "Up volume", color: "volUp" },
-    { id: "volDown", label: "Down volume", color: "volDown" },
-    { id: "volLow", label: "Low volume", color: "volLow" },
-    { id: "volPocket", label: "Pocket pivot", color: "volPocket" },
-    { id: "volSma", label: "SMA 50", color: "volSma", width: 2 },
+    { id: "volUp", label: "Up volume", color: "volUp", group: "Volume bars" },
+    { id: "volDown", label: "Down volume", color: "volDown", group: "Volume bars" },
+    { id: "volLow", label: "Low volume", color: "volLow", group: "Volume bars" },
+    { id: "volPocket", label: "Pocket pivot", color: "volPocket", group: "Volume bars" },
+    { id: "volDry", label: "Dry volume", color: "volDry", group: "Volume bars" },
+    { id: "volLowest", label: "Lowest volume", color: "volLowest", group: "Volume bars" },
+    { id: "volSma", label: "SMA 50", color: "volSma", width: 2, group: "Average" },
   ],
 };
 
 export type LineStyles = { colors: Record<string, string>; widths: Record<string, number> };
 export const EMPTY_STYLES: LineStyles = { colors: {}, widths: {} };
 
-const HEX = /^#[0-9a-f]{6}$/i;
+/** #rrggbb, or #rrggbbaa with opacity. */
+const HEX = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
 
 /** Only well-formed values survive (they come from localStorage). */
 export function cleanStyles(raw: unknown): LineStyles {
@@ -55,26 +85,26 @@ export function cleanStyles(raw: unknown): LineStyles {
 
 /** The palette with the member's colours applied. */
 export function styledPalette(pal: Palette, s: LineStyles): Palette {
-  const out = { ...pal, ema: [...pal.ema] } as Palette & Record<string, unknown>;
+  const out = { ...pal, ema: [...pal.ema], vol: { ...pal.vol } } as Palette & Record<string, unknown>;
+  const fields = Object.values(STYLE_FIELDS).flat();
   for (const [id, color] of Object.entries(s.colors)) {
-    const field = Object.values(STYLE_FIELDS).flat().find((f) => f.id === id);
+    const field = fields.find((f) => f.id === id);
     if (!field) continue;
     const m = /^ema(\d)$/.exec(field.color);
     if (m) out.ema[Number(m[1])] = color;
+    else if (field.color.startsWith("vol.")) out.vol[field.color.slice(4)] = color;
     else out[field.color] = color;
-    // The light shade of a dot follows its dark one.
-    if (id === "greenDark") out.greenLight = color + "99";
-    if (id === "redDark") out.redLight = color + "99";
-    // The RS line's middle shades follow the main RS colour.
-    if (id === "rs") out.rsWeakBull = color;
   }
+  // A dot's lighter shade follows its darker one unless it was chosen too.
+  if (s.colors.greenDark && !s.colors.greenLight) out.greenLight = s.colors.greenDark.slice(0, 7) + "99";
+  if (s.colors.redDark && !s.colors.redLight) out.redLight = s.colors.redDark.slice(0, 7) + "99";
   return out as Palette;
 }
 
 /** A field's current colour as #rrggbb (for the colour picker). */
 export function fieldColor(pal: Palette, f: StyleField): string {
   const m = /^ema(\d)$/.exec(f.color);
-  const v = m ? pal.ema[Number(m[1])] : (pal as unknown as Record<string, string>)[f.color];
+  const v = m ? pal.ema[Number(m[1])] : f.color.startsWith("vol.") ? pal.vol[f.color.slice(4)] : (pal as unknown as Record<string, string>)[f.color];
   return toHex(v);
 }
 
@@ -88,7 +118,10 @@ function toHex(v: string | undefined): string {
   if (!v) return "#000000";
   if (HEX.test(v)) return v.toLowerCase();
   if (/^#[0-9a-f]{3}$/i.test(v)) return "#" + [...v.slice(1)].map((c) => c + c).join("").toLowerCase();
-  const m = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(v);
+  const m = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)/i.exec(v);
   if (!m) return "#000000";
-  return "#" + [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, "0")).join("");
+  const hex = "#" + [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, "0")).join("");
+  // Keep a see-through default's opacity (#rrggbbaa).
+  const a = m[4] === undefined ? 1 : Number(m[4]);
+  return a >= 1 ? hex : hex + Math.round(a * 255).toString(16).padStart(2, "0");
 }
