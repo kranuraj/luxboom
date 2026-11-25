@@ -25,7 +25,8 @@ import { attachMousePan, attachPinch, attachTimeAxis, attachTouchPriceScale, MIN
 import { DEFAULT_BOOM, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend } from "./indicators";
 import { AXIS_INK, chartStyles, palette, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
-import { ALL_TOOLS, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MORE_TOOLS, registerTextOverlay, type SavedDrawing, type ToolId } from "./tools";
+import { ALL_TOOLS, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, MORE_TOOLS, overlayStyles, registerTextOverlay, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
+import { DrawingBar } from "./DrawingBar";
 import "./chart.css";
 
 type Props = { payload: ChartPayload; demo: boolean; savedSettings?: Record<string, string> | null };
@@ -35,6 +36,7 @@ const PANES = { rs: "lux_rs", vol: "lux_vol" };
 const HEIGHTS_KEY = "lb_chart_heights";
 const TOOL_ORDER_KEY = "lb_tool_order";
 const CURSOR_KEY = "lb_cursor";
+const TOOL_STYLES_KEY = "lb_tool_styles";
 const CURSORS: [CursorMode, string][] = [
   ["cross", "Cross"],
   ["pointer", "Arrow"],
@@ -193,7 +195,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
   const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | null>(null);
   const [sideOpen, setSideOpen] = useState(true);
   const [list, setList] = useState<ChartList | null>(null);
-  const [textEdit, setTextEdit] = useState<{ id: string; value: string; fresh: boolean } | null>(null);
+  const [textEdit, setTextEdit] = useState<{ id: string; value: string; fresh: boolean; original?: string } | null>(null);
+  /** Where the in-place text editor sits (over the text's point) and how it looks. */
+  const [textAt, setTextAt] = useState<{ x: number; y: number; style: DrawStyle } | null>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  /** The selected drawing's tool, look and lock, for the floating style bar. */
+  const [selInfo, setSelInfo] = useState<{ tool: ToolId; style: DrawStyle; locked: boolean } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [styleOf, setStyleOf] = useState<Panel | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -204,7 +211,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
   useEffect(() => {
     setToolOrder(readToolOrder());
     const c = readLocal(CURSOR_KEY);
-    if (c === "cross" || c === "pointer" || c === "demo") setCursorMode(c);
+    // Demonstration is switched on by hand each time, never restored.
+    if (c === "cross" || c === "pointer") setCursorMode(c);
   }, []);
   /** Each panel's price scale (for its A / L buttons) and whether it is auto-fitting. */
   const [scales, setScales] = useState<{ id: string; left: number; top: number; width: number; auto: boolean }[]>([]);
@@ -316,10 +324,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
         return { t: lastT, v, a: ahead };
       });
       if (points.some((pt) => !Number.isFinite(pt.v))) continue;
-      const ext = o.extendData as { text?: string; emoji?: string } | null;
+      const ext = o.extendData as { text?: string; emoji?: string; style?: DrawStyle; path?: number[] } | null;
       const text = ext?.text;
       const emoji = ext?.emoji;
-      out.push({ name: o.name as ToolId, points, ...(text ? { text } : {}), ...(emoji ? { emoji } : {}), ...(o.lock ? { lock: true } : {}) });
+      const style = ext?.style;
+      const path = ext?.path;
+      out.push({ name: o.name as ToolId, points, ...(text ? { text } : {}), ...(emoji ? { emoji } : {}), ...(o.lock ? { lock: true } : {}), ...(style ? { style } : {}), ...(path ? { path } : {}) });
     }
     return [...out, ...unplaced.current].slice(0, 200);
   }, []);
@@ -399,7 +409,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
       onDoubleClick: (e) => {
         if (e.overlay.name === "lbText") {
           const text = (e.overlay.extendData as { text?: string } | null)?.text ?? "";
-          setTextEdit({ id: e.overlay.id, value: text, fresh: false });
+          setTextEdit({ id: e.overlay.id, value: text, fresh: false, original: text });
         }
         return false;
       },
@@ -419,7 +429,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
           name: d.name,
           groupId: GROUP,
           points: d.points.map((pt) => (pt.a ? { dataIndex: lastIdx + pt.a, value: pt.v } : { timestamp: pt.t, value: pt.v })),
-          extendData: d.text ? { text: d.text } : d.emoji ? { emoji: d.emoji } : undefined,
+          extendData: { ...(d.text ? { text: d.text } : {}), ...(d.emoji ? { emoji: d.emoji } : {}), ...(d.path ? { path: d.path } : {}), style: d.style ?? defaultStyle(d.name) },
+          styles: overlayStyles(d.name, d.style ?? defaultStyle(d.name)),
           lock: d.lock ?? false,
           ...handlers,
         }) as string | null;
@@ -660,7 +671,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     return () => cancelAnimationFrame(raf);
   }, [payload, theme, compact, prefs, extend, cursorMode]);
 
-  // Demonstration cursor: a red dot with a fading trail, for showing someone the chart.
+  // Demonstration cursor, for showing someone the chart.
   const demoRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const box = boxRef.current;
@@ -668,7 +679,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     if (cursorMode !== "demo" || !box || !cv) return;
     const ctx = cv.getContext("2d");
     if (!ctx) return;
-    const trail: { x: number; y: number; t: number }[] = [];
+    // A big see-through yellow circle that follows the pointer, to point things out.
+    let at: { x: number; y: number } | null = null;
     let raf = 0;
     const size = () => {
       const r = box.getBoundingClientRect();
@@ -681,37 +693,32 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     };
     size();
     const draw = () => {
-      const now = performance.now();
-      while (trail.length && now - trail[0].t > 700) trail.shift();
+      raf = 0;
       ctx.clearRect(0, 0, cv.width, cv.height);
-      for (let i = 1; i < trail.length; i++) {
-        const a = 1 - (now - trail[i].t) / 700;
-        ctx.strokeStyle = `rgba(242,54,69,${(a * 0.8).toFixed(3)})`;
-        ctx.lineWidth = 2 + a * 4;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
-        ctx.lineTo(trail[i].x, trail[i].y);
-        ctx.stroke();
-      }
-      const last = trail[trail.length - 1];
-      if (last) {
-        ctx.fillStyle = "rgba(242,54,69,0.95)";
-        ctx.beginPath();
-        ctx.arc(last.x, last.y, 5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      raf = trail.length ? requestAnimationFrame(draw) : 0;
+      if (!at) return;
+      ctx.fillStyle = "rgba(255, 214, 0, 0.32)";
+      ctx.strokeStyle = "rgba(255, 193, 7, 0.55)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(at.x, at.y, 26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
     };
     const onMove = (e: PointerEvent) => {
       const r = box.getBoundingClientRect();
-      trail.push({ x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() });
+      at = { x: e.clientX - r.left, y: e.clientY - r.top };
       if (!raf) raf = requestAnimationFrame(draw);
     };
+    const onLeave = () => {
+      at = null;
+      if (!raf) raf = requestAnimationFrame(draw);
+    };
+    box.addEventListener("pointerleave", onLeave);
     box.addEventListener("pointermove", onMove);
     window.addEventListener("resize", size);
     return () => {
       box.removeEventListener("pointermove", onMove);
+      box.removeEventListener("pointerleave", onLeave);
       window.removeEventListener("resize", size);
       cancelAnimationFrame(raf);
       ctx.clearRect(0, 0, cv.width, cv.height);
@@ -744,6 +751,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     cancelPending();
     setMenu(null);
     setTool(id);
+    setEmojiOpen(false);
+    // Picking a drawing tool leaves Demonstration for the normal cross.
+    if (id) setCursorMode((m) => (m === "demo" ? "cross" : m));
     if (!chart || !id) return;
     if (hidden) {
       chart.overrideOverlay({ groupId: GROUP, visible: true });
@@ -753,17 +763,40 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
       name: id,
       groupId: GROUP,
       mode: magnet ? OverlayMode.StrongMagnet : OverlayMode.Normal,
-      ...(id === "lbEmoji" ? { extendData: { emoji: emojiRef.current } } : {}),
+      extendData: { ...(id === "lbEmoji" ? { emoji: emojiRef.current } : {}), style: toolStyle(id) },
+      styles: overlayStyles(id, toolStyle(id)),
       ...handlers,
     }) as string | null;
+  };
+  /** Each tool's last-used look (TradingView keeps them), with the member's settings. */
+  const toolStyle = (id: ToolId): DrawStyle => {
+    try {
+      const all = JSON.parse(readLocal(TOOL_STYLES_KEY) ?? "{}") as Record<string, unknown>;
+      return cleanStyle(all[id]) ?? defaultStyle(id);
+    } catch {
+      return defaultStyle(id);
+    }
+  };
+  const rememberStyle = (id: ToolId, st: DrawStyle) => {
+    let all: Record<string, unknown> = {};
+    try {
+      all = JSON.parse(readLocal(TOOL_STYLES_KEY) ?? "{}") as Record<string, unknown>;
+    } catch {
+      // start again
+    }
+    all[id] = st;
+    writeLocal(TOOL_STYLES_KEY, JSON.stringify(all));
   };
   /** The Emoji tool asks which emoji first. */
   const emojiRef = useRef("🚀");
   const [emojiOpen, setEmojiOpen] = useState(false);
   const chooseTool = (id: ToolId | null) => {
     if (id === "lbEmoji") {
+      cancelPending();
+      setTool(null);
       setMenu(null);
-      setEmojiOpen(true);
+      setCursorMode((m) => (m === "demo" ? "cross" : m));
+      setEmojiOpen((o) => !o);
       return;
     }
     pickTool(id);
@@ -773,6 +806,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
   //    Brush draws freehand. A plain click still starts point-by-point drawing. ──
   const toolRef = useRef<ToolId | null>(null);
   toolRef.current = tool;
+  const toolStyleRef = useRef(toolStyle);
+  toolStyleRef.current = toolStyle;
   const finishDrawing = useRef<(id: string) => void>(() => undefined);
   finishDrawing.current = (id: string) => {
     ids.current.add(id);
@@ -783,7 +818,16 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
   useEffect(() => {
     const box = boxRef.current;
     if (!box) return;
-    let drag: { x0: number; y0: number; overlay: string | null; pts: { x: number; y: number }[] } | null = null;
+    let drag: {
+      x0: number;
+      y0: number;
+      overlay: string | null;
+      pts: { x: number; y: number }[];
+      /** Brush: where the stroke's anchor sits (pane x) and the bar width then. */
+      ax?: number;
+      bar?: number;
+      path?: number[];
+    } | null = null;
     const local = (cx: number, cy: number) => {
       const r = box.getBoundingClientRect();
       return { x: cx - r.left, y: cy - r.top };
@@ -813,6 +857,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
       const t = toolRef.current;
       if (!drag || !chart || !t) return false;
       const p = local(cx, cy);
+      if (t === "lbBrush") return brushMove(chart, p);
       if (!drag.overlay) {
         if (Math.hypot(p.x - drag.x0, p.y - drag.y0) < 6) return false;
         // A real drag: draw it ourselves (the chart would otherwise scroll).
@@ -821,20 +866,50 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
         const a = toPoint({ x: drag.x0, y: drag.y0 });
         const b = toPoint(p);
         if (!a || !b) return false;
-        drag.overlay = chart.createOverlay({ name: t, groupId: GROUP, points: [a, b], ...handlers }) as string | null;
-      } else if (t === "lbBrush") {
-        const last = drag.pts[drag.pts.length - 1];
-        if (Math.hypot(p.x - last.x, p.y - last.y) >= 3 && drag.pts.length < 400) {
-          drag.pts.push(p);
-          const pts = drag.pts.map(toPoint).filter((q): q is NonNullable<typeof q> => q !== null);
-          chart.overrideOverlay({ id: drag.overlay!, points: pts });
-        }
+        const st = toolStyleRef.current(t);
+        drag.overlay = chart.createOverlay({ name: t, groupId: GROUP, points: [a, b], extendData: { style: st }, styles: overlayStyles(t, st), ...handlers }) as string | null;
       } else {
         const a = toPoint({ x: drag.x0, y: drag.y0 });
         const b = toPoint(p);
         if (a && b) chart.overrideOverlay({ id: drag.overlay!, points: [a, b] });
       }
       return true;
+    };
+    // The brush follows the pen exactly: every pixel of movement, kept to fractions of a bar (no
+    // snapping to candles), and drawn as a smooth curve.
+    const brushMove = (chart: Chart, p: { x: number; y: number }) => {
+      if (!drag) return false;
+      const main = chart.getSize("candle_pane", DomPosition.Main);
+      if (!main) return false;
+      if (!drag.overlay) {
+        if (Math.hypot(p.x - drag.x0, p.y - drag.y0) < 2) return true;
+        if (pendingId.current) chart.removeOverlay(pendingId.current);
+        pendingId.current = null;
+        const a = toPoint({ x: drag.x0, y: drag.y0 });
+        if (!a) return false;
+        const ax = (chart.convertToPixel(a, { paneId: "candle_pane" }) as { x?: number }).x;
+        if (typeof ax !== "number") return false;
+        drag.ax = ax;
+        drag.bar = chart.getBarSpace();
+        drag.path = [];
+        const st = toolStyleRef.current("lbBrush");
+        drag.overlay = chart.createOverlay({ name: "lbBrush", groupId: GROUP, points: [a], extendData: { style: st, path: [] }, styles: overlayStyles("lbBrush", st), ...handlers }) as string | null;
+        if (!drag.overlay) return false;
+        addBrushPoint(chart, { x: drag.x0, y: drag.y0 }, main);
+      }
+      const last = drag.pts[drag.pts.length - 1];
+      if (Math.hypot(p.x - last.x, p.y - last.y) < 1 || drag.path!.length >= MAX_PATH) return true;
+      drag.pts.push(p);
+      addBrushPoint(chart, p, main);
+      const o = chart.getOverlayById(drag.overlay);
+      chart.overrideOverlay({ id: drag.overlay, extendData: { ...(o?.extendData as object), path: [...drag.path!] } });
+      return true;
+    };
+    const addBrushPoint = (chart: Chart, p: { x: number; y: number }, main: { left: number; top: number }) => {
+      if (!drag?.path) return;
+      const [pt] = chart.convertFromPixel([{ x: p.x - main.left, y: p.y - main.top }], { paneId: "candle_pane" }) as { value?: number }[];
+      if (typeof pt?.value !== "number") return;
+      drag.path.push(Math.round(((p.x - main.left - drag.ax!) / drag.bar!) * 1000) / 1000, Number(pt.value.toPrecision(7)));
     };
     const end = () => {
       const d = drag;
@@ -983,14 +1058,68 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
   const saveText = (value: string) => {
     const chart = chartRef.current;
     if (!chart || !textEdit) return;
-    const text = value.trim().slice(0, 200);
-    if (!text) {
+    const text = value.replace(/\s+$/, "").slice(0, 1000);
+    const o = chart.getOverlayById(textEdit.id);
+    const ext = { ...((o?.extendData as object | null) ?? {}), editing: false };
+    if (!text.trim()) {
       if (textEdit.fresh) chart.removeOverlay(textEdit.id);
+      else chart.overrideOverlay({ id: textEdit.id, extendData: ext });
     } else {
-      chart.overrideOverlay({ id: textEdit.id, extendData: { text } });
+      chart.overrideOverlay({ id: textEdit.id, extendData: { ...ext, text } });
       scheduleSave();
     }
     setTextEdit(null);
+    setTextAt(null);
+  };
+
+  // Text is typed where it goes: an editor over the text's point, in its colour and size, with the
+  // drawing itself hidden until it's done (Enter or a click elsewhere; Shift+Enter for a new line).
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart || !textEdit) return;
+    const o = chart.getOverlayById(textEdit.id);
+    const main = chart.getSize("candle_pane", DomPosition.Main);
+    if (!o || !main) return;
+    const px = chart.convertToPixel(o.points[0], { paneId: "candle_pane" }) as { x?: number; y?: number };
+    if (typeof px.x !== "number" || typeof px.y !== "number") return;
+    const ext = (o.extendData ?? {}) as { style?: DrawStyle };
+    chart.overrideOverlay({ id: textEdit.id, extendData: { ...ext, editing: true } });
+    setTextAt({ x: main.left + px.x, y: main.top + px.y, style: ext.style ?? defaultStyle("lbText") });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [textEdit?.id]);
+  useEffect(() => {
+    if (!textAt) return;
+    const el = textRef.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [textAt]);
+
+  // The floating style bar follows the selection.
+  useEffect(() => {
+    const o = selected ? chartRef.current?.getOverlayById(selected) : null;
+    if (!o || !ids.current.has(o.id)) return setSelInfo(null);
+    const tool = o.name as ToolId;
+    const st = cleanStyle((o.extendData as { style?: unknown } | null)?.style) ?? defaultStyle(tool);
+    setSelInfo({ tool, style: st, locked: Boolean(o.lock) });
+    // Rechecked when the drawing in progress is finished (it's selected while being drawn).
+  }, [selected, tool]);
+
+  const restyleSelected = (st: DrawStyle) => {
+    const chart = chartRef.current;
+    const o = selected ? chart?.getOverlayById(selected) : null;
+    if (!chart || !o || !selInfo) return;
+    chart.overrideOverlay({ id: o.id, styles: overlayStyles(selInfo.tool, st), extendData: { ...((o.extendData as object | null) ?? {}), style: st } });
+    setSelInfo({ ...selInfo, style: st });
+    rememberStyle(selInfo.tool, st);
+    scheduleSave();
+  };
+  const lockSelected = () => {
+    const chart = chartRef.current;
+    if (!chart || !selected || !selInfo) return;
+    chart.overrideOverlay({ id: selected, lock: !selInfo.locked });
+    setSelInfo({ ...selInfo, locked: !selInfo.locked });
+    scheduleSave();
   };
 
   // ── The list this chart was opened from: step to the previous / next stock ──
@@ -1093,6 +1222,15 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     setToolOrder(next);
     writeLocal(TOOL_ORDER_KEY, JSON.stringify(next));
   };
+  /** The sidebar's hover labels (placed against the screen: the sidebar scrolls and would cut them off). */
+  const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
+  const showTip = (el: HTMLElement) => {
+    const b = el.closest<HTMLElement>("[data-tip]");
+    if (!b || b.closest(".ct-pop")) return setTip(null);
+    const r = b.getBoundingClientRect();
+    const text = b.dataset.tip ?? "";
+    setTip((t) => (t?.text === text && t.y === r.top + r.height / 2 ? t : { text, x: r.right + 8, y: r.top + r.height / 2 }));
+  };
   const setCursor = (m: CursorMode) => {
     setCursorMode(m);
     writeLocal(CURSOR_KEY, m);
@@ -1103,9 +1241,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
       key={t.id}
       type="button"
       className="ct-tool"
-      aria-pressed={tool === t.id}
+      aria-pressed={tool === t.id || (t.id === "lbEmoji" && emojiOpen)}
       aria-label={t.label}
-      title={t.label}
+      data-tip={t.label}
+      {...(t.id === "lbEmoji" ? { "data-emoji-tool": "" } : {})}
       disabled={t.pro && !proReady}
       onClick={() => chooseTool(tool === t.id ? null : t.id)}
       // Drag a tool up or down the sidebar to reorder it (kept with the member's settings).
@@ -1443,7 +1582,14 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
       </header>
 
       <div className="ct-body">
-        <nav className="ct-tools" aria-label="Drawing tools">
+        <nav
+          className="ct-tools"
+          aria-label="Drawing tools"
+          onMouseOver={(e) => showTip(e.target as HTMLElement)}
+          onMouseLeave={() => setTip(null)}
+          onMouseDown={() => setTip(null)}
+          onScroll={() => setTip(null)}
+        >
           {CURSORS.map(([m, label]) => (
             <button
               key={m}
@@ -1451,7 +1597,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
               className="ct-tool"
               aria-pressed={tool === null && cursorMode === m}
               aria-label={label}
-              title={label}
+              data-tip={label}
               onClick={() => {
                 pickTool(null);
                 setCursor(m);
@@ -1469,7 +1615,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
               aria-pressed={moreActive}
               aria-expanded={menu === "more"}
               aria-label="More drawing tools"
-              title="More drawing tools"
+              data-tip="More drawing tools"
               onClick={(e) => {
                 // The sidebar scrolls, so the menu is placed against the screen beside its button.
                 const b = e.currentTarget.getBoundingClientRect();
@@ -1491,17 +1637,31 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
             )}
           </div>
           <span className="ct-sep" aria-hidden="true" />
-          <button type="button" className="ct-tool" aria-pressed={magnet} aria-label="Magnet: snap to prices" title="Magnet: snap to open, high, low or close" onClick={toggleMagnet}>
+          <button type="button" className="ct-tool" aria-pressed={magnet} aria-label="Magnet: snap to prices" data-tip="Magnet: snap to open, high, low or close" onClick={toggleMagnet}>
             <Magnet size={17} strokeWidth={1.8} aria-hidden="true" />
           </button>
-          <button type="button" className="ct-tool" aria-pressed={hidden} aria-label={hidden ? "Show drawings" : "Hide drawings"} title={hidden ? "Show drawings" : "Hide drawings"} onClick={toggleHidden}>
+          <button type="button" className="ct-tool" aria-pressed={hidden} aria-label={hidden ? "Show drawings" : "Hide drawings"} data-tip={hidden ? "Show drawings" : "Hide drawings"} onClick={toggleHidden}>
             {hidden ? <EyeOff size={17} strokeWidth={1.8} aria-hidden="true" /> : <Eye size={17} strokeWidth={1.8} aria-hidden="true" />}
           </button>
-          <button type="button" className={confirmClear ? "ct-tool danger" : "ct-tool"} aria-label={confirmClear ? "Tap again to clear all drawings" : "Clear all drawings"} title={confirmClear ? "Tap again to clear all drawings" : "Clear all drawings"} onClick={clearAll}>
+          <button type="button" className={confirmClear ? "ct-tool danger" : "ct-tool"} aria-label={confirmClear ? "Tap again to clear all drawings" : "Clear all drawings"} data-tip={confirmClear ? "Tap again to clear all drawings" : "Clear all drawings"} onClick={clearAll}>
             <Trash2 size={17} strokeWidth={1.8} aria-hidden="true" />
           </button>
         </nav>
 
+        {tip && (
+          <div className="ct-tip" role="tooltip" style={{ left: tip.x, top: tip.y }}>
+            {tip.text}
+          </div>
+        )}
+        {emojiOpen && (
+          <EmojiPicker
+            onClose={() => setEmojiOpen(false)}
+            onPick={(e) => {
+              emojiRef.current = e;
+              pickTool("lbEmoji");
+            }}
+          />
+        )}
         <div className="ct-stage">
           <div
             ref={boxRef}
@@ -1553,7 +1713,49 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
               <ChevronsRight size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           )}
-          {(toolLabel || selected || confirmClear || saveState === "error") && (
+          {selInfo && !textEdit && (
+            <DrawingBar
+              tool={selInfo.tool}
+              style={selInfo.style}
+              locked={selInfo.locked}
+              onChange={restyleSelected}
+              onLock={lockSelected}
+              onDelete={removeSelected}
+            />
+          )}
+          {textEdit && textAt && (
+            <textarea
+              ref={textRef}
+              className="ct-text-edit"
+              aria-label="Text on the chart"
+              placeholder="Text"
+              maxLength={1000}
+              rows={Math.max(1, textEdit.value.split("\n").length)}
+              value={textEdit.value}
+              style={{
+                left: textAt.x,
+                top: textAt.y - 3,
+                color: textAt.style.color,
+                fontSize: textAt.style.size ?? 14,
+                lineHeight: `${Math.round((textAt.style.size ?? 14) * 1.3)}px`,
+                background: textAt.style.fillOn ? textAt.style.fill : "transparent",
+              }}
+              onChange={(e) => setTextEdit({ ...textEdit, value: e.target.value })}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  saveText(textEdit.value);
+                } else if (e.key === "Escape") {
+                  e.preventDefault();
+                  if (textEdit.fresh) saveText("");
+                  else saveText(textEdit.original ?? "");
+                }
+              }}
+              onBlur={() => saveText(textEdit.value)}
+            />
+          )}
+          {(toolLabel || confirmClear || saveState === "error") && (
             <div className="ct-hint" role="status">
               {confirmClear ? (
                 <span>Tap the bin again to clear all drawings on {symbol}</span>
@@ -1564,11 +1766,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
                     <X size={15} strokeWidth={2} aria-hidden="true" />
                   </button>
                 </>
-              ) : selected ? (
-                <button type="button" className="ct-delete" onClick={removeSelected}>
-                  <Trash2 size={15} strokeWidth={1.9} aria-hidden="true" />
-                  Delete drawing
-                </button>
               ) : (
                 <span className="err">Drawings couldn&apos;t be saved. Check your connection.</span>
               )}
@@ -1844,16 +2041,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
         </div>
       )}
 
-      {emojiOpen && (
-        <EmojiPicker
-          onClose={() => setEmojiOpen(false)}
-          onPick={(e) => {
-            emojiRef.current = e;
-            setEmojiOpen(false);
-            pickTool("lbEmoji");
-          }}
-        />
-      )}
 
       {settingsOpen && (
         <div className="sd-back" onClick={() => setSettingsOpen(false)}>
@@ -1919,35 +2106,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
         </div>
       )}
 
-      {textEdit && (
-        <div className="ct-modal" role="dialog" aria-modal="true" aria-labelledby="ct-text-title">
-          <form
-            className="ct-dialog"
-            onSubmit={(e) => {
-              e.preventDefault();
-              saveText(textEdit.value);
-            }}
-          >
-            <h2 id="ct-text-title">Text</h2>
-            <input autoFocus maxLength={200} value={textEdit.value} onChange={(e) => setTextEdit({ ...textEdit, value: e.target.value })} aria-label="Text on the chart" placeholder="Your note" />
-            <div className="ct-dialog-actions">
-              <button
-                type="button"
-                className="button"
-                onClick={() => {
-                  if (textEdit.fresh) saveText("");
-                  else setTextEdit(null);
-                }}
-              >
-                Cancel
-              </button>
-              <button type="submit" className="button primary">
-                Save
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
     </div>
   );
 }

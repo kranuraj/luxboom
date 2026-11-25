@@ -2063,64 +2063,86 @@ label.sd-row.sd-check {
   color: var(--danger, #dc2626) !important;
 }
 
-/* Emoji picker */
-.ep-back {
-  position: fixed;
-  inset: 0;
-  z-index: 85;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  background: rgba(15, 17, 21, 0.35);
+/* Emoji panel (TradingView's): beside the tool bar, one list scrolling down. */
+.ct-body {
+  position: relative;
 }
-.ep {
+.ep-side {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 54px;
+  z-index: 60;
   display: flex;
   flex-direction: column;
-  width: min(420px, 100%);
-  max-height: min(70vh, 520px);
-  border-radius: 14px;
+  width: 300px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
   background: var(--bg);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
   overflow: hidden;
 }
 .ep-tabs {
   flex: none;
   display: flex;
-  gap: 6px;
-  padding: 12px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  justify-content: space-between;
+  padding: 6px 8px;
   border-bottom: 1px solid var(--rule);
 }
 .ep-tabs button {
-  flex: none;
-  height: 30px;
-  padding: 0 12px;
+  width: 32px;
+  height: 32px;
   border: 0;
-  border-radius: 999px;
-  background: var(--chip);
-  color: var(--ink);
-  font: inherit;
-  font-size: 13px;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 17px;
+  line-height: 1;
   cursor: pointer;
+  opacity: 0.6;
+  filter: grayscale(0.6);
+}
+.ep-tabs button:hover {
+  background: var(--chip);
 }
 .ep-tabs button[aria-selected="true"] {
-  background: var(--ink);
-  color: var(--bg);
+  background: var(--chip);
+  opacity: 1;
+  filter: none;
+}
+.ep-list {
+  flex: 1;
+  min-height: 0;
+  padding: 0 8px 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ep-list h3 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 10px 4px 6px;
+  background: var(--bg);
+  color: var(--ink-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 .ep-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
-  gap: 2px;
-  padding: 10px;
-  overflow-y: auto;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0;
 }
 .ep-grid button {
+  min-width: 0;
+  padding: 0;
   aspect-ratio: 1;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   background: transparent;
-  font-size: 24px;
+  font-size: 22px;
   line-height: 1;
   cursor: pointer;
 }
@@ -2129,10 +2151,154 @@ label.sd-row.sd-check {
   background: var(--chip);
   outline: none;
 }
-.ep-hint {
-  flex: none;
-  margin: 0;
-  padding: 8px 12px 12px;
+@media (max-width: 720px) {
+  .ep-side {
+    position: fixed;
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    width: auto;
+    height: min(60vh, 420px);
+  }
+}
+
+/* Sidebar hover labels. */
+.ct-tip {
+  position: fixed;
+  z-index: 90;
+  transform: translateY(-50%);
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: #131722;
+  color: #fff;
   font-size: 12px;
-  color: var(--ink-3);
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: ct-tip-in 120ms 200ms both;
+}
+@keyframes ct-tip-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (hover: none) {
+  .ct-tip {
+    display: none;
+  }
+}
+
+/* The selected drawing's style bar (floats at the top of the chart). */
+.db {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 30;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100% - 16px);
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.db-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  flex: none;
+}
+.db-group + .db-group {
+  border-left: 1px solid var(--rule);
+}
+.db .cp-swatch {
+  width: 30px;
+  height: 30px;
+}
+.db-btn,
+.db-dashes button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.db-btn:hover,
+.db-dashes button:hover {
+  background: var(--chip);
+  color: var(--ink);
+}
+.db-btn[aria-pressed="true"],
+.db-dashes button[aria-checked="true"] {
+  background: color-mix(in srgb, #2962ff 14%, transparent);
+  color: #2962ff;
+}
+.db-toggle {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--rule-strong);
+  cursor: pointer;
+  transition: background 120ms;
+}
+.db-toggle span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 120ms;
+}
+.db-toggle[aria-checked="true"] {
+  background: #2962ff;
+}
+.db-toggle[aria-checked="true"] span {
+  transform: translateX(12px);
+}
+.db-size select {
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+/* Text is typed in place, over the chart. */
+.ct-text-edit {
+  position: absolute;
+  z-index: 25;
+  min-width: 60px;
+  margin: 0;
+  padding: 2px;
+  border: 1px dashed #2962ff;
+  border-radius: 2px;
+  outline: none;
+  font-family: inherit;
+  font-weight: 500;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+}
+.ct-text-edit::placeholder {
+  color: inherit;
+  opacity: 0.5;
 }

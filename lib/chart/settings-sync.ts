@@ -12,6 +12,8 @@ export const SETTING_KEYS = [
   "lb_recent_colors",
   "lb_tool_order",
   "lb_cursor",
+  "lb_tool_styles",
+  "lb_recent_emoji",
 ] as const;
 
 type Saved = Partial<Record<(typeof SETTING_KEYS)[number], string>>;
