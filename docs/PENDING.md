@@ -50,9 +50,9 @@ they confirm them.
       sized by volume with a minimum width; phone opens on about a month of candles; new drawing icons), then say
       "merge". No SQL needed.
 
-- [ ] Run `supabase/chart-settings.sql` in the Supabase SQL editor (each member's chart settings saved on their
+- [x] Run `supabase/chart-settings.sql` in the Supabase SQL editor (each member's chart settings saved on their
       account: indicators, styles, tool order, cursor, chart type, panel sizes). Until then they stay in the browser.
-- [ ] Check the `tools-v2` branch (new drawing tools, drag-to-draw, reorderable sidebar, cursor modes, emoji,
+- [x] Check the `tools-v2` branch (new drawing tools, drag-to-draw, reorderable sidebar, cursor modes, emoji,
       Chart settings with watermark colour and reset, settings saved to the account), then say "merge".
 
 ## Usage safeguards (keep within the free plans)
