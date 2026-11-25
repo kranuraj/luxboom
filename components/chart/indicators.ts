@@ -1,6 +1,7 @@
 // LuxBoom, LuxRS and LuxVol as KLineCharts indicators. They only draw: every value arrives finished
 // from the server in the page's payload (indicator.extendData).
 import { registerIndicator, IndicatorSeries, type IndicatorDrawParams, type KLineData } from "klinecharts";
+import type { Pac, PacBreak, PacOb, PacZone } from "@/lib/chart/pac";
 import type { ChartPayload, Num } from "@/lib/chart/payload";
 import { adrBand } from "@/lib/adr";
 import { fieldWidth, STYLE_FIELDS, type LineStyles } from "./lineStyles";
@@ -16,6 +17,17 @@ export interface BoomOptions {
   channel: boolean;
   /** The deviation channel runs on to the chart's right edge (TradingView's "Extend right"). */
   channelExtend: boolean;
+  /** Price action, and each of its parts. */
+  pac: boolean;
+  pacSwing: boolean;
+  pacInternal: boolean;
+  pacOb: boolean;
+  pacIob: boolean;
+  pacEqual: boolean;
+  pacZones: boolean;
+  pacExtremes: boolean;
+  pacFvg: boolean;
+  pacPoints: boolean;
   table: boolean;
   /** Which rows the info table shows. */
   tableRows: TableRows;
@@ -49,6 +61,16 @@ export const DEFAULT_BOOM: BoomOptions = {
   ayq: true,
   channel: true,
   channelExtend: false,
+  pac: false,
+  pacSwing: true,
+  pacInternal: true,
+  pacOb: true,
+  pacIob: false,
+  pacEqual: true,
+  pacZones: true,
+  pacExtremes: true,
+  pacFvg: false,
+  pacPoints: false,
   table: true,
   tableRows: { adr: true, rsi: true, from52: true, high52: false, ema10: false },
   watermark: true,
@@ -274,6 +296,161 @@ const dot = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, col
 
 const pct = (v: Num, digits = 2) => (v === null ? "—" : `${v.toFixed(digits)}%`);
 
+// ── Price action (on the candles) ───────────────────────────────────────────
+
+type Px = (i: number) => number;
+
+const shortVol = (v: number) => (v >= 1e7 ? `${(v / 1e7).toFixed(1)}Cr` : v >= 1e5 ? `${(v / 1e5).toFixed(1)}L` : v >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : String(Math.round(v)));
+
+function zone(ctx: CanvasRenderingContext2D, x1: number, x2: number, y1: number, y2: number, color: string) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x1, Math.min(y1, y2), Math.max(0, x2 - x1), Math.abs(y2 - y1));
+}
+
+function tag(ctx: CanvasRenderingContext2D, text: string, cx: number, cy: number, color: string, above: boolean, size: number) {
+  ctx.font = `600 ${size}px ${FONT}`;
+  ctx.fillStyle = color;
+  ctx.textAlign = "center";
+  ctx.textBaseline = above ? "bottom" : "top";
+  ctx.fillText(text, cx, cy + (above ? -2 : 2));
+}
+
+/** Zones behind the candles: premium / equilibrium / discount, order blocks, fair value gaps. */
+function drawPacZones(ctx: CanvasRenderingContext2D, a: Pac, o: BoomOptions, pal: Palette, x: Px, y: Px, right: number, compact: boolean) {
+  if (o.pacZones && a.range) {
+    const { from, top, bottom } = a.range;
+    const x1 = x(from);
+    const h = top - bottom;
+    zone(ctx, x1, right, y(top), y(top - h * 0.05), pal.pacPremium);
+    zone(ctx, x1, right, y(bottom + h * 0.525), y(bottom + h * 0.475), pal.pacEquilibrium);
+    zone(ctx, x1, right, y(bottom + h * 0.05), y(bottom), pal.pacDiscount);
+    const size = compact ? 9 : 10;
+    // Faint labels, in the middle of the zones' width, clear of the order blocks' figures.
+    const cx = (x1 + right) / 2;
+    ctx.font = `500 ${size}px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.globalAlpha = 0.45;
+    ctx.fillStyle = pal.pacBear;
+    ctx.fillText("Premium", cx, y(top - h * 0.025));
+    ctx.fillStyle = pal.muted;
+    ctx.fillText("Equilibrium", cx, y(bottom + h * 0.5));
+    ctx.fillStyle = pal.pacBull;
+    ctx.fillText("Discount", cx, y(bottom + h * 0.025));
+    ctx.globalAlpha = 1;
+  }
+  const boxes = (list: (PacZone | PacOb)[], bull: string, bear: string) => {
+    for (const b of list) {
+      const [from, top, bottom, up] = b;
+      const c = up ? bull : bear;
+      const y1 = Math.min(y(top), y(bottom));
+      const h = Math.abs(y(top) - y(bottom));
+      zone(ctx, x(from), right, y(top), y(bottom), c);
+      // A hairline edge on the side price comes from.
+      ctx.strokeStyle = c.slice(0, 7);
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x(from), Math.round(up ? y1 : y1 + h) + 0.5);
+      ctx.lineTo(right, Math.round(up ? y1 : y1 + h) + 0.5);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      // Volumetric order blocks: a dashed middle line, the buying (top) and selling (bottom) inside
+      // the block as two bars, and its volume with its share of all blocks shown, on the right.
+      if (b.length === 6) {
+        const [, , , , vol, buy] = b as PacOb;
+        const solid = c.slice(0, 7);
+        const mid = Math.round(y1 + h / 2) + 0.5;
+        ctx.strokeStyle = solid;
+        ctx.globalAlpha = 0.7;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(x(from), mid);
+        ctx.lineTo(right, mid);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const span = Math.max(0, (right - x(from)) * 0.45);
+        ctx.globalAlpha = 0.22;
+        ctx.fillStyle = pal.pacBull;
+        ctx.fillRect(x(from), y1, span * (buy / 100), h / 2);
+        ctx.fillStyle = pal.pacBear;
+        ctx.fillRect(x(from), y1 + h / 2, span * (1 - buy / 100), h / 2);
+        ctx.globalAlpha = 1;
+        const total = list.reduce((sum, o) => sum + (o.length === 6 ? (o as PacOb)[4] : 0), 0);
+        ctx.font = `500 ${compact ? 10 : 11}px ${FONT}`;
+        ctx.fillStyle = solid;
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`${shortVol(vol)} (${total > 0 ? Math.round((vol / total) * 100) : 0}%)`, right - 6, mid);
+      }
+    }
+  };
+  if (o.pacFvg) boxes(a.fvg, pal.pacFvgBull, pal.pacFvgBear);
+  if (o.pacIob) boxes(a.internalOb, pal.pacIobBull, pal.pacIobBear);
+  if (o.pacOb) boxes(a.swingOb, pal.pacObBull, pal.pacObBear);
+}
+
+/** Lines and labels over the candles: BOS / CHoCH, EQH / EQL, strong / weak high and low. */
+function drawPacLines(ctx: CanvasRenderingContext2D, a: Pac, o: BoomOptions, pal: Palette, x: Px, y: Px, right: number, compact: boolean) {
+  const lines = (list: PacBreak[], dashed: boolean, size: number) => {
+    ctx.lineWidth = 1;
+    ctx.setLineDash(dashed ? [4, 3] : []);
+    for (const [from, to, price, choch, up] of list) {
+      const x1 = x(from);
+      const x2 = x(to);
+      if (x2 < -50 || x1 > right + 50) continue;
+      const c = up ? pal.pacBull : pal.pacBear;
+      ctx.strokeStyle = c;
+      ctx.beginPath();
+      ctx.moveTo(x1, y(price));
+      ctx.lineTo(x2, y(price));
+      ctx.stroke();
+      tag(ctx, choch ? "CHoCH" : "BOS", (x1 + x2) / 2, y(price), c, up, size);
+    }
+    ctx.setLineDash([]);
+  };
+  if (o.pacInternal) lines(a.internal, true, compact ? 9 : 10);
+  if (o.pacSwing) lines(a.swing, false, compact ? 10 : 11);
+  if (o.pacEqual) {
+    ctx.setLineDash([2, 3]);
+    ctx.lineWidth = 1;
+    for (const [from, to, price, high] of a.equal) {
+      const c = high ? pal.pacBear : pal.pacBull;
+      ctx.strokeStyle = pal.pacEqual;
+      ctx.beginPath();
+      ctx.moveTo(x(from), y(price));
+      ctx.lineTo(x(to), y(price));
+      ctx.stroke();
+      tag(ctx, high ? "EQH" : "EQL", (x(from) + x(to)) / 2, y(price), c, high, compact ? 9 : 10);
+    }
+    ctx.setLineDash([]);
+  }
+  if (o.pacPoints) {
+    for (const [i, price, name] of a.points ?? []) {
+      const high = name === "HH" || name === "LH";
+      tag(ctx, name, x(i), y(price), high ? pal.pacBear : pal.pacBull, high, compact ? 9 : 10);
+    }
+  }
+  if (o.pacExtremes && a.extremes) {
+    const { high, low, trendUp } = a.extremes;
+    ctx.lineWidth = 1;
+    for (const [[i, price], isHigh] of [[high, true], [low, false]] as const) {
+      const c = isHigh ? pal.pacBear : pal.pacBull;
+      ctx.strokeStyle = c;
+      ctx.beginPath();
+      ctx.moveTo(x(i), y(price));
+      ctx.lineTo(right, y(price));
+      ctx.stroke();
+      const strong = isHigh ? !trendUp : trendUp;
+      ctx.font = `600 ${compact ? 9 : 10}px ${FONT}`;
+      ctx.fillStyle = c;
+      ctx.textAlign = "right";
+      ctx.textBaseline = isHigh ? "bottom" : "top";
+      ctx.fillText(`${strong ? "Strong" : "Weak"} ${isHigh ? "High" : "Low"}`, right - 6, y(price) + (isHigh ? -2 : 2));
+    }
+  }
+}
+
 // ── LuxBoom (main pane) ──────────────────────────────────────────────────────
 
 function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSpace, xAxis, yAxis }: IndicatorDrawParams): boolean {
@@ -365,6 +542,8 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     }
     ctx.setLineDash([]);
   }
+
+  if (o.pac && p.pac) drawPacZones(ctx, p.pac, o, pal, x, y, bounding.width, compact);
 
   // The candles, in LuxBoom's volume colours (and the purple breakout candle) for every chart type, drawn
   // over the hidden stock candles. Prices come from the chart's own data, so Heikin Ashi draws its
@@ -460,6 +639,8 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
       ctx.fillText(letter, x(i), y(c.high[i]) - gap - (redAt.has(i) ? 2 * dotR + gap : 0));
     }
   }
+
+  if (o.pac && p.pac) drawPacLines(ctx, p.pac, o, pal, x, y, bounding.width, compact);
 
   // Info table and watermark.
   if (o.table) {

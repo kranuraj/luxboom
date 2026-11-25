@@ -3,6 +3,8 @@
 import { Blend, Bookmark, Check, ChevronDown, Circle, Diamond, GripVertical, ListPlus, Pencil, Plus, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StockLogo } from "@/components/StockLogo";
+import { toast } from "@/lib/toast";
+import { IndicatorIcon, type IndicatorId } from "./IndicatorIcon";
 import { WatchStar } from "@/components/WatchStar";
 import { loadSearchLists, type SearchItem, type SearchLists, type SearchTab } from "@/lib/chart/search-data";
 import type { Exchange } from "@/lib/types";
@@ -55,10 +57,14 @@ type Props = {
   onGo: Go;
   /** The open panel's stocks, for the up / down arrow keys. */
   onList?: (name: string, items: WatchItem[]) => void;
+  /** The indicators, switched on and off in one click from the bottom of the strip. */
+  indicators?: IndicatorSwitch[];
 };
 
+export type IndicatorSwitch = { id: IndicatorId; label: string; on: boolean; disabled?: boolean; toggle: () => void };
+
 /** Desktop: the icon strip and the open panel. */
-export function SidePanel({ demo, exchange, current, open, onOpen, onGo, onList }: Props) {
+export function SidePanel({ demo, exchange, current, open, onOpen, onGo, onList, indicators = [] }: Props) {
   return (
     <div className="sp">
       {open && (
@@ -72,6 +78,27 @@ export function SidePanel({ demo, exchange, current, open, onOpen, onGo, onList 
             <PanelIcon id={p.id} />
           </button>
         ))}
+        {indicators.length > 0 && (
+          <div className="sp-inds" role="group" aria-label="Indicators">
+            {indicators.map((i) => (
+              <button
+                key={i.id}
+                type="button"
+                className="sp-rail-btn sp-ind"
+                aria-pressed={i.on}
+                aria-label={`${i.label}: ${i.on ? "on" : "off"}`}
+                title={`${i.label}: ${i.on ? "on, click to hide" : "off, click to show"}`}
+                disabled={i.disabled}
+                onClick={() => {
+                  i.toggle();
+                  toast(`${i.label} ${i.on ? "hidden" : "shown"}`);
+                }}
+              >
+                <IndicatorIcon id={i.id} size={18} />
+              </button>
+            ))}
+          </div>
+        )}
       </nav>
     </div>
   );

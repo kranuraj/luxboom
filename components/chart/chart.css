@@ -2797,3 +2797,48 @@ label.sd-row.sd-check {
   right: 0;
   min-width: 190px;
 }
+
+/* Indicator switches at the bottom of the right strip: on = full colour, off = faded. */
+.sp-inds {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid var(--rule);
+}
+.sp-rail-btn.sp-ind[aria-pressed="true"] {
+  background: none;
+  color: var(--ink);
+}
+.sp-rail-btn.sp-ind[aria-pressed="false"] {
+  color: var(--ink-3);
+  opacity: 0.45;
+}
+.sp-rail-btn.sp-ind:hover:not(:disabled) {
+  background: var(--chip);
+  opacity: 1;
+}
+.sp-rail-btn.sp-ind:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.ct-check .ind-icon {
+  flex: none;
+  color: var(--ink-2);
+}
+/* A button's hover label stays hidden while its menu is open (it would cover the first item). */
+.tb-btn[aria-expanded="true"]::after {
+  opacity: 0 !important;
+}
+.sd-select {
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}

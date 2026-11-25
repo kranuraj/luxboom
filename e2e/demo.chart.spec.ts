@@ -209,7 +209,7 @@ test("info table rows can be picked", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
   // The menu lists only the three indicators; table rows are in LuxBoom's settings.
-  await expect(page.getByRole("menuitemcheckbox")).toHaveCount(3);
+  await expect(page.getByRole("menuitemcheckbox")).toHaveCount(4);
   await page.getByRole("button", { name: "LuxBoom settings" }).click();
   await page.getByRole("dialog", { name: "LuxBoom V5.02" }).getByRole("checkbox", { name: "Distance from EMA 10" }).check();
   const rows = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.tableRows);
@@ -489,4 +489,57 @@ test("right panel: ticker only, and the up / down keys step through its stocks",
   await expect(page.getByRole("heading", { level: 1 })).toContainText(second);
   await page.keyboard.press("ArrowUp");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(sym);
+});
+
+test("price action: on from the Indicators menu, each part switchable in its settings", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Price action" }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.pac)).toBe(true);
+  await page.getByRole("button", { name: "Price action settings" }).click();
+  const fvg = page.getByRole("checkbox", { name: "Fair value gaps: bullish" });
+  await expect(fvg).not.toBeChecked();
+  await fvg.check();
+  await page.getByRole("checkbox", { name: "Internal structure (dashed lines)" }).uncheck();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom)).toMatchObject({ pacFvg: true, pacInternal: false });
+});
+
+test("menus close on a click elsewhere; indicator switches on the right strip", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: /LuxVol/ })).toBeVisible();
+  await page.mouse.click(400, 300);
+  await expect(page.getByRole("menuitemcheckbox", { name: /LuxVol/ })).toHaveCount(0);
+
+  const strip = page.getByRole("group", { name: "Indicators" });
+  await strip.getByRole("button", { name: "LuxVol: on" }).click();
+  await expect(strip.getByRole("button", { name: "LuxVol: off" })).toBeVisible();
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS");
+  await strip.getByRole("button", { name: "LuxVol: off" }).click();
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, LuxVol");
+});
+
+test("scrolling back to the first candle loads the older years, with the view kept", async ({ page }) => {
+  await open(page);
+  const box = (await chart(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.3);
+  for (let i = 0; i < 12; i++) await page.mouse.wheel(0, 300);
+  for (let i = 0; i < 10 && !(await page.getByText(/Loaded .* of RELIANCE history/).isVisible()); i++) {
+    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.3, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+  }
+  await expect(page.getByText(/Loaded .* of RELIANCE history/)).toBeVisible();
+});
+
+test("LuxRS: compare with another index, Nifty 500 by default, kept with the settings", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("button", { name: "LuxRS settings" }).click();
+  const pick = page.getByRole("combobox", { name: "LuxRS compares with" });
+  await expect(pick).toHaveValue("^CRSLDX");
+  await pick.selectOption({ label: "Nifty 50" });
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").rsBench)).toBe("^NSEI");
 });

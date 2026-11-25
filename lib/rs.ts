@@ -110,6 +110,16 @@ export const RS_BENCHMARKS: { symbol: string; name: string }[] = [
 ];
 export const DEFAULT_RS_BENCHMARK = RS_BENCHMARKS[0];
 
+/** Indexes a member can compare LuxRS against on the chart (the scan stores their prices; keep in step
+ *  with CHART_INDEXES in scanner/scan.py). Nifty 500 is the default. */
+export const CHART_RS_BENCHMARKS: { symbol: string; name: string }[] = [
+  ...RS_BENCHMARKS,
+  { symbol: "^NSMIDCP", name: "Nifty Next 50" },
+  { symbol: "NIFTY_MIDCAP_100.NS", name: "Nifty Midcap 100" },
+  { symbol: "^NSEBANK", name: "Nifty Bank" },
+  { symbol: "^BSESN", name: "Sensex" },
+];
+
 /** Trend symbols from the indicator's table. */
 export function trendSymbol(ts: number | null) {
   if (ts == null) return "";

@@ -14,6 +14,8 @@ export interface ChartPayload {
   /** When the scan last stored candles (ISO), and which index LuxRS compares against. */
   updatedAt: string | null;
   benchmark: string | null;
+  /** "more": older years can be loaded (scroll to the start); "all": this is the whole history. */
+  history?: "more" | "all";
   candles: { time: number[]; open: number[]; high: number[]; low: number[]; close: number[]; volume: number[] };
   boom: {
     ema: [Num[], Num[], Num[], Num[]];
@@ -31,6 +33,8 @@ export interface ChartPayload {
     ayq: [number, "A" | "Y" | "Q", boolean][];
     channel: { from: number; to: number; start: number; end: number; sd: number } | null;
   };
+  /** Price action: structure breaks, order blocks, equal highs / lows, swing range, fair value gaps. */
+  pac: import("./pac").Pac | null;
   info: { adr: Num; rsi: Num; fromHigh52: Num; high52: Num; ema10Dist: Num };
   rs: {
     rs: Num[];

@@ -19,9 +19,11 @@ import { ToolIcon, type CursorMode } from "./icons";
 import { applySavedSettings, initSettingsSync, markSettingsChanged, resetSettings } from "@/lib/chart/settings-sync";
 import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel, type StyleField } from "./lineStyles";
 import { EmojiPicker } from "./EmojiPicker";
-import { PANELS, SidePanel, WatchPanel, type PanelId } from "./SidePanel";
+import { PANELS, SidePanel, WatchPanel, type IndicatorSwitch, type PanelId } from "./SidePanel";
 import { StockLogo } from "@/components/StockLogo";
+import { IndicatorIcon } from "./IndicatorIcon";
 import { toast } from "@/lib/toast";
+import { CHART_RS_BENCHMARKS } from "@/lib/rs";
 import { WatchStar } from "@/components/WatchStar";
 import { StockSearch } from "./StockSearch";
 import { StockWheel } from "./StockWheel";
@@ -100,7 +102,7 @@ const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
 type Panels = { boom: boolean; rs: boolean; vol: boolean };
-type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean };
+type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string };
 const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, rs: true, vol: true }, styles: EMPTY_STYLES };
 const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", rs: "LuxRS", vol: "LuxVol" };
 const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", rs: "LuxRS V05.02", vol: "LuxVol V03" };
@@ -144,7 +146,7 @@ function readPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!raw) return DEFAULT_PREFS;
-    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true };
+    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -189,6 +191,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
   const [theme, setTheme] = useState<ChartTheme>("light");
   const [compact, setCompact] = useState(false);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
   const [kind, setKind] = useState<Kind>("candles");
   const [tool, setTool] = useState<ToolId | null>(null);
   const [magnet, setMagnet] = useState(false);
@@ -300,6 +304,40 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     changePrefs({ ...prefs, styles: { colors: keep(prefs.styles.colors), widths: keep(prefs.styles.widths) } });
   };
 
+  // A choice only in this browser (not yet on the account the page was built from): fetched once.
+  const benchTried = useRef(new Set<string>());
+  useEffect(() => {
+    const want = prefs.rsBench;
+    const p = payloadRef.current;
+    const key = `${p.exchange}:${p.symbol}:${p.tf}:${want}`;
+    if (demo || !want || p.benchmark === want || !p.benchmark || benchTried.current.has(key)) return;
+    benchTried.current.add(key);
+    startTransition(async () => {
+      const res = await chartData(p.exchange, p.symbol, p.tf, fullKey.current === `${p.exchange}:${p.symbol}:${p.tf}`, want).catch(() => null);
+      const now = payloadRef.current;
+      if (res?.ok && now.exchange === p.exchange && now.symbol === p.symbol && now.tf === p.tf) setPayload(res.payload);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefs.rsBench, payload.symbol, payload.tf]);
+
+  /** LuxRS against another index: saved with the settings, and the chart is fetched again. */
+  const setRsBench = (sym: string) => {
+    const choice = CHART_RS_BENCHMARKS.find((b) => b.symbol === sym) ?? CHART_RS_BENCHMARKS[0];
+    changePrefs({ ...prefs, rsBench: choice.symbol });
+    if (demo) {
+      toast("The sample chart compares with Nifty 500 only", { tone: "error" });
+      return;
+    }
+    const p = payloadRef.current;
+    startTransition(async () => {
+      const res = await chartData(p.exchange, p.symbol, p.tf, fullKey.current === `${p.exchange}:${p.symbol}:${p.tf}`, choice.symbol).catch(() => null);
+      const now = payloadRef.current;
+      if (!res?.ok || now.exchange !== p.exchange || now.symbol !== p.symbol) return;
+      setPayload(res.payload);
+      if (res.payload.benchmark === choice.symbol) toast(`LuxRS now compares with ${choice.name}`);
+      else toast(`${choice.name} prices arrive with the next scan; showing ${benchName(res.payload.benchmark)} for now`, { tone: "error" });
+    });
+  };
   const changePrefs = (next: Prefs) => {
     setPrefs(next);
     try {
@@ -571,6 +609,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     payloadRef.current = payload;
     lastKey.current = key;
     chart.applyNewData(toData(payload, kind === "ha"));
+    if (keepView.current && !switched) {
+      const { to, added } = keepView.current;
+      chart.scrollToDataIndex(to + added - 1);
+    }
+    keepView.current = null;
     if (first) {
       const width = boxRef.current?.clientWidth ?? 800;
       // Phones open on about a month of candles, like TradingView's app (22 trading days across
@@ -736,6 +779,44 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     };
   }, [cursorMode]);
 
+  // ── Older years: scrolling back to the first candle loads the stock's whole history once (the
+  //    chart opens on about three years). The view stays where it is; the earlier candles appear
+  //    on the left with their signals and indicators. ──
+  const fullKey = useRef<string | null>(null);
+  const keepView = useRef<{ to: number; added: number } | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    let busy = false;
+    const check = () => {
+      const p = payloadRef.current;
+      const key = `${p.exchange}:${p.symbol}:${p.tf}`;
+      if (busy || p.history !== "more" || fullKey.current === key) return;
+      if (chart.getVisibleRange().from > 2) return;
+      busy = true;
+      setLoadingOlder(true);
+      startTransition(async () => {
+        const res = await chartData(p.exchange, p.symbol, p.tf, true, prefsRef.current.rsBench).catch(() => null);
+        busy = false;
+        setLoadingOlder(false);
+        const now = payloadRef.current;
+        if (`${now.exchange}:${now.symbol}:${now.tf}` !== key) return;
+        fullKey.current = key;
+        if (res?.ok && res.payload.candles.time.length > now.candles.time.length) {
+          // The candles on screen stay on screen: their places move right by the bars added.
+          const vr = chart.getVisibleRange();
+          keepView.current = { to: vr.realTo, added: res.payload.candles.time.length - now.candles.time.length };
+          setPayload(res.payload);
+          toast(`Loaded ${symbolYears(res.payload)} of ${p.symbol} history`);
+        } else setPayload({ ...now, history: "all" });
+      });
+    };
+    chart.subscribeAction(ActionType.OnVisibleRangeChange, check);
+    return () => chart.unsubscribeAction(ActionType.OnVisibleRangeChange, check);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Quiet refresh every 30 minutes (the scan stores new candles a few times a day).
   useEffect(() => {
     // Fresh candles for the stock on screen, swapped in place like a switch (no page rebuild). Only
@@ -747,7 +828,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
       last = Date.now();
       const p = payloadRef.current;
       startTransition(async () => {
-        const res = await chartData(p.exchange, p.symbol, p.tf).catch(() => null);
+        // Keeps the whole history if it was loaded.
+        const res = await chartData(p.exchange, p.symbol, p.tf, fullKey.current === `${p.exchange}:${p.symbol}:${p.tf}`, prefsRef.current.rsBench).catch(() => null);
         const now = payloadRef.current;
         if (res?.ok && now.exchange === p.exchange && now.symbol === p.symbol && now.tf === p.tf) setPayload(res.payload);
       });
@@ -1063,6 +1145,19 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     chartRef.current?.overrideOverlay({ groupId: GROUP, mode: next ? OverlayMode.StrongMagnet : OverlayMode.Normal });
   };
 
+  // Drop-down menus (Indicators, Snapshot…) close on a click anywhere else, as on TradingView.
+  useEffect(() => {
+    if (menu !== "indicators" && menu !== "snap" && menu !== "more") return;
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as HTMLElement | null;
+      // Inside the menu or its button, or a panel it opened (settings drawer, colour picker): stays.
+      if (t?.closest(".ct-menu-wrap, .ct-sheet, .sd-back, .cp-pop")) return;
+      setMenu(null);
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    return () => window.removeEventListener("pointerdown", onDown, true);
+  }, [menu]);
+
   // Keyboard: Delete removes the selected drawing, Escape drops the tool.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1186,7 +1281,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     const url = chartUrl(ex, sym, nextTf);
     const seq = ++switchSeq.current;
     startTransition(async () => {
-      const res = await chartData(ex, sym, nextTf).catch(() => null);
+      const res = await chartData(ex, sym, nextTf, false, prefsRef.current.rsBench).catch(() => null);
       if (seq !== switchSeq.current) return; // a newer switch won
       if (res?.ok) {
         setPayload(res.payload);
@@ -1497,22 +1592,39 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
 
   // The Indicators menu: just the three indicators (show / hide, ⚙ for everything else), a drop-down
   // on desktop and a sheet from the footer on phones.
+  /** The four indicators as one-click switches (the right strip). */
+  const indicatorSwitches: IndicatorSwitch[] = [
+    { id: "boom", label: "LuxBoom", on: prefs.panels.boom, toggle: () => panel("boom") },
+    { id: "pac", label: "Price action", on: prefs.boom.pac && prefs.panels.boom, disabled: !prefs.panels.boom, toggle: () => boomOpt("pac") },
+    { id: "rs", label: "LuxRS", on: prefs.panels.rs && Boolean(payload.rs), disabled: !payload.rs, toggle: () => panel("rs") },
+    { id: "vol", label: "LuxVol", on: prefs.panels.vol, toggle: () => panel("vol") },
+  ];
   const indicatorItems = (
     <>
                 <div className="ct-ind-row">
                   <Check on={prefs.panels.boom} onClick={() => panel("boom")} strong>
+                    <IndicatorIcon id="boom" />
                     LuxBoom V5.02
                   </Check>
                   <StyleButton name="LuxBoom" onClick={() => openStyles("boom")} />
                 </div>
                 <div className="ct-ind-row">
+                  <Check on={prefs.boom.pac && prefs.panels.boom} onClick={() => boomOpt("pac")} strong disabled={!prefs.panels.boom}>
+                    <IndicatorIcon id="pac" />
+                    Price action
+                  </Check>
+                  <StyleButton name="Price action" onClick={() => openStyles("boom")} />
+                </div>
+                <div className="ct-ind-row">
                   <Check on={prefs.panels.rs} onClick={() => panel("rs")} strong disabled={!payload.rs}>
-                    LuxRS V05.02{payload.benchmark ? ` · vs ${payload.benchmark.replace(/^\^/, "")}` : ""}
+                    <IndicatorIcon id="rs" />
+                    LuxRS V05.02{payload.benchmark ? ` · vs ${benchName(payload.benchmark)}` : ""}
                   </Check>
                   <StyleButton name="LuxRS" onClick={() => openStyles("rs")} />
                 </div>
                 <div className="ct-ind-row">
                   <Check on={prefs.panels.vol} onClick={() => panel("vol")} strong>
+                    <IndicatorIcon id="vol" />
                     LuxVol V03
                   </Check>
                   <StyleButton name="LuxVol" onClick={() => openStyles("vol")} />
@@ -1848,6 +1960,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
             </span>
             {saveState === "saving" && <span>Saving…</span>}
             {saveState === "saved" && <span>Drawings saved</span>}
+            {loadingOlder && <span>Loading older candles…</span>}
             {pending && (
               <span className="ct-spin">
                 <RefreshCw size={12} strokeWidth={2} aria-hidden="true" /> Loading
@@ -1856,7 +1969,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
           </div>
         </div>
         {!compact && (
-          <SidePanel demo={demo} exchange={exchange} current={{ exchange, symbol }} open={sidePanel} onOpen={openSide} onGo={goFromList} onList={onPanelList} />
+          <SidePanel demo={demo} exchange={exchange} current={{ exchange, symbol }} open={sidePanel} onOpen={openSide} onGo={goFromList} onList={onPanelList} indicators={indicatorSwitches} />
         )}
       </div>
 
@@ -2062,6 +2175,23 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
                           </div>
                         );
                       })}
+                      {styleOf === "boom" && group === "Price action" && (
+                        <>
+                          {(
+                            [
+                              ["pacSwing", "Swing structure (solid lines)"],
+                              ["pacInternal", "Internal structure (dashed lines)"],
+                              ["pacExtremes", "Strong / weak high and low"],
+                              ["pacPoints", "Swing points (HH / HL / LH / LL)"],
+                            ] as const
+                          ).map(([k, label]) => (
+                            <label key={k} className="sd-row sd-check sd-indent">
+                              <input type="checkbox" checked={prefs.boom[k]} disabled={!prefs.boom.pac} onChange={() => boomOpt(k)} />
+                              {label}
+                            </label>
+                          ))}
+                        </>
+                      )}
                       {styleOf === "boom" && group === "Deviation channel" && (
                         <label className="sd-row sd-check sd-indent">
                           <input type="checkbox" checked={prefs.boom.channelExtend} disabled={!prefs.boom.channel} onChange={() => boomOpt("channelExtend")} />
@@ -2070,6 +2200,22 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
                       )}
                     </section>
                   ))}
+                  {styleOf === "rs" && (
+                    <section className="sd-group">
+                      <h3>Compare with</h3>
+                      <div className="sd-row cs-row">
+                        <span className="sd-label">Index</span>
+                        <select className="sd-select" aria-label="LuxRS compares with" value={prefs.rsBench ?? payload.benchmark ?? CHART_RS_BENCHMARKS[0].symbol} onChange={(e) => setRsBench(e.target.value)}>
+                          {CHART_RS_BENCHMARKS.map((b) => (
+                            <option key={b.symbol} value={b.symbol}>
+                              {b.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <p className="sd-note">Nifty 500 by default. Only this chart changes; the RS tab keeps its own benchmark.</p>
+                    </section>
+                  )}
                   {styleOf === "boom" && (
                     <section className="sd-group">
                       <h3>Info table</h3>
@@ -2216,6 +2362,18 @@ const WM_POS: [WatermarkPos, string][] = [
 ];
 
 /** Chart type icons: just the shapes (no axes). */
+/** An index's name ("Nifty 50") from its symbol. */
+function benchName(sym: string | null): string {
+  return CHART_RS_BENCHMARKS.find((b) => b.symbol === sym)?.name ?? (sym ?? "").replace(/^\^/, "");
+}
+
+/** "12 years" of candles in a payload. */
+function symbolYears(p: ChartPayload): string {
+  const t = p.candles.time;
+  const y = t.length ? (t[t.length - 1] - t[0]) / (365.25 * 86_400_000) : 0;
+  return y >= 1.5 ? `${Math.round(y)} years` : "all";
+}
+
 function KindIcon({ kind, size = 18 }: { kind: Kind; size?: number }) {
   const p = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
   if (kind === "line") return <svg {...p}><path d="M3 17l5-6 4 3 5-7 4 4" /></svg>;
