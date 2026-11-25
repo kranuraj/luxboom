@@ -10,12 +10,14 @@ import { loadDrawings, saveDrawings } from "@/lib/chart/drawings";
 import type { ChartPayload } from "@/lib/chart/payload";
 import type { Timeframe } from "@/lib/chart/types";
 import { cache, loadMe, type Me } from "@/lib/client-data";
-import { readList, type ChartList } from "@/lib/chart/list";
+import { readList, saveList, type ChartList } from "@/lib/chart/list";
+import { addRecent, tabForList } from "@/lib/chart/search-data";
 import { chartData } from "@/app/chart/actions";
 import { chartUrl } from "@/lib/chart/url";
 import { ColorPicker, WidthPicker } from "./ColorPicker";
 import { ToolIcon } from "./icons";
 import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel, type StyleField } from "./lineStyles";
+import { StockSearch } from "./StockSearch";
 import { StockWheel } from "./StockWheel";
 import { attachMousePan, attachPinch, attachTimeAxis, attachTouchPriceScale, MIN_PANE } from "./touchScale";
 import { DEFAULT_BOOM, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend } from "./indicators";
@@ -147,7 +149,6 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
   const selectedRef = useRef<string | null>(null);
   selectedRef.current = selected;
   const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | null>(null);
-  const [pickQuery, setPickQuery] = useState("");
   const [sideOpen, setSideOpen] = useState(true);
   const [list, setList] = useState<ChartList | null>(null);
   const [textEdit, setTextEdit] = useState<{ id: string; value: string; fresh: boolean } | null>(null);
@@ -738,6 +739,8 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
 
   // ── The list this chart was opened from: step to the previous / next stock ──
   useEffect(() => setList(readList(payload.exchange, payload.symbol)), [payload.exchange, payload.symbol]);
+  // Every chart opened goes to the search's "Recently viewed".
+  useEffect(() => addRecent({ exchange: payload.exchange, symbol: payload.symbol, name: payload.name ?? payload.symbol }), [payload.exchange, payload.symbol, payload.name]);
   const at = list ? list.items.findIndex((i) => i.exchange === payload.exchange && i.symbol === payload.symbol) : -1;
   /**
    * Another stock or timeframe in the same chart, as TradingView does it: the candles are swapped in
@@ -783,10 +786,6 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
       // this visit only
     }
   };
-  /** Stocks matching the picker's search; a typed symbol not in the list can still be opened. */
-  const q = pickQuery.trim().toUpperCase();
-  const pickMatches = (list?.items ?? []).filter((i) => !q || i.symbol.includes(q)).slice(0, 200);
-  const typedSymbol = /^[A-Z0-9&._-]{1,40}$/.test(q) && !pickMatches.some((i) => i.symbol === q) ? q : null;
 
   // ── Header actions ──
   const setTf = (next: Timeframe) => {
@@ -1068,7 +1067,6 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
               title="Change stock"
               aria-label={`${symbol} ${exchange}, change stock`}
               onClick={() => {
-                setPickQuery("");
                 setMenu(menu === "pick" ? null : "pick");
               }}
             >
@@ -1081,39 +1079,21 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
           {/* As on TradingView: the latest price and change, or the open / high / low / close of the candle under the crosshair. */}
           <p className="ct-legend" aria-live="off" aria-label={hover ? "Candle under the cursor" : "Last close"}>{legend}</p>
           {menu === "pick" && (
-            <div className="ct-pop ct-pick" role="dialog" aria-label="Change stock">
-              <input
-                autoFocus
-                className="ct-pick-search"
-                value={pickQuery}
-                onChange={(e) => setPickQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    const first = pickMatches[0] ?? (typedSymbol ? { exchange, symbol: typedSymbol } : null);
-                    goTo(first);
-                  } else if (e.key === "Escape") setMenu(null);
-                }}
-                placeholder="Search or type a symbol"
-                aria-label="Search stocks"
-                maxLength={40}
-              />
-              {list && <p className="ct-pick-title">{list.name}</p>}
-              <div className="ct-pick-list">
-                {pickMatches.map((i) => (
-                  <button key={`${i.exchange}:${i.symbol}`} type="button" aria-current={i.symbol === symbol && i.exchange === exchange ? "true" : undefined} onClick={() => goTo(i)}>
-                    <span>{i.symbol}</span>
-                    <span className="ct-sheet-state">{i.exchange}</span>
-                  </button>
-                ))}
-                {typedSymbol && (
-                  <button type="button" onClick={() => goTo({ exchange, symbol: typedSymbol })}>
-                    <span>Open {typedSymbol}</span>
-                    <span className="ct-sheet-state">{exchange}</span>
-                  </button>
-                )}
-                {!typedSymbol && !pickMatches.length && <p className="ct-pick-empty">Type a symbol, e.g. RELIANCE</p>}
-              </div>
-            </div>
+            <StockSearch
+              demo={demo}
+              exchange={exchange}
+              symbol={symbol}
+              startTab={tabForList(list?.name)}
+              onClose={() => setMenu(null)}
+              onPick={(item, from) => {
+                // Picked from a list: the wheel and side list follow that list from now on.
+                if (from) {
+                  const l = saveList(from.label, from.items);
+                  if (l) setList(l);
+                }
+                goTo(item);
+              }}
+            />
           )}
         </div>
         <div className="ct-actions tb" role="toolbar" aria-label="Chart toolbar">
