@@ -326,10 +326,10 @@ function drawPacZones(ctx: CanvasRenderingContext2D, a: Pac, o: BoomOptions, pal
     zone(ctx, x1, right, y(bottom + h * 0.525), y(bottom + h * 0.475), pal.pacEquilibrium);
     zone(ctx, x1, right, y(bottom + h * 0.05), y(bottom), pal.pacDiscount);
     const size = compact ? 9 : 10;
-    // Faint labels, in the middle of the zones' width, clear of the order blocks' figures.
-    const cx = (x1 + right) / 2;
+    // Faint labels pinned to the chart's right edge (they stay there however the chart is scrolled).
+    const cx = right - 6;
     ctx.font = `500 ${size}px ${FONT}`;
-    ctx.textAlign = "center";
+    ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     ctx.globalAlpha = 0.45;
     ctx.fillStyle = pal.pacBear;
@@ -549,8 +549,6 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     ctx.setLineDash([]);
   }
 
-  if (o.pac && p.pac) drawPacZones(ctx, p.pac, o, pal, x, y, bounding.width, compact);
-
   // The candles, in LuxBoom's volume colours (and the purple breakout candle) for every chart type, drawn
   // over the hidden stock candles. Prices come from the chart's own data, so Heikin Ashi draws its
   // averaged candles. Volume candles: each body is as wide as its volume compared with the biggest
@@ -645,8 +643,6 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
       ctx.fillText(letter, x(i), y(c.high[i]) - gap - (redAt.has(i) ? 2 * dotR + gap : 0));
     }
   }
-
-  if (o.pac && p.pac) drawPacLines(ctx, p.pac, o, pal, x, y, bounding.width, compact);
 
   // Info table and watermark.
   if (o.table) {
@@ -850,6 +846,26 @@ export function registerLuxIndicators() {
     // the channel is far away (those lines are drawn by drawBoom and may run off the panel's edge).
     calc: (data: KLineData[]) => data.map(() => ({})),
     draw: drawBoom,
+  });
+
+  // Price action: its own indicator on the candles (on and off apart from LuxBoom).
+  registerIndicator({
+    name: "LUXPAC",
+    shortName: "Price action",
+    series: IndicatorSeries.Price,
+    precision: 2,
+    calcParams: [0],
+    figures: [],
+    calc: (data: KLineData[]) => data.map(() => ({})),
+    draw: ({ ctx, indicator, bounding, xAxis, yAxis }: IndicatorDrawParams) => {
+      const ext = indicator.extendData as Extend | undefined;
+      if (!ext?.p.pac) return true;
+      const x = (i: number) => xAxis.convertToPixel(i);
+      const y = (v: number) => yAxis.convertToPixel(v);
+      drawPacZones(ctx, ext.p.pac, ext.boom, ext.pal, x, y, bounding.width, ext.compact);
+      drawPacLines(ctx, ext.p.pac, ext.boom, ext.pal, x, y, bounding.width, ext.compact);
+      return true;
+    },
   });
 
   registerIndicator({

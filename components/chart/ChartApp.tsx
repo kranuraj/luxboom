@@ -13,6 +13,7 @@ import { cache, loadMe, type Me } from "@/lib/client-data";
 import { readList, saveList, type ChartList } from "@/lib/chart/list";
 import { addRecent, tabForList } from "@/lib/chart/search-data";
 import { chartData } from "@/app/chart/actions";
+import { saveChartDefaultStyles } from "@/app/admin/actions";
 import { chartUrl } from "@/lib/chart/url";
 import { ColorPicker, SizePicker, WidthPicker } from "./ColorPicker";
 import { ToolIcon, type CursorMode } from "./icons";
@@ -35,7 +36,7 @@ import { ALL_TOOLS, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_
 import { DrawingBar } from "./DrawingBar";
 import "./chart.css";
 
-type Props = { payload: ChartPayload; demo: boolean; savedSettings?: Record<string, string> | null };
+type Props = { payload: ChartPayload; demo: boolean; savedSettings?: Record<string, string> | null; /** The admin's default colours. */ defaultStyles?: unknown };
 
 const GROUP = "drawings";
 const PANES = { rs: "lux_rs", vol: "lux_vol" };
@@ -101,11 +102,11 @@ function saveHeight(id: string, height: number) {
 const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
-type Panels = { boom: boolean; rs: boolean; vol: boolean };
+type Panels = { boom: boolean; pac: boolean; rs: boolean; vol: boolean };
 type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string };
-const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, rs: true, vol: true }, styles: EMPTY_STYLES };
-const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", rs: "LuxRS", vol: "LuxVol" };
-const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", rs: "LuxRS V05.02", vol: "LuxVol V03" };
+const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, rs: true, vol: true }, styles: EMPTY_STYLES };
+const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", rs: "LuxRS", vol: "LuxVol" };
+const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", pac: "Price action", rs: "LuxRS V05.02", vol: "LuxVol V03" };
 /** A panel's style fields, grouped in order. */
 function groupsOf(p: Panel): [string, StyleField[]][] {
   const out: [string, StyleField[]][] = [];
@@ -146,7 +147,7 @@ function readPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!raw) return DEFAULT_PREFS;
-    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
+    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -164,7 +165,7 @@ const price = (v: number) => v.toLocaleString("en-IN", { minimumFractionDigits: 
 const fmtDate = (t: number, withYear = true) =>
   new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
 
-export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
+export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles }: Props) {
   // The member's settings from their account go into this browser before anything reads them.
   useState(() => {
     if (typeof window === "undefined") return null;
@@ -292,6 +293,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
       },
     });
   };
+  // The admin's defaults under the member's own choices.
+  const baseStyles = useMemo(() => cleanStyles(defaultStyles), [defaultStyles]);
+  const styles = useMemo<LineStyles>(
+    () => ({ colors: { ...baseStyles.colors, ...prefs.styles.colors }, widths: { ...baseStyles.widths, ...prefs.styles.widths } }),
+    [baseStyles, prefs.styles],
+  );
   /** A style field's on / off switch: "emas.2" or a LuxBoom option. */
   const toggleOn = (t: string) => (t.startsWith("emas.") ? prefs.boom.emas[Number(t.slice(5))] : Boolean(prefs.boom[t as keyof BoomOptions]));
   const flipToggle = (t: string) => {
@@ -494,8 +501,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
 
   // ── The chart itself ──
   const extend = useCallback(
-    (p: ChartPayload): Extend => ({ p, pal: styledPalette(palette(theme), prefs.styles), boom: { ...prefs.boom, volumeCandles: true }, compact, styles: prefs.styles, kind }),
-    [theme, prefs.boom, prefs.styles, compact, kind],
+    (p: ChartPayload): Extend => ({ p, pal: styledPalette(palette(theme), styles), boom: { ...prefs.boom, volumeCandles: true }, compact, styles, kind }),
+    [theme, prefs.boom, styles, compact, kind],
   );
 
   const toData = (p: ChartPayload, ha: boolean) => {
@@ -695,6 +702,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     // Pixels (KLineCharts reads values of 1 or more as pixels): the table's row plus a little air.
     const TABLE_GAP = { top: compact ? 40 : 34, bottom: 0.1 };
     sync("LUXBOOM", "candle_pane", prefs.panels.boom, 0, { lines: pal.ema.map((color) => ({ color, size: 1 })) });
+    sync("LUXPAC", "candle_pane", prefs.panels.pac, 0);
     const saved = readHeights();
     sync("LUXRS", PANES.rs, prefs.panels.rs && Boolean(payload.rs), saved[PANES.rs] ?? Math.round(h * (compact ? 0.2 : 0.22)), {
       lines: [{ color: pal.rsWeakBull }, { color: pal.rsFast }, { color: pal.rsSlow }],
@@ -1363,6 +1371,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     : null;
   const shownIndicators = [
     prefs.panels.boom && "LuxBoom",
+    prefs.panels.pac && "Price action",
     prefs.panels.rs && payload.rs && "LuxRS",
     prefs.panels.vol && "LuxVol",
   ].filter(Boolean) as string[];
@@ -1595,7 +1604,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
   /** The four indicators as one-click switches (the right strip). */
   const indicatorSwitches: IndicatorSwitch[] = [
     { id: "boom", label: "LuxBoom", on: prefs.panels.boom, toggle: () => panel("boom") },
-    { id: "pac", label: "Price action", on: prefs.boom.pac && prefs.panels.boom, disabled: !prefs.panels.boom, toggle: () => boomOpt("pac") },
+    { id: "pac", label: "Price action", on: prefs.panels.pac, toggle: () => panel("pac") },
     { id: "rs", label: "LuxRS", on: prefs.panels.rs && Boolean(payload.rs), disabled: !payload.rs, toggle: () => panel("rs") },
     { id: "vol", label: "LuxVol", on: prefs.panels.vol, toggle: () => panel("vol") },
   ];
@@ -1609,11 +1618,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
                   <StyleButton name="LuxBoom" onClick={() => openStyles("boom")} />
                 </div>
                 <div className="ct-ind-row">
-                  <Check on={prefs.boom.pac && prefs.panels.boom} onClick={() => boomOpt("pac")} strong disabled={!prefs.panels.boom}>
+                  <Check on={prefs.panels.pac} onClick={() => panel("pac")} strong>
                     <IndicatorIcon id="pac" />
                     Price action
                   </Check>
-                  <StyleButton name="Price action" onClick={() => openStyles("boom")} />
+                  <StyleButton name="Price action" onClick={() => openStyles("pac")} />
                 </div>
                 <div className="ct-ind-row">
                   <Check on={prefs.panels.rs} onClick={() => panel("rs")} strong disabled={!payload.rs}>
@@ -2150,7 +2159,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
                     <section key={group} className="sd-group">
                       <h3>{group}</h3>
                       {fields.map((f) => {
-                        const current = prefs.styles.colors[f.id] ?? fieldColor(palette(theme), f);
+                        const current = styles.colors[f.id] ?? fieldColor(palette(theme), f);
                         const on = f.toggle ? toggleOn(f.toggle) : null;
                         return (
                           <div key={f.id} className="sd-row">
@@ -2165,9 +2174,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
                             <ColorPicker value={current} label={f.label} onChange={(v) => setStyle(f.id, { color: v })} />
                             {f.width !== undefined ? (
                               f.dot ? (
-                                <SizePicker value={prefs.styles.widths[f.id] ?? f.width} label={f.label} onChange={(w) => setStyle(f.id, { width: w })} />
+                                <SizePicker value={styles.widths[f.id] ?? f.width} label={f.label} onChange={(w) => setStyle(f.id, { width: w })} />
                               ) : (
-                                <WidthPicker value={prefs.styles.widths[f.id] ?? f.width} label={f.label} onChange={(w) => setStyle(f.id, { width: w })} />
+                                <WidthPicker value={styles.widths[f.id] ?? f.width} label={f.label} onChange={(w) => setStyle(f.id, { width: w })} />
                               )
                             ) : (
                               <span aria-hidden="true" />
@@ -2175,7 +2184,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
                           </div>
                         );
                       })}
-                      {styleOf === "boom" && group === "Price action" && (
+                      {styleOf === "pac" && group === "Structure (BOS / CHoCH)" && (
                         <>
                           {(
                             [
@@ -2186,7 +2195,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
                             ] as const
                           ).map(([k, label]) => (
                             <label key={k} className="sd-row sd-check sd-indent">
-                              <input type="checkbox" checked={prefs.boom[k]} disabled={!prefs.boom.pac} onChange={() => boomOpt(k)} />
+                              <input type="checkbox" checked={prefs.boom[k]} onChange={() => boomOpt(k)} />
                               {label}
                             </label>
                           ))}
@@ -2306,6 +2315,22 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
                   </div>
                 </div>
               </section>
+              {me?.isAdmin && !demo && (
+                <section className="sd-group">
+                  <h3>Everyone&apos;s defaults</h3>
+                  <p className="sd-note">Your indicator colours and line thickness become the default for every member. Anyone who picked their own keeps theirs; &ldquo;Reset&rdquo; brings them back to yours.</p>
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={async () => {
+                      const res = await saveChartDefaultStyles(styles).catch(() => ({ ok: false, message: "Couldn't save the default colours." }));
+                      toast(res.message, { tone: res.ok ? "ok" : "error" });
+                    }}
+                  >
+                    Make my colours everyone&apos;s default
+                  </button>
+                </section>
+              )}
               <section className="sd-group">
                 <h3>Reset</h3>
                 <p className="sd-note">Indicators, styles, the tool order, chart type, panel sizes and these settings go back to LuxBoom&apos;s defaults, on every device. Your drawings stay.</p>

@@ -349,6 +349,14 @@ function madeUp(symbol: string) {
   return { daily, bench };
 }
 
+/** The admin's default chart colours (settings: chart_style_defaults), or none. */
+export async function loadChartDefaultStyles(): Promise<unknown> {
+  const { createClient } = await import("@/lib/supabase/server");
+  const supabase = await createClient();
+  const { data } = await supabase.from("settings").select("value").eq("key", "chart_style_defaults").maybeSingle();
+  return (data as { value?: unknown } | null)?.value ?? null;
+}
+
 /** The member's chart settings saved on their account (null before supabase/chart-settings.sql, or none yet). */
 export async function loadChartSettings(): Promise<Record<string, string> | null> {
   const { createClient } = await import("@/lib/supabase/server");
