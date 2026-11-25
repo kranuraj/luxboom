@@ -113,7 +113,7 @@ function rsiColor(v: number, pal: Palette) {
 /** A small table drawn on the chart (the Pine indicators' tables), in a row or a column. */
 function drawTable(
   ctx: CanvasRenderingContext2D,
-  rows: Cell[][],
+  rowsIn: Cell[][],
   corner: "top-right" | "top-left" | "bottom-left" | "bottom-right",
   width: number,
   height: number,
@@ -123,9 +123,24 @@ function drawTable(
   /** Stretch across the whole panel (cells share the extra room). */
   fill = false,
 ) {
+  let rows = rowsIn;
   if (!rows.length) return;
+  // Fit the panel: first a smaller font and tighter cells (down to 9 px), then two rows; a table
+  // never runs off the edge (a wide price scale on a phone leaves the panel narrower).
+  const natural = (sz: number, pad: number, rs: Cell[][]) => {
+    ctx.font = `${sz}px ${FONT}`;
+    return Math.max(...rs.map((r) => r.reduce((w, c) => w + ctx.measureText(`${c.label} `).width + ctx.measureText(c.value).width + pad * 2, 0)));
+  };
+  let padX = 6;
+  while (natural(size, padX, rows) > width - 1 && (size > 9 || padX > 4)) {
+    if (padX > 4) padX -= 1;
+    else size -= 1;
+  }
+  if (rows.length === 1 && natural(size, padX, rows) > width - 1 && rows[0].length > 1) {
+    const half = Math.ceil(rows[0].length / 2);
+    rows = [rows[0].slice(0, half), rows[0].slice(half)];
+  }
   ctx.font = `${size}px ${FONT}`;
-  const padX = 6;
   const rowH = size + 8;
   const cols = Math.max(...rows.map((r) => r.length));
   const textW = (cell: Cell) => ctx.measureText(`${cell.label} `).width + ctx.measureText(cell.value).width;
@@ -435,6 +450,15 @@ function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis
   const x = (i: number) => xAxis.convertToPixel(i);
   const y = (v: number) => yAxis.convertToPixel(v);
   const end = Math.min(to, r.rs.length);
+  // A stock listed less than a year ago has no RS line yet (it compares the price with its 52-week
+  // high, as the scanner does): say so instead of an empty panel.
+  if (!r.rs.some((v) => v !== null)) {
+    ctx.font = `${ext.compact ? 12 : 13}px ${FONT}`;
+    ctx.fillStyle = pal.muted;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("LuxRS needs a year of trading history", bounding.width / 2, bounding.height / 2 + 10);
+  }
 
   // Trend background: above 20 bullish, below −20 bearish.
   fillColumns(

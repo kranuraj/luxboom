@@ -395,6 +395,8 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
     const chart = init(box, {
       timezone: "UTC",
       locale: "en-US",
+      // Never "0.0₃4": small values (LuxRS of a low-priced stock) are written out in full.
+      decimalFoldThreshold: 12,
       styles: chartStyles(resolvedTheme(), readPrefs().panels.boom, narrow, readPrefs().logScale === true, readKind() === "line"),
       customApi: {
         formatDate: (_f, ts, _fmt, type) => (type === 2 ? fmtDate(ts, false) : fmtDate(ts)),
@@ -564,6 +566,13 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
       lines: [{ color: pal.volUp }, { color: pal.volSma }],
     });
     // LuxRS on a log scale (KLineCharts only offers log on the candles, so its axis is told directly).
+    // LuxRS decimals to suit the stock: an RS line around 0.0003 needs more than one around 6.
+    const rsVals = (payload.rs?.rs ?? []).slice(-400).filter((v): v is number => v !== null && v > 0);
+    if (rsVals.length) {
+      const big = Math.max(...rsVals);
+      const precision = Math.max(2, Math.min(8, Math.ceil(-Math.log10(big)) + 3));
+      chart.overrideIndicator({ name: "LUXRS", precision }, PANES.rs);
+    }
     // LuxRS and LuxVol on a log scale (KLineCharts only offers log on the candles, so each panel's
     // axis is told directly). Volume's floor moves from 0 to 1 while it is logarithmic.
     for (const [id, on] of [[PANES.rs, prefs.logRs === true], [PANES.vol, prefs.logVol === true]] as const) {
