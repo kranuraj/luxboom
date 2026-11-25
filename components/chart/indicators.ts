@@ -98,9 +98,11 @@ type Cell = { label: string; value: string; color: string };
 const oneRow = (cells: Cell[]) => (cells.length ? [cells] : []);
 const tableSize = (compact: boolean) => (compact ? 11 : 12);
 
-/** ADR % in the scanner's five bands (lib/adr.ts): skip · average · good · sweet spot · high. */
+/** ADR % by the scanner's bands (lib/adr.ts), in the tables' one green / grey / red:
+ * good, sweet spot and high (3%+) green, average (2–3%) grey, skip (under 2%) red. */
 function adrColor(v: number, pal: Palette) {
-  return pal.adr[adrBand(v).band];
+  const band = adrBand(v).band;
+  return band === "skip" ? pal.bear : band === "average" ? pal.neutral : pal.bull;
 }
 /** RSI as on the scanner: green at 55 and above, red below 45. */
 function rsiColor(v: number, pal: Palette) {
@@ -117,6 +119,8 @@ function drawTable(
   pal: Palette,
   size: number,
   topOffset = 0,
+  /** Stretch across the whole panel (cells share the extra room). */
+  fill = false,
 ) {
   if (!rows.length) return;
   ctx.font = `${size}px ${FONT}`;
@@ -125,6 +129,11 @@ function drawTable(
   const cols = Math.max(...rows.map((r) => r.length));
   const textW = (cell: Cell) => ctx.measureText(`${cell.label} `).width + ctx.measureText(cell.value).width;
   const colW = Array.from({ length: cols }, (_, c) => Math.max(...rows.map((r) => (r[c] ? textW(r[c]) : 0))) + padX * 2);
+  if (fill && rows.length === 1) {
+    const natural = colW.reduce((a, b) => a + b, 0);
+    const extra = Math.max(0, width - 1 - natural);
+    for (let c = 0; c < colW.length; c++) colW[c] += extra / colW.length;
+  }
   const w = colW.reduce((a, b) => a + b, 0);
   const h = rowH * rows.length;
   // Flush against the panel's edge (top corner of its section), with no gap around it.
@@ -375,7 +384,7 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     if (o.tableRows.ema10 && info.ema10Dist !== null)
       cells.push({ label: "From EMA 10 –", value: pct(info.ema10Dist), color: info.ema10Dist >= 0 ? pal.bull : pal.bear });
     const rows = oneRow(cells);
-    if (rows.length) drawTable(ctx, rows, compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
+    if (rows.length) drawTable(ctx, rows, compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact), 0, true);
   }
   ctx.font = `${compact ? 10 : 12}px ${FONT}`;
   ctx.textAlign = "right";
@@ -456,7 +465,7 @@ function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis
     { label: "RS NH", value: t.newHigh ? "✓" : "—", color: t.newHigh ? pal.bull : pal.neutral },
     { label: "RS > P", value: t.beforePrice ? "✓" : "—", color: t.beforePrice ? pal.bull : pal.neutral },
   ];
-  drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
+  drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact), 0, true);
   return true;
 }
 

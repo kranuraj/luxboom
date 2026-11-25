@@ -773,7 +773,8 @@
 .ct-dock-left {
   display: flex;
   align-items: center;
-  gap: 14px;
+  /* Room between the stock and the timeframe, as in TradingView's app. */
+  gap: 32px;
   min-width: 0;
   flex: 1;
 }
@@ -788,13 +789,20 @@
   overflow: hidden;
   touch-action: none;
   user-select: none;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 30%, #000 70%, transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 30%, #000 70%, transparent 100%);
+  /* The rows above and below are half hidden under a soft fade. */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 38%, #000 62%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 38%, #000 62%, transparent 100%);
 }
 .ct-wheel-row {
   position: absolute;
   top: calc(50% - 12px);
   left: 0;
+  right: 0;
+  overflow: hidden;
+  text-align: left;
+  /* A name too long for the wheel fades out on the right (TradingView's KOTAKBA…). */
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
   height: 24px;
   padding: 0 4px;
   border: 0;
@@ -806,7 +814,6 @@
   line-height: 24px;
   letter-spacing: -0.01em;
   white-space: nowrap;
-  transform-origin: left center;
   will-change: transform, opacity;
   cursor: pointer;
 }
@@ -1054,8 +1061,8 @@
   z-index: 5;
   display: flex;
   justify-content: flex-end;
-  gap: 2px;
-  padding: 0 3px;
+  gap: 3px;
+  padding: 0 4px;
   pointer-events: none;
 }
 .ct-scale-btns button {
@@ -1076,8 +1083,11 @@
   background: var(--chip);
   color: var(--ink);
 }
-.ct-scale-btns button[aria-pressed="true"] {
-  color: #2962ff;
+/* On: TradingView's black button with white text (inverted in dark mode). */
+.ct-scale-btns button[aria-pressed="true"],
+.ct-scale-btns button[aria-pressed="true"]:hover {
+  background: var(--ink);
+  color: var(--bg);
 }
 .ct-to-latest {
   position: absolute;
@@ -1103,4 +1113,10 @@
     height: 24px;
     font-size: 12px;
   }
+}
+
+/* Short names: no fade needed (the timeframe wheel). */
+.ct-wheel-tf .ct-wheel-row {
+  -webkit-mask-image: none;
+  mask-image: none;
 }

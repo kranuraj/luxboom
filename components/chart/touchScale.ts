@@ -175,7 +175,8 @@ export function attachTouchPriceScale(
 
 /**
  * Dragging the time scale (bottom axis) the TradingView way, with a mouse or a finger: drag right
- * to spread the candles out, left to squeeze them, keeping the newest candle where it is.
+ * and the candles squeeze towards the right edge (moving with the finger), drag left and they spread
+ * out, keeping the newest candle where it is.
  * (KLineCharts zooms the other way round, around the pressed point.)
  */
 export function attachTimeAxis(chart: Chart, box: HTMLElement): () => void {
@@ -195,7 +196,8 @@ export function attachTimeAxis(chart: Chart, box: HTMLElement): () => void {
   };
   const move = (clientX: number) => {
     if (startX === null) return;
-    chart.setBarSpace(Math.max(1, Math.min(50, startSpace * Math.exp((clientX - startX) / 180))));
+    // Dragging right squeezes the candles towards the right edge (they move with the finger), left spreads them.
+    chart.setBarSpace(Math.max(1, Math.min(50, startSpace * Math.exp(-(clientX - startX) / 180))));
     box.dataset.barSpace = String(chart.getBarSpace());
   };
   const end = () => {

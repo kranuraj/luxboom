@@ -140,7 +140,7 @@ test("the stock name opens a search to change stock, and the timeline drags like
   await expect(page).toHaveURL(/\/chart\/NSE\/TCS$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("TCS");
 
-  // Dragging the time scale to the right spreads the candles out (fewer on screen).
+  // Dragging the time scale to the right squeezes the candles towards the right (more on screen), as on TradingView.
   await expect(chart(page).locator("canvas").first()).toBeVisible();
   const box = (await chart(page).boundingBox())!;
   const y = box.y + box.height - 10;
@@ -149,7 +149,7 @@ test("the stock name opens a search to change stock, and the timeline drags like
   await page.mouse.down();
   await page.mouse.move(box.x + 600, y, { steps: 8 });
   await page.mouse.up();
-  await expect.poll(() => page.evaluate(() => Number(document.querySelector("[data-testid=chart]")!.getAttribute("data-bar-space")))).toBeGreaterThan(Number(before));
+  await expect.poll(() => page.evaluate(() => Number(document.querySelector("[data-testid=chart]")!.getAttribute("data-bar-space")))).toBeLessThan(Number(before));
 });
 
 test("info table rows can be picked", async ({ page }) => {
