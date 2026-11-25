@@ -1064,7 +1064,29 @@
   padding: 0 4px;
   pointer-events: none;
 }
+/* Hidden until the price scale is hovered or tapped (TradingView); a background patch keeps the
+   price labels underneath from showing through. */
+.ct-scale-btns {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 120ms, visibility 0s 120ms;
+}
+.ct-scale-btns.shown {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 120ms;
+}
+.ct-scale-btns.shown::before {
+  content: "";
+  position: absolute;
+  inset: -3px 0;
+  border-radius: 4px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--rule), 0 2px 6px rgba(0, 0, 0, 0.08);
+}
 .ct-scale-btns button {
+  position: relative;
+  flex: none; /* always square, never squeezed by a narrow price scale */
   pointer-events: auto;
   display: grid;
   place-items: center;
@@ -1588,9 +1610,11 @@ label.sd-row.sd-check {
 }
 /* Desktop: the stock's name and price take only their own width; the toolbar gets the rest. */
 @media (min-width: 721px) {
+  /* A fixed width: the price line becomes the hovered candle's O / H / L / C as the cursor moves,
+     and the toolbar beside it must not shift with it. */
   .ct-head > .ct-title {
-    flex: 0 1 auto;
-    max-width: 440px;
+    flex: none;
+    width: 400px;
   }
   /* The price line (and the hovered candle's O / H / L / C) stays on one row, so the header never
      changes height and the chart below never moves. */
@@ -1696,4 +1720,17 @@ label.sd-row.sd-check {
 .tb-soon[data-tip]:hover::after {
   opacity: 1;
   transition-delay: 0ms;
+}
+
+/* Phones: no top toolbar (the footer has the stock and timeframe wheels and the menus). */
+@media (max-width: 720px) {
+  .ct-head .tb {
+    display: none;
+  }
+}
+
+@media (min-width: 721px) and (max-width: 1280px) {
+  .ct-head > .ct-title {
+    width: 380px;
+  }
 }

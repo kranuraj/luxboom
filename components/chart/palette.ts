@@ -140,7 +140,7 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
     xAxis: { axisLine: { color: p.rule }, tickLine: { color: p.rule }, tickText: axisText },
     // Tight right edge (no extra space after the labels), TradingView's font and weight.
     // The candles' scale can be logarithmic (the L button); indicator panels are always linear.
-    yAxis: { type: logScale ? "log" : "normal", axisLine: { color: p.rule }, tickLine: { show: false }, tickText: { ...priceText, marginStart: 3, marginEnd: 8 } },
+    yAxis: { type: logScale ? "log" : "normal", axisLine: { color: p.rule }, tickLine: { show: false }, tickText: { ...priceText, marginStart: 10, marginEnd: 8 } },
     separator: { color: p.rule, activeBackgroundColor: theme === "dark" ? "rgba(41,98,255,0.15)" : "rgba(41,98,255,0.08)" },
     crosshair: {
       // TradingView's crosshair: a light grey dashed line.

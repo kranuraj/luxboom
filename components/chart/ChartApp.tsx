@@ -57,7 +57,7 @@ const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
 type Panels = { boom: boolean; rs: boolean; vol: boolean };
-type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean };
+type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean };
 const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, rs: true, vol: true }, styles: EMPTY_STYLES };
 const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", rs: "LuxRS", vol: "LuxVol" };
 const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", rs: "LuxRS V05.02", vol: "LuxVol V03" };
@@ -101,7 +101,7 @@ function readPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!raw) return DEFAULT_PREFS;
-    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true };
+    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -156,6 +156,8 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
   /** Each panel's price scale (for its A / L buttons) and whether it is auto-fitting. */
   const [scales, setScales] = useState<{ id: string; left: number; top: number; width: number; auto: boolean }[]>([]);
   const [awayFromLatest, setAwayFromLatest] = useState(false);
+  /** The panel whose price scale is hovered (or was just tapped): only it shows its A / L buttons. */
+  const [activeScale, setActiveScale] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [proReady, setProReady] = useState(false);
   const [me, setMe] = useState<Me | undefined>(cache.me);
@@ -562,14 +564,17 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
       lines: [{ color: pal.volUp }, { color: pal.volSma }],
     });
     // LuxRS on a log scale (KLineCharts only offers log on the candles, so its axis is told directly).
-    const rsAxis = (chart as Chart & { getDrawPaneById?(id: string): { getAxisComponent(): { getType: () => string } } | null })
-      .getDrawPaneById?.(PANES.rs)
-      ?.getAxisComponent();
-    if (rsAxis) {
-      const logRs = prefs.logRs === true;
-      rsAxis.getType = () => (logRs ? "log" : "normal");
-      (chart as Chart & { adjustPaneViewport?(h: boolean, w: boolean, u: boolean, y: boolean, f?: boolean): void }).adjustPaneViewport?.(false, true, true, true, true);
+    // LuxRS and LuxVol on a log scale (KLineCharts only offers log on the candles, so each panel's
+    // axis is told directly). Volume's floor moves from 0 to 1 while it is logarithmic.
+    for (const [id, on] of [[PANES.rs, prefs.logRs === true], [PANES.vol, prefs.logVol === true]] as const) {
+      const axis = (chart as Chart & { getDrawPaneById?(id: string): { getAxisComponent(): { getType: () => string } } | null })
+        .getDrawPaneById?.(id)
+        ?.getAxisComponent();
+      if (!axis) continue;
+      axis.getType = () => (on ? "log" : "normal");
+      if (id === PANES.vol) chart.overrideIndicator({ name: "LUXVOL", minValue: on ? 1 : 0 }, id);
     }
+    (chart as Chart & { adjustPaneViewport?(h: boolean, w: boolean, u: boolean, y: boolean, f?: boolean): void }).adjustPaneViewport?.(false, true, true, true, true);
     // TradingView-style price scales: every other step in bold (once the panels are laid out).
     const box = boxRef.current;
     const ink = AXIS_INK[theme];
@@ -867,8 +872,10 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
     measureScales();
   };
   const toggleLog = (id: string) =>
-    changePrefs(id === "candle_pane" ? { ...prefs, logScale: !prefs.logScale } : { ...prefs, logRs: !prefs.logRs });
-  const isLog = (id: string) => (id === "candle_pane" ? prefs.logScale === true : prefs.logRs === true);
+    changePrefs(
+      id === "candle_pane" ? { ...prefs, logScale: !prefs.logScale } : id === PANES.rs ? { ...prefs, logRs: !prefs.logRs } : { ...prefs, logVol: !prefs.logVol },
+    );
+  const isLog = (id: string) => (id === "candle_pane" ? prefs.logScale === true : id === PANES.rs ? prefs.logRs === true : prefs.logVol === true);
   useEffect(() => {
     const chart = chartRef.current;
     const box = boxRef.current;
@@ -890,6 +897,50 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
       box.removeEventListener("touchend", run);
     };
   }, [measureScales]);
+  // A / L show only over a price scale, as on TradingView: while the mouse is on it, or for a few
+  // seconds after a tap on phones.
+  useEffect(() => {
+    const box = boxRef.current;
+    const stage = box?.parentElement;
+    if (!box || !stage) return;
+    let hide: number | null = null;
+    const scaleAt = (clientX: number, clientY: number) => {
+      const chart = chartRef.current;
+      if (!chart) return null;
+      const r = box.getBoundingClientRect();
+      const x = clientX - r.left;
+      const y = clientY - r.top;
+      for (const id of ["candle_pane", PANES.rs, PANES.vol]) {
+        const a = chart.getSize(id, DomPosition.YAxis);
+        if (a && x >= a.left && x <= a.left + a.width && y >= a.top && y <= a.top + a.height) return id;
+      }
+      return null;
+    };
+    const onMove = (e: MouseEvent) => {
+      if ((e.target as HTMLElement).closest?.(".ct-scale-btns")) return;
+      const id = scaleAt(e.clientX, e.clientY);
+      setActiveScale((cur) => (cur === id ? cur : id));
+    };
+    const onLeave = () => setActiveScale(null);
+    const onTouch = (e: TouchEvent) => {
+      if (e.touches.length !== 1 || (e.target as HTMLElement).closest?.(".ct-scale-btns")) return;
+      const id = scaleAt(e.touches[0].clientX, e.touches[0].clientY);
+      if (!id) return;
+      setActiveScale(id);
+      if (hide) window.clearTimeout(hide);
+      hide = window.setTimeout(() => setActiveScale(null), 4000);
+    };
+    stage.addEventListener("mousemove", onMove);
+    stage.addEventListener("mouseleave", onLeave);
+    stage.addEventListener("touchstart", onTouch, { passive: true });
+    return () => {
+      if (hide) window.clearTimeout(hide);
+      stage.removeEventListener("mousemove", onMove);
+      stage.removeEventListener("mouseleave", onLeave);
+      stage.removeEventListener("touchstart", onTouch);
+    };
+  }, []);
+
   // Panels come and go with the Indicators menu, and the log switch rescales.
   useEffect(() => {
     const t = window.setTimeout(measureScales, 60);
@@ -1179,7 +1230,12 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
             aria-label={`${symbol} ${TF_NAME[tf].toLowerCase()} chart${shownIndicators.length ? ` with ${shownIndicators.join(", ")}` : ""}`}
           />
           {scales.map((sc) => (
-            <div key={sc.id} className="ct-scale-btns" style={{ left: sc.left, top: sc.top - 24, width: sc.width }}>
+            <div
+              key={sc.id}
+              className={activeScale === sc.id ? "ct-scale-btns shown" : "ct-scale-btns"}
+              style={{ left: sc.left, top: sc.top - 24, width: sc.width }}
+              onMouseEnter={() => setActiveScale(sc.id)}
+            >
               <button
                 type="button"
                 aria-pressed={sc.auto}
@@ -1189,12 +1245,11 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
               >
                 A
               </button>
-              {/* Log needs values above 0: candles and LuxRS (volume can be 0). */}
-              {sc.id !== PANES.vol && (
+              {(
                 <button
                   type="button"
                   aria-pressed={isLog(sc.id)}
-                  aria-label={`Logarithmic ${sc.id === "candle_pane" ? "price" : "LuxRS"} scale`}
+                  aria-label={`Logarithmic ${sc.id === "candle_pane" ? "price" : sc.id === PANES.rs ? "LuxRS" : "LuxVol"} scale`}
                   title="Logarithmic scale (L)"
                   onClick={() => toggleLog(sc.id)}
                 >
