@@ -992,7 +992,9 @@
 /* Header, TradingView style: company name on top; below it the latest price and change, or the
    open / high / low / close of the candle under the crosshair. */
 .ct-co {
-  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 17px;
   font-weight: 600;
 }
@@ -1039,3 +1041,9 @@
   .ct-kind { display: none; }
 }
 .ct-title .ct-pick-caret { flex: none; }
+/* The name takes all the room the header has before it is shortened with "…". */
+.ct-title { flex: 1 1 auto; }
+.ct-title h1 { min-width: 0; }
+.ct-title { align-items: stretch; }
+.ct-title h1 { width: 100%; }
+.ct-title .ct-pick-btn { justify-content: flex-start; }

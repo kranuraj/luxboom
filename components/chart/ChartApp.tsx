@@ -816,7 +816,8 @@ export function ChartApp({ payload, demo }: Props) {
                 setMenu(menu === "pick" ? null : "pick");
               }}
             >
-              <span className="ct-co">{symbol}</span>
+              {/* Full company name, as on TradingView (the footer shows the ticker). */}
+              <span className="ct-co">{payload.name || symbol}</span>
               <span className="ct-ex">{exchange}</span>
               <ChevronDown size={15} strokeWidth={2} aria-hidden="true" className="ct-pick-caret" />
             </button>
