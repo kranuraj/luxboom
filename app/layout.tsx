@@ -4,6 +4,7 @@ import "./globals.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { AppCheck } from "@/components/AppCheck";
 import { ChartPicker } from "@/components/ChartPicker";
+import { Toaster } from "@/components/Toaster";
 
 // Every page is rendered per request so it can carry that request's script nonce (see lib/csp.ts).
 export const dynamic = "force-dynamic";
@@ -45,6 +46,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <ServiceWorker />
         <AppCheck />
         <ChartPicker />
+        <Toaster />
       </body>
     </html>
   );

@@ -1,8 +1,8 @@
 "use client";
 
-import { Check, ChevronDown, GripVertical, ListPlus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Blend, Bookmark, Check, ChevronDown, Circle, Diamond, GripVertical, ListPlus, Pencil, Plus, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DiamondMark, RetestMark, StarMark } from "@/components/Marks";
+import { StockLogo } from "@/components/StockLogo";
 import { WatchStar } from "@/components/WatchStar";
 import { loadSearchLists, type SearchItem, type SearchLists, type SearchTab } from "@/lib/chart/search-data";
 import type { Exchange } from "@/lib/types";
@@ -10,7 +10,6 @@ import {
   activeList,
   addItem,
   canAdd,
-  clearWatchError,
   createList,
   deleteList,
   MEMBER_LIMIT,
@@ -37,27 +36,14 @@ export const PANELS: { id: PanelId; label: string }[] = [
   { id: "rs", label: "RS" },
 ];
 
+/** The same plain line icons as the screener's tabs; a bookmark for the watch list. */
 export function PanelIcon({ id, size = 18 }: { id: PanelId; size?: number }) {
-  if (id === "watch") return <WatchIcon size={size} />;
-  if (id === "gd")
-    return (
-      <svg width={size * 0.7} height={size * 0.7} viewBox="0 0 12 12" aria-hidden="true">
-        <circle cx="6" cy="6" r="5.4" fill="var(--green, #16a34a)" />
-      </svg>
-    );
-  if (id === "gdb") return <DiamondMark size={size * 0.75} />;
-  if (id === "rt") return <RetestMark size={size * 0.75} />;
-  return <StarMark size={size * 0.8} />;
-}
-
-/** A list with a star: the watch list. */
-export function WatchIcon({ size = 18 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 6h10M3 12h7M3 18h7" />
-      <path d="m17.5 10.5 1.4 2.9 3.1.4-2.3 2.2.6 3.1-2.8-1.5-2.8 1.5.6-3.1-2.3-2.2 3.1-.4z" />
-    </svg>
-  );
+  const p = { size, strokeWidth: 1.8, "aria-hidden": true } as const;
+  if (id === "watch") return <Bookmark {...p} />;
+  if (id === "gd") return <Circle {...p} size={size - 1} />;
+  if (id === "gdb") return <Diamond {...p} />;
+  if (id === "rt") return <Undo2 {...p} className="retest-icon" />;
+  return <Blend {...p} />;
 }
 
 type Props = {
@@ -128,8 +114,11 @@ function TabPanel({ demo, exchange, tab, current, onGo }: { demo: boolean; excha
           {items.map((i) => (
             <li key={`${i.exchange}:${i.symbol}`} className="sp-row" aria-current={same(i, current) ? "true" : undefined}>
               <button type="button" className="sp-go" ref={same(i, current) ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} onClick={() => onGo(i, label, items)}>
-                <span className="sp-sym">{i.symbol}</span>
-                {i.tag && <span className="sp-tag">{i.tag}</span>}
+                <StockLogo symbol={i.symbol} />
+                <span className="sp-name">
+                  <span className="sp-sym">{i.symbol}</span>
+                  {i.tag && <span className="sp-tag">{i.tag}</span>}
+                </span>
               </button>
               <WatchStar demo={demo} exchange={i.exchange} symbol={i.symbol} size={14} className="watch-star sp-star" />
             </li>
@@ -202,7 +191,7 @@ export function WatchPanel({ demo, exchange, current, onGo }: { demo: boolean; e
                 }
               }}
             >
-              <WatchIcon size={15} />
+              <Bookmark size={15} strokeWidth={1.8} aria-hidden="true" />
               <span>{list?.name ?? "Watch list"}</span>
               {s.isAdmin && <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />}
             </button>
@@ -270,6 +259,7 @@ export function WatchPanel({ demo, exchange, current, onGo }: { demo: boolean; e
               {matches.map((m) => (
                 <li key={`${m.exchange}:${m.symbol}`}>
                   <button type="button" role="option" aria-selected="false" disabled={has(m)} onClick={() => add(m)}>
+                    <StockLogo symbol={m.symbol} size={20} />
                     <span className="sp-sym">{m.symbol}</span>
                     <span className="sp-tag">{has(m) ? "Added" : m.name}</span>
                   </button>
@@ -280,14 +270,6 @@ export function WatchPanel({ demo, exchange, current, onGo }: { demo: boolean; e
         </div>
       )}
 
-      {s.error && (
-        <p className="sp-error" role="alert">
-          {/relation .* does not exist|schema cache/i.test(s.error) ? "Watch lists aren't switched on yet." : s.error}
-          <button type="button" className="sp-icon" aria-label="Dismiss" onClick={clearWatchError}>
-            <X size={14} strokeWidth={2} aria-hidden="true" />
-          </button>
-        </p>
-      )}
 
       {!s.ready ? (
         <p className="sp-empty">Loading…</p>
@@ -321,8 +303,11 @@ export function WatchPanel({ demo, exchange, current, onGo }: { demo: boolean; e
                 <GripVertical size={13} strokeWidth={1.8} />
               </span>
               <button type="button" className="sp-go" ref={same(i, current) ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} onClick={() => onGo(i, list?.name ?? "Watch list", items)}>
-                <span className="sp-sym">{i.symbol}</span>
-                <span className="sp-tag">{names.get(`${i.exchange}:${i.symbol}`) ?? i.exchange}</span>
+                <StockLogo symbol={i.symbol} />
+                <span className="sp-name">
+                  <span className="sp-sym">{i.symbol}</span>
+                  <span className="sp-tag">{names.get(`${i.exchange}:${i.symbol}`) ?? i.exchange}</span>
+                </span>
               </button>
               <button type="button" className="sp-icon sp-remove" aria-label={`Remove ${i.symbol}`} title="Remove" onClick={() => void removeItem(i)}>
                 <X size={14} strokeWidth={2} aria-hidden="true" />

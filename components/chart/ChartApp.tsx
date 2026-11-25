@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCcw, Settings, ChartColumnBig, ChartColumnStacked, ChartLine, AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
+import { Bookmark, RotateCcw, Settings, ChartColumnBig, ChartColumnStacked, ChartLine, AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -19,7 +19,9 @@ import { ToolIcon, type CursorMode } from "./icons";
 import { applySavedSettings, initSettingsSync, markSettingsChanged, resetSettings } from "@/lib/chart/settings-sync";
 import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel, type StyleField } from "./lineStyles";
 import { EmojiPicker } from "./EmojiPicker";
-import { PANELS, SidePanel, WatchIcon, WatchPanel, type PanelId } from "./SidePanel";
+import { PANELS, SidePanel, WatchPanel, type PanelId } from "./SidePanel";
+import { StockLogo } from "@/components/StockLogo";
+import { toast } from "@/lib/toast";
 import { WatchStar } from "@/components/WatchStar";
 import { StockSearch } from "./StockSearch";
 import { StockWheel } from "./StockWheel";
@@ -960,9 +962,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
 
   const removeSelected = useCallback(() => {
     const chart = chartRef.current;
-    if (chart && selected) chart.removeOverlay(selected);
+    if (chart && selected) {
+      chart.removeOverlay(selected);
+      toast("Drawing deleted", { action: { label: "Undo", run: () => undoRef.current() } });
+    }
     setSelected(null);
   }, [selected]);
+  const undoRef = useRef<() => void>(() => undefined);
 
   const clearAll = () => {
     const chart = chartRef.current;
@@ -978,6 +984,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     ids.current.clear();
     for (const id of list) chart.removeOverlay(id);
     scheduleSave();
+    if (list.length) toast(`Cleared ${list.length} drawing${list.length === 1 ? "" : "s"} on ${payloadRef.current.symbol}`, { action: { label: "Undo", run: () => undoRef.current() } });
   };
 
   /** Puts the drawings back to a snapshot (undo / redo). */
@@ -996,6 +1003,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     setHistoryTick((n) => n + 1);
     scheduleSave(false);
   };
+  undoRef.current = () => undo();
   const undo = () => {
     const prev = undoStack.current.at(-1);
     if (!prev || !snap.current) return;
@@ -1497,6 +1505,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
                 setMenu(menu === "pick" ? null : "pick");
               }}
             >
+              <StockLogo symbol={symbol} size={26} />
               {/* Full company name, as on TradingView (the footer shows the ticker). */}
               <span className="ct-co">{payload.name || symbol}</span>
               <span className="ct-ex">{exchange}</span>
@@ -1526,7 +1535,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
         </div>
         {/* Phones: the watch list from the top bar. */}
         <button type="button" className="ct-watch-btn" aria-label="Watch list" aria-expanded={menu === "watch"} onClick={() => setMenu(menu === "watch" ? null : "watch")}>
-          <WatchIcon size={21} />
+          <Bookmark size={21} strokeWidth={1.8} aria-hidden="true" />
         </button>
         <div className="ct-actions tb" role="toolbar" aria-label="Chart toolbar">
           {/* TradingView's top toolbar. Phones keep the footer, with these in its menus. */}

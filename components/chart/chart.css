@@ -2683,3 +2683,56 @@ label.sd-row.sd-check {
 .ct-sheet-top .sp-row {
   min-height: 44px;
 }
+
+/* Rows as on TradingView's watch list: logo, symbol (name under it), a thin line between rows,
+   everything centred on one line. */
+.sp-list {
+  padding: 0;
+}
+.sp-row {
+  border-radius: 0;
+  border-bottom: 1px solid var(--rule);
+  min-height: 48px;
+}
+.sp-go {
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 4px 0 12px;
+}
+.sp-name {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+}
+.sp-name .sp-sym {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sp-name .sp-tag {
+  font-size: 11.5px;
+}
+.sp-row .sp-grip {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  margin: 0;
+  transform: translateY(-50%);
+}
+.sp-row .sp-icon,
+.sp-row .watch-star {
+  flex: none;
+  align-self: center;
+  margin-right: 8px;
+}
+.sp-matches button {
+  align-items: center;
+  height: 36px;
+}
+.ct-pick-btn .stock-logo {
+  margin-right: 2px;
+}
+.ct-sheet-top .sp-go {
+  height: 52px;
+}
