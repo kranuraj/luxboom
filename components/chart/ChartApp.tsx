@@ -14,7 +14,7 @@ import { readList, saveList, type ChartList } from "@/lib/chart/list";
 import { addRecent, tabForList } from "@/lib/chart/search-data";
 import { chartData } from "@/app/chart/actions";
 import { chartUrl } from "@/lib/chart/url";
-import { ColorPicker, WidthPicker } from "./ColorPicker";
+import { ColorPicker, SizePicker, WidthPicker } from "./ColorPicker";
 import { ToolIcon, type CursorMode } from "./icons";
 import { applySavedSettings, initSettingsSync, markSettingsChanged, resetSettings } from "@/lib/chart/settings-sync";
 import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel, type StyleField } from "./lineStyles";
@@ -1963,7 +1963,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
                             )}
                             <ColorPicker value={current} label={f.label} onChange={(v) => setStyle(f.id, { color: v })} />
                             {f.width !== undefined ? (
-                              <WidthPicker value={prefs.styles.widths[f.id] ?? f.width} label={f.label} onChange={(w) => setStyle(f.id, { width: w })} />
+                              f.dot ? (
+                                <SizePicker value={prefs.styles.widths[f.id] ?? f.width} label={f.label} onChange={(w) => setStyle(f.id, { width: w })} />
+                              ) : (
+                                <WidthPicker value={prefs.styles.widths[f.id] ?? f.width} label={f.label} onChange={(w) => setStyle(f.id, { width: w })} />
+                              )
                             ) : (
                               <span aria-hidden="true" />
                             )}

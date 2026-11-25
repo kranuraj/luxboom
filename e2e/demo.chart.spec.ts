@@ -420,3 +420,13 @@ test("deviation channel can extend right, kept with the settings", async ({ page
   await page.getByRole("button", { name: "LuxBoom settings" }).click();
   await expect(page.getByRole("checkbox", { name: "Extend right" })).toBeChecked();
 });
+
+test("LuxRS marks: their size can be set (four steps)", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("button", { name: "LuxRS settings" }).click();
+  const size = page.getByRole("radiogroup", { name: "RS new high size" });
+  await expect(size.getByRole("radio", { name: "Size 2" })).toHaveAttribute("aria-checked", "true");
+  await size.getByRole("radio", { name: "Size 4" }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").styles?.widths?.rsNewHigh)).toBe(4);
+});

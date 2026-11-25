@@ -387,6 +387,19 @@ export function ColorPicker({ value, onChange, label }: Props) {
   );
 }
 
+/** Dot size as four dots, small to large. */
+export function SizePicker({ value, onChange, label }: { value: number; onChange: (w: number) => void; label: string }) {
+  return (
+    <div className="cp-widths" role="radiogroup" aria-label={`${label} size`}>
+      {[1, 2, 3, 4].map((w) => (
+        <button key={w} type="button" role="radio" aria-checked={value === w} aria-label={`Size ${w}`} title={`Size ${w}`} onClick={() => onChange(w)}>
+          <span className="cp-dot" style={{ width: 4 + w * 2, height: 4 + w * 2 }} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Line thickness as four line samples, like TradingView's. */
 export function WidthPicker({
   value,
