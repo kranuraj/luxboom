@@ -1970,6 +1970,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
                           </div>
                         );
                       })}
+                      {styleOf === "boom" && group === "Deviation channel" && (
+                        <label className="sd-row sd-check sd-indent">
+                          <input type="checkbox" checked={prefs.boom.channelExtend} disabled={!prefs.boom.channel} onChange={() => boomOpt("channelExtend")} />
+                          Extend right
+                        </label>
+                      )}
                     </section>
                   ))}
                   {styleOf === "boom" && (

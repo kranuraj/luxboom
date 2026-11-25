@@ -14,6 +14,8 @@ export interface BoomOptions {
   golden: boolean;
   ayq: boolean;
   channel: boolean;
+  /** The deviation channel runs on to the chart's right edge (TradingView's "Extend right"). */
+  channelExtend: boolean;
   table: boolean;
   /** Which rows the info table shows. */
   tableRows: TableRows;
@@ -41,6 +43,7 @@ export const DEFAULT_BOOM: BoomOptions = {
   golden: true,
   ayq: true,
   channel: true,
+  channelExtend: false,
   table: true,
   tableRows: { adr: true, rsi: true, from52: true, high52: false, ema10: false },
   watermark: true,
@@ -309,17 +312,25 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
   if (o.channel && b.channel) {
     const ch = b.channel;
     const x1 = x(ch.from);
-    const x2 = x(ch.to);
+    const xEnd = x(ch.to);
+    // Extend right: each level carries on in a straight line to the chart's right edge.
+    const x2 = o.channelExtend ? Math.max(xEnd, bounding.width) : xEnd;
     const lvl = (m: number) => [ch.start + m * ch.sd, ch.end + m * ch.sd] as const;
+    const ys = (m: number) => {
+      const [s, e] = lvl(m);
+      const y1 = y(s);
+      const yE = y(e);
+      return [y1, xEnd === x1 ? yE : y1 + ((yE - y1) * (x2 - x1)) / (xEnd - x1)] as const;
+    };
     const band = (a: number, z: number, color: string) => {
-      const [a1, a2] = lvl(a);
-      const [z1, z2] = lvl(z);
+      const [a1, a2] = ys(a);
+      const [z1, z2] = ys(z);
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.moveTo(x1, y(a1));
-      ctx.lineTo(x2, y(a2));
-      ctx.lineTo(x2, y(z2));
-      ctx.lineTo(x1, y(z1));
+      ctx.moveTo(x1, a1);
+      ctx.lineTo(x2, a2);
+      ctx.lineTo(x2, z2);
+      ctx.lineTo(x1, z1);
       ctx.closePath();
       ctx.fill();
     };
@@ -331,10 +342,10 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     ctx.lineWidth = 1;
     ctx.strokeStyle = pal.channelLine;
     for (const m of [-2, -1, 0, 1, 2]) {
-      const [s, e] = lvl(m);
+      const [s, e] = ys(m);
       ctx.beginPath();
-      ctx.moveTo(x1, y(s));
-      ctx.lineTo(x2, y(e));
+      ctx.moveTo(x1, s);
+      ctx.lineTo(x2, e);
       ctx.stroke();
     }
     ctx.setLineDash([]);
