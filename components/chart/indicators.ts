@@ -262,7 +262,7 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     fillColumns(ctx, Math.max(from - 1, 0), Math.min(to, c.close.length), (i) => (golden.has(i) ? pal.golden : null), x, barSpace.halfBar, bounding.height);
   }
 
-  // Deviation channel (last 128 bars): fills between the levels, then dashed lines.
+  // Deviation channel: fills between the levels, then dashed lines.
   if (o.channel && b.channel) {
     const ch = b.channel;
     const x1 = x(ch.from);

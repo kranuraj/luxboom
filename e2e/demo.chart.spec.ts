@@ -38,6 +38,17 @@ test("indicator logic never reaches the browser", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   const all = scripts.join("\n");
   for (const marker of ["dotHigh", "breakoutFrom", "weeklyOnDaily", "highestDown"]) expect(all).not.toContain(marker);
+  // Nothing on the page names how the signals are made, and neither do our scripts. (The chart library
+  // itself ships a stock MACD indicator, so the bare word is in its code; our own wording must not be.)
+  const html = await page.content();
+  for (const word of [/macd/i, /ema ?12\b/i, /ema ?26\b/i]) expect(html).not.toMatch(word);
+  for (const phrase of [/macd (below|above)/i, /macd signal/i, /ema 12 . ema 26/i, /signal sma/i]) expect(all).not.toMatch(phrase);
+  // The settings panel shows styles only (no inputs).
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("button", { name: "LuxBoom settings" }).click();
+  const panel = page.getByRole("dialog", { name: "LuxBoom V5.02" });
+  await expect(panel.getByRole("tab")).toHaveCount(0);
+  await expect(panel).not.toContainText(/macd|signal sma|bars/i);
 });
 
 test("switches between daily and weekly candles", async ({ page }) => {
@@ -159,7 +170,10 @@ test("the stock name opens a search to change stock, and the timeline drags like
 test("info table rows can be picked", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Distance from EMA 10" }).click();
+  // The menu lists only the three indicators; table rows are in LuxBoom's settings.
+  await expect(page.getByRole("menuitemcheckbox")).toHaveCount(3);
+  await page.getByRole("button", { name: "LuxBoom settings" }).click();
+  await page.getByRole("dialog", { name: "LuxBoom V5.02" }).getByRole("checkbox", { name: "Distance from EMA 10" }).check();
   const rows = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.tableRows);
   expect(await rows()).toMatchObject({ adr: true, rsi: true, from52: true, high52: false, ema10: true });
 });

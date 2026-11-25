@@ -58,23 +58,6 @@ type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?:
 const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, rs: true, vol: true }, styles: EMPTY_STYLES };
 const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", rs: "LuxRS", vol: "LuxVol" };
 const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", rs: "LuxRS V05.02", vol: "LuxVol V03" };
-/** The settings each indicator runs with (fixed, matching the scanner). */
-const INPUTS: Record<Panel, [string, string][]> = {
-  boom: [
-    ["EMAs", "10 · 20 · 50 · 200"],
-    ["MACD", "EMA 12 − EMA 26"],
-    ["MACD signal", "SMA 9"],
-    ["Volume average", "21 bars"],
-    ["Deviation channel", "128 bars"],
-    ["RSI", "14"],
-  ],
-  rs: [
-    ["Benchmark", ""],
-    ["RS line EMA", "10"],
-    ["RS line SMA", "50"],
-  ],
-  vol: [["Volume SMA", "50"]],
-};
 /** A panel's style fields, grouped in order. */
 function groupsOf(p: Panel): [string, StyleField[]][] {
   const out: [string, StyleField[]][] = [];
@@ -167,7 +150,6 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
   const [textEdit, setTextEdit] = useState<{ id: string; value: string; fresh: boolean } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [styleOf, setStyleOf] = useState<Panel | null>(null);
-  const [styleTab, setStyleTab] = useState<"style" | "inputs">("style");
   /** Each panel's price scale (for its A / L buttons) and whether it is auto-fitting. */
   const [scales, setScales] = useState<{ id: string; left: number; top: number; width: number; auto: boolean }[]>([]);
   const [awayFromLatest, setAwayFromLatest] = useState(false);
@@ -217,7 +199,6 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
 
   const openStyles = (p: Panel) => {
     setMenu(null);
-    setStyleTab("style");
     setStyleOf(p);
   };
   const setStyle = (id: string, change: { color?: string; width?: number }) => {
@@ -903,7 +884,8 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
     return () => window.clearTimeout(t);
   }, [prefs, payload, compact, measureScales]);
 
-  // The Indicators menu: a drop-down on desktop, a sheet from the footer on phones.
+  // The Indicators menu: just the three indicators (show / hide, ⚙ for everything else), a drop-down
+  // on desktop and a sheet from the footer on phones.
   const indicatorItems = (
     <>
                 <div className="ct-ind-row">
@@ -912,30 +894,6 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
                   </Check>
                   <StyleButton name="LuxBoom" onClick={() => openStyles("boom")} />
                 </div>
-                {prefs.panels.boom && (
-                  <div className="ct-sub">
-                    {["EMA 10", "EMA 20", "EMA 50", "EMA 200"].map((l, k) => (
-                      <Check key={l} on={prefs.boom.emas[k]} onClick={() => emaOpt(k)}>
-                        {l}
-                      </Check>
-                    ))}
-                    <Check on={prefs.boom.signals} onClick={() => boomOpt("signals")}>Green / Red Dots and lines</Check>
-                    <Check on={prefs.boom.breakout} onClick={() => boomOpt("breakout")}>GD Breakout</Check>
-                    <Check on={prefs.boom.golden} onClick={() => boomOpt("golden")}>Golden Cross</Check>
-                    <Check on={prefs.boom.ayq} onClick={() => boomOpt("ayq")}>A / Y / Q marks</Check>
-                    <Check on={prefs.boom.channel} onClick={() => boomOpt("channel")}>Deviation channel</Check>
-                    <Check on={prefs.boom.table} onClick={() => boomOpt("table")}>Info table</Check>
-                    {prefs.boom.table && (
-                      <div className="ct-sub">
-                        {TABLE_ROWS.map((row) => (
-                          <Check key={row.id} on={prefs.boom.tableRows[row.id]} onClick={() => tableRowOpt(row.id)}>
-                            {row.label}
-                          </Check>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
                 <div className="ct-ind-row">
                   <Check on={prefs.panels.rs} onClick={() => panel("rs")} strong disabled={!payload.rs}>
                     LuxRS V05.02{payload.benchmark ? ` · vs ${payload.benchmark.replace(/^\^/, "")}` : ""}
@@ -1412,15 +1370,8 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
                 <X size={18} strokeWidth={2} aria-hidden="true" />
               </button>
             </header>
-            <div className="sd-tabs" role="tablist" aria-label="Settings">
-              {(["style", "inputs"] as const).map((t) => (
-                <button key={t} type="button" role="tab" aria-selected={styleTab === t} onClick={() => setStyleTab(t)}>
-                  {t === "style" ? "Style" : "Inputs"}
-                </button>
-              ))}
-            </div>
             <div className="sd-body">
-              {styleTab === "style" ? (
+              {(
                 <>
                   {groupsOf(styleOf).map(([group, fields]) => (
                     <section key={group} className="sd-group">
@@ -1465,19 +1416,6 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
                     </section>
                   )}
                 </>
-              ) : (
-                <section className="sd-group">
-                  <p className="sd-note">
-                    These match the scanner, so the dots, breakouts and RS marks on the chart are exactly the scanner&apos;s. They are worked out on the
-                    server.
-                  </p>
-                  {INPUTS[styleOf].map(([k, v]) => (
-                    <div key={k} className="sd-input">
-                      <span>{k}</span>
-                      <output>{k === "Benchmark" ? (payload.benchmark?.replace(/^\^/, "") ?? "—") : v}</output>
-                    </div>
-                  ))}
-                </section>
               )}
             </div>
             <footer className="sd-foot">

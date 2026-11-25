@@ -17,7 +17,7 @@ export interface ChartPayload {
   candles: { time: number[]; open: number[]; high: number[]; low: number[]; close: number[]; volume: number[] };
   boom: {
     ema: [Num[], Num[], Num[], Num[]];
-    /** [bar, dark] for Green and Red Dots (dark = MACD below 0), with the marker's y position. */
+    /** [bar, dark] for Green and Red Dots (dark or light shade), with the marker's y position. */
     greenDots: [number, boolean, number][];
     redDots: [number, boolean, number][];
     /** [bar, Green Dot bar, marker y]. */
