@@ -109,8 +109,9 @@ function drawTable(
   const colW = Array.from({ length: cols }, (_, c) => Math.max(...rows.map((r) => (r[c] ? ctx.measureText(r[c].text).width : 0))) + padX * 2);
   const w = colW.reduce((a, b) => a + b, 0);
   const h = rowH * rows.length;
-  const x0 = corner.endsWith("left") ? 8 : width - w - 8;
-  const y0 = corner.startsWith("top") ? 8 + topOffset : height - h - 8;
+  // Flush against the panel's edge (top corner of its section), with no gap around it.
+  const x0 = corner.endsWith("left") ? 0 : width - w - 1;
+  const y0 = corner.startsWith("top") ? topOffset : height - h - 1;
   ctx.fillStyle = pal.tableBg;
   ctx.strokeStyle = pal.tableRule;
   ctx.lineWidth = 1;
@@ -322,7 +323,7 @@ function drawBoom({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAx
     if (o.tableRows.high52 && info.high52 !== null) rows.push([{ text: "52W High ₹", color: pal.neutral }, { text: info.high52.toLocaleString("en-IN", { maximumFractionDigits: 2 }), color: pal.neutral }]);
     if (o.tableRows.ema10 && info.ema10Dist !== null)
       rows.push([{ text: "From EMA 10", color: pal.neutral }, { text: pct(info.ema10Dist), color: info.ema10Dist >= 0 ? pal.bull : pal.bear }]);
-    if (rows.length) drawTable(ctx, rows, compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, compact ? 10 : 11, compact ? 0 : 22);
+    if (rows.length) drawTable(ctx, rows, compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, compact ? 10 : 11);
   }
   ctx.font = `${compact ? 10 : 12}px ${FONT}`;
   ctx.textAlign = "right";
@@ -403,7 +404,7 @@ function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis
     { text: `RS NH ${t.newHigh ? "✓" : "—"}`, color: t.newHigh ? pal.bull : pal.neutral },
     { text: `RS > P ${t.beforePrice ? "✓" : "—"}`, color: t.beforePrice ? pal.bull : pal.neutral },
   ];
-  drawTable(ctx, compact ? [cells.slice(0, 3), cells.slice(3)] : [cells], compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, compact ? 9 : 11, compact ? 0 : 18);
+  drawTable(ctx, compact ? [cells.slice(0, 3), cells.slice(3)] : [cells], compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, compact ? 9 : 11);
   return true;
 }
 
@@ -466,7 +467,7 @@ function drawVol({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxi
       color: ud === null ? pal.neutral : ud >= 1.2 ? pal.bull : ud <= 0.8 ? pal.bear : pal.neutral,
     },
   ];
-  drawTable(ctx, [cells], compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, compact ? 9 : 11, compact ? 0 : 18);
+  drawTable(ctx, [cells], compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, compact ? 9 : 11);
   return true;
 }
 

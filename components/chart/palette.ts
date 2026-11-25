@@ -104,7 +104,8 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
       },
     },
     indicator: {
-      tooltip: { showRule: compact ? "follow_cross" : "always", text: { color: p.text, size: compact ? 10 : 11, family: font }, showParams: false },
+      // No indicator values written on the chart (EMA 10 / 20 / 50 / 200 …); the header shows the candle's prices.
+      tooltip: { showRule: "none", text: { color: p.text, size: compact ? 10 : 11, family: font }, showParams: false },
       lastValueMark: { show: false },
     },
     xAxis: { axisLine: { color: p.rule }, tickLine: { color: p.rule }, tickText: axisText },
