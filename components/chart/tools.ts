@@ -1,6 +1,6 @@
 // Drawing tools: KLineCharts' own overlays, KLineCharts Pro's extra ones (rectangle, arrow, Fibonacci
 // extension, triangle, circle) and a text label of our own.
-import { registerOverlay } from "klinecharts";
+import { registerOverlay, type OverlayCreate } from "klinecharts";
 
 export type ToolId =
   | "segment"
@@ -67,7 +67,83 @@ export const ALL_TOOLS = [...MAIN_TOOLS, ...MORE_TOOLS];
 let textRegistered = false;
 
 type Pt = { x: number; y: number };
-const LINE = { style: "solid" as const, color: "#2962ff", size: 1.5, dashedValue: [] as number[] };
+
+// ── Each drawing's look (TradingView's floating toolbar): line colour, thickness and style; shapes add
+//    an outline and a fill that can each be turned off; text and emoji have a size. ──
+export type Dash = "solid" | "dashed" | "dotted";
+export interface DrawStyle {
+  color: string;
+  width: number;
+  dash: Dash;
+  /** Shapes, text: the fill (text: its background). */
+  fill?: string;
+  fillOn?: boolean;
+  /** Shapes: the outline. */
+  lineOn?: boolean;
+  /** Text and emoji. */
+  size?: number;
+}
+
+/** Shapes with an outline and a fill. */
+export const SHAPES = new Set<ToolId>(["rect", "circle", "triangle"]);
+export const SIZED = new Set<ToolId>(["lbText", "lbEmoji"]);
+
+export function defaultStyle(tool: ToolId): DrawStyle {
+  if (SHAPES.has(tool)) return { color: "#2962ff", width: 2, dash: "solid", fill: "#2962ff33", fillOn: true, lineOn: true };
+  if (tool === "lbText") return { color: "#2962ff", width: 1, dash: "solid", fill: "#2962ff33", fillOn: false, size: 14 };
+  if (tool === "lbEmoji") return { color: "#000000", width: 1, dash: "solid", size: 28 };
+  if (tool === "lbBrush") return { color: "#2962ff", width: 2, dash: "solid" };
+  return { color: "#2962ff", width: 2, dash: "solid" };
+}
+
+const CLEAR = "rgba(0,0,0,0)";
+const dashOf = (s: DrawStyle, w: number) => (s.dash === "dotted" ? [w, w * 2] : s.dash === "dashed" ? [w * 4, w * 3] : []);
+
+/** KLineCharts overlay styles for a drawing's look. */
+export function overlayStyles(tool: ToolId, s: DrawStyle): OverlayCreate["styles"] {
+  const lineStyle = s.dash === "solid" ? "solid" : "dashed";
+  const dashedValue = dashOf(s, s.width);
+  const shape = {
+    style: "stroke_fill",
+    color: s.fillOn === false ? CLEAR : (s.fill ?? CLEAR),
+    borderColor: s.lineOn === false ? CLEAR : s.color,
+    borderSize: s.lineOn === false ? 0 : s.width,
+    borderStyle: lineStyle,
+    borderDashedValue: dashedValue,
+  };
+  return {
+    line: { color: s.color, size: s.width, style: lineStyle, dashedValue, smooth: tool === "lbBrush" },
+    polygon: shape,
+    circle: shape,
+    rect: { ...shape, borderRadius: 0 },
+    text: {
+      color: s.color,
+      size: s.size ?? 14,
+      weight: 500,
+      backgroundColor: tool === "lbText" && s.fillOn ? (s.fill ?? CLEAR) : CLEAR,
+      borderSize: 0,
+      borderColor: CLEAR,
+    },
+  } as unknown as OverlayCreate["styles"];
+}
+
+const COLOR = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
+export function cleanStyle(raw: unknown): DrawStyle | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const o = raw as DrawStyle;
+  if (typeof o.color !== "string" || !COLOR.test(o.color)) return undefined;
+  if (!Number.isFinite(o.width) || o.width < 1 || o.width > 4) return undefined;
+  if (o.dash !== "solid" && o.dash !== "dashed" && o.dash !== "dotted") return undefined;
+  const out: DrawStyle = { color: o.color, width: Math.round(o.width), dash: o.dash };
+  if (typeof o.fill === "string" && COLOR.test(o.fill)) out.fill = o.fill;
+  if (typeof o.fillOn === "boolean") out.fillOn = o.fillOn;
+  if (typeof o.lineOn === "boolean") out.lineOn = o.lineOn;
+  if (Number.isFinite(o.size) && o.size! >= 8 && o.size! <= 72) out.size = Math.round(o.size!);
+  return out;
+}
+
+type Ext = { text?: string; emoji?: string; style?: DrawStyle; path?: number[]; editing?: boolean };
+const extOf = (o: { extendData: unknown }) => (o.extendData ?? {}) as Ext;
 
 /** A text label at one point; its words live in extendData.text. */
 export function registerTextOverlay() {
@@ -80,14 +156,16 @@ export function registerTextOverlay() {
     needDefaultXAxisFigure: false,
     needDefaultYAxisFigure: false,
     createPointFigures: ({ coordinates, overlay }) => {
-      const text = String((overlay.extendData as { text?: string } | null)?.text ?? "Text");
-      return [
-        {
-          type: "text",
-          attrs: { x: coordinates[0].x, y: coordinates[0].y, text, align: "left", baseline: "bottom" },
-          styles: { paddingLeft: 2, paddingRight: 2, paddingTop: 2, paddingBottom: 2, size: 14, weight: 500 },
-        },
-      ];
+      const ext = extOf(overlay);
+      // While it's being typed, the editor on top shows the words instead.
+      if (ext.editing) return [];
+      const lines = String(ext.text || "Text").split("\n");
+      const size = ext.style?.size ?? 14;
+      return lines.map((text, k) => ({
+        type: "text",
+        attrs: { x: coordinates[0].x, y: coordinates[0].y + k * Math.round(size * 1.3), text, align: "left", baseline: "top" },
+        styles: { paddingLeft: 2, paddingRight: 2, paddingTop: 2, paddingBottom: 2 },
+      }));
     },
   });
 
@@ -98,7 +176,7 @@ export function registerTextOverlay() {
     needDefaultPointFigure: true,
     needDefaultXAxisFigure: false,
     needDefaultYAxisFigure: false,
-    createPointFigures: ({ coordinates }) => (coordinates.length > 1 ? [{ type: "line", attrs: { coordinates }, styles: LINE }] : []),
+    createPointFigures: ({ coordinates }) => (coordinates.length > 1 ? [{ type: "line", attrs: { coordinates } }] : []),
   });
 
   // Curve: start, end, then a third point the curve bends through.
@@ -111,7 +189,7 @@ export function registerTextOverlay() {
     createPointFigures: ({ coordinates }) => {
       if (coordinates.length < 2) return [];
       const [a, b, m] = coordinates as Pt[];
-      if (!m) return [{ type: "line", attrs: { coordinates: [a, b] }, styles: LINE }];
+      if (!m) return [{ type: "line", attrs: { coordinates: [a, b] } }];
       // Quadratic curve passing through m at its middle.
       const c = { x: 2 * m.x - (a.x + b.x) / 2, y: 2 * m.y - (a.y + b.y) / 2 };
       const pts: Pt[] = [];
@@ -119,7 +197,7 @@ export function registerTextOverlay() {
         const t = k / 40;
         pts.push({ x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * c.x + t ** 2 * b.x, y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t ** 2 * b.y });
       }
-      return [{ type: "line", attrs: { coordinates: pts }, styles: LINE }];
+      return [{ type: "line", attrs: { coordinates: pts } }];
     },
   });
 
@@ -148,8 +226,8 @@ export function registerTextOverlay() {
           styles: { style: "fill", color: up ? "rgba(41,98,255,0.12)" : "rgba(242,54,69,0.12)" },
           ignoreEvent: false,
         },
-        { type: "line", attrs: { coordinates: [{ x, y: a.y }, { x, y: b.y }] }, styles: { ...LINE, color } },
-        { type: "line", attrs: { coordinates: [{ x: x - 5, y: b.y + (up ? 6 : -6) }, { x, y: b.y }, { x: x + 5, y: b.y + (up ? 6 : -6) }] }, styles: { ...LINE, color } },
+        { type: "line", attrs: { coordinates: [{ x, y: a.y }, { x, y: b.y }] }, styles: { color, dashedValue: [], style: "solid" } },
+        { type: "line", attrs: { coordinates: [{ x: x - 5, y: b.y + (up ? 6 : -6) }, { x, y: b.y }, { x: x + 5, y: b.y + (up ? 6 : -6) }] }, styles: { color, style: "solid", dashedValue: [] } },
         {
           type: "text",
           ignoreEvent: true,
@@ -160,14 +238,25 @@ export function registerTextOverlay() {
     },
   });
 
-  // Brush: a freehand line (its points come from the drag).
+  // Brush: a freehand pen line. Its one point anchors the stroke; the stroke itself is kept as
+  // (bars from the anchor, price) pairs in extendData.path, with fractions of a bar, so it never snaps
+  // to candles, and it's drawn as a smooth curve.
   registerOverlay({
     name: "lbBrush",
     totalStep: 2,
     needDefaultPointFigure: false,
     needDefaultXAxisFigure: false,
     needDefaultYAxisFigure: false,
-    createPointFigures: ({ coordinates }) => (coordinates.length > 1 ? [{ type: "line", attrs: { coordinates }, styles: { ...LINE, size: 2 } }] : []),
+    createPointFigures: ({ coordinates, overlay, barSpace, yAxis }) => {
+      const path = extOf(overlay).path;
+      // Brush lines saved before strokes kept their path: their points are the line.
+      if (!path && coordinates.length > 1) return [{ type: "line", attrs: { coordinates: smoothPath(coordinates) } }];
+      if (!path || path.length < 4 || !yAxis || !coordinates[0]) return [];
+      const x0 = coordinates[0].x;
+      const pts: Pt[] = [];
+      for (let k = 0; k + 1 < path.length; k += 2) pts.push({ x: x0 + path[k] * barSpace.bar, y: yAxis.convertToPixel(path[k + 1]) });
+      return [{ type: "line", attrs: { coordinates: smoothPath(pts) }, styles: { smooth: false } }];
+    },
   });
 
   // Emoji: one character at a point, from the picker (extendData.emoji).
@@ -181,10 +270,29 @@ export function registerTextOverlay() {
       {
         type: "text",
         attrs: { x: coordinates[0].x, y: coordinates[0].y, text: String((overlay.extendData as { emoji?: string } | null)?.emoji ?? "🙂"), align: "center", baseline: "middle" },
-        styles: { size: 28, backgroundColor: "rgba(0,0,0,0)", color: "#000000", paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0 },
+        styles: { color: "#000000", paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0 },
       },
     ],
   });
+}
+
+/** A pen stroke through the points: Chaikin-style corner cutting, then midpoint quadratic curves,
+ *  flattened into short segments so it reads like ink, not a polyline. */
+export function smoothPath(pts: Pt[]): Pt[] {
+  if (pts.length < 3) return pts;
+  const out: Pt[] = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const p0 = i === 1 ? pts[0] : { x: (pts[i - 1].x + pts[i].x) / 2, y: (pts[i - 1].y + pts[i].y) / 2 };
+    const c = pts[i];
+    const p1 = { x: (pts[i].x + pts[i + 1].x) / 2, y: (pts[i].y + pts[i + 1].y) / 2 };
+    const n = Math.max(2, Math.min(12, Math.ceil(Math.hypot(p1.x - p0.x, p1.y - p0.y) / 2)));
+    for (let k = 1; k <= n; k++) {
+      const t = k / n;
+      out.push({ x: (1 - t) ** 2 * p0.x + 2 * (1 - t) * t * c.x + t ** 2 * p1.x, y: (1 - t) ** 2 * p0.y + 2 * (1 - t) * t * c.y + t ** 2 * p1.y });
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
 }
 
 let proLoaded: Promise<boolean> | null = null;
@@ -209,7 +317,13 @@ export interface SavedDrawing {
   /** The Emoji tool's character. */
   emoji?: string;
   lock?: boolean;
+  /** Its look (colour, thickness, fill…). */
+  style?: DrawStyle;
+  /** Brush: the stroke as [bars from the point, price] pairs. */
+  path?: number[];
 }
+
+export const MAX_PATH = 1600;
 
 const KNOWN = new Set<string>(ALL_TOOLS.map((t) => t.id));
 
@@ -226,10 +340,22 @@ export function cleanDrawings(raw: unknown): SavedDrawing[] {
         o.points.length > 0 &&
         o.points.length <= 400 &&
         o.points.every((p) => Number.isFinite(p?.t) && Number.isFinite(p?.v) && (p.a === undefined || (Number.isInteger(p.a) && p.a > 0 && p.a <= 1000))) &&
-        (o.text === undefined || (typeof o.text === "string" && o.text.length <= 200)) &&
-        (o.emoji === undefined || (typeof o.emoji === "string" && o.emoji.length <= 16))
+        (o.text === undefined || (typeof o.text === "string" && o.text.length <= 1000)) &&
+        (o.emoji === undefined || (typeof o.emoji === "string" && o.emoji.length <= 16)) &&
+        (o.path === undefined || (Array.isArray(o.path) && o.path.length <= MAX_PATH && o.path.length % 2 === 0 && o.path.every(Number.isFinite)))
       );
     })
     .slice(0, 200)
-    .map((d) => ({ name: d.name, points: d.points.map((p) => ({ t: p.t, v: p.v, ...(p.a ? { a: p.a } : {}) })), ...(d.text ? { text: d.text } : {}), ...(d.emoji ? { emoji: d.emoji } : {}), ...(d.lock ? { lock: true } : {}) }));
+    .map((d) => {
+      const style = cleanStyle(d.style);
+      return {
+        name: d.name,
+        points: d.points.map((p) => ({ t: p.t, v: p.v, ...(p.a ? { a: p.a } : {}) })),
+        ...(d.text ? { text: d.text } : {}),
+        ...(d.emoji ? { emoji: d.emoji } : {}),
+        ...(d.lock ? { lock: true } : {}),
+        ...(style ? { style } : {}),
+        ...(d.path ? { path: d.path } : {}),
+      };
+    });
 }

@@ -106,16 +106,40 @@ test("a trend line is drawn, saved, and back after a reload", async ({ page }) =
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]"))).toHaveLength(0);
 });
 
-test("text labels ask for their words", async ({ page }) => {
+test("text is typed right on the chart, with no dialog", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Text" }).click();
   await clickAt(page, 0.5, 0.3);
-  const dialog = page.getByRole("dialog", { name: "Text" });
-  await dialog.getByRole("textbox").fill("Base breakout");
-  await dialog.getByRole("button", { name: "Save" }).click();
+  const editor = page.getByRole("textbox", { name: "Text on the chart" });
+  await expect(editor).toBeFocused();
+  await page.keyboard.type("Base breakout");
+  await page.keyboard.press("Enter");
+  await expect(editor).toHaveCount(0);
   await expect(page.getByText("Drawings saved")).toBeVisible();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]"));
   expect(saved[0]).toMatchObject({ name: "lbText", text: "Base breakout" });
+});
+
+test("a selected drawing gets a style bar: colour, thickness, line style, fill", async ({ page }) => {
+  await open(page);
+  const drawings = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]"));
+  await expect(page.getByRole("button", { name: "Rectangle" })).toBeEnabled();
+  await page.getByRole("button", { name: "Rectangle" }).click();
+  await clickAt(page, 0.3, 0.2);
+  await clickAt(page, 0.5, 0.4);
+  await expect.poll(async () => (await drawings()).length).toBe(1);
+  // A new drawing stays selected, with its style bar.
+  const bar = page.getByRole("toolbar", { name: "Drawing style" });
+  await expect(bar).toBeVisible();
+  await bar.getByRole("radio", { name: "4 px" }).click();
+  await bar.getByRole("radio", { name: "Dashed line" }).click();
+  await bar.getByRole("switch", { name: "Fill" }).click();
+  await bar.getByRole("button", { name: "Outline colour" }).click();
+  await page.getByRole("option", { name: "#f23645" }).first().click();
+  await expect.poll(async () => (await drawings())[0].style).toMatchObject({ width: 4, dash: "dashed", fillOn: false, color: "#f23645" });
+  // The next rectangle starts with the same look.
+  const styles = await page.evaluate(() => JSON.parse(localStorage.getItem("lb_tool_styles") ?? "{}"));
+  expect(styles.rect).toMatchObject({ width: 4, dash: "dashed" });
 });
 
 test("clear all needs a second tap", async ({ page }) => {
@@ -333,7 +357,10 @@ test("drawing like TradingView: press-drag-release draws a rectangle, the brush 
   await drag(0.2, 0.4, 0.45, 0.3);
   await expect.poll(async () => (await drawings()).length).toBe(2);
   expect((await drawings())[1].name).toBe("lbBrush");
-  expect((await drawings())[1].points.length).toBeGreaterThan(4);
+  // A pen stroke: every bit of movement, between candles too (fractions of a bar), not snapped.
+  const path: number[] = (await drawings())[1].path;
+  expect(path.length).toBeGreaterThan(20);
+  expect(path.filter((_, k) => k % 2 === 0).some((d) => !Number.isInteger(d))).toBe(true);
 });
 
 test("the sidebar can be reordered by dragging, and the cursor mode is kept", async ({ page }) => {
@@ -342,10 +369,40 @@ test("the sidebar can be reordered by dragging, and the cursor mode is kept", as
   await tools.getByRole("button", { name: "Brush" }).dragTo(tools.getByRole("button", { name: "Trend line" }));
   const order = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_tool_order") ?? "[]"));
   expect((await order())[0]).toBe("lbBrush");
-  await tools.getByRole("button", { name: "Demonstration" }).click();
-  await expect(chart(page)).toHaveAttribute("data-cursor", "demo");
+  await tools.getByRole("button", { name: "Arrow", exact: true }).first().click();
+  await expect(chart(page)).toHaveAttribute("data-cursor", "pointer");
   await page.reload();
-  await expect(chart(page)).toHaveAttribute("data-cursor", "demo");
+  await expect(chart(page)).toHaveAttribute("data-cursor", "pointer");
   const labels = await tools.locator(".ct-tool").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   expect(labels.slice(0, 5)).toEqual(["Cross", "Arrow", "Demonstration", "Brush", "Trend line"]);
+});
+
+test("demonstration is on only when picked; any drawing tool goes back to the cross", async ({ page }) => {
+  await open(page);
+  const tools = page.getByRole("navigation", { name: "Drawing tools" });
+  await tools.getByRole("button", { name: "Demonstration" }).click();
+  await expect(chart(page)).toHaveAttribute("data-cursor", "demo");
+  await tools.getByRole("button", { name: "Trend line" }).click();
+  await expect(tools.getByRole("button", { name: "Cross" })).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Escape");
+  await tools.getByRole("button", { name: "Demonstration" }).click();
+  await page.reload();
+  await expect(chart(page)).toHaveAttribute("data-cursor", "cross");
+});
+
+test("emoji panel opens beside the tool bar, scrolls down, and places the emoji", async ({ page }) => {
+  await open(page);
+  const tools = page.getByRole("navigation", { name: "Drawing tools" });
+  await tools.getByRole("button", { name: "Emoji" }).hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Emoji");
+  await tools.getByRole("button", { name: "Emoji" }).click();
+  const panel = page.getByRole("dialog", { name: "Emojis" });
+  await expect(panel).toBeVisible();
+  const list = panel.locator(".ep-list");
+  expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth)).toBe(true);
+  await panel.getByRole("tab", { name: "Hands" }).click();
+  await panel.getByRole("button", { name: "👍" }).click();
+  await expect(panel).toHaveCount(0);
+  await clickAt(page, 0.5, 0.3);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]")[0]?.emoji)).toBe("👍");
 });
