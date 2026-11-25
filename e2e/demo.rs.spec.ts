@@ -8,7 +8,7 @@ test("RS tab opens with RS line new high on and results grouped by session", asy
   await page.goto("/");
   await page.getByRole("tab", { name: "RS" }).click();
   await expect(page).toHaveURL(/tab=rs/);
-  const flag = page.getByRole("group", { name: "RS filters" }).getByRole("button", { name: "RS line new high", exact: true });
+  const flag = page.getByRole("group", { name: "RS filters" }).getByRole("button", { name: / – RS line new high$/ });
   await expect(flag).toHaveAttribute("aria-pressed", "true");
   await expect(rows(page).first()).toBeVisible();
   await expect(page.locator("#rs-results .group-row").first()).toBeVisible();
@@ -23,28 +23,28 @@ test("score and flag filters narrow the list, Reset brings back the default", as
   await expect(rows(page).first()).toBeVisible();
   const before = await rows(page).count();
 
-  await page.getByRole("button", { name: "Trend Score", exact: true }).click();
+  await page.getByRole("button", { name: /^TS – Trend Score$/ }).click();
   await page.getByRole("menuitemradio", { name: "20 and above" }).click();
-  await expect(page.getByRole("button", { name: /Trend Score: 20 and above/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^TS .*20.* – Trend Score$/ })).toBeVisible();
   await expect.poll(() => rows(page).count()).toBeLessThanOrEqual(before);
   const scores = await rows(page).evaluateAll((trs) => trs.map((tr) => Number((tr.querySelectorAll("td")[3]?.textContent ?? "").replace(/[^0-9.\-−]/g, "").replace("−", "-"))));
   expect(scores.every((s) => s >= 20)).toBe(true);
 
-  await page.getByRole("button", { name: "RS line new high", exact: true }).click();
-  await page.getByRole("button", { name: "Bullish background", exact: true }).click();
+  await page.getByRole("button", { name: / – RS line new high$/ }).click();
+  await page.getByRole("button", { name: / – Bullish background$/ }).click();
   await expect(rows(page).first()).toBeVisible();
 
   await page.getByRole("button", { name: "Reset", exact: true }).click();
-  await expect(page.getByRole("button", { name: "RS line new high", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: "Trend Score", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: / – RS line new high$/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /^TS – Trend Score$/ })).toBeVisible();
 });
 
 test("a filter set with no matches says so and offers Reset", async ({ page }) => {
   await page.goto("/?tab=rs");
   for (const name of ["RS new high before price", "Strong bullish", "Trend turned up"]) {
-    await page.getByRole("button", { name, exact: true }).click();
+    await page.getByRole("button", { name: new RegExp(` – ${name}$`) }).click();
   }
-  await page.getByRole("button", { name: "Momentum Score", exact: true }).click();
+  await page.getByRole("button", { name: /^MS – Momentum Score$/ }).click();
   await page.getByRole("menuitemradio", { name: "0 to 20" }).click();
   await expect(page.getByText("No stocks match these filters.")).toBeVisible();
   await page.getByRole("button", { name: "Reset filters" }).click();

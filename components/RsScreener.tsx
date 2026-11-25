@@ -370,7 +370,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
           {RS_FLAGS.map(([flag, label, hint]) => {
             const on = filters.flags.includes(flag);
             return (
-              <button key={flag} type="button" className="chip" aria-pressed={on} title={hint} aria-label={hint.split(":")[0]} onClick={() => toggleFlag(flag)}>
+              <button key={flag} type="button" className="chip" aria-pressed={on} title={hint} aria-label={`${label} – ${hint.split(":")[0]}`} onClick={() => toggleFlag(flag)}>
                 {label}
               </button>
             );
@@ -683,7 +683,8 @@ function ScoreMenu({
         data-active={value.mode !== "any"}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={active ? `${label}: ${options.find(([, f]) => sameFilter(f, value))?.[0]}` : label}
+        // The visible text first (WCAG: what you see is part of what you can say), then the full name.
+        aria-label={`${active ?? short} – ${label}`}
         onClick={() => {
           place();
           setOpen((o) => !o);
