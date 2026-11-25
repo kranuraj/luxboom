@@ -37,10 +37,15 @@ export function buildPayload(
     // RS new highs look back one year: 252 sessions, 52 weeks or 12 months.
     const r = luxrs(chart, aligned, tf === "W" ? 52 : tf === "M" ? 12 : 252);
     const last = chart.close.length - 1;
+    // The RS line is price ÷ benchmark, often a tiny number (0.00034): shown ×10ⁿ so it reads
+    // between 1 and 100 (3.40), which keeps its scale narrow. Only its level changes, not its shape.
+    const latest = [...r.rs].reverse().find((v) => Number.isFinite(v) && v > 0);
+    const k = latest ? 10 ** -Math.floor(Math.log10(latest)) : 1;
+    const scaled = (s: number[]) => s.map((v) => v * k);
     rs = {
-      rs: line(r.rs),
-      fast: line(r.fastMa),
-      slow: line(r.slowMa),
+      rs: line(scaled(r.rs)),
+      fast: line(scaled(r.fastMa)),
+      slow: line(scaled(r.slowMa)),
       trend: line(r.trend),
       bullCross: at(r.bullishCross),
       bearCross: at(r.bearishCross),

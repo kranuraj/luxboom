@@ -640,7 +640,7 @@ export function registerLuxIndicators() {
   registerIndicator({
     name: "LUXRS",
     shortName: "LuxRS",
-    precision: 4,
+    precision: 2,
     calcParams: [0],
     figures: [
       { key: "rs", title: "RS: ", type: "line" },
