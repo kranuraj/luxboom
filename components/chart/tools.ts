@@ -45,16 +45,16 @@ export const MAIN_TOOLS: Tool[] = [
   { id: "lbRange", label: "Price range" },
   { id: "lbBrush", label: "Brush" },
   { id: "lbEmoji", label: "Emoji" },
+  { id: "parallelStraightLine", label: "Parallel channel" },
+  { id: "fibonacciLine", label: "Fib retracement" },
 ];
 
-/** Under "More". */
-export const MORE_TOOLS: Tool[] = [
+/** No longer offered, but drawings made with them earlier still show. */
+const RETIRED_TOOLS: Tool[] = [
   { id: "rayLine", label: "Ray" },
   { id: "priceLine", label: "Price line" },
   { id: "verticalStraightLine", label: "Vertical line" },
-  { id: "parallelStraightLine", label: "Parallel channel" },
   { id: "priceChannelLine", label: "Price channel" },
-  { id: "fibonacciLine", label: "Fib retracement" },
   { id: "fibonacciExtension", label: "Fib extension", pro: true },
   { id: "triangle", label: "Triangle", pro: true },
 ];
@@ -62,7 +62,7 @@ export const MORE_TOOLS: Tool[] = [
 /** Drawn by pressing and dragging (as on TradingView); clicking point by point still works. */
 export const DRAG_TOOLS = new Set<ToolId>(["segment", "rect", "circle", "arrow", "lbRange", "rayLine", "fibonacciLine", "lbBrush"]);
 
-export const ALL_TOOLS = [...MAIN_TOOLS, ...MORE_TOOLS];
+export const ALL_TOOLS = [...MAIN_TOOLS, ...RETIRED_TOOLS];
 
 let textRegistered = false;
 
@@ -258,6 +258,17 @@ export function registerTextOverlay() {
       for (let k = 0; k + 1 < path.length; k += 2) pts.push({ x: x0 + path[k] * barSpace.bar, y: yAxis.convertToPixel(path[k + 1]) });
       return [{ type: "line", attrs: { coordinates: smoothPath(pts) }, styles: { smooth: false } }];
     },
+  });
+
+  // Horizontal ray: always runs right from its point (KLineCharts' own points either way).
+  registerOverlay({
+    name: "horizontalRayLine",
+    totalStep: 2,
+    needDefaultPointFigure: true,
+    needDefaultXAxisFigure: false,
+    needDefaultYAxisFigure: true,
+    createPointFigures: ({ coordinates, bounding }) =>
+      coordinates[0] ? [{ type: "line", attrs: { coordinates: [coordinates[0], { x: bounding.width, y: coordinates[0].y }] } }] : [],
   });
 
   // Emoji: one character at a point, from the picker (extendData.emoji).

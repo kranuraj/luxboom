@@ -27,7 +27,7 @@ import { attachMousePan, attachPinch, attachTimeAxis, attachTouchPriceScale, MIN
 import { DEFAULT_BOOM, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend } from "./indicators";
 import { AXIS_INK, chartStyles, palette, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
-import { ALL_TOOLS, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, MORE_TOOLS, overlayStyles, registerTextOverlay, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
+import { ALL_TOOLS, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
 import { DrawingBar } from "./DrawingBar";
 import "./chart.css";
 
@@ -1219,7 +1219,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     prefs.panels.vol && "LuxVol",
   ].filter(Boolean) as string[];
   const toolLabel = ALL_TOOLS.find((t) => t.id === tool)?.label;
-  const moreActive = MORE_TOOLS.some((t) => t.id === tool);
 
   const orderedTools = toolOrder.map((id) => MAIN_TOOLS.find((t) => t.id === id)!).filter(Boolean);
   const moveTool = (from: ToolId, to: ToolId) => {
@@ -1619,34 +1618,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
           ))}
           <span className="ct-sep" aria-hidden="true" />
           {orderedTools.map(toolButton)}
-          <div className="ct-menu-wrap">
-            <button
-              type="button"
-              className="ct-tool"
-              aria-pressed={moreActive}
-              aria-expanded={menu === "more"}
-              aria-label="More drawing tools"
-              data-tip="More drawing tools"
-              onClick={(e) => {
-                // The sidebar scrolls, so the menu is placed against the screen beside its button.
-                const b = e.currentTarget.getBoundingClientRect();
-                setMoreAt({ left: b.right + 6, top: Math.min(b.top, window.innerHeight - 380) });
-                setMenu(menu === "more" ? null : "more");
-              }}
-            >
-              <MoreHorizontal size={18} strokeWidth={1.8} aria-hidden="true" />
-            </button>
-            {menu === "more" && (
-              <div className="ct-pop ct-more" role="menu" style={moreAt ? { position: "fixed", left: moreAt.left, top: Math.max(8, moreAt.top) } : undefined}>
-                {MORE_TOOLS.map((t) => (
-                  <button key={t.id} type="button" role="menuitem" disabled={t.pro && !proReady} aria-pressed={tool === t.id} onClick={() => pickTool(t.id)}>
-                    <ToolIcon id={t.id} />
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
           <span className="ct-sep" aria-hidden="true" />
           <button type="button" className="ct-tool" aria-pressed={magnet} aria-label="Magnet: snap to prices" data-tip="Magnet: snap to open, high, low or close" onClick={toggleMagnet}>
             <Magnet size={17} strokeWidth={1.8} aria-hidden="true" />
@@ -1855,7 +1826,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
                   <ToolIcon id="cursor" />
                   <span>Cursor</span>
                 </button>
-                {[...orderedTools, ...MORE_TOOLS].map((t) => (
+                {orderedTools.map((t) => (
                   <button key={t.id} type="button" disabled={t.pro && !proReady} aria-pressed={tool === t.id} onClick={() => { chooseTool(t.id); setMenu(null); }}>
                     <ToolIcon id={t.id} />
                     <span>{t.label}</span>
