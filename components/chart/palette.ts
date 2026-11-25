@@ -104,8 +104,8 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
       },
     },
     indicator: {
-      // Phones: no indicator values on the chart when tapping a candle; the header shows the candle's prices.
-      tooltip: { showRule: compact ? "none" : "always", text: { color: p.text, size: compact ? 10 : 11, family: font }, showParams: false },
+      // No indicator values written on the chart (EMA 10 / 20 / 50 / 200 …); the header shows the candle's prices.
+      tooltip: { showRule: "none", text: { color: p.text, size: compact ? 10 : 11, family: font }, showParams: false },
       lastValueMark: { show: false },
     },
     xAxis: { axisLine: { color: p.rule }, tickLine: { color: p.rule }, tickText: axisText },

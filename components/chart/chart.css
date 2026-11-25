@@ -992,8 +992,7 @@
 /* Header, TradingView style: company name on top; below it the latest price and change, or the
    open / high / low / close of the candle under the crosshair. */
 .ct-co {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: none;
   font-size: 17px;
   font-weight: 600;
 }
@@ -1039,3 +1038,4 @@
 @media (max-width: 720px) {
   .ct-kind { display: none; }
 }
+.ct-title .ct-pick-caret { flex: none; }

@@ -371,7 +371,8 @@ export function ChartApp({ payload, demo }: Props) {
       const list = chart.getDataList();
       const i = d?.dataIndex;
       // Off the candles: the header goes back to the latest price and change.
-      if (!d?.kLineData || i == null || i < 0 || i >= list.length) return setHover(null);
+      // Today's candle (the newest) shows just its price and change, as TradingView does; older candles show O / H / L / C.
+      if (!d?.kLineData || i == null || i < 0 || i >= list.length - 1) return setHover(null);
       setHover({ k: d.kLineData, prev: i > 0 ? list[i - 1].close : null });
     };
     chart.subscribeAction(ActionType.OnCrosshairChange, onCross);
@@ -815,8 +816,8 @@ export function ChartApp({ payload, demo }: Props) {
                 setMenu(menu === "pick" ? null : "pick");
               }}
             >
-              <span className="ct-co">{payload.name || symbol}</span>
-              <span className="ct-ex">{payload.name ? `${symbol} · ${exchange}` : exchange}</span>
+              <span className="ct-co">{symbol}</span>
+              <span className="ct-ex">{exchange}</span>
               <ChevronDown size={15} strokeWidth={2} aria-hidden="true" className="ct-pick-caret" />
             </button>
           </h1>
