@@ -89,7 +89,7 @@ export const SHAPES = new Set<ToolId>(["rect", "circle", "triangle"]);
 export const SIZED = new Set<ToolId>(["lbText", "lbEmoji"]);
 
 export function defaultStyle(tool: ToolId): DrawStyle {
-  if (SHAPES.has(tool)) return { color: "#2962ff", width: 2, dash: "solid", fill: "#2962ff33", fillOn: true, lineOn: true };
+  if (SHAPES.has(tool)) return { color: "#2962ff", width: 1, dash: "solid", fill: "#2962ff33", fillOn: true, lineOn: true };
   if (tool === "lbText") return { color: "#2962ff", width: 1, dash: "solid", fill: "#2962ff33", fillOn: false, size: 14 };
   if (tool === "lbEmoji") return { color: "#000000", width: 1, dash: "solid", size: 28 };
   if (tool === "lbBrush") return { color: "#2962ff", width: 2, dash: "solid" };
@@ -133,8 +133,9 @@ export function cleanStyle(raw: unknown): DrawStyle | undefined {
   const o = raw as DrawStyle;
   if (typeof o.color !== "string" || !COLOR.test(o.color)) return undefined;
   if (!Number.isFinite(o.width) || o.width < 1 || o.width > 4) return undefined;
+  // Only solid lines, 1 or 2 px, now.
   if (o.dash !== "solid" && o.dash !== "dashed" && o.dash !== "dotted") return undefined;
-  const out: DrawStyle = { color: o.color, width: Math.round(o.width), dash: o.dash };
+  const out: DrawStyle = { color: o.color, width: o.width >= 2 ? 2 : 1, dash: "solid" };
   if (typeof o.fill === "string" && COLOR.test(o.fill)) out.fill = o.fill;
   if (typeof o.fillOn === "boolean") out.fillOn = o.fillOn;
   if (typeof o.lineOn === "boolean") out.lineOn = o.lineOn;
@@ -278,7 +279,18 @@ export function registerTextOverlay() {
 
 /** A pen stroke through the points: Chaikin-style corner cutting, then midpoint quadratic curves,
  *  flattened into short segments so it reads like ink, not a polyline. */
-export function smoothPath(pts: Pt[]): Pt[] {
+export function smoothPath(raw: Pt[]): Pt[] {
+  if (raw.length < 3) return raw;
+  // Drop hand jitter: points under 2 px apart, then two gentle averaging passes (ends stay put).
+  let pts: Pt[] = [raw[0]];
+  for (const p of raw.slice(1)) {
+    const q = pts[pts.length - 1];
+    if (Math.hypot(p.x - q.x, p.y - q.y) >= 2) pts.push(p);
+  }
+  if (pts[pts.length - 1] !== raw[raw.length - 1]) pts.push(raw[raw.length - 1]);
+  for (let pass = 0; pass < 2 && pts.length > 2; pass++) {
+    pts = pts.map((p, i) => (i === 0 || i === pts.length - 1 ? p : { x: (pts[i - 1].x + 2 * p.x + pts[i + 1].x) / 4, y: (pts[i - 1].y + 2 * p.y + pts[i + 1].y) / 4 }));
+  }
   if (pts.length < 3) return pts;
   const out: Pt[] = [pts[0]];
   for (let i = 1; i < pts.length - 1; i++) {

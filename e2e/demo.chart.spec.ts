@@ -120,7 +120,7 @@ test("text is typed right on the chart, with no dialog", async ({ page }) => {
   expect(saved[0]).toMatchObject({ name: "lbText", text: "Base breakout" });
 });
 
-test("a selected drawing gets a style bar: colour, thickness, line style, fill", async ({ page }) => {
+test("a selected drawing gets a simple style bar: outline, fill, colour with opacity, 1 or 2 px", async ({ page }) => {
   await open(page);
   const drawings = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]"));
   await expect(page.getByRole("button", { name: "Rectangle" })).toBeEnabled();
@@ -131,15 +131,15 @@ test("a selected drawing gets a style bar: colour, thickness, line style, fill",
   // A new drawing stays selected, with its style bar.
   const bar = page.getByRole("toolbar", { name: "Drawing style" });
   await expect(bar).toBeVisible();
-  await bar.getByRole("radio", { name: "4 px" }).click();
-  await bar.getByRole("radio", { name: "Dashed line" }).click();
+  await expect(bar.getByRole("radio")).toHaveCount(2);
+  await bar.getByRole("radio", { name: "2 px" }).click();
   await bar.getByRole("switch", { name: "Fill" }).click();
   await bar.getByRole("button", { name: "Outline colour" }).click();
   await page.getByRole("option", { name: "#f23645" }).first().click();
-  await expect.poll(async () => (await drawings())[0].style).toMatchObject({ width: 4, dash: "dashed", fillOn: false, color: "#f23645" });
+  await expect.poll(async () => (await drawings())[0].style).toMatchObject({ width: 2, fillOn: false, color: "#f23645" });
   // The next rectangle starts with the same look.
   const styles = await page.evaluate(() => JSON.parse(localStorage.getItem("lb_tool_styles") ?? "{}"));
-  expect(styles.rect).toMatchObject({ width: 4, dash: "dashed" });
+  expect(styles.rect).toMatchObject({ width: 2 });
 });
 
 test("clear all needs a second tap", async ({ page }) => {
