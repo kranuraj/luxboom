@@ -8,7 +8,7 @@ export interface Candles {
   volume: number[];
 }
 
-export type Timeframe = "D" | "W";
+export type Timeframe = "D" | "W" | "M";
 
 export const dayToTime = (day: string) => Date.parse(`${day}T00:00:00Z`);
 export const timeToDay = (t: number) => new Date(t).toISOString().slice(0, 10);

@@ -1576,3 +1576,124 @@ label.sd-row.sd-check {
     animation: none;
   }
 }
+
+/* Desktop top toolbar, TradingView-style: plain buttons, light hover, groups split by thin lines */
+.tb {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 12px;
+}
+/* Desktop: the stock's name and price take only their own width; the toolbar gets the rest. */
+@media (min-width: 721px) {
+  .ct-head > .ct-title {
+    flex: 0 1 auto;
+    max-width: 440px;
+  }
+  /* The price line (and the hovered candle's O / H / L / C) stays on one row, so the header never
+     changes height and the chart below never moves. */
+  .ct-head > .ct-title .ct-legend {
+    flex-wrap: nowrap;
+  }
+  .ct-head > .ct-title > *:not(.ct-pop) {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+}
+/* Narrower screens: icons only for Indicators, Alert and Replay. */
+@media (max-width: 1280px) {
+  .tb-wide span {
+    display: none;
+  }
+}
+.tb-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.tb-sep {
+  flex: none;
+  width: 1px;
+  height: 22px;
+  margin: 0 6px;
+  background: var(--rule);
+}
+.tb-fill {
+  flex: 1;
+}
+.tb-btn {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  min-width: 30px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tb-icon {
+  width: 34px;
+  padding: 0;
+}
+.tb-wide {
+  padding: 0 10px;
+}
+.tb-btn:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--chip);
+}
+.tb-btn[aria-checked="true"],
+.tb-btn[aria-expanded="true"] {
+  background: var(--chip);
+  font-weight: 650;
+}
+.tb-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+/* Not ready yet: greyed out, with a "Coming soon" label on hover. */
+.tb-soon {
+  color: color-mix(in srgb, var(--ink-3) 60%, transparent);
+  cursor: not-allowed;
+}
+.tb-btn[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 80;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: #131722;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 100ms 250ms;
+}
+.tb-btn[data-tip]:hover::after {
+  opacity: 1;
+}
+.tb-soon[data-tip]::after {
+  opacity: 0;
+}
+.tb-soon[data-tip]:hover::after {
+  opacity: 1;
+  transition-delay: 0ms;
+}

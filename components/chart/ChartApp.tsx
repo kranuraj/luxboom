@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
+import { AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -8,6 +8,7 @@ import { ActionType, DomPosition, dispose, init, OverlayMode, type Chart, type K
 import { CopyGuard } from "@/components/CopyGuard";
 import { loadDrawings, saveDrawings } from "@/lib/chart/drawings";
 import type { ChartPayload } from "@/lib/chart/payload";
+import type { Timeframe } from "@/lib/chart/types";
 import { cache, loadMe, type Me } from "@/lib/client-data";
 import { readList, type ChartList } from "@/lib/chart/list";
 import { chartData } from "@/app/chart/actions";
@@ -32,7 +33,9 @@ const HEIGHTS_KEY = "lb_chart_heights";
 const TF_ITEMS = [
   { exchange: "TF", symbol: "1D" },
   { exchange: "TF", symbol: "1W" },
+  { exchange: "TF", symbol: "1M" },
 ];
+const TF_NAME: Record<Timeframe, string> = { D: "Daily", W: "Weekly", M: "Monthly" };
 
 /** Panel heights the member dragged to (per device). */
 function readHeights(): Record<string, number> {
@@ -70,13 +73,13 @@ function groupsOf(p: Panel): [string, StyleField[]][] {
 }
 const PREFS_KEY = "lb_chart_prefs";
 // Chart type, as in TradingView's chart-type menu.
-type Kind = "candles" | "volume" | "ha";
-const KINDS: [Kind, string][] = [["candles", "Candles"], ["volume", "Volume candles"], ["ha", "Heikin Ashi"]];
+type Kind = "candles" | "volume" | "ha" | "line";
+const KINDS: [Kind, string][] = [["candles", "Candles"], ["volume", "Volume candles"], ["ha", "Heikin Ashi"], ["line", "Line"]];
 const KIND_KEY = "lb_chart_kind";
 function readKind(): Kind {
   try {
     const k = window.localStorage.getItem(KIND_KEY);
-    if (k === "candles" || k === "volume" || k === "ha") return k;
+    if (k === "candles" || k === "volume" || k === "ha" || k === "line") return k;
   } catch {
     // Private mode: plain candles.
   }
@@ -390,7 +393,7 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
     const chart = init(box, {
       timezone: "UTC",
       locale: "en-US",
-      styles: chartStyles(resolvedTheme(), readPrefs().panels.boom, narrow, readPrefs().logScale === true),
+      styles: chartStyles(resolvedTheme(), readPrefs().panels.boom, narrow, readPrefs().logScale === true, readKind() === "line"),
       customApi: {
         formatDate: (_f, ts, _fmt, type) => (type === 2 ? fmtDate(ts, false) : fmtDate(ts)),
       },
@@ -485,7 +488,15 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
       chart.setBarSpace(phone ? Math.max(6, Math.min(40, (width - 100) / 22)) : Math.max(4, Math.min(12, width / 140)));
       if (boxRef.current) boxRef.current.dataset.barSpace = String(chart.getBarSpace());
     }
-    if (first || switched) chart.scrollToRealTime();
+    if (first || switched) {
+      // Few candles (a monthly chart has about 36): widen them to fill the screen rather than leave
+      // most of it empty.
+      const plot = (boxRef.current?.clientWidth ?? 800) - 120;
+      const n = payload.candles.time.length;
+      if (n > 0 && n * chart.getBarSpace() < plot * 0.9) chart.setBarSpace(Math.min(40, (plot * 0.9) / n));
+      if (boxRef.current) boxRef.current.dataset.barSpace = String(chart.getBarSpace());
+      chart.scrollToRealTime();
+    }
     if (first || newStock) {
       // Drawings come once the chart has candles to place them on.
       const forStock = `${payload.exchange}:${payload.symbol}`;
@@ -528,7 +539,7 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
     const chart = chartRef.current;
     if (!chart) return;
     const ext = extend(payload);
-    chart.setStyles(chartStyles(theme, prefs.panels.boom, compact, prefs.logScale === true));
+    chart.setStyles(chartStyles(theme, prefs.panels.boom, compact, prefs.logScale === true, kind === "line"));
     const pal = ext.pal;
     const version = [Date.now()];
     const sync = (name: string, paneId: string, on: boolean, height: number, styles?: object) => {
@@ -662,6 +673,7 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
     applySnapshot(next);
   };
   const canUndo = undoStack.current.length > 0;
+  const canRedo = redoStack.current.length > 0;
 
   const toggleHidden = () => {
     const chart = chartRef.current;
@@ -728,7 +740,7 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
    * screener rather than through every stock.
    */
   const switchSeq = useRef(0);
-  const switchTo = (ex: string, sym: string, nextTf: "D" | "W") => {
+  const switchTo = (ex: string, sym: string, nextTf: Timeframe) => {
     const url = chartUrl(ex, sym, nextTf);
     const seq = ++switchSeq.current;
     startTransition(async () => {
@@ -772,7 +784,7 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
   const typedSymbol = /^[A-Z0-9&._-]{1,40}$/.test(q) && !pickMatches.some((i) => i.symbol === q) ? q : null;
 
   // ── Header actions ──
-  const setTf = (next: "D" | "W") => {
+  const setTf = (next: Timeframe) => {
     if (next === tf) return;
     switchTo(exchange, symbol, next);
   };
@@ -883,6 +895,53 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
     const t = window.setTimeout(measureScales, 60);
     return () => window.clearTimeout(t);
   }, [prefs, payload, compact, measureScales]);
+
+  // ── Full screen and snapshot (top toolbar) ──
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+    const on = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    else void document.documentElement.requestFullscreen?.().catch(() => undefined);
+  };
+  /** Saves the whole chart (all panels, drawings included) as a PNG, marked with who saved it. */
+  const snapshot = () => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const src = chart.getConvertPictureUrl(true, "png", palette(theme).bg);
+    const img = new Image();
+    img.onload = () => {
+      // The picture is at the screen's pixel density: size the heading to match.
+      const k = img.width / Math.max(1, boxRef.current?.clientWidth ?? img.width);
+      const band = Math.round(30 * k);
+      const c = document.createElement("canvas");
+      c.width = img.width;
+      c.height = img.height + band;
+      const ctx = c.getContext("2d");
+      if (!ctx) return;
+      const pal = palette(theme);
+      ctx.fillStyle = pal.bg;
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, band);
+      ctx.fillStyle = pal.text;
+      ctx.font = `600 ${Math.round(13 * k)}px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif`;
+      ctx.textBaseline = "middle";
+      ctx.fillText(`${symbol} · ${exchange} · ${TF_NAME[tf]} · ${fmtDate(candles.time[last])}`, 10 * k, band / 2);
+      ctx.textAlign = "right";
+      ctx.fillStyle = pal.muted;
+      ctx.font = `${Math.round(12 * k)}px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif`;
+      const who = me?.viewer?.email ?? me?.viewer?.name ?? "";
+      ctx.fillText(`LuxBoom${who ? ` · ${who}` : ""}`, c.width - 10 * k, band / 2);
+      const a = document.createElement("a");
+      a.href = c.toDataURL("image/png");
+      a.download = `luxboom-${symbol.toLowerCase()}-${TF_NAME[tf].toLowerCase()}-${new Date().toISOString().slice(0, 10)}.png`;
+      a.click();
+    };
+    img.src = src;
+  };
 
   // The Indicators menu: just the three indicators (show / hide, ⚙ for everything else), a drop-down
   // on desktop and a sheet from the footer on phones.
@@ -1006,35 +1065,33 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
             </div>
           )}
         </div>
-        <div className="ct-actions">
-          <div className="ct-seg" role="radiogroup" aria-label="Timeframe">
-            {(["D", "W"] as const).map((v) => (
-              <button key={v} type="button" role="radio" aria-checked={tf === v} onClick={() => setTf(v)}>
-                {v === "D" ? "1D" : "1W"}
+        <div className="ct-actions tb" role="toolbar" aria-label="Chart toolbar">
+          {/* TradingView's top toolbar. Phones keep the footer, with these in its menus. */}
+          <div className="tb-group" role="radiogroup" aria-label="Timeframe">
+            {(["1h", "2h", "4h"] as const).map((v) => (
+              <button key={v} type="button" className="tb-btn tb-soon" aria-disabled="true" data-tip="Coming soon" aria-label={`${v}: coming soon`}>
+                {v}
+              </button>
+            ))}
+            {(["D", "W", "M"] as const).map((v) => (
+              <button key={v} type="button" role="radio" className="tb-btn" aria-checked={tf === v} title={TF_NAME[v]} onClick={() => setTf(v)}>
+                {v}
               </button>
             ))}
           </div>
-          {/* Chart type, as in TradingView's top toolbar. Phones have it in the footer's ⋯ menu. */}
-          <div className="ct-menu-wrap ct-kind">
-            <button type="button" className="ct-btn" aria-label={`Chart type: ${KINDS.find(([k]) => k === kind)?.[1]}`} title="Chart type" aria-expanded={menu === "kind"} aria-haspopup="true" onClick={() => setMenu(menu === "kind" ? null : "kind")}>
-              <ChartCandlestick size={17} strokeWidth={1.9} aria-hidden="true" />
-              <ChevronDown size={13} strokeWidth={2} aria-hidden="true" />
-            </button>
-            {menu === "kind" && (
-              <div className="ct-pop ct-kind-pop" role="menu" aria-label="Chart type">
-                {KINDS.map(([k, label]) => (
-                  <button key={k} type="button" role="menuitemradio" aria-checked={kind === k} onClick={() => { pickKind(k); setMenu(null); }}>
-                    <span>{label}</span>
-                    {kind === k && <CheckIcon size={15} strokeWidth={2} aria-hidden="true" />}
-                  </button>
-                ))}
-              </div>
-            )}
+          <span className="tb-sep" aria-hidden="true" />
+          <div className="tb-group" role="radiogroup" aria-label="Chart type">
+            {KINDS.map(([k, label]) => (
+              <button key={k} type="button" role="radio" className="tb-btn tb-icon" aria-checked={kind === k} aria-label={label} data-tip={label} onClick={() => pickKind(k)}>
+                <KindIcon kind={k} />
+              </button>
+            ))}
           </div>
+          <span className="tb-sep" aria-hidden="true" />
           <div className="ct-menu-wrap">
-            <button type="button" className="ct-btn" aria-expanded={menu === "indicators"} aria-haspopup="true" onClick={() => setMenu(menu === "indicators" ? null : "indicators")}>
-              <Layers size={17} strokeWidth={1.9} aria-hidden="true" />
-              <span className="ct-btn-label">Indicators</span>
+            <button type="button" className="tb-btn tb-wide" aria-label="Indicators" data-tip="Indicators" aria-expanded={menu === "indicators"} aria-haspopup="true" onClick={() => setMenu(menu === "indicators" ? null : "indicators")}>
+              <Layers size={18} strokeWidth={1.7} aria-hidden="true" />
+              <span>Indicators</span>
             </button>
             {menu === "indicators" && !compact && (
               <div className="ct-pop ct-ind" role="menu">
@@ -1042,8 +1099,31 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
               </div>
             )}
           </div>
-          <button type="button" className="ct-btn icon" aria-label={theme === "dark" ? "Light theme" : "Dark theme"} title={theme === "dark" ? "Light theme" : "Dark theme"} onClick={flipTheme}>
-            {theme === "dark" ? <Sun size={17} strokeWidth={1.9} aria-hidden="true" /> : <Moon size={17} strokeWidth={1.9} aria-hidden="true" />}
+          <span className="tb-sep" aria-hidden="true" />
+          <button type="button" className="tb-btn tb-wide tb-soon" aria-disabled="true" data-tip="Coming soon" aria-label="Alert: coming soon">
+            <AlarmClockPlus size={18} strokeWidth={1.7} aria-hidden="true" />
+            <span>Alert</span>
+          </button>
+          <button type="button" className="tb-btn tb-wide tb-soon" aria-disabled="true" data-tip="Coming soon" aria-label="Replay: coming soon">
+            <Rewind size={18} strokeWidth={1.7} aria-hidden="true" />
+            <span>Replay</span>
+          </button>
+          <span className="tb-sep" aria-hidden="true" />
+          <button type="button" className="tb-btn tb-icon" aria-label="Undo" data-tip="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>
+            <Undo2 size={18} strokeWidth={1.7} aria-hidden="true" />
+          </button>
+          <button type="button" className="tb-btn tb-icon" aria-label="Redo" data-tip="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}>
+            <Redo2 size={18} strokeWidth={1.7} aria-hidden="true" />
+          </button>
+          <span className="tb-fill" aria-hidden="true" />
+          <button type="button" className="tb-btn tb-icon" aria-label={fullscreen ? "Exit full screen" : "Full screen"} data-tip={fullscreen ? "Exit full screen" : "Full screen"} onClick={toggleFullscreen}>
+            {fullscreen ? <Minimize size={18} strokeWidth={1.7} aria-hidden="true" /> : <Maximize size={18} strokeWidth={1.7} aria-hidden="true" />}
+          </button>
+          <button type="button" className="tb-btn tb-icon" aria-label="Save a picture of the chart" data-tip="Snapshot" onClick={snapshot}>
+            <Camera size={18} strokeWidth={1.7} aria-hidden="true" />
+          </button>
+          <button type="button" className="tb-btn tb-icon" aria-label={theme === "dark" ? "Light theme" : "Dark theme"} data-tip={theme === "dark" ? "Light theme" : "Dark theme"} onClick={flipTheme}>
+            {theme === "dark" ? <Sun size={18} strokeWidth={1.7} aria-hidden="true" /> : <Moon size={18} strokeWidth={1.7} aria-hidden="true" />}
           </button>
         </div>
       </header>
@@ -1079,10 +1159,6 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
             )}
           </div>
           <span className="ct-sep" aria-hidden="true" />
-          <button type="button" className="ct-tool" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>
-            <Undo2 size={17} strokeWidth={1.8} aria-hidden="true" />
-          </button>
-          <span className="ct-sep" aria-hidden="true" />
           <button type="button" className="ct-tool" aria-pressed={magnet} aria-label="Magnet: snap to prices" title="Magnet: snap to open, high, low or close" onClick={toggleMagnet}>
             <Magnet size={17} strokeWidth={1.8} aria-hidden="true" />
           </button>
@@ -1100,7 +1176,7 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
             className="ct-chart"
             data-testid="chart"
             role="img"
-            aria-label={`${symbol} ${tf === "W" ? "weekly" : "daily"} chart${shownIndicators.length ? ` with ${shownIndicators.join(", ")}` : ""}`}
+            aria-label={`${symbol} ${TF_NAME[tf].toLowerCase()} chart${shownIndicators.length ? ` with ${shownIndicators.join(", ")}` : ""}`}
           />
           {scales.map((sc) => (
             <div key={sc.id} className="ct-scale-btns" style={{ left: sc.left, top: sc.top - 24, width: sc.width }}>
@@ -1162,7 +1238,7 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
           )}
           <div className="ct-foot">
             <span>
-              {tf === "W" ? "Weekly" : "Daily"} · {fmtDate(candles.time[last])}
+              {TF_NAME[tf]} · {fmtDate(candles.time[last])}
               {updated && ` · updated ${updated}`}
             </span>
             {saveState === "saving" && <span>Saving…</span>}
@@ -1222,11 +1298,11 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
             noun="timeframe"
             maxWidth="20vw"
             items={TF_ITEMS}
-            at={tf === "W" ? 1 : 0}
-            symbol={tf === "W" ? "1W" : "1D"}
+            at={tf === "W" ? 1 : tf === "M" ? 2 : 0}
+            symbol={`1${tf}`}
             listName="Timeframe"
             openLabel="Change timeframe"
-            onGo={(i) => setTf(i.symbol === "1W" ? "W" : "D")}
+            onGo={(i) => setTf(i.symbol.slice(1) as Timeframe)}
             onOpenList={() => setMenu(menu === "tf" ? null : "tf")}
             listOpen={menu === "tf"}
           />
@@ -1270,10 +1346,10 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
             )}
             {menu === "tf" && (
               <div className="ct-sheet-list">
-                {(["D", "W"] as const).map((v) => (
+                {(["D", "W", "M"] as const).map((v) => (
                   <button key={v} type="button" aria-current={tf === v ? "true" : undefined} onClick={() => { setMenu(null); setTf(v); }}>
-                    <span>{v === "D" ? "1 day" : "1 week"}</span>
-                    <span className="ct-sheet-state">{v === "D" ? "1D" : "1W"}</span>
+                    <span>{v === "D" ? "1 day" : v === "W" ? "1 week" : "1 month"}</span>
+                    <span className="ct-sheet-state">1{v}</span>
                   </button>
                 ))}
                 <button type="button" disabled>
@@ -1287,7 +1363,7 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
               <div className="ct-sheet-list">
                 {/* Phones: the chart's status line (hidden under the chart there) lives here. */}
                 <p className="ct-sheet-info">
-                  {tf === "W" ? "Weekly" : "Daily"} · {fmtDate(candles.time[last])}
+                  {TF_NAME[tf]} · {fmtDate(candles.time[last])}
                   {updated && ` · updated ${updated}`}
                   {saveState === "saving" && " · Saving…"}
                   {saveState === "saved" && " · Drawings saved"}
@@ -1477,5 +1553,36 @@ function StyleButton({ name, onClick }: { name: string; onClick: () => void }) {
     <button type="button" className="ct-style-btn" aria-label={`${name} settings`} title={`${name} settings`} onClick={onClick}>
       <Settings2 size={15} strokeWidth={1.9} aria-hidden="true" />
     </button>
+  );
+}
+
+/** The chart types as small pictures, as in TradingView's toolbar. */
+function KindIcon({ kind }: { kind: Kind }) {
+  const S = { fill: "none", stroke: "currentColor", strokeWidth: 1.4, strokeLinecap: "round" as const };
+  return (
+    <svg width={20} height={20} viewBox="0 0 20 20" aria-hidden="true">
+      {kind === "candles" && (
+        <>
+          <path {...S} d="M6 3v3M6 14v3M14 2v4M14 13v4" />
+          <rect {...S} x={4} y={6} width={4} height={8} rx={0.5} />
+          <rect x={12} y={6} width={4} height={7} rx={0.5} fill="currentColor" />
+        </>
+      )}
+      {kind === "volume" && (
+        <>
+          <path {...S} d="M5 3v3M5 14v3M14 2v3M14 14v4" />
+          <rect {...S} x={3.5} y={6} width={3} height={8} rx={0.5} />
+          <rect x={10} y={5} width={8} height={9} rx={0.5} fill="currentColor" />
+        </>
+      )}
+      {kind === "ha" && (
+        <>
+          <path {...S} d="M6 2v4M6 13v5M14 3v3M14 14v3" />
+          <rect {...S} x={4} y={6} width={4} height={7} rx={2} />
+          <rect x={12} y={6} width={4} height={8} rx={2} fill="currentColor" />
+        </>
+      )}
+      {kind === "line" && <path {...S} strokeWidth={1.6} strokeLinejoin="round" d="M2 15l4.5-5 3.5 3 4-6 4 3" />}
+    </svg>
   );
 }

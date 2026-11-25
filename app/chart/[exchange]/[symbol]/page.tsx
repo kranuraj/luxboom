@@ -18,7 +18,8 @@ export default async function ChartPage({ params, searchParams }: { params: Prom
   const exchange = p.exchange.toUpperCase();
   const symbol = decodeURIComponent(p.symbol).toUpperCase();
   if ((exchange !== "NSE" && exchange !== "BSE") || !SYMBOL_RE.test(symbol)) notFound();
-  const tf = (await searchParams).tf?.toUpperCase() === "W" ? "W" : "D";
+  const tfParam = (await searchParams).tf?.toUpperCase();
+  const tf = tfParam === "W" ? "W" : tfParam === "M" ? "M" : "D";
   const access = isDemo ? "ok" : await chartAccess();
   if (access !== "ok") {
     return (
