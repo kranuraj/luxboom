@@ -431,16 +431,25 @@ test("LuxRS marks: their size can be set (four steps)", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").styles?.widths?.rsNewHigh)).toBe(4);
 });
 
-test("a drawing tool stays on: draw again and again until another tool or Escape", async ({ page }) => {
+test("the brush stays on for stroke after stroke; other tools are picked each time", async ({ page }) => {
   await open(page);
   const tools = page.getByRole("navigation", { name: "Drawing tools" });
   await tools.getByRole("button", { name: "Horizontal line" }).click();
   await clickAt(page, 0.5, 0.2);
-  await clickAt(page, 0.5, 0.3);
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]").length)).toBe(2);
-  await expect(tools.getByRole("button", { name: "Horizontal line" })).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press("Escape");
   await expect(tools.getByRole("button", { name: "Horizontal line" })).toHaveAttribute("aria-pressed", "false");
+
+  const box = (await chart(page).boundingBox())!;
+  await tools.getByRole("button", { name: "Brush" }).click();
+  for (const fy of [0.3, 0.4]) {
+    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * fy);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * (fy + 0.05), { steps: 10 });
+    await page.mouse.up();
+  }
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]").length)).toBe(3);
+  await expect(tools.getByRole("button", { name: "Brush" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(tools.getByRole("button", { name: "Brush" })).toHaveAttribute("aria-pressed", "false");
 });
 
 test("watermark: position (corners or centre) and size, kept with the settings", async ({ page }) => {

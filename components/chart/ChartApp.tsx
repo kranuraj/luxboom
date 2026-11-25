@@ -638,9 +638,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
       }
       if (existing) chart.overrideIndicator({ name, extendData: ext, calcParams: version, styles }, paneId);
       else if (paneId === "candle_pane") chart.createIndicator({ name, extendData: ext, calcParams: version, styles }, true, { id: paneId });
-      else chart.createIndicator({ name, extendData: ext, calcParams: version, styles }, false, { id: paneId, height, minHeight: 60 });
+      else chart.createIndicator({ name, extendData: ext, calcParams: version, styles }, false, { id: paneId, height, minHeight: 60, gap: TABLE_GAP });
+      // Room at the top for the panel's table, so the lines and dots start below it.
+      if (paneId !== "candle_pane") chart.setPaneOptions({ id: paneId, gap: TABLE_GAP });
     };
     const h = boxRef.current?.clientHeight ?? 600;
+    // Pixels (KLineCharts reads values of 1 or more as pixels): the table's row plus a little air.
+    const TABLE_GAP = { top: compact ? 40 : 34, bottom: 0.1 };
     sync("LUXBOOM", "candle_pane", prefs.panels.boom, 0, { lines: pal.ema.map((color) => ({ color, size: 1 })) });
     const saved = readHeights();
     sync("LUXRS", PANES.rs, prefs.panels.rs && Boolean(payload.rs), saved[PANES.rs] ?? Math.round(h * (compact ? 0.2 : 0.22)), {
@@ -769,10 +773,15 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
       ...handlers,
     }) as string | null;
   };
-  // A drawing tool stays on after each drawing (draw again and again) until another tool, the same
-  // tool's button or Escape turns it off.
+  // The brush stays on after each stroke until another tool, its own button or Escape turns it off.
   const rearmRef = useRef<(t: ToolId) => void>(() => undefined);
-  rearmRef.current = (t: ToolId) => window.setTimeout(() => pickTool(t), 0);
+  // Only the brush stays on (write again and again); other tools are picked for each drawing.
+  rearmRef.current = (t: ToolId) => {
+    if (t !== "lbBrush") return;
+    // Ready for the next stroke straight away, even before the screen updates.
+    toolRef.current = t;
+    window.setTimeout(() => pickTool(t), 0);
+  };
   /** Each tool's last-used look (TradingView keeps them), with the member's settings. */
   const toolStyle = (id: ToolId): DrawStyle => {
     try {
@@ -1084,7 +1093,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     }
     setTextEdit(null);
     setTextAt(null);
-    if (textEdit.fresh && text.trim()) rearmRef.current("lbText");
   };
 
   // Text is typed where it goes: an editor over the text's point, in its colour and size, with the
