@@ -53,15 +53,17 @@ type Props = {
   open: PanelId | null;
   onOpen: (id: PanelId | null) => void;
   onGo: Go;
+  /** The open panel's stocks, for the up / down arrow keys. */
+  onList?: (name: string, items: WatchItem[]) => void;
 };
 
 /** Desktop: the icon strip and the open panel. */
-export function SidePanel({ demo, exchange, current, open, onOpen, onGo }: Props) {
+export function SidePanel({ demo, exchange, current, open, onOpen, onGo, onList }: Props) {
   return (
     <div className="sp">
       {open && (
         <aside className="sp-panel" aria-label={PANELS.find((p) => p.id === open)?.label}>
-          {open === "watch" ? <WatchPanel demo={demo} exchange={exchange} current={current} onGo={onGo} /> : <TabPanel demo={demo} exchange={exchange} tab={open} current={current} onGo={onGo} />}
+          {open === "watch" ? <WatchPanel demo={demo} exchange={exchange} current={current} onGo={onGo} onList={onList} /> : <TabPanel demo={demo} exchange={exchange} tab={open} current={current} onGo={onGo} onList={onList} />}
         </aside>
       )}
       <nav className="sp-rail" aria-label="Stock lists">
@@ -93,10 +95,11 @@ function useSearchLists(demo: boolean, exchange: string) {
 const same = (a: WatchItem, b: WatchItem) => a.exchange === b.exchange && a.symbol === b.symbol;
 
 /** One of the screener's lists, as it is today. */
-function TabPanel({ demo, exchange, tab, current, onGo }: { demo: boolean; exchange: string; tab: Exclude<SearchTab, "all">; current: WatchItem; onGo: Go }) {
+function TabPanel({ demo, exchange, tab, current, onGo, onList }: { demo: boolean; exchange: string; tab: Exclude<SearchTab, "all">; current: WatchItem; onGo: Go; onList?: Props["onList"] }) {
   const lists = useSearchLists(demo, exchange);
   const items = lists?.[tab] ?? null;
   const label = PANELS.find((p) => p.id === tab)!.label;
+  useEffect(() => onList?.(label, items ?? []), [onList, label, items]);
   return (
     <>
       <header className="sp-head">
@@ -115,9 +118,8 @@ function TabPanel({ demo, exchange, tab, current, onGo }: { demo: boolean; excha
             <li key={`${i.exchange}:${i.symbol}`} className="sp-row" aria-current={same(i, current) ? "true" : undefined}>
               <button type="button" className="sp-go" ref={same(i, current) ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} onClick={() => onGo(i, label, items)}>
                 <StockLogo symbol={i.symbol} />
-                <span className="sp-name">
-                  <span className="sp-sym">{i.symbol}</span>
-                  {i.tag && <span className="sp-tag">{i.tag}</span>}
+                <span className="sp-sym" title={i.tag ? `${i.name} · ${i.tag}` : i.name}>
+                  {i.symbol}
                 </span>
               </button>
               <WatchStar demo={demo} exchange={i.exchange} symbol={i.symbol} size={14} className="watch-star sp-star" />
@@ -130,7 +132,7 @@ function TabPanel({ demo, exchange, tab, current, onGo }: { demo: boolean; excha
 }
 
 /** The member's watch list: switch, add, remove, reorder, rename (admins: several lists). */
-export function WatchPanel({ demo, exchange, current, onGo }: { demo: boolean; exchange: string; current: WatchItem; onGo: Go }) {
+export function WatchPanel({ demo, exchange, current, onGo, onList }: { demo: boolean; exchange: string; current: WatchItem; onGo: Go; onList?: Props["onList"] }) {
   const s = useWatchlists(demo);
   const list = activeList(s);
   const search = useSearchLists(demo, exchange);
@@ -143,7 +145,8 @@ export function WatchPanel({ demo, exchange, current, onGo }: { demo: boolean; e
   const [confirmDelete, setConfirmDelete] = useState(false);
   const dragFrom = useRef<number | null>(null);
 
-  const items = list?.items ?? [];
+  const items = useMemo(() => list?.items ?? [], [list]);
+  useEffect(() => onList?.(list?.name ?? "Watch list", items), [onList, list?.name, items]);
   const has = (i: WatchItem) => items.some((x) => same(x, i));
   const matches = useMemo(() => {
     const t = q.trim().toUpperCase();
@@ -304,9 +307,8 @@ export function WatchPanel({ demo, exchange, current, onGo }: { demo: boolean; e
               </span>
               <button type="button" className="sp-go" ref={same(i, current) ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} onClick={() => onGo(i, list?.name ?? "Watch list", items)}>
                 <StockLogo symbol={i.symbol} />
-                <span className="sp-name">
-                  <span className="sp-sym">{i.symbol}</span>
-                  <span className="sp-tag">{names.get(`${i.exchange}:${i.symbol}`) ?? i.exchange}</span>
+                <span className="sp-sym" title={names.get(`${i.exchange}:${i.symbol}`)}>
+                  {i.symbol}
                 </span>
               </button>
               <button type="button" className="sp-icon sp-remove" aria-label={`Remove ${i.symbol}`} title="Remove" onClick={() => void removeItem(i)}>
