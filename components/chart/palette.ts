@@ -104,7 +104,8 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
       },
     },
     indicator: {
-      tooltip: { showRule: compact ? "follow_cross" : "always", text: { color: p.text, size: compact ? 10 : 11, family: font }, showParams: false },
+      // Phones: no indicator values on the chart when tapping a candle; the header shows the candle's prices.
+      tooltip: { showRule: compact ? "none" : "always", text: { color: p.text, size: compact ? 10 : 11, family: font }, showParams: false },
       lastValueMark: { show: false },
     },
     xAxis: { axisLine: { color: p.rule }, tickLine: { color: p.rule }, tickText: axisText },

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
+import { ArrowLeft, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -50,6 +50,30 @@ type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles };
 const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, rs: true, vol: true }, styles: EMPTY_STYLES };
 const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", rs: "LuxRS", vol: "LuxVol" };
 const PREFS_KEY = "lb_chart_prefs";
+// Chart type, as in TradingView's chart-type menu.
+type Kind = "candles" | "volume" | "ha";
+const KINDS: [Kind, string][] = [["candles", "Candles"], ["volume", "Volume candles"], ["ha", "Heikin Ashi"]];
+const KIND_KEY = "lb_chart_kind";
+function readKind(volumeCandles: boolean): Kind {
+  try {
+    const k = window.localStorage.getItem(KIND_KEY);
+    if (k === "candles" || k === "volume" || k === "ha") return k;
+  } catch {
+    // Private mode: fall back to the LuxBoom setting.
+  }
+  return volumeCandles ? "volume" : "candles";
+}
+/** Heikin Ashi candles: averaged bars that smooth out the noise (same formula as TradingView). */
+function heikinAshi(o: number[], h: number[], l: number[], c: number[]) {
+  const ho: number[] = [], hc: number[] = [], hh: number[] = [], hl: number[] = [];
+  for (let i = 0; i < c.length; i++) {
+    hc[i] = (o[i] + h[i] + l[i] + c[i]) / 4;
+    ho[i] = i === 0 ? (o[i] + c[i]) / 2 : (ho[i - 1] + hc[i - 1]) / 2;
+    hh[i] = Math.max(h[i], ho[i], hc[i]);
+    hl[i] = Math.min(l[i], ho[i], hc[i]);
+  }
+  return { ho, hh, hl, hc };
+}
 
 function readPrefs(): Prefs {
   try {
@@ -90,13 +114,14 @@ export function ChartApp({ payload, demo }: Props) {
   const [theme, setTheme] = useState<ChartTheme>("light");
   const [compact, setCompact] = useState(false);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
+  const [kind, setKind] = useState<Kind>("candles");
   const [tool, setTool] = useState<ToolId | null>(null);
   const [magnet, setMagnet] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
   selectedRef.current = selected;
-  const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | null>(null);
+  const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | null>(null);
   const [pickQuery, setPickQuery] = useState("");
   const [sideOpen, setSideOpen] = useState(true);
   const [list, setList] = useState<ChartList | null>(null);
@@ -127,7 +152,9 @@ export function ChartApp({ payload, demo }: Props) {
   }, [demo]);
 
   useEffect(() => {
-    setPrefs(readPrefs());
+    const saved = readPrefs();
+    setPrefs(saved);
+    setKind(readKind(saved.boom.volumeCandles));
     setTheme(resolvedTheme());
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const onTheme = () => setTheme(resolvedTheme());
@@ -309,15 +336,18 @@ export function ChartApp({ payload, demo }: Props) {
     [theme, prefs.boom, prefs.styles, compact],
   );
 
-  const toData = (p: ChartPayload) =>
-    p.candles.time.map((timestamp, i) => ({
+  const toData = (p: ChartPayload, ha: boolean) => {
+    const c = p.candles;
+    const a = ha ? heikinAshi(c.open, c.high, c.low, c.close) : null;
+    return c.time.map((timestamp, i) => ({
       timestamp,
-      open: p.candles.open[i],
-      high: p.candles.high[i],
-      low: p.candles.low[i],
-      close: p.candles.close[i],
-      volume: Number.isFinite(p.candles.volume[i]) ? p.candles.volume[i] : 0,
+      open: a ? a.ho[i] : c.open[i],
+      high: a ? a.hh[i] : c.high[i],
+      low: a ? a.hl[i] : c.low[i],
+      close: a ? a.hc[i] : c.close[i],
+      volume: Number.isFinite(c.volume[i]) ? c.volume[i] : 0,
     }));
+  };
 
   // Create once.
   useEffect(() => {
@@ -384,7 +414,7 @@ export function ChartApp({ payload, demo }: Props) {
     const first = lastKey.current === "";
     const switched = key !== lastKey.current;
     lastKey.current = key;
-    chart.applyNewData(toData(payload));
+    chart.applyNewData(toData(payload, kind === "ha"));
     if (first || switched) {
       const width = boxRef.current?.clientWidth ?? 800;
       chart.setBarSpace(Math.max(4, Math.min(12, width / (compact ? 70 : 140))));
@@ -411,7 +441,7 @@ export function ChartApp({ payload, demo }: Props) {
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [payload]);
+  }, [payload, kind]);
 
   // Pro's overlays arrive after the first paint: place the saved drawings that need them.
   useEffect(() => {
@@ -636,7 +666,18 @@ export function ChartApp({ payload, demo }: Props) {
     document.cookie = `lb_theme=${next}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
   };
 
-  const boomOpt = (k: keyof Omit<BoomOptions, "emas" | "tableRows">) => changePrefs({ ...prefs, boom: { ...prefs.boom, [k]: !prefs.boom[k] } });
+  const boomOpt = (k: keyof Omit<BoomOptions, "emas" | "tableRows">) =>
+    k === "volumeCandles" ? pickKind(prefs.boom.volumeCandles ? "candles" : "volume") : changePrefs({ ...prefs, boom: { ...prefs.boom, [k]: !prefs.boom[k] } });
+  /** Candles, Volume candles (LuxBoom's volume colours) or Heikin Ashi. Only one at a time. */
+  const pickKind = (k: Kind) => {
+    setKind(k);
+    try {
+      window.localStorage.setItem(KIND_KEY, k);
+    } catch {
+      // Private mode: the choice lasts for this visit.
+    }
+    if (prefs.boom.volumeCandles !== (k === "volume")) changePrefs({ ...prefs, boom: { ...prefs.boom, volumeCandles: k === "volume" } });
+  };
   const tableRowOpt = (k: TableRow) =>
     changePrefs({ ...prefs, boom: { ...prefs.boom, tableRows: { ...prefs.boom.tableRows, [k]: !prefs.boom.tableRows[k] } } });
   const emaOpt = (k: number) => {
@@ -824,6 +865,23 @@ export function ChartApp({ payload, demo }: Props) {
                 {v === "D" ? "1D" : "1W"}
               </button>
             ))}
+          </div>
+          {/* Chart type, as in TradingView's top toolbar. Phones have it in the footer's ⋯ menu. */}
+          <div className="ct-menu-wrap ct-kind">
+            <button type="button" className="ct-btn" aria-label={`Chart type: ${KINDS.find(([k]) => k === kind)?.[1]}`} title="Chart type" aria-expanded={menu === "kind"} aria-haspopup="true" onClick={() => setMenu(menu === "kind" ? null : "kind")}>
+              <ChartCandlestick size={17} strokeWidth={1.9} aria-hidden="true" />
+              <ChevronDown size={13} strokeWidth={2} aria-hidden="true" />
+            </button>
+            {menu === "kind" && (
+              <div className="ct-pop ct-kind-pop" role="menu" aria-label="Chart type">
+                {KINDS.map(([k, label]) => (
+                  <button key={k} type="button" role="menuitemradio" aria-checked={kind === k} onClick={() => { pickKind(k); setMenu(null); }}>
+                    <span>{label}</span>
+                    {kind === k && <CheckIcon size={15} strokeWidth={2} aria-hidden="true" />}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <div className="ct-menu-wrap">
             <button type="button" className="ct-btn" aria-expanded={menu === "indicators"} aria-haspopup="true" onClick={() => setMenu(menu === "indicators" ? null : "indicators")}>
@@ -1038,6 +1096,15 @@ export function ChartApp({ payload, demo }: Props) {
                   {saveState === "saving" && " · Saving…"}
                   {saveState === "saved" && " · Drawings saved"}
                 </p>
+<p className="ct-sheet-sub">Chart type</p>
+                {KINDS.map(([k, label]) => (
+                  <button key={k} type="button" aria-pressed={kind === k} onClick={() => { pickKind(k); setMenu(null); }}>
+                    <ChartCandlestick size={18} strokeWidth={1.8} aria-hidden="true" />
+                    <span>{label}</span>
+                    {kind === k && <span className="ct-sheet-state">✓</span>}
+                  </button>
+                ))}
+                <p className="ct-sheet-sub" />
                 <button type="button" onClick={() => setMenu("indicators")}>
                   <Layers size={18} strokeWidth={1.8} aria-hidden="true" />
                   <span>Indicators</span>

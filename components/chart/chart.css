@@ -1024,3 +1024,18 @@
   .ct-legend { flex-wrap: nowrap; overflow: hidden; font-size: 11.5px; column-gap: 6px; letter-spacing: -0.01em; }
   .ct-ohlc { gap: 1px; }
 }
+
+/* Chart type menu (desktop toolbar) and its phone version in the ⋯ sheet */
+.ct-kind .ct-btn { gap: 2px; }
+.ct-kind-pop { min-width: 190px; padding: 6px; }
+.ct-kind-pop button {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 8px 10px;
+  border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer;
+}
+.ct-kind-pop button:hover { background: var(--chip); }
+.ct-kind-pop button[aria-checked="true"] { color: #2962ff; }
+.ct-sheet-sub { margin: 6px 14px 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
+.ct-sheet-sub:empty { margin: 4px 0; border-top: 1px solid var(--rule); }
+@media (max-width: 720px) {
+  .ct-kind { display: none; }
+}

@@ -159,3 +159,14 @@ test("info table rows can be picked", async ({ page }) => {
   const rows = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.tableRows);
   expect(await rows()).toMatchObject({ adr: true, rsi: true, from52: true, high52: false, ema10: true });
 });
+
+test("chart type: Candles, Volume candles or Heikin Ashi, remembered", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: /Chart type/ }).click();
+  const menu = page.getByRole("menu", { name: "Chart type" });
+  await expect(menu.getByRole("menuitemradio")).toHaveText(["Candles", "Volume candles", "Heikin Ashi"]);
+  await menu.getByRole("menuitemradio", { name: "Heikin Ashi" }).click();
+  await expect(page.getByRole("button", { name: "Chart type: Heikin Ashi" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Chart type: Heikin Ashi" })).toBeVisible();
+});
