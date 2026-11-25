@@ -73,6 +73,12 @@ export function palette(theme: ChartTheme) {
 
 export type Palette = ReturnType<typeof palette>;
 
+/** TradingView's chart font and price-scale colours. */
+export const TV_FONT = "-apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif";
+export const AXIS_INK: Record<ChartTheme, string> = { light: "#131722", dark: "#d1d4dc" };
+export const TV_UP = "#089981";
+export const TV_DOWN = "#f23645";
+
 /** KLineCharts styles for the whole chart in one theme. `volumeCandles` hides the stock candles so
  * LuxBoom can draw them in volume colours. */
 export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: boolean): DeepPartial<Styles> {
@@ -81,6 +87,9 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
   const down = volumeCandles ? "rgba(0,0,0,0)" : p.vol.Nd;
   const font = "Geist, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
   const axisText = { color: p.muted, size: compact ? 10 : 11, family: font };
+  // The price scale the way TradingView draws it: its font, darker and a little larger
+  // (every other step is made bold by axisFont.ts).
+  const priceText = { color: AXIS_INK[theme], size: compact ? 11 : 12, family: TV_FONT, weight: 400 };
   return {
     // No grid: a plain background, as the owner prefers (LuxRS keeps its trend shading).
     grid: { show: false },
@@ -93,7 +102,14 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
       priceMark: {
         high: { color: p.muted, textFamily: font },
         low: { color: p.muted, textFamily: font },
-        last: { upColor: p.vol.Nu, downColor: p.vol.Nd, noChangeColor: p.vol.Nu, text: { family: font } },
+        // TradingView's last-price tag: solid green / red with white text.
+        last: {
+          upColor: TV_UP,
+          downColor: TV_DOWN,
+          noChangeColor: TV_UP,
+          line: { style: "dashed", dashedValue: [2, 2], size: 1 },
+          text: { family: TV_FONT, size: compact ? 11 : 12, weight: 400, color: "#ffffff", paddingLeft: 4, paddingRight: 4, paddingTop: 3, paddingBottom: 3, borderRadius: 2 },
+        },
       },
       tooltip: {
         // Phones: the legend shows only while pressing on the chart, leaving room for the tables.
@@ -107,7 +123,7 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
       lastValueMark: { show: false },
     },
     xAxis: { axisLine: { color: p.rule }, tickLine: { color: p.rule }, tickText: axisText },
-    yAxis: { axisLine: { color: p.rule }, tickLine: { color: p.rule }, tickText: axisText },
+    yAxis: { axisLine: { color: p.rule }, tickLine: { show: false }, tickText: priceText },
     separator: { color: p.rule, activeBackgroundColor: theme === "dark" ? "rgba(41,98,255,0.15)" : "rgba(41,98,255,0.08)" },
     crosshair: {
       horizontal: { line: { color: p.muted }, text: { backgroundColor: theme === "dark" ? "#363b45" : "#3d4452", family: font } },

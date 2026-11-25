@@ -16,7 +16,8 @@ import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, typ
 import { StockWheel } from "./StockWheel";
 import { attachTimeAxis, attachTouchPriceScale, MIN_PANE } from "./touchScale";
 import { DEFAULT_BOOM, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend } from "./indicators";
-import { chartStyles, palette, type ChartTheme } from "./palette";
+import { AXIS_INK, chartStyles, palette, type ChartTheme } from "./palette";
+import { boldEveryOtherPrice } from "./axisFont";
 import { ALL_TOOLS, loadProOverlays, MAIN_TOOLS, MORE_TOOLS, registerTextOverlay, type SavedDrawing, type ToolId } from "./tools";
 import "./chart.css";
 
@@ -438,6 +439,15 @@ export function ChartApp({ payload, demo }: Props) {
     sync("LUXVOL", PANES.vol, prefs.panels.vol, saved[PANES.vol] ?? Math.round(h * (compact ? 0.16 : 0.18)), {
       lines: [{ color: pal.volUp }, { color: pal.volSma }],
     });
+    // TradingView-style price scales: every other step in bold (once the panels are laid out).
+    const box = boxRef.current;
+    const ink = AXIS_INK[theme];
+    const raf = requestAnimationFrame(() => {
+      if (!box) return;
+      boldEveryOtherPrice(chart, box, ["candle_pane", PANES.rs, PANES.vol], () => ink);
+      chart.resize();
+    });
+    return () => cancelAnimationFrame(raf);
   }, [payload, theme, compact, prefs, extend]);
 
   // Quiet refresh every 30 minutes (the scan stores new candles a few times a day).

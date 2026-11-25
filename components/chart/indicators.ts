@@ -252,8 +252,24 @@ function drawBoom({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAx
   // Volume candles (and the purple breakout candle), drawn over the hidden stock candles.
   if (o.volumeCandles) {
     const breakoutBars = new Set(o.breakout ? b.breakouts.map((r) => r[0]) : []);
-    const body = Math.max(1, barSpace.gapBar);
-    for (let i = Math.max(from, 0); i < Math.min(to, c.close.length); i++) {
+    // Width by volume, like TradingView's Volume Candles: twice the average volume of the candles on
+    // screen fills the bar's slot, an average day half of it; quiet days keep a minimum width
+    // (30% of the slot, at least 3 px) so they stay easy to see.
+    const lo = Math.max(from, 0);
+    const hi = Math.min(to, c.close.length);
+    let sum = 0;
+    let n = 0;
+    for (let i = lo; i < hi; i++) if (Number.isFinite(c.volume[i]) && c.volume[i] > 0) (sum += c.volume[i]), n++;
+    const avg = n ? sum / n : 0;
+    const slot = Math.max(1, barSpace.bar);
+    const minW = Math.min(slot, Math.max(3, slot * 0.3));
+    const bodyOf = (i: number) => {
+      const v = c.volume[i];
+      if (!avg || !Number.isFinite(v)) return Math.max(1, barSpace.gapBar);
+      return Math.max(minW, Math.min(slot, (slot * v) / (2 * avg)));
+    };
+    for (let i = lo; i < hi; i++) {
+      const body = bodyOf(i);
       const up = c.close[i] >= c.open[i];
       const key = b.volKey[i];
       const color = breakoutBars.has(i) ? pal.purple : key ? pal.vol[key] : up ? pal.vol.Nu : pal.vol.Nd;
