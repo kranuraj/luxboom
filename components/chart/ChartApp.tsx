@@ -16,7 +16,8 @@ import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, typ
 import { StockWheel } from "./StockWheel";
 import { attachTimeAxis, attachTouchPriceScale, MIN_PANE } from "./touchScale";
 import { DEFAULT_BOOM, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend } from "./indicators";
-import { chartStyles, palette, type ChartTheme } from "./palette";
+import { AXIS_INK, chartStyles, palette, type ChartTheme } from "./palette";
+import { boldEveryOtherPrice } from "./axisFont";
 import { ALL_TOOLS, loadProOverlays, MAIN_TOOLS, MORE_TOOLS, registerTextOverlay, type SavedDrawing, type ToolId } from "./tools";
 import "./chart.css";
 
@@ -418,7 +419,11 @@ export function ChartApp({ payload, demo }: Props) {
     chart.applyNewData(toData(payload, kind === "ha"));
     if (first || switched) {
       const width = boxRef.current?.clientWidth ?? 800;
-      chart.setBarSpace(Math.max(4, Math.min(12, width / (compact ? 70 : 140))));
+      // Phones open on about a month of candles, like TradingView's app (22 trading days across
+      // the plot, which leaves out the price scale and the space right of the last candle);
+      // desktops show a few months.
+      const phone = window.matchMedia("(max-width: 720px)").matches;
+      chart.setBarSpace(phone ? Math.max(6, Math.min(40, (width - 100) / 22)) : Math.max(4, Math.min(12, width / 140)));
       if (boxRef.current) boxRef.current.dataset.barSpace = String(chart.getBarSpace());
       chart.scrollToRealTime();
     }
@@ -481,6 +486,15 @@ export function ChartApp({ payload, demo }: Props) {
     sync("LUXVOL", PANES.vol, prefs.panels.vol, saved[PANES.vol] ?? Math.round(h * (compact ? 0.16 : 0.18)), {
       lines: [{ color: pal.volUp }, { color: pal.volSma }],
     });
+    // TradingView-style price scales: every other step in bold (once the panels are laid out).
+    const box = boxRef.current;
+    const ink = AXIS_INK[theme];
+    const raf = requestAnimationFrame(() => {
+      if (!box) return;
+      boldEveryOtherPrice(chart, box, ["candle_pane", PANES.rs, PANES.vol], () => ink);
+      chart.resize();
+    });
+    return () => cancelAnimationFrame(raf);
   }, [payload, theme, compact, prefs, extend]);
 
   // Quiet refresh every 30 minutes (the scan stores new candles a few times a day).
