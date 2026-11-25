@@ -163,7 +163,7 @@ test("indicator settings: colour with opacity and thickness can be changed, kept
 test("the stock name opens a search to change stock, and the timeline drags like TradingView", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "RELIANCE NSE, change stock" }).click();
-  const search = page.getByRole("dialog", { name: "Change stock" }).getByLabel("Search stocks");
+  const search = page.getByRole("dialog", { name: "Search stocks" }).getByLabel("Search stocks");
   await search.fill("tcs");
   await search.press("Enter");
   await expect(page).toHaveURL(/\/chart\/NSE\/TCS$/);
@@ -253,7 +253,7 @@ test("changing stock swaps the candles in the same chart, keeps the zoom, and ea
   const zoom = await chart(page).getAttribute("data-bar-space");
 
   await page.getByRole("button", { name: "RELIANCE NSE, change stock" }).click();
-  const search = page.getByRole("dialog", { name: "Change stock" }).getByLabel("Search stocks");
+  const search = page.getByRole("dialog", { name: "Search stocks" }).getByLabel("Search stocks");
   await search.fill("TCS");
   await search.press("Enter");
   await expect(page).toHaveURL(/\/chart\/NSE\/TCS$/);
@@ -262,4 +262,29 @@ test("changing stock swaps the candles in the same chart, keeps the zoom, and ea
   expect(await chart(page).getAttribute("data-bar-space")).toBe(zoom);
   expect(await page.evaluate(() => localStorage.getItem("lb_drawings:NSE:TCS"))).toBeNull();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]").length)).toBe(1);
+});
+
+test("stock search: opens on the list the chart came from, searches names, suggests, and opens with the keyboard", async ({ page }) => {
+  // Open a chart from the GD Breakout tab, so the search starts on it.
+  await page.goto("/");
+  const first = page.locator("tbody .symbol").first();
+  const symbol = (await first.innerText()).trim();
+  await first.click();
+  const [tab] = await Promise.all([page.context().waitForEvent("page"), page.getByRole("dialog", { name: `Open ${symbol}` }).getByRole("link", { name: "LuxChart" }).click()]);
+  await expect(tab.getByTestId("chart").locator("canvas").first()).toBeVisible();
+  await tab.getByRole("button", { name: `${symbol} NSE, change stock` }).click();
+  const search = tab.getByRole("dialog", { name: "Search stocks" });
+  await expect(search.getByRole("tab", { name: /GD Breakout/ })).toHaveAttribute("aria-selected", "true");
+  await expect(search.getByRole("option", { name: new RegExp(symbol) }).first()).toBeVisible();
+
+  // All, empty: suggestions, with this stock recently viewed.
+  await search.getByRole("tab", { name: "All" }).click();
+  await expect(search.getByText("Recently viewed")).toBeVisible();
+
+  // By company name, then Enter opens the best match.
+  await search.getByLabel("Search stocks").fill("tata consultancy");
+  await expect(search.getByRole("option").first()).toContainText("TCS");
+  await search.getByLabel("Search stocks").press("Enter");
+  await expect(tab).toHaveURL(/\/chart\/NSE\/TCS$/);
+  await expect(search).toBeHidden();
 });

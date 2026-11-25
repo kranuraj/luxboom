@@ -1,0 +1,127 @@
+// The chart's stock search: the screener's lists (GD, GD Breakout, RT, RS) and every ranked stock,
+// read with the member's own session (the database decides what they may see), plus the stocks
+// they opened recently (this device).
+import { loadFeed, loadMe } from "@/lib/client-data";
+import { shortDate } from "@/lib/dates";
+import { fetchRetests } from "@/lib/retest";
+import { DEFAULT_RS_FILTERS } from "@/lib/rs";
+import { fetchRs } from "@/lib/rs-query";
+import type { Exchange } from "@/lib/types";
+
+export type SearchItem = { exchange: string; symbol: string; name: string; tag?: string };
+export type SearchTab = "all" | "gd" | "gdb" | "rt" | "rs";
+export type SearchLists = Record<SearchTab, SearchItem[]>;
+
+export const SEARCH_TABS: { id: SearchTab; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "gd", label: "GD" },
+  { id: "gdb", label: "GD Breakout" },
+  { id: "rt", label: "RT" },
+  { id: "rs", label: "RS" },
+];
+
+/** The tab matching a remembered list's name ("GD Breakout" → gdb). */
+export function tabForList(name: string | null | undefined): SearchTab {
+  const n = (name ?? "").trim().toLowerCase();
+  if (n === "gd breakout" || n === "breakout") return "gdb";
+  if (n === "gd") return "gd";
+  if (n === "rt") return "rt";
+  if (n === "rs") return "rs";
+  return "all";
+}
+
+const cache = new Map<string, { at: number; lists: Promise<SearchLists> }>();
+const FRESH_MS = 5 * 60 * 1000;
+
+/** One pass over the lists, kept for five minutes. */
+export function loadSearchLists(demo: boolean, exchange: Exchange): Promise<SearchLists> {
+  const hit = cache.get(exchange);
+  if (hit && Date.now() - hit.at < FRESH_MS) return hit.lists;
+  const lists = build(demo, exchange);
+  cache.set(exchange, { at: Date.now(), lists });
+  lists.catch(() => cache.delete(exchange));
+  return lists;
+}
+
+async function build(demo: boolean, exchange: Exchange): Promise<SearchLists> {
+  const me = await loadMe(demo).catch(() => null);
+  const lookback = me?.lookbackDays ?? 90;
+  const [feed, rt, rs, everyone] = await Promise.allSettled([
+    loadFeed(demo, exchange, lookback),
+    fetchRetests(exchange, "D", demo),
+    fetchRs(exchange, DEFAULT_RS_FILTERS, demo),
+    // Every ranked stock (no filter): the names for free search.
+    fetchRs(exchange, { ...DEFAULT_RS_FILTERS, flags: [] }, demo),
+  ]);
+  const signals = feed.status === "fulfilled" ? [...feed.value.rows].sort((a, b) => b.date.localeCompare(a.date)) : [];
+  const gd = uniq(signals.filter((r) => r.type === "dot").map((r) => ({ exchange: r.exchange, symbol: r.symbol, name: r.name, tag: `GD ${shortDate(r.date)}` })));
+  const gdb = uniq(
+    signals.filter((r) => r.type === "breakout").map((r) => ({ exchange: r.exchange, symbol: r.symbol, name: r.name, tag: `Breakout ${shortDate(r.date)}` })),
+  );
+  const rtRows = rt.status === "fulfilled" ? rt.value : [];
+  const rtItems = uniq(
+    rtRows.map((r) => ({ exchange, symbol: r.symbol, name: r.name, tag: r.status === "bounced" ? "Bounced" : `Retest ${r.touchDate ? shortDate(r.touchDate) : ""}`.trim() })),
+  );
+  const ts = (v: number | null) => (v === null ? "" : `TS ${v > 0 ? "+" : ""}${Math.round(v)}`);
+  const rsItems = uniq((rs.status === "fulfilled" ? rs.value.rows : []).map((r) => ({ exchange: r.exchange, symbol: r.symbol, name: r.name, tag: ts(r.ts) })));
+  const all = uniq([
+    ...gdb,
+    ...gd,
+    ...rtItems,
+    ...rsItems,
+    ...(everyone.status === "fulfilled" ? everyone.value.rows : []).map((r) => ({ exchange: r.exchange, symbol: r.symbol, name: r.name })),
+  ]);
+  return { all, gd, gdb, rt: rtItems, rs: rsItems };
+}
+
+function uniq(items: SearchItem[]): SearchItem[] {
+  const seen = new Set<string>();
+  return items.filter((i) => {
+    const k = `${i.exchange}:${i.symbol}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+/**
+ * Best matches first: the exact ticker, tickers starting with the text, company names with a word
+ * starting with it, then anything containing it.
+ */
+export function searchItems(items: SearchItem[], query: string, limit = 80): SearchItem[] {
+  const q = query.trim().toUpperCase();
+  if (!q) return items.slice(0, limit);
+  const scored: [number, SearchItem][] = [];
+  for (const i of items) {
+    const sym = i.symbol.toUpperCase();
+    const name = i.name.toUpperCase();
+    let s = -1;
+    if (sym === q) s = 0;
+    else if (sym.startsWith(q)) s = 1;
+    else if (name.startsWith(q) || name.includes(` ${q}`)) s = 2;
+    else if (sym.includes(q)) s = 3;
+    else if (name.includes(q)) s = 4;
+    if (s >= 0) scored.push([s, i]);
+  }
+  scored.sort((a, b) => a[0] - b[0] || a[1].symbol.length - b[1].symbol.length || a[1].symbol.localeCompare(b[1].symbol));
+  return scored.slice(0, limit).map(([, i]) => i);
+}
+
+// ── Recently viewed (this device) ──
+const RECENT_KEY = "lb_recent_stocks";
+export function readRecent(): SearchItem[] {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(RECENT_KEY) ?? "[]") as SearchItem[];
+    return Array.isArray(v) ? v.filter((i) => i && typeof i.symbol === "string" && typeof i.exchange === "string").slice(0, 10) : [];
+  } catch {
+    return [];
+  }
+}
+export function addRecent(item: SearchItem) {
+  try {
+    const rest = readRecent().filter((i) => !(i.exchange === item.exchange && i.symbol === item.symbol));
+    window.localStorage.setItem(RECENT_KEY, JSON.stringify([{ exchange: item.exchange, symbol: item.symbol, name: item.name }, ...rest].slice(0, 10)));
+  } catch {
+    // private mode: no recent stocks
+  }
+}

@@ -49,3 +49,15 @@ export function readList(exchange: string, symbol: string): ChartList | null {
     return null;
   }
 }
+
+/** Makes a list (e.g. a search tab) the one the chart steps through. */
+export function saveList(name: string, items: ChartListItem[]): ChartList | null {
+  const list: ChartList = { name: name.slice(0, 40), items: items.slice(0, MAX).map((i) => ({ exchange: i.exchange, symbol: i.symbol })), at: Date.now() };
+  if (list.items.length < 2) return null;
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(list));
+  } catch {
+    // private mode: the list lasts for this page only
+  }
+  return list;
+}
