@@ -1064,7 +1064,28 @@
   padding: 0 4px;
   pointer-events: none;
 }
+/* Hidden until the price scale is hovered or tapped (TradingView); a background patch keeps the
+   price labels underneath from showing through. */
+.ct-scale-btns {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 120ms, visibility 0s 120ms;
+}
+.ct-scale-btns.shown {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 120ms;
+}
+.ct-scale-btns.shown::before {
+  content: "";
+  position: absolute;
+  inset: -3px 0;
+  border-radius: 4px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--rule), 0 2px 6px rgba(0, 0, 0, 0.08);
+}
 .ct-scale-btns button {
+  position: relative;
   pointer-events: auto;
   display: grid;
   place-items: center;

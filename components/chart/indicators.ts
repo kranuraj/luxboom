@@ -504,12 +504,14 @@ function drawVol({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxi
   const y = (val: number) => yAxis.convertToPixel(val);
   const vol = p.candles.volume;
   const colors: Record<string, string> = { u: pal.volUp, d: pal.volDown, l: pal.volLow, p: pal.volPocket, y: pal.volDry, w: pal.volLowest };
-  const base = y(0);
+  // The bars stand on the panel's floor (on a log scale 0 is off the bottom).
+  const zero = y(0);
+  const base = Number.isFinite(zero) ? Math.min(zero, bounding.height) : bounding.height;
   const w = Math.max(1, barSpace.gapBar);
   for (let i = Math.max(from, 0); i < Math.min(to, vol.length); i++) {
     if (!Number.isFinite(vol[i])) continue;
     ctx.fillStyle = colors[v.color[i]] ?? pal.volLow;
-    const top = y(vol[i]);
+    const top = y(Math.max(1, vol[i]));
     ctx.fillRect(Math.round(x(i) - w / 2), top, Math.round(w), Math.max(1, base - top));
   }
   strokeSeries(ctx, v.sma, from, to, x, y, pal.volSma, lw(ext, "volSma"));
@@ -614,7 +616,8 @@ export function registerLuxIndicators() {
     ],
     calc: (data: KLineData[], ind) => {
       const ext = get(ind);
-      return data.map((d, i) => ({ vol: d.volume, sma: ext?.p.vol.sma[i] ?? undefined }));
+      // At least 1, so the panel can go logarithmic (log of 0 has no place on a scale).
+      return data.map((d, i) => ({ vol: Math.max(1, d.volume || 0), sma: ext?.p.vol.sma[i] ?? undefined }));
     },
     draw: drawVol,
   });

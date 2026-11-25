@@ -204,10 +204,14 @@ test("chart type: Candles, Volume candles, Heikin Ashi or Line, remembered", asy
 
 test("A puts a hand-scaled price scale back to auto, L switches to log, » returns to the latest candle", async ({ page }) => {
   await open(page);
-  const A = page.getByRole("button", { name: "Auto-fit price scale" });
+  const A = page.getByRole("button", { name: "Auto-fit price scale", includeHidden: true });
+  // Hidden until the price scale is hovered, as on TradingView.
+  await expect(A).toBeHidden();
+  const scale = (await A.boundingBox())!;
+  await page.mouse.move(scale.x + 10, scale.y - 100);
+  await expect(A).toBeVisible();
   await expect(A).toHaveAttribute("aria-pressed", "true");
   // Drag the price scale (squeeze it): auto-fit goes off.
-  const scale = (await A.boundingBox())!;
   await page.mouse.move(scale.x + 10, scale.y - 200);
   await page.mouse.down();
   await page.mouse.move(scale.x + 10, scale.y - 120, { steps: 8 });
@@ -219,6 +223,13 @@ test("A puts a hand-scaled price scale back to auto, L switches to log, » retur
   await page.getByRole("button", { name: "Logarithmic price scale" }).click();
   await expect(page.getByRole("button", { name: "Logarithmic price scale" })).toHaveAttribute("aria-pressed", "true");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").logScale)).toBe(true);
+
+  // LuxVol has A and L too.
+  const volL = page.getByRole("button", { name: "Logarithmic LuxVol scale", includeHidden: true });
+  const vb = (await volL.boundingBox())!;
+  await page.mouse.move(vb.x + 4, vb.y - 30);
+  await volL.click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").logVol)).toBe(true);
 
   // Scroll back in time: » appears and brings the latest candle back.
   const box = (await chart(page).boundingBox())!;
