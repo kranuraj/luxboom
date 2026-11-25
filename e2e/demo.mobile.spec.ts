@@ -190,3 +190,30 @@ test("chart footer steps through the list it was opened from, and draws with und
   await dock.getByRole("button", { name: "More" }).tap();
   await expect(chartTab.getByRole("dialog", { name: "More" }).getByText(/^(Daily|Weekly) ·/)).toBeVisible();
 });
+
+test("two-finger pinch zooms with the fingers and doesn't jump when they lift", async ({ page, context }) => {
+  await page.goto("/chart/NSE/APTUS");
+  const chart = page.getByTestId("chart");
+  await expect(chart.locator("canvas").first()).toBeVisible();
+  const cdp = await context.newCDPSession(page);
+  const box = (await chart.boundingBox())!;
+  const cx = box.x + box.width * 0.45;
+  const cy = box.y + box.height * 0.3;
+  const pts = (d: number) => [
+    { x: cx - d / 2, y: cy, id: 1 },
+    { x: cx + d / 2, y: cy, id: 2 },
+  ];
+  const space = () => chart.evaluate((el) => Number(el.getAttribute("data-bar-space")));
+  const before = await space();
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [pts(60)[0]] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pts(60) });
+  for (let i = 1; i <= 10; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pts(60 + i * 6) });
+  // Fingers twice as far apart: candles twice as wide.
+  await expect.poll(space).toBeGreaterThan(before * 1.9);
+  await expect.poll(space).toBeLessThan(before * 2.1);
+  const zoomed = await space();
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [pts(120)[1]] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.waitForTimeout(300);
+  expect(await space()).toBeCloseTo(zoomed, 3);
+});

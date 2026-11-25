@@ -227,3 +227,102 @@ export function attachTimeAxis(chart: Chart, box: HTMLElement): () => void {
     box.removeEventListener("touchend", onTouchEnd, { capture: true });
   };
 }
+
+type TimeScale = {
+  setBarSpace(space: number, adjustBefore?: () => void): void;
+  coordinateToFloatIndex(x: number): number;
+  _lastBarRightSideDiffBarCount: number;
+};
+type WithStore = Chart & {
+  getChartStore(): { getTimeScaleStore(): TimeScale; getTooltipStore(): { setCrosshair(c?: unknown): void } };
+};
+const MIN_SPACE = 1;
+const MAX_SPACE = 50;
+
+/**
+ * Two-finger pinch the way TradingView's app does it. KLineCharts' own pinch adds a fixed step per
+ * finger movement (so it races ahead and stops at the limit), doesn't follow the fingers sideways,
+ * and when one finger lifts the other resumes a stale scroll, so the chart jumps. Here the candle
+ * between the fingers stays under them, the zoom follows the finger spread exactly, and nothing
+ * moves after a pinch until all fingers are up.
+ */
+export function attachPinch(chart: Chart, box: HTMLElement): () => void {
+  const c = chart as WithStore;
+  let pinch: { dist: number; space: number; index: number } | null = null;
+  let afterPinch = false;
+  /** The finger left down after a pinch keeps panning, from where it is (no jump). */
+  let lastX: number | null = null;
+
+  const spread = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  /** The fingers' midpoint, in the candle area's x. */
+  const midX = (t: TouchList) => {
+    const r = box.getBoundingClientRect();
+    const main = chart.getSize("candle_pane", DomPosition.Main);
+    return (t[0].clientX + t[1].clientX) / 2 - r.left - (main?.left ?? 0);
+  };
+  const clearCrosshair = () => c.getChartStore?.().getTooltipStore().setCrosshair();
+
+  const onStart = (e: TouchEvent) => {
+    if (e.touches.length < 2) return;
+    const ts = c.getChartStore?.().getTimeScaleStore();
+    if (!ts) return;
+    e.stopPropagation();
+    e.preventDefault();
+    pinch = { dist: Math.max(1, spread(e.touches)), space: chart.getBarSpace(), index: ts.coordinateToFloatIndex(midX(e.touches)) };
+    lastX = null;
+    afterPinch = true;
+    clearCrosshair();
+  };
+  const onMove = (e: TouchEvent) => {
+    if (!afterPinch) return;
+    // Pinching, or one finger left over from a pinch: the library never sees these moves.
+    e.stopPropagation();
+    e.preventDefault();
+    const ts = c.getChartStore().getTimeScaleStore();
+    if (!pinch || e.touches.length < 2) {
+      if (e.touches.length !== 1) return;
+      const x = e.touches[0].clientX;
+      if (lastX !== null && x !== lastX) {
+        const dx = x - lastX;
+        const space = chart.getBarSpace();
+        ts.setBarSpace(space + (space < MAX_SPACE ? 1e-6 : -1e-6), () => {
+          ts._lastBarRightSideDiffBarCount -= dx / space;
+        });
+      }
+      lastX = x;
+      return;
+    }
+    let space = Math.max(MIN_SPACE, Math.min(MAX_SPACE, (pinch.space * spread(e.touches)) / pinch.dist));
+    // The library skips an unchanged width, which would drop a two-finger pan.
+    if (space === chart.getBarSpace()) space += space < MAX_SPACE ? 1e-6 : -1e-6;
+    const x = midX(e.touches);
+    const index = pinch.index;
+    ts.setBarSpace(space, () => {
+      ts._lastBarRightSideDiffBarCount += index - ts.coordinateToFloatIndex(x);
+    });
+    box.dataset.barSpace = String(chart.getBarSpace());
+    clearCrosshair();
+  };
+  const onEnd = (e: TouchEvent) => {
+    if (!afterPinch) return;
+    // Lifts go through: KLineCharts must see its finger come up, or it ignores later touches.
+    if (e.touches.length < 2) pinch = null;
+    lastX = e.touches.length === 1 ? e.touches[0].clientX : null;
+    if (e.touches.length === 0) {
+      afterPinch = false;
+      // It may treat the lift as a tap (it never saw the moves): drop the crosshair that would leave.
+      window.setTimeout(clearCrosshair, 0);
+    }
+  };
+
+  box.addEventListener("touchstart", onStart, { capture: true, passive: false });
+  box.addEventListener("touchmove", onMove, { capture: true, passive: false });
+  box.addEventListener("touchend", onEnd, { capture: true });
+  box.addEventListener("touchcancel", onEnd, { capture: true });
+  return () => {
+    box.removeEventListener("touchstart", onStart, { capture: true });
+    box.removeEventListener("touchmove", onMove, { capture: true });
+    box.removeEventListener("touchend", onEnd, { capture: true });
+    box.removeEventListener("touchcancel", onEnd, { capture: true });
+  };
+}
