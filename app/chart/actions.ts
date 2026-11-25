@@ -15,7 +15,7 @@ export async function chartData(
 ): Promise<{ ok: true; payload: ChartPayload } | { ok: false; reason: "off" | "limited" | "none" | "bad" }> {
   const exchange = String(exchangeIn).toUpperCase();
   const symbol = String(symbolIn).toUpperCase();
-  const tf = tfIn === "W" ? "W" : "D";
+  const tf = tfIn === "W" ? "W" : tfIn === "M" ? "M" : "D";
   if ((exchange !== "NSE" && exchange !== "BSE") || !SYMBOL_RE.test(symbol)) return { ok: false, reason: "bad" };
   if (isDemo) return { ok: true, payload: demoChart(exchange, symbol, tf) };
   const access = await chartAccess();

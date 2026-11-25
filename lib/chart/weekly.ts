@@ -29,3 +29,30 @@ export function toWeekly(d: Candles): Candles {
   }
   return out;
 }
+
+/** Daily candles as monthly ones (calendar months), each dated by its last trading day. The current
+ * month is a provisional candle until the month ends. */
+export function toMonthly(d: Candles): Candles {
+  const out: Candles = { time: [], open: [], high: [], low: [], close: [], volume: [] };
+  let key = "";
+  for (let i = 0; i < d.time.length; i++) {
+    const month = new Date(d.time[i]).toISOString().slice(0, 7);
+    const last = out.time.length - 1;
+    if (month !== key) {
+      key = month;
+      out.time.push(d.time[i]);
+      out.open.push(d.open[i]);
+      out.high.push(d.high[i]);
+      out.low.push(d.low[i]);
+      out.close.push(d.close[i]);
+      out.volume.push(d.volume[i]);
+    } else {
+      out.time[last] = d.time[i];
+      out.high[last] = Math.max(out.high[last], d.high[i]);
+      out.low[last] = Math.min(out.low[last], d.low[i]);
+      out.close[last] = d.close[i];
+      out.volume[last] += d.volume[i];
+    }
+  }
+  return out;
+}

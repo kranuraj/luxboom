@@ -51,12 +51,26 @@ test("indicator logic never reaches the browser", async ({ page }) => {
   await expect(panel).not.toContainText(/macd|signal sma|bars/i);
 });
 
-test("switches between daily and weekly candles", async ({ page }) => {
+test("top toolbar: daily, weekly and monthly candles, chart types, and coming-soon buttons that do nothing", async ({ page }) => {
   await open(page);
-  await page.getByRole("radio", { name: "1W" }).click();
+  const bar = page.getByRole("toolbar", { name: "Chart toolbar" });
+  await bar.getByRole("radio", { name: "W", exact: true }).click();
   await expect(page).toHaveURL(/\?tf=W$/);
   await expect(page.getByText(/^Weekly ·/)).toBeVisible();
-  await page.getByRole("radio", { name: "1D" }).click();
+  await bar.getByRole("radio", { name: "M", exact: true }).click();
+  await expect(page).toHaveURL(/\?tf=M$/);
+  await expect(page.getByText(/^Monthly ·/)).toBeVisible();
+  await bar.getByRole("radio", { name: "D", exact: true }).click();
+  await expect(page.getByText(/^Daily ·/)).toBeVisible();
+
+  await bar.getByRole("radio", { name: "Line" }).click();
+  await expect(bar.getByRole("radio", { name: "Line" })).toHaveAttribute("aria-checked", "true");
+  await bar.getByRole("radio", { name: "Candles", exact: true }).click();
+
+  for (const name of ["4h: coming soon", "Alert: coming soon", "Replay: coming soon"]) {
+    await bar.getByRole("button", { name }).click({ force: true });
+    await expect(bar.getByRole("button", { name })).toHaveAttribute("aria-disabled", "true");
+  }
   await expect(page.getByText(/^Daily ·/)).toBeVisible();
 });
 
@@ -178,15 +192,14 @@ test("info table rows can be picked", async ({ page }) => {
   expect(await rows()).toMatchObject({ adr: true, rsi: true, from52: true, high52: false, ema10: true });
 });
 
-test("chart type: Candles, Volume candles or Heikin Ashi, remembered", async ({ page }) => {
+test("chart type: Candles, Volume candles, Heikin Ashi or Line, remembered", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: /Chart type/ }).click();
-  const menu = page.getByRole("menu", { name: "Chart type" });
-  await expect(menu.getByRole("menuitemradio")).toHaveText(["Candles", "Volume candles", "Heikin Ashi"]);
-  await menu.getByRole("menuitemradio", { name: "Heikin Ashi" }).click();
-  await expect(page.getByRole("button", { name: "Chart type: Heikin Ashi" })).toBeVisible();
+  const types = page.getByRole("radiogroup", { name: "Chart type" });
+  await expect(types.getByRole("radio")).toHaveCount(4);
+  await types.getByRole("radio", { name: "Heikin Ashi" }).click();
+  await expect(types.getByRole("radio", { name: "Heikin Ashi" })).toHaveAttribute("aria-checked", "true");
   await page.reload();
-  await expect(page.getByRole("button", { name: "Chart type: Heikin Ashi" })).toBeVisible();
+  await expect(types.getByRole("radio", { name: "Heikin Ashi" })).toHaveAttribute("aria-checked", "true");
 });
 
 test("A puts a hand-scaled price scale back to auto, L switches to log, » returns to the latest candle", async ({ page }) => {

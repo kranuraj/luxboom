@@ -91,7 +91,8 @@ export const TV_DOWN = "#f23645";
 
 /** KLineCharts styles for the whole chart in one theme. `volumeCandles` hides the stock candles so
  * LuxBoom can draw them in volume colours. */
-export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: boolean, logScale = false): DeepPartial<Styles> {
+/** `line`: a line through the closes instead of candles (TradingView's Line chart type). */
+export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: boolean, logScale = false, line = false): DeepPartial<Styles> {
   const p = palette(theme);
   const up = volumeCandles ? "rgba(0,0,0,0)" : p.vol.Nu;
   const down = volumeCandles ? "rgba(0,0,0,0)" : p.vol.Nd;
@@ -105,6 +106,8 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
     // No grid: a plain background, as the owner prefers (LuxRS keeps its trend shading).
     grid: { show: false },
     candle: {
+      type: line ? "area" : "candle_solid",
+      area: { lineSize: 2, lineColor: "#2962ff", value: "close", backgroundColor: [{ offset: 0, color: "rgba(41,98,255,0)" }, { offset: 1, color: "rgba(41,98,255,0)" }] },
       bar: {
         upColor: up, downColor: down, noChangeColor: up,
         upBorderColor: up, downBorderColor: down, noChangeBorderColor: up,

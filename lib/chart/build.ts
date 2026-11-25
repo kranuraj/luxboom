@@ -6,7 +6,7 @@ import { alignBenchmark, luxrs } from "./luxrs";
 import { luxvol, volStats } from "./luxvol";
 import type { ChartPayload, Exchange, Num } from "./payload";
 import { dayToTime, type Candles, type Timeframe } from "./types";
-import { toWeekly } from "./weekly";
+import { toMonthly, toWeekly } from "./weekly";
 
 /** Marker spacing as in the indicator: 40% of the candle range, at least 5 ticks. */
 const TICK = 0.05;
@@ -26,7 +26,7 @@ export function buildPayload(
   bench: { time: number[]; close: number[] } | null,
   tf: Timeframe,
 ): ChartPayload {
-  const chart = tf === "W" ? toWeekly(daily) : daily;
+  const chart = tf === "W" ? toWeekly(daily) : tf === "M" ? toMonthly(daily) : daily;
   const { high, low } = chart;
   const boom = luxboom(chart);
   const gap = (i: number) => Math.max(Math.max(high[i] - low[i], TICK) * DOT_GAP, TICK * 5);
@@ -34,7 +34,8 @@ export function buildPayload(
   let rs: ChartPayload["rs"] = null;
   if (bench && bench.time.length) {
     const aligned = alignBenchmark(chart.time, bench.time, bench.close);
-    const r = luxrs(chart, aligned, tf === "W" ? 52 : 252);
+    // RS new highs look back one year: 252 sessions, 52 weeks or 12 months.
+    const r = luxrs(chart, aligned, tf === "W" ? 52 : tf === "M" ? 12 : 252);
     const last = chart.close.length - 1;
     rs = {
       rs: line(r.rs),

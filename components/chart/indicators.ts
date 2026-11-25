@@ -49,7 +49,7 @@ export interface Extend {
   /** The member's line thickness choices (colours are already in `pal`). */
   styles: LineStyles;
   /** Chart type: plain candles, volume candles (width by volume, as on TradingView) or Heikin Ashi. */
-  kind?: "candles" | "volume" | "ha";
+  kind?: "candles" | "volume" | "ha" | "line";
 }
 
 /** A line's thickness: the member's choice, else the default. */
@@ -301,7 +301,8 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
   // over the hidden stock candles. Prices come from the chart's own data, so Heikin Ashi draws its
   // averaged candles. Volume candles: each body is as wide as its volume compared with the biggest
   // volume on screen (TradingView's volume candles), from a fifth of the bar up to its full width.
-  if (o.volumeCandles) {
+  // A line chart is drawn by KLineCharts itself (chartStyles), so no candles here.
+  if (o.volumeCandles && ext.kind !== "line") {
     const breakoutBars = new Set(o.breakout ? b.breakouts.map((r) => r[0]) : []);
     const data = kLineDataList.length === c.close.length ? kLineDataList : null;
     const open = (i: number) => (data ? data[i].open : c.open[i]);
