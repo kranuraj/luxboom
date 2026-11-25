@@ -12,14 +12,16 @@ export async function chartData(
   exchangeIn: string,
   symbolIn: string,
   tfIn: string,
+  /** The whole history (scrolled back past the usual three years). */
+  full = false,
 ): Promise<{ ok: true; payload: ChartPayload } | { ok: false; reason: "off" | "limited" | "none" | "bad" }> {
   const exchange = String(exchangeIn).toUpperCase();
   const symbol = String(symbolIn).toUpperCase();
   const tf = tfIn === "W" ? "W" : tfIn === "M" ? "M" : "D";
   if ((exchange !== "NSE" && exchange !== "BSE") || !SYMBOL_RE.test(symbol)) return { ok: false, reason: "bad" };
-  if (isDemo) return { ok: true, payload: demoChart(exchange, symbol, tf) };
+  if (isDemo) return { ok: true, payload: demoChart(exchange, symbol, tf, full === true) };
   const access = await chartAccess();
   if (access !== "ok") return { ok: false, reason: access };
-  const payload = await loadChart(exchange, symbol, tf);
+  const payload = await loadChart(exchange, symbol, tf, full === true);
   return payload ? { ok: true, payload } : { ok: false, reason: "none" };
 }

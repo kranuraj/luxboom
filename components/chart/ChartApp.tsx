@@ -572,6 +572,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     payloadRef.current = payload;
     lastKey.current = key;
     chart.applyNewData(toData(payload, kind === "ha"));
+    if (keepView.current && !switched) {
+      const { to, added } = keepView.current;
+      chart.scrollToDataIndex(to + added - 1);
+    }
+    keepView.current = null;
     if (first) {
       const width = boxRef.current?.clientWidth ?? 800;
       // Phones open on about a month of candles, like TradingView's app (22 trading days across
@@ -737,6 +742,44 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     };
   }, [cursorMode]);
 
+  // ── Older years: scrolling back to the first candle loads the stock's whole history once (the
+  //    chart opens on about three years). The view stays where it is; the earlier candles appear
+  //    on the left with their signals and indicators. ──
+  const fullKey = useRef<string | null>(null);
+  const keepView = useRef<{ to: number; added: number } | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    let busy = false;
+    const check = () => {
+      const p = payloadRef.current;
+      const key = `${p.exchange}:${p.symbol}:${p.tf}`;
+      if (busy || p.history !== "more" || fullKey.current === key) return;
+      if (chart.getVisibleRange().from > 2) return;
+      busy = true;
+      setLoadingOlder(true);
+      startTransition(async () => {
+        const res = await chartData(p.exchange, p.symbol, p.tf, true).catch(() => null);
+        busy = false;
+        setLoadingOlder(false);
+        const now = payloadRef.current;
+        if (`${now.exchange}:${now.symbol}:${now.tf}` !== key) return;
+        fullKey.current = key;
+        if (res?.ok && res.payload.candles.time.length > now.candles.time.length) {
+          // The candles on screen stay on screen: their places move right by the bars added.
+          const vr = chart.getVisibleRange();
+          keepView.current = { to: vr.realTo, added: res.payload.candles.time.length - now.candles.time.length };
+          setPayload(res.payload);
+          toast(`Loaded ${symbolYears(res.payload)} of ${p.symbol} history`);
+        } else setPayload({ ...now, history: "all" });
+      });
+    };
+    chart.subscribeAction(ActionType.OnVisibleRangeChange, check);
+    return () => chart.unsubscribeAction(ActionType.OnVisibleRangeChange, check);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Quiet refresh every 30 minutes (the scan stores new candles a few times a day).
   useEffect(() => {
     // Fresh candles for the stock on screen, swapped in place like a switch (no page rebuild). Only
@@ -748,7 +791,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
       last = Date.now();
       const p = payloadRef.current;
       startTransition(async () => {
-        const res = await chartData(p.exchange, p.symbol, p.tf).catch(() => null);
+        // Keeps the whole history if it was loaded.
+        const res = await chartData(p.exchange, p.symbol, p.tf, fullKey.current === `${p.exchange}:${p.symbol}:${p.tf}`).catch(() => null);
         const now = payloadRef.current;
         if (res?.ok && now.exchange === p.exchange && now.symbol === p.symbol && now.tf === p.tf) setPayload(res.payload);
       });
@@ -1879,6 +1923,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
             </span>
             {saveState === "saving" && <span>Saving…</span>}
             {saveState === "saved" && <span>Drawings saved</span>}
+            {loadingOlder && <span>Loading older candles…</span>}
             {pending && (
               <span className="ct-spin">
                 <RefreshCw size={12} strokeWidth={2} aria-hidden="true" /> Loading
@@ -2264,6 +2309,13 @@ const WM_POS: [WatermarkPos, string][] = [
 ];
 
 /** Chart type icons: just the shapes (no axes). */
+/** "12 years" of candles in a payload. */
+function symbolYears(p: ChartPayload): string {
+  const t = p.candles.time;
+  const y = t.length ? (t[t.length - 1] - t[0]) / (365.25 * 86_400_000) : 0;
+  return y >= 1.5 ? `${Math.round(y)} years` : "all";
+}
+
 function KindIcon({ kind, size = 18 }: { kind: Kind; size?: number }) {
   const p = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
   if (kind === "line") return <svg {...p}><path d="M3 17l5-6 4 3 5-7 4 4" /></svg>;
