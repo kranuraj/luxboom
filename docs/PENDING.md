@@ -6,6 +6,7 @@ they confirm them.
 
 ## Needed now
 
+- [ ] Watch lists (`watchlist` branch): run `supabase/watchlists.sql` in the Supabase SQL editor (each member's own watch list, 50 stocks; admins any number of lists), then say "merge".
 - [x] Run `supabase/speed.sql` in the Supabase SQL editor (fixes "statement timeout" on loading).
 - [x] Check the `copy-guard` branch (members: no select / copy / right-click / print, faint username watermark, developer-tools warning; admins unaffected), then say "merge".
 - [x] Run `supabase/two-sessions.sql` in the Supabase SQL editor (members signed in on 2 devices at once).

@@ -19,6 +19,8 @@ import { ToolIcon, type CursorMode } from "./icons";
 import { applySavedSettings, initSettingsSync, markSettingsChanged, resetSettings } from "@/lib/chart/settings-sync";
 import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel, type StyleField } from "./lineStyles";
 import { EmojiPicker } from "./EmojiPicker";
+import { PANELS, SidePanel, WatchIcon, WatchPanel, type PanelId } from "./SidePanel";
+import { WatchStar } from "@/components/WatchStar";
 import { StockSearch } from "./StockSearch";
 import { StockWheel } from "./StockWheel";
 import { attachMousePan, attachPinch, attachTimeAxis, attachTouchPriceScale, MIN_PANE } from "./touchScale";
@@ -192,8 +194,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
   selectedRef.current = selected;
-  const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | null>(null);
-  const [sideOpen, setSideOpen] = useState(true);
+  const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | "watch" | null>(null);
   const [list, setList] = useState<ChartList | null>(null);
   const [textEdit, setTextEdit] = useState<{ id: string; value: string; fresh: boolean; original?: string } | null>(null);
   /** Where the in-place text editor sits (over the text's point) and how it looks. */
@@ -1155,21 +1156,26 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     switchTo(item.exchange, item.symbol, tf);
   };
 
+  /** The right side's open panel (watch list or one of the screener's lists), or none. */
+  const [sidePanel, setSidePanel] = useState<PanelId | null>(null);
   useEffect(() => {
-    try {
-      setSideOpen(window.localStorage.getItem("lb_chart_side") !== "off");
-    } catch {
-      // keep it open
-    }
+    const v = readLocal("lb_chart_side");
+    if (v === "off") return setSidePanel(null);
+    if (PANELS.some((p) => p.id === v)) return setSidePanel(v as PanelId);
+    // First visit: the list the chart came from, else the watch list.
+    const t = tabForList(readList(payload.exchange, payload.symbol)?.name);
+    setSidePanel(t === "all" ? "watch" : t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const toggleSide = () => {
-    const next = !sideOpen;
-    setSideOpen(next);
-    try {
-      window.localStorage.setItem("lb_chart_side", next ? "on" : "off"); markSettingsChanged();
-    } catch {
-      // this visit only
-    }
+  const openSide = (id: PanelId | null) => {
+    setSidePanel(id);
+    writeLocal("lb_chart_side", id ?? "off");
+  };
+  /** A stock clicked in a list: the wheel and arrow keys follow that list from now on. */
+  const goFromList = (item: { exchange: string; symbol: string }, name: string, items: { exchange: string; symbol: string }[]) => {
+    const l = saveList(name, items);
+    if (l) setList(l);
+    goTo(item);
   };
 
   // ── Header actions ──
@@ -1497,6 +1503,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
               <span className="ct-ex">{exchange}</span>
               <ChevronDown size={15} strokeWidth={2} aria-hidden="true" className="ct-pick-caret" />
             </button>
+            <WatchStar demo={demo} exchange={exchange} symbol={symbol} size={17} className="watch-star ct-watch-star" />
           </h1>
           {/* As on TradingView: the latest price and change, or the open / high / low / close of the candle under the crosshair. */}
           <p className="ct-legend" aria-live="off" aria-label={hover ? "Candle under the cursor" : "Last close"}>{legend}</p>
@@ -1518,6 +1525,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
             />
           )}
         </div>
+        {/* Phones: the watch list from the top bar. */}
+        <button type="button" className="ct-watch-btn" aria-label="Watch list" aria-expanded={menu === "watch"} onClick={() => setMenu(menu === "watch" ? null : "watch")}>
+          <WatchIcon size={21} />
+        </button>
         <div className="ct-actions tb" role="toolbar" aria-label="Chart toolbar">
           {/* TradingView's top toolbar. Phones keep the footer, with these in its menus. */}
           <div className="tb-group" role="radiogroup" aria-label="Timeframe">
@@ -1783,33 +1794,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
             )}
           </div>
         </div>
-        {list && !compact && (
-          <aside className={sideOpen ? "ct-side" : "ct-side closed"} aria-label={`${list.name} stocks`}>
-            <button type="button" className="ct-side-toggle" aria-expanded={sideOpen} aria-label={sideOpen ? "Hide the stock list" : "Show the stock list"} title={sideOpen ? "Hide the stock list" : "Show the stock list"} onClick={toggleSide}>
-              {sideOpen ? <ChevronRight size={16} strokeWidth={2} aria-hidden="true" /> : <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" />}
-            </button>
-            {sideOpen && (
-              <>
-                <p className="ct-side-title">
-                  {list.name} <span>{list.items.length}</span>
-                </p>
-                <div className="ct-side-list">
-                  {list.items.map((i, k) => (
-                    <button
-                      key={`${i.exchange}:${i.symbol}`}
-                      type="button"
-                      aria-current={k === at ? "true" : undefined}
-                      ref={k === at ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
-                      onClick={() => goTo(i)}
-                    >
-                      <span>{i.symbol}</span>
-                      {i.exchange !== "NSE" && <span className="ct-side-ex">{i.exchange}</span>}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </aside>
+        {!compact && (
+          <SidePanel demo={demo} exchange={exchange} current={{ exchange, symbol }} open={sidePanel} onOpen={openSide} onGo={goFromList} />
         )}
       </div>
 
@@ -1853,13 +1839,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
         </div>
       </nav>
 
-      {(menu === "draw" || menu === "dockMore" || menu === "list" || menu === "tf" || (menu === "indicators" && compact)) && (
+      {(menu === "draw" || menu === "dockMore" || menu === "list" || menu === "tf" || menu === "watch" || (menu === "indicators" && compact)) && (
         <div className="ct-sheet-back" onClick={() => setMenu(null)}>
           <div
-            className="ct-sheet"
+            className={menu === "watch" ? "ct-sheet ct-sheet-top" : "ct-sheet"}
             role="dialog"
             aria-label={
-              menu === "draw" ? "Drawing tools" : menu === "list" ? (list?.name ?? "Stocks") : menu === "tf" ? "Timeframe" : menu === "indicators" ? "Indicators" : "More"
+              menu === "draw" ? "Drawing tools" : menu === "watch" ? "Watch list" : menu === "list" ? (list?.name ?? "Stocks") : menu === "tf" ? "Timeframe" : menu === "indicators" ? "Indicators" : "More"
             }
             onClick={(e) => e.stopPropagation()}
           >
@@ -1930,6 +1916,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
                   <Trash2 size={18} strokeWidth={1.8} aria-hidden="true" />
                   <span>{confirmClear ? "Tap again to clear all drawings" : "Clear all drawings"}</span>
                 </button>
+              </div>
+            )}
+            {menu === "watch" && (
+              <div className="ct-sheet-watch">
+                <WatchPanel demo={demo} exchange={exchange} current={{ exchange, symbol }} onGo={goFromList} />
               </div>
             )}
             {menu === "list" && list && (

@@ -257,3 +257,12 @@ test("footer wheels keep working after a switch: timeframe 1D → 1W → 1D, sto
   await swipe(".ct-wheel:not(.ct-wheel-tf)", 30);
   await expect(chartTab).toHaveURL(new RegExp(`/chart/NSE/${encodeURIComponent(symbol)}$`));
 });
+
+test("phone chart: watch list button in the top bar lists the starred stocks", async ({ page }) => {
+  await page.goto("/chart/NSE/RELIANCE");
+  await expect(page.getByTestId("chart").locator("canvas").first()).toBeVisible();
+  await page.getByRole("button", { name: "Add RELIANCE to watch list" }).tap();
+  await page.getByRole("button", { name: "Watch list", exact: true }).tap();
+  const sheet = page.getByRole("dialog", { name: "Watch list" });
+  await expect(sheet.getByRole("button", { name: /^RELIANCE/ })).toBeVisible();
+});
