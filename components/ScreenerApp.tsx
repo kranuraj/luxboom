@@ -8,6 +8,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { CopyGuard } from "@/components/CopyGuard";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { PinnedHead } from "@/components/PinnedHead";
+import { SearchToggle } from "@/components/SearchToggle";
 import { TopBar } from "@/components/TopBar";
 import { freshnessNote, StaleNotice, UpdateClock } from "@/components/UpdateClock";
 import { cache, FRESH_MS, loadFeed, loadMe, loadWeeklyFeed, type Feed, type Me } from "@/lib/client-data";
@@ -220,6 +221,8 @@ export function ScreenerApp(props: Props) {
         demo={demo}
         menuNote={freshnessNote(daily?.meta ?? null)}
       >
+        {/* Phones: search sits in the top bar, beside the account menu. */}
+        <SearchToggle />
         <UpdateClock meta={daily?.meta ?? null} onDue={onDue} exchangesOn={me?.exchanges.length ?? 2} holidays={holidayDays} />
       </TopBar>
       <main className="wrap">

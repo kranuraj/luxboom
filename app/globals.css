@@ -3974,3 +3974,12 @@ html { scrollbar-gutter: stable; }
   background: color-mix(in srgb, var(--bg) 16%, transparent);
   outline: none;
 }
+
+/* Phones: search in the top bar beside the account menu (the bottom bar has the chart button there). */
+@media (max-width: 759px) {
+  .topbar-end > .nav-search {
+    display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 999px;
+    background: none; color: var(--ink-2); -webkit-tap-highlight-color: transparent;
+  }
+  .topbar-end > .nav-search[aria-expanded="true"] { color: var(--ink); background: var(--chip); }
+}
