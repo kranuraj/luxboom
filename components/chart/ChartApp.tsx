@@ -903,7 +903,8 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
     return () => window.clearTimeout(t);
   }, [prefs, payload, compact, measureScales]);
 
-  // The Indicators menu: a drop-down on desktop, a sheet from the footer on phones.
+  // The Indicators menu: just the three indicators (show / hide, ⚙ for everything else), a drop-down
+  // on desktop and a sheet from the footer on phones.
   const indicatorItems = (
     <>
                 <div className="ct-ind-row">
@@ -912,30 +913,6 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
                   </Check>
                   <StyleButton name="LuxBoom" onClick={() => openStyles("boom")} />
                 </div>
-                {prefs.panels.boom && (
-                  <div className="ct-sub">
-                    {["EMA 10", "EMA 20", "EMA 50", "EMA 200"].map((l, k) => (
-                      <Check key={l} on={prefs.boom.emas[k]} onClick={() => emaOpt(k)}>
-                        {l}
-                      </Check>
-                    ))}
-                    <Check on={prefs.boom.signals} onClick={() => boomOpt("signals")}>Green / Red Dots and lines</Check>
-                    <Check on={prefs.boom.breakout} onClick={() => boomOpt("breakout")}>GD Breakout</Check>
-                    <Check on={prefs.boom.golden} onClick={() => boomOpt("golden")}>Golden Cross</Check>
-                    <Check on={prefs.boom.ayq} onClick={() => boomOpt("ayq")}>A / Y / Q marks</Check>
-                    <Check on={prefs.boom.channel} onClick={() => boomOpt("channel")}>Deviation channel</Check>
-                    <Check on={prefs.boom.table} onClick={() => boomOpt("table")}>Info table</Check>
-                    {prefs.boom.table && (
-                      <div className="ct-sub">
-                        {TABLE_ROWS.map((row) => (
-                          <Check key={row.id} on={prefs.boom.tableRows[row.id]} onClick={() => tableRowOpt(row.id)}>
-                            {row.label}
-                          </Check>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
                 <div className="ct-ind-row">
                   <Check on={prefs.panels.rs} onClick={() => panel("rs")} strong disabled={!payload.rs}>
                     LuxRS V05.02{payload.benchmark ? ` · vs ${payload.benchmark.replace(/^\^/, "")}` : ""}
