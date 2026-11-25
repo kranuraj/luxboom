@@ -147,11 +147,30 @@ function drawTable(
     const rowW = r.reduce((sum, _c, ci) => sum + colW[ci], 0);
     const rx = corner.endsWith("left") ? x0 : x0 + w - rowW;
     const ry = y0 + ri * rowH;
+    const L = Math.round(rx) + 0.5;
+    const T = Math.round(ry) + 0.5;
+    const R = L + Math.round(rowW);
+    const B = T + Math.round(rowH);
     ctx.fillStyle = pal.tableBg;
+    ctx.fillRect(L, T, R - L, B - T);
+    // Edges that touch the panel's edge are left out: the panel's own divider (or the price scale's
+    // line) is already there, so the two would read as one thick line.
     ctx.strokeStyle = pal.tableRule;
     ctx.beginPath();
-    ctx.rect(Math.round(rx) + 0.5, Math.round(ry) + 0.5, Math.round(rowW), Math.round(rowH));
-    ctx.fill();
+    if (T > 1) {
+      ctx.moveTo(L, T);
+      ctx.lineTo(R, T);
+    }
+    ctx.moveTo(L, B);
+    ctx.lineTo(R, B);
+    if (L > 1) {
+      ctx.moveTo(L, T);
+      ctx.lineTo(L, B);
+    }
+    if (R < width - 1) {
+      ctx.moveTo(R, T);
+      ctx.lineTo(R, B);
+    }
     ctx.stroke();
     let x = rx;
     r.forEach((cell, ci) => {
@@ -384,7 +403,7 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     if (o.tableRows.ema10 && info.ema10Dist !== null)
       cells.push({ label: "From EMA 10 –", value: pct(info.ema10Dist), color: info.ema10Dist >= 0 ? pal.bull : pal.bear });
     const rows = oneRow(cells);
-    if (rows.length) drawTable(ctx, rows, compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact), 0, true);
+    if (rows.length) drawTable(ctx, rows, compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact), 0, compact);
   }
   ctx.font = `${compact ? 10 : 12}px ${FONT}`;
   ctx.textAlign = "right";
@@ -465,7 +484,7 @@ function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis
     { label: "RS NH", value: t.newHigh ? "✓" : "—", color: t.newHigh ? pal.bull : pal.neutral },
     { label: "RS > P", value: t.beforePrice ? "✓" : "—", color: t.beforePrice ? pal.bull : pal.neutral },
   ];
-  drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact), 0, true);
+  drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact), 0, compact);
   return true;
 }
 
