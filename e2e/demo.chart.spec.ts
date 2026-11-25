@@ -406,3 +406,17 @@ test("emoji panel opens beside the tool bar, scrolls down, and places the emoji"
   await clickAt(page, 0.5, 0.3);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]")[0]?.emoji)).toBe("👍");
 });
+
+test("deviation channel can extend right, kept with the settings", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("button", { name: "LuxBoom settings" }).click();
+  const extend = page.getByRole("checkbox", { name: "Extend right" });
+  await expect(extend).not.toBeChecked();
+  await extend.check();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.channelExtend)).toBe(true);
+  await page.reload();
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("button", { name: "LuxBoom settings" }).click();
+  await expect(page.getByRole("checkbox", { name: "Extend right" })).toBeChecked();
+});
