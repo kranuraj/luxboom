@@ -1610,9 +1610,11 @@ label.sd-row.sd-check {
 }
 /* Desktop: the stock's name and price take only their own width; the toolbar gets the rest. */
 @media (min-width: 721px) {
+  /* A fixed width: the price line becomes the hovered candle's O / H / L / C as the cursor moves,
+     and the toolbar beside it must not shift with it. */
   .ct-head > .ct-title {
-    flex: 0 1 auto;
-    max-width: 440px;
+    flex: none;
+    width: 400px;
   }
   /* The price line (and the hovered candle's O / H / L / C) stays on one row, so the header never
      changes height and the chart below never moves. */
@@ -1724,5 +1726,11 @@ label.sd-row.sd-check {
 @media (max-width: 720px) {
   .ct-head .tb {
     display: none;
+  }
+}
+
+@media (min-width: 721px) and (max-width: 1280px) {
+  .ct-head > .ct-title {
+    width: 380px;
   }
 }
