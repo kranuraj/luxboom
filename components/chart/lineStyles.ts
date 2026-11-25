@@ -2,7 +2,7 @@
 // Anything not changed follows the theme's palette.
 import type { Palette } from "./palette";
 
-export type Panel = "boom" | "rs" | "vol";
+export type Panel = "boom" | "pac" | "rs" | "vol";
 
 /**
  * One editable part of an indicator: a palette colour, a thickness when it is a line, the group it
@@ -36,18 +36,20 @@ export const STYLE_FIELDS: Record<Panel, StyleField[]> = {
     { id: "channelLine", label: "Channel lines", color: "channelLine", group: "Deviation channel", toggle: "channel" },
     { id: "channelOuter", label: "Outer fill", color: "channelOuter", group: "Deviation channel" },
     { id: "channelInner", label: "Inner fill", color: "channelInner", group: "Deviation channel" },
-    { id: "pacBull", label: "Bullish structure (BOS / CHoCH)", color: "pacBull", group: "Price action", toggle: "pac" },
-    { id: "pacBear", label: "Bearish structure (BOS / CHoCH)", color: "pacBear", group: "Price action" },
-    { id: "pacObBull", label: "Swing order blocks: bullish", color: "pacObBull", group: "Price action", toggle: "pacOb" },
-    { id: "pacObBear", label: "Swing order blocks: bearish", color: "pacObBear", group: "Price action" },
-    { id: "pacIobBull", label: "Internal order blocks: bullish", color: "pacIobBull", group: "Price action", toggle: "pacIob" },
-    { id: "pacIobBear", label: "Internal order blocks: bearish", color: "pacIobBear", group: "Price action" },
-    { id: "pacEqual", label: "Equal highs / lows (EQH / EQL)", color: "pacEqual", group: "Price action", toggle: "pacEqual" },
-    { id: "pacPremium", label: "Premium zone", color: "pacPremium", group: "Price action", toggle: "pacZones" },
-    { id: "pacEquilibrium", label: "Equilibrium", color: "pacEquilibrium", group: "Price action" },
-    { id: "pacDiscount", label: "Discount zone", color: "pacDiscount", group: "Price action" },
-    { id: "pacFvgBull", label: "Fair value gaps: bullish", color: "pacFvgBull", group: "Price action", toggle: "pacFvg" },
-    { id: "pacFvgBear", label: "Fair value gaps: bearish", color: "pacFvgBear", group: "Price action" },
+  ],
+  pac: [
+    { id: "pacBull", label: "Bullish structure (BOS / CHoCH)", color: "pacBull", group: "Structure (BOS / CHoCH)" },
+    { id: "pacBear", label: "Bearish structure (BOS / CHoCH)", color: "pacBear", group: "Structure (BOS / CHoCH)" },
+    { id: "pacObBull", label: "Swing order blocks: bullish", color: "pacObBull", group: "Order blocks", toggle: "pacOb" },
+    { id: "pacObBear", label: "Swing order blocks: bearish", color: "pacObBear", group: "Order blocks" },
+    { id: "pacIobBull", label: "Internal order blocks: bullish", color: "pacIobBull", group: "Order blocks", toggle: "pacIob" },
+    { id: "pacIobBear", label: "Internal order blocks: bearish", color: "pacIobBear", group: "Order blocks" },
+    { id: "pacEqual", label: "Equal highs / lows (EQH / EQL)", color: "pacEqual", group: "Liquidity", toggle: "pacEqual" },
+    { id: "pacPremium", label: "Premium zone", color: "pacPremium", group: "Premium / discount", toggle: "pacZones" },
+    { id: "pacEquilibrium", label: "Equilibrium", color: "pacEquilibrium", group: "Premium / discount" },
+    { id: "pacDiscount", label: "Discount zone", color: "pacDiscount", group: "Premium / discount" },
+    { id: "pacFvgBull", label: "Fair value gaps: bullish", color: "pacFvgBull", group: "Fair value gaps", toggle: "pacFvg" },
+    { id: "pacFvgBear", label: "Fair value gaps: bearish", color: "pacFvgBear", group: "Fair value gaps" },
   ],
   rs: [
     { id: "rs", label: "RS line", color: "rsWeakBull", width: 2, group: "RS line" },

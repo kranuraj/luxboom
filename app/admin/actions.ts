@@ -503,3 +503,18 @@ export async function clearSecurityWarnings(): Promise<{ ok: boolean; message: s
     return { ok: false, message: failure(e) };
   }
 }
+
+/** The admin's chart colours and line thickness become everyone's defaults (members' own choices
+ *  still win; "Reset" goes back to these). */
+export async function saveChartDefaultStyles(styles: unknown): Promise<{ ok: boolean; message: string }> {
+  const { cleanStyles } = await import("@/components/chart/lineStyles");
+  const clean = cleanStyles(styles);
+  try {
+    const supabase = await requireAdmin();
+    const { error } = await supabase.from("settings").upsert({ key: "chart_style_defaults", value: clean });
+    if (error) return { ok: false, message: "Couldn't save the default colours." };
+  } catch (e) {
+    return { ok: false, message: failure(e) };
+  }
+  return { ok: true, message: "Your colours are now everyone's default." };
+}

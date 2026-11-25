@@ -491,11 +491,13 @@ test("right panel: ticker only, and the up / down keys step through its stocks",
   await expect(page.getByRole("heading", { level: 1 })).toContainText(sym);
 });
 
-test("price action: on from the Indicators menu, each part switchable in its settings", async ({ page }) => {
+test("price action: its own indicator, on from the Indicators menu, each part switchable in its settings", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
   await page.getByRole("menuitemcheckbox", { name: "Price action" }).click();
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.pac)).toBe(true);
+  // Its own indicator: on and off apart from LuxBoom.
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").panels?.pac)).toBe(true);
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, Price action, LuxRS, LuxVol");
   await page.getByRole("button", { name: "Price action settings" }).click();
   const fvg = page.getByRole("checkbox", { name: "Fair value gaps: bullish" });
   await expect(fvg).not.toBeChecked();

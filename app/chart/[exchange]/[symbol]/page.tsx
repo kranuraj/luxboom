@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChartApp } from "@/components/chart/ChartApp";
-import { demoChart, loadChart, loadChartSettings, chartAccess, SYMBOL_RE } from "@/lib/chart/build";
+import { demoChart, loadChart, loadChartDefaultStyles, loadChartSettings, chartAccess, SYMBOL_RE } from "@/lib/chart/build";
 import { isDemo } from "@/lib/config";
 import { tradingViewUrl } from "@/lib/chart/url";
 
@@ -60,5 +60,6 @@ export default async function ChartPage({ params, searchParams }: { params: Prom
     );
   }
   // One chart for every stock: switching swaps the candles in place (no rebuild), as TradingView does.
-  return <ChartApp payload={payload} demo={isDemo} savedSettings={savedSettings} />;
+  const defaultStyles = isDemo ? null : await loadChartDefaultStyles().catch(() => null);
+  return <ChartApp defaultStyles={defaultStyles} payload={payload} demo={isDemo} savedSettings={savedSettings} />;
 }
