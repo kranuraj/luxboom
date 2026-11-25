@@ -4,7 +4,7 @@ import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Layers,
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { dispose, init, OverlayMode, type Chart, type OverlayCreate } from "klinecharts";
+import { ActionType, dispose, init, OverlayMode, type Chart, type KLineData, type OverlayCreate } from "klinecharts";
 import { CopyGuard } from "@/components/CopyGuard";
 import { loadDrawings, saveDrawings } from "@/lib/chart/drawings";
 import type { ChartPayload } from "@/lib/chart/payload";
@@ -109,6 +109,9 @@ export function ChartApp({ payload, demo }: Props) {
 
   const { candles, exchange, symbol, tf } = payload;
   const last = candles.close.length - 1;
+  // The candle under the crosshair (pressing or hovering), shown in the header as TradingView does.
+  const [hover, setHover] = useState<{ k: KLineData; prev: number | null } | null>(null);
+  useEffect(() => setHover(null), [payload]);
   const change = last > 0 ? ((candles.close[last] - candles.close[last - 1]) / candles.close[last - 1]) * 100 : 0;
 
   // ── Who is looking (copy protection for members) and their saved preferences ──
@@ -334,6 +337,14 @@ export function ChartApp({ payload, demo }: Props) {
     if (!chart) return;
     chartRef.current = chart;
     chart.setPriceVolumePrecision(2, 0);
+    const onCross = (d?: { dataIndex?: number; kLineData?: KLineData }) => {
+      const list = chart.getDataList();
+      const i = d?.dataIndex;
+      // Off the candles: the header goes back to the latest price and change.
+      if (!d?.kLineData || i == null || i < 0 || i >= list.length) return setHover(null);
+      setHover({ k: d.kLineData, prev: i > 0 ? list[i - 1].close : null });
+    };
+    chart.subscribeAction(ActionType.OnCrosshairChange, onCross);
     chart.setOffsetRightDistance(narrow ? 40 : 80);
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(box);
@@ -351,6 +362,7 @@ export function ChartApp({ payload, demo }: Props) {
     box.addEventListener("mouseup", onPointerUp);
     const detachTime = attachTimeAxis(chart, box);
     return () => {
+      chart.unsubscribeAction(ActionType.OnCrosshairChange, onCross);
       detachTouch();
       detachTime();
       box.removeEventListener("mouseup", onPointerUp);
@@ -709,6 +721,33 @@ export function ChartApp({ payload, demo }: Props) {
     </>
   );
 
+  const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${price(Math.abs(n))}`;
+  const move = (c: number, prev: number | null) => {
+    if (prev == null || !prev) return null;
+    const d = c - prev;
+    return <span className={d > 0 ? "up" : d < 0 ? "down" : ""}>{signed(d)} ({d > 0 ? "+" : d < 0 ? "−" : ""}{Math.abs((d / prev) * 100).toFixed(2)}%)</span>;
+  };
+  const tone = (c: number, o: number) => (c >= o ? "up" : "down");
+  const legend = hover ? (
+    <>
+      {(["O", "H", "L", "C"] as const).map((k) => {
+        const v = k === "O" ? hover.k.open : k === "H" ? hover.k.high : k === "L" ? hover.k.low : hover.k.close;
+        return (
+          <span key={k} className="ct-ohlc">
+            {k}
+            <span className={tone(hover.k.close, hover.k.open)}>{price(v)}</span>
+          </span>
+        );
+      })}
+      {move(hover.k.close, hover.prev)}
+    </>
+  ) : (
+    <>
+      <span className={change > 0 ? "up" : change < 0 ? "down" : ""}>{price(candles.close[last])}</span>
+      {move(candles.close[last], last > 0 ? candles.close[last - 1] : null)}
+    </>
+  );
+
   return (
     <div className="chart-page" data-chart-theme={theme}>
       <CopyGuard active={!demo && Boolean(me) && !me?.isAdmin} label={me?.viewer?.email ?? me?.viewer?.name ?? "LuxBoom member"} />
@@ -735,12 +774,13 @@ export function ChartApp({ payload, demo }: Props) {
                 setMenu(menu === "pick" ? null : "pick");
               }}
             >
-              {symbol}
-              <span className="ct-ex">{exchange}</span>
+              <span className="ct-co">{payload.name || symbol}</span>
+              <span className="ct-ex">{payload.name ? `${symbol} · ${exchange}` : exchange}</span>
               <ChevronDown size={15} strokeWidth={2} aria-hidden="true" className="ct-pick-caret" />
             </button>
           </h1>
-          {payload.name && <span className="ct-name">{payload.name}</span>}
+          {/* As on TradingView: the latest price and change, or the open / high / low / close of the candle under the crosshair. */}
+          <p className="ct-legend" aria-live="off" aria-label={hover ? "Candle under the cursor" : "Last close"}>{legend}</p>
           {menu === "pick" && (
             <div className="ct-pop ct-pick" role="dialog" aria-label="Change stock">
               <input
@@ -776,13 +816,6 @@ export function ChartApp({ payload, demo }: Props) {
               </div>
             </div>
           )}
-        </div>
-        <div className="ct-quote" aria-label="Last close">
-          <strong>{price(candles.close[last])}</strong>
-          <span className={change > 0 ? "up" : change < 0 ? "down" : ""}>
-            {change > 0 ? "+" : change < 0 ? "−" : ""}
-            {Math.abs(change).toFixed(2)}%
-          </span>
         </div>
         <div className="ct-actions">
           <div className="ct-seg" role="radiogroup" aria-label="Timeframe">
