@@ -6,7 +6,7 @@ they confirm them.
 
 ## Needed now
 
-- [ ] Full chart history (`chart-history` branch): run `supabase/chart-history.sql` in the Supabase SQL editor,
+- [x] Full chart history (`chart-history` branch): run `supabase/chart-history.sql` in the Supabase SQL editor,
       merge, then GitHub → Actions → **Chart history** → Run workflow three times: NSE / all, then BSE / all, then
       INDEX / all (the NSE run takes up to about an hour, once). After that a short weekly run keeps it up to date.
 - [ ] Week of 2 Dec 2026: decide on stock logos for the chart and side panels (self-hosted logo files collected once from each company's own site icon, letter mark when missing). Claude to remind the owner.
