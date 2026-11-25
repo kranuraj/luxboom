@@ -84,7 +84,7 @@ export function palette(theme: ChartTheme) {
 export type Palette = ReturnType<typeof palette>;
 
 /** TradingView's chart font and price-scale colours. */
-export const TV_FONT = "-apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif";
+export const TV_FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Trebuchet MS', Roboto, Ubuntu, sans-serif";
 export const AXIS_INK: Record<ChartTheme, string> = { light: "#131722", dark: "#d1d4dc" };
 export const TV_UP = "#089981";
 export const TV_DOWN = "#f23645";
@@ -96,7 +96,7 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
   const p = palette(theme);
   const up = volumeCandles ? "rgba(0,0,0,0)" : p.vol.Nu;
   const down = volumeCandles ? "rgba(0,0,0,0)" : p.vol.Nd;
-  const font = "Geist, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
+  const font = TV_FONT;
   const axisText = { color: p.muted, size: compact ? 10 : 11, family: font };
   // The price scale the way TradingView draws it: its font, darker and a little larger
   // (every other step is made bold by axisFont.ts).

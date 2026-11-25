@@ -89,7 +89,8 @@ function fillColumns(
   flush(to - 1);
 }
 
-const FONT = "Geist, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
+/** The site's font list (TradingView's system fonts). */
+const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Trebuchet MS', Roboto, Ubuntu, sans-serif";
 
 /** A table cell: its label in the plain text colour, then its value in `color`. */
 type Cell = { label: string; value: string; color: string };
