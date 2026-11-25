@@ -72,7 +72,7 @@ they confirm them.
   - Vercel bandwidth: free limit 100 GB / month, 1M function calls.
 - [ ] If LuxBoom becomes paid / commercial: move Vercel to Pro ($20/month). Hobby is non-commercial only.
 - [x] Quick exit for scan runs with nothing new (built: late backup runs skip in seconds).
-- [ ] Decide whether to build browser caching of screener / theme / RS data until the next scan.
+- [x] Browser caching of the screener feed until the next scan (built: `scan-trim`; RS and RT load as before).
 
 ## Lower priority
 
