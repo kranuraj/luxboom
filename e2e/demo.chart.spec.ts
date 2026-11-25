@@ -200,3 +200,24 @@ test("A puts a hand-scaled price scale back to auto, L switches to log, » retur
   await latest.click();
   await expect(latest).toBeHidden();
 });
+
+test("changing stock swaps the candles in the same chart, keeps the zoom, and each stock keeps its own drawings", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Horizontal line" }).click();
+  await clickAt(page, 0.5, 0.3);
+  await expect(page.getByText("Drawings saved")).toBeVisible();
+  // Mark the canvas: a rebuilt chart would come with new canvases.
+  await chart(page).locator("canvas").first().evaluate((c) => c.setAttribute("data-mark", "same"));
+  const zoom = await chart(page).getAttribute("data-bar-space");
+
+  await page.getByRole("button", { name: "RELIANCE NSE, change stock" }).click();
+  const search = page.getByRole("dialog", { name: "Change stock" }).getByLabel("Search stocks");
+  await search.fill("TCS");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/\/chart\/NSE\/TCS$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("TCS");
+  await expect(chart(page).locator("canvas[data-mark=same]")).toHaveCount(1);
+  expect(await chart(page).getAttribute("data-bar-space")).toBe(zoom);
+  expect(await page.evaluate(() => localStorage.getItem("lb_drawings:NSE:TCS"))).toBeNull();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]").length)).toBe(1);
+});

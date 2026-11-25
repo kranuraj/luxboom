@@ -111,8 +111,8 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
         upWickColor: up, downWickColor: down, noChangeWickColor: up,
       },
       priceMark: {
-        high: { color: p.muted, textFamily: font },
-        low: { color: p.muted, textFamily: font },
+        high: { show: false },
+        low: { show: false },
         // TradingView's last-price tag: solid green / red with white text.
         last: {
           upColor: TV_UP,

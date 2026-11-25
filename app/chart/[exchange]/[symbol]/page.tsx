@@ -50,6 +50,6 @@ export default async function ChartPage({ params, searchParams }: { params: Prom
       </div>
     );
   }
-  // A new stock starts a fresh chart (its own drawings); 1D / 1W keeps the same one.
-  return <ChartApp key={`${exchange}:${symbol}`} payload={payload} demo={isDemo} />;
+  // One chart for every stock: switching swaps the candles in place (no rebuild), as TradingView does.
+  return <ChartApp payload={payload} demo={isDemo} />;
 }

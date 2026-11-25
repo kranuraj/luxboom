@@ -318,20 +318,32 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
       ctx.lineTo(bounding.width, yy);
       ctx.stroke();
     }
-    const r = compact ? 2.6 : 3.2;
-    for (const [i, dark, yy] of b.greenDots) if (inView(i)) dot(ctx, x(i), y(yy), r, dark ? pal.greenDark : pal.greenLight);
-    for (const [i, dark, yy] of b.redDots) if (inView(i)) dot(ctx, x(i), y(yy), r, dark ? pal.redDark : pal.redLight);
+    // A fixed gap from the candle, like TradingView's "below bar" / "above bar" marks.
+    const r = compact ? 3.4 : 4.2;
+    const gap = compact ? 4 : 5;
+    for (const [i, dark] of b.greenDots) if (inView(i)) dot(ctx, x(i), y(c.low[i]) + gap + r, r, dark ? pal.greenDark : pal.greenLight);
+    for (const [i, dark] of b.redDots) if (inView(i)) dot(ctx, x(i), y(c.high[i]) - gap - r, r, dark ? pal.redDark : pal.redLight);
   }
 
   // Breakout marker: ◆ under the latest breakout candle (the indicator shows the last one).
   if (o.breakout && b.breakouts.length) {
-    const [i, , yy] = b.breakouts[b.breakouts.length - 1];
+    const [i] = b.breakouts[b.breakouts.length - 1];
     if (inView(i)) {
-      ctx.font = `${compact ? 12 : 14}px ${FONT}`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
+      // ◆ the same gap below the candle as the Green Dots (below the dot if both are on this candle).
+      const d = compact ? 5 : 6.5;
+      const gap = compact ? 4 : 5;
+      const dotR = compact ? 3.4 : 4.2;
+      const below = o.signals && b.greenDots.some(([g]) => g === i) ? 2 * dotR + gap : 0;
+      const cx = x(i);
+      const cy = y(c.low[i]) + gap + below + d;
       ctx.fillStyle = pal.purple;
-      ctx.fillText("◆", x(i), y(yy));
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - d);
+      ctx.lineTo(cx + d, cy);
+      ctx.lineTo(cx, cy + d);
+      ctx.lineTo(cx - d, cy);
+      ctx.closePath();
+      ctx.fill();
     }
   }
 
@@ -340,10 +352,14 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     ctx.font = `600 ${compact ? 10 : 12}px ${FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
+    // Same fixed gap above the candle as the Red Dots; above the dot when both are on this candle.
+    const gap = compact ? 4 : 5;
+    const dotR = compact ? 3.4 : 4.2;
+    const redAt = new Set(o.signals ? b.redDots.map(([i]) => i) : []);
     for (const [i, letter, up] of b.ayq.slice(-100)) {
       if (!inView(i)) continue;
       ctx.fillStyle = up ? pal.ayqUp : pal.ayqDown;
-      ctx.fillText(letter, x(i), y(c.high[i] + (c.high[i] - c.low[i]) * 0.1) - 2);
+      ctx.fillText(letter, x(i), y(c.high[i]) - gap - (redAt.has(i) ? 2 * dotR + gap : 0));
     }
   }
 
@@ -532,13 +548,9 @@ export function registerLuxIndicators() {
       { key: "e50", title: "EMA 50: ", type: "line" },
       { key: "e200", title: "EMA 200: ", type: "line" },
     ],
-    calc: (data: KLineData[], ind) => {
-      const ext = get(ind);
-      return data.map((_, i) => {
-        const pick = (k: number) => (ext && ext.boom.emas[k] ? ext.p.boom.ema[k][i] ?? undefined : undefined);
-        return { e10: pick(0), e20: pick(1), e50: pick(2), e200: pick(3) };
-      });
-    },
+    // No values for the price scale: it fits the candles, so they sit centred even when the EMA 200 or
+    // the channel is far away (those lines are drawn by drawBoom and may run off the panel's edge).
+    calc: (data: KLineData[]) => data.map(() => ({})),
     draw: drawBoom,
   });
 

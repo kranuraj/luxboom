@@ -1,0 +1,25 @@
+"use server";
+
+import { chartAccess, demoChart, loadChart, SYMBOL_RE } from "@/lib/chart/build";
+import type { ChartPayload } from "@/lib/chart/payload";
+import { isDemo } from "@/lib/config";
+
+/**
+ * A stock's chart for switching in place (the footer wheel, the side list, the search, 1D / 1W),
+ * with the same checks as the chart page: members only, LuxChart switched on, the hourly limit.
+ */
+export async function chartData(
+  exchangeIn: string,
+  symbolIn: string,
+  tfIn: string,
+): Promise<{ ok: true; payload: ChartPayload } | { ok: false; reason: "off" | "limited" | "none" | "bad" }> {
+  const exchange = String(exchangeIn).toUpperCase();
+  const symbol = String(symbolIn).toUpperCase();
+  const tf = tfIn === "W" ? "W" : "D";
+  if ((exchange !== "NSE" && exchange !== "BSE") || !SYMBOL_RE.test(symbol)) return { ok: false, reason: "bad" };
+  if (isDemo) return { ok: true, payload: demoChart(exchange, symbol, tf) };
+  const access = await chartAccess();
+  if (access !== "ok") return { ok: false, reason: access };
+  const payload = await loadChart(exchange, symbol, tf);
+  return payload ? { ok: true, payload } : { ok: false, reason: "none" };
+}
