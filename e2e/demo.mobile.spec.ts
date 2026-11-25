@@ -226,3 +226,34 @@ test("phone: search sits in the top bar; the bottom bar's chart button opens a c
   await page.getByRole("link", { name: "Back to the screener" }).tap();
   await expect(page).toHaveURL(/localhost:\d+\/(\?.*)?$/);
 });
+
+test("footer wheels keep working after a switch: timeframe 1D → 1W → 1D, stock next → previous", async ({ page, context }) => {
+  await page.goto("/");
+  const first = page.locator("tbody .symbol").first();
+  const symbol = (await first.innerText()).trim();
+  await first.tap();
+  const [chartTab] = await Promise.all([
+    context.waitForEvent("page"),
+    page.getByRole("dialog", { name: `Open ${symbol}` }).getByRole("link", { name: "LuxChart" }).tap(),
+  ]);
+  await expect(chartTab.getByTestId("chart").locator("canvas").first()).toBeVisible();
+  const cdp = await context.newCDPSession(chartTab);
+  const swipe = async (selector: string, dy: number) => {
+    const b = (await chartTab.locator(selector).first().boundingBox())!;
+    const x = b.x + 10;
+    const y = b.y + b.height / 2;
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 6; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + (dy * i) / 6 }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  // Timeframe: up to 1W, then back down to 1D.
+  await swipe(".ct-wheel-tf", -30);
+  await expect(chartTab).toHaveURL(/\?tf=W$/);
+  await swipe(".ct-wheel-tf", 30);
+  await expect(chartTab).toHaveURL(new RegExp(`/chart/NSE/${encodeURIComponent(symbol)}$`));
+  // Stock: on to the next, then back again.
+  await swipe(".ct-wheel:not(.ct-wheel-tf)", -30);
+  await expect(chartTab).not.toHaveURL(new RegExp(`/${encodeURIComponent(symbol)}$`));
+  await swipe(".ct-wheel:not(.ct-wheel-tf)", 30);
+  await expect(chartTab).toHaveURL(new RegExp(`/chart/NSE/${encodeURIComponent(symbol)}$`));
+});

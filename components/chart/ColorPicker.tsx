@@ -3,6 +3,7 @@
 import { Plus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { HexColorPicker } from "react-colorful";
+import { markSettingsChanged } from "@/lib/chart/settings-sync";
 
 // A colour picker in the TradingView manner: a swatch that opens a palette (greys, then ten hues in
 // light-to-dark shades), a custom colour, and an opacity slider. Values are #rrggbb, or #rrggbbaa
@@ -43,6 +44,7 @@ function readRecent(): string[] {
 function addRecent(c: string) {
   try {
     window.localStorage.setItem(RECENT_KEY, JSON.stringify([c, ...readRecent().filter((x) => x !== c)].slice(0, 8)));
+    markSettingsChanged();
   } catch {
     // private mode: no recent colours
   }

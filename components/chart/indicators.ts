@@ -19,6 +19,8 @@ export interface BoomOptions {
   tableRows: TableRows;
   /** The ticker and timeframe, large and faint behind the candles (TradingView's symbol watermark). */
   watermark: boolean;
+  /** Its colour with opacity (#rrggbbaa); empty = the theme's text colour, very faint. */
+  watermarkColor: string;
 }
 
 export type TableRow = "adr" | "rsi" | "from52" | "high52" | "ema10";
@@ -42,6 +44,7 @@ export const DEFAULT_BOOM: BoomOptions = {
   table: true,
   tableRows: { adr: true, rsi: true, from52: true, high52: false, ema10: false },
   watermark: true,
+  watermarkColor: "",
 };
 
 export interface Extend {
@@ -285,8 +288,11 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
       ctx.font = `600 ${size}px ${FONT}`;
     }
     ctx.save();
-    ctx.globalAlpha = 0.07;
-    ctx.fillStyle = pal.text;
+    if (o.watermarkColor) ctx.fillStyle = o.watermarkColor;
+    else {
+      ctx.globalAlpha = 0.07;
+      ctx.fillStyle = pal.text;
+    }
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(label, bounding.width / 2, bounding.height / 2);

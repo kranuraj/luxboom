@@ -38,6 +38,15 @@ export function StockWheel({ items, at, symbol, listName, onGo, onOpenList, list
 
   useEffect(() => () => void (timer.current && window.clearTimeout(timer.current)), []);
 
+  // The chart swaps stocks and timeframes in place (no page reload), so the wheel must settle back
+  // to rest itself once the new one is on screen; otherwise it stays "mid-glide" and ignores swipes.
+  const current = at >= 0 ? `${items[at]?.exchange}:${items[at]?.symbol}` : symbol;
+  useEffect(() => {
+    if (timer.current) window.clearTimeout(timer.current);
+    setSettling(false);
+    setOffset(0);
+  }, [current]);
+
   const has = (k: number) => at >= 0 && at + k >= 0 && at + k < items.length;
   // Five rows (two each side) so the wheel never runs empty mid-swipe.
   const rows = [-2, -1, 0, 1, 2].map((k) => ({ k, item: at >= 0 ? (has(k) ? items[at + k] : null) : k === 0 ? { exchange: "", symbol } : null }));
@@ -48,7 +57,14 @@ export function StockWheel({ items, at, symbol, listName, onGo, onOpenList, list
     if (!has(dir) || settling) return;
     setSettling(true);
     setOffset(-dir * ROW);
-    timer.current = window.setTimeout(() => onGo(items[at + dir]), SETTLE_MS);
+    timer.current = window.setTimeout(() => {
+      onGo(items[at + dir]);
+      // If the switch doesn't happen (say, no data for that stock), don't stay stuck.
+      timer.current = window.setTimeout(() => {
+        setSettling(false);
+        setOffset(0);
+      }, 2500);
+    }, SETTLE_MS);
   };
 
   const onTouchStart = (e: React.TouchEvent) => {

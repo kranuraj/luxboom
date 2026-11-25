@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartColumnBig, ChartColumnStacked, ChartLine, AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
+import { RotateCcw, Settings, ChartColumnBig, ChartColumnStacked, ChartLine, AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -15,22 +15,57 @@ import { addRecent, tabForList } from "@/lib/chart/search-data";
 import { chartData } from "@/app/chart/actions";
 import { chartUrl } from "@/lib/chart/url";
 import { ColorPicker, WidthPicker } from "./ColorPicker";
-import { ToolIcon } from "./icons";
+import { ToolIcon, type CursorMode } from "./icons";
+import { applySavedSettings, initSettingsSync, markSettingsChanged, resetSettings } from "@/lib/chart/settings-sync";
 import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel, type StyleField } from "./lineStyles";
+import { EmojiPicker } from "./EmojiPicker";
 import { StockSearch } from "./StockSearch";
 import { StockWheel } from "./StockWheel";
 import { attachMousePan, attachPinch, attachTimeAxis, attachTouchPriceScale, MIN_PANE } from "./touchScale";
 import { DEFAULT_BOOM, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend } from "./indicators";
 import { AXIS_INK, chartStyles, palette, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
-import { ALL_TOOLS, loadProOverlays, MAIN_TOOLS, MORE_TOOLS, registerTextOverlay, type SavedDrawing, type ToolId } from "./tools";
+import { ALL_TOOLS, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MORE_TOOLS, registerTextOverlay, type SavedDrawing, type ToolId } from "./tools";
 import "./chart.css";
 
-type Props = { payload: ChartPayload; demo: boolean };
+type Props = { payload: ChartPayload; demo: boolean; savedSettings?: Record<string, string> | null };
 
 const GROUP = "drawings";
 const PANES = { rs: "lux_rs", vol: "lux_vol" };
 const HEIGHTS_KEY = "lb_chart_heights";
+const TOOL_ORDER_KEY = "lb_tool_order";
+const CURSOR_KEY = "lb_cursor";
+const CURSORS: [CursorMode, string][] = [
+  ["cross", "Cross"],
+  ["pointer", "Arrow"],
+  ["demo", "Demonstration"],
+];
+function readLocal(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function writeLocal(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // private mode: this visit only
+  }
+  markSettingsChanged();
+}
+/** The member's sidebar order: saved order first, then any tools added since. */
+function readToolOrder(): ToolId[] {
+  const all = MAIN_TOOLS.map((t) => t.id);
+  try {
+    const saved = JSON.parse(readLocal(TOOL_ORDER_KEY) ?? "[]") as unknown;
+    const kept = Array.isArray(saved) ? saved.filter((id): id is ToolId => all.includes(id as ToolId)) : [];
+    return [...new Set([...kept, ...all])];
+  } catch {
+    return all;
+  }
+}
 /** The footer's timeframe wheel. */
 const TF_ITEMS = [
   { exchange: "TF", symbol: "1D" },
@@ -50,7 +85,7 @@ function readHeights(): Record<string, number> {
 }
 function saveHeight(id: string, height: number) {
   try {
-    window.localStorage.setItem(HEIGHTS_KEY, JSON.stringify({ ...readHeights(), [id]: Math.round(height) }));
+    window.localStorage.setItem(HEIGHTS_KEY, JSON.stringify({ ...readHeights(), [id]: Math.round(height) })); markSettingsChanged();
   } catch {
     // Private mode: the size lasts for this visit.
   }
@@ -121,7 +156,14 @@ const price = (v: number) => v.toLocaleString("en-IN", { minimumFractionDigits: 
 const fmtDate = (t: number, withYear = true) =>
   new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
 
-export function ChartApp({ payload: fromPage, demo }: Props) {
+export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
+  // The member's settings from their account go into this browser before anything reads them.
+  useState(() => {
+    if (typeof window === "undefined") return null;
+    initSettingsSync(demo);
+    if (savedSettings) applySavedSettings(savedSettings);
+    return null;
+  });
   // The stock on screen: from the page, then swapped in place when switching stock or timeframe.
   const [payload, setPayload] = useState(fromPage);
   useEffect(() => setPayload(fromPage), [fromPage]);
@@ -154,6 +196,16 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
   const [textEdit, setTextEdit] = useState<{ id: string; value: string; fresh: boolean } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [styleOf, setStyleOf] = useState<Panel | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [moreAt, setMoreAt] = useState<{ left: number; top: number } | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [toolOrder, setToolOrder] = useState<ToolId[]>(MAIN_TOOLS.map((t) => t.id));
+  const [cursorMode, setCursorMode] = useState<CursorMode>("cross");
+  useEffect(() => {
+    setToolOrder(readToolOrder());
+    const c = readLocal(CURSOR_KEY);
+    if (c === "cross" || c === "pointer" || c === "demo") setCursorMode(c);
+  }, []);
   /** Each panel's price scale (for its A / L buttons) and whether it is auto-fitting. */
   const [scales, setScales] = useState<{ id: string; left: number; top: number; width: number; auto: boolean }[]>([]);
   const [awayFromLatest, setAwayFromLatest] = useState(false);
@@ -240,7 +292,7 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
   const changePrefs = (next: Prefs) => {
     setPrefs(next);
     try {
-      window.localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+      window.localStorage.setItem(PREFS_KEY, JSON.stringify(next)); markSettingsChanged();
     } catch {
       // Private mode: preferences last for this visit.
     }
@@ -264,8 +316,10 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
         return { t: lastT, v, a: ahead };
       });
       if (points.some((pt) => !Number.isFinite(pt.v))) continue;
-      const text = (o.extendData as { text?: string } | null)?.text;
-      out.push({ name: o.name as ToolId, points, ...(text ? { text } : {}), ...(o.lock ? { lock: true } : {}) });
+      const ext = o.extendData as { text?: string; emoji?: string } | null;
+      const text = ext?.text;
+      const emoji = ext?.emoji;
+      out.push({ name: o.name as ToolId, points, ...(text ? { text } : {}), ...(emoji ? { emoji } : {}), ...(o.lock ? { lock: true } : {}) });
     }
     return [...out, ...unplaced.current].slice(0, 200);
   }, []);
@@ -365,7 +419,7 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
           name: d.name,
           groupId: GROUP,
           points: d.points.map((pt) => (pt.a ? { dataIndex: lastIdx + pt.a, value: pt.v } : { timestamp: pt.t, value: pt.v })),
-          extendData: d.text ? { text: d.text } : undefined,
+          extendData: d.text ? { text: d.text } : d.emoji ? { emoji: d.emoji } : undefined,
           lock: d.lock ?? false,
           ...handlers,
         }) as string | null;
@@ -553,6 +607,8 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
     if (!chart) return;
     const ext = extend(payload);
     chart.setStyles(chartStyles(theme, prefs.panels.boom, compact, prefs.logScale === true, kind === "line"));
+    // Cross: TradingView's crosshair; Arrow and Demonstration: none.
+    chart.setStyles({ crosshair: { show: cursorMode === "cross" } });
     const pal = ext.pal;
     const version = [Date.now()];
     const sync = (name: string, paneId: string, on: boolean, height: number, styles?: object) => {
@@ -602,7 +658,65 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
       chart.resize();
     });
     return () => cancelAnimationFrame(raf);
-  }, [payload, theme, compact, prefs, extend]);
+  }, [payload, theme, compact, prefs, extend, cursorMode]);
+
+  // Demonstration cursor: a red dot with a fading trail, for showing someone the chart.
+  const demoRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const box = boxRef.current;
+    const cv = demoRef.current;
+    if (cursorMode !== "demo" || !box || !cv) return;
+    const ctx = cv.getContext("2d");
+    if (!ctx) return;
+    const trail: { x: number; y: number; t: number }[] = [];
+    let raf = 0;
+    const size = () => {
+      const r = box.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      cv.width = r.width * dpr;
+      cv.height = r.height * dpr;
+      cv.style.width = `${r.width}px`;
+      cv.style.height = `${r.height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    size();
+    const draw = () => {
+      const now = performance.now();
+      while (trail.length && now - trail[0].t > 700) trail.shift();
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      for (let i = 1; i < trail.length; i++) {
+        const a = 1 - (now - trail[i].t) / 700;
+        ctx.strokeStyle = `rgba(242,54,69,${(a * 0.8).toFixed(3)})`;
+        ctx.lineWidth = 2 + a * 4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
+        ctx.lineTo(trail[i].x, trail[i].y);
+        ctx.stroke();
+      }
+      const last = trail[trail.length - 1];
+      if (last) {
+        ctx.fillStyle = "rgba(242,54,69,0.95)";
+        ctx.beginPath();
+        ctx.arc(last.x, last.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      raf = trail.length ? requestAnimationFrame(draw) : 0;
+    };
+    const onMove = (e: PointerEvent) => {
+      const r = box.getBoundingClientRect();
+      trail.push({ x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() });
+      if (!raf) raf = requestAnimationFrame(draw);
+    };
+    box.addEventListener("pointermove", onMove);
+    window.addEventListener("resize", size);
+    return () => {
+      box.removeEventListener("pointermove", onMove);
+      window.removeEventListener("resize", size);
+      cancelAnimationFrame(raf);
+      ctx.clearRect(0, 0, cv.width, cv.height);
+    };
+  }, [cursorMode]);
 
   // Quiet refresh every 30 minutes (the scan stores new candles a few times a day).
   useEffect(() => {
@@ -639,9 +753,134 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
       name: id,
       groupId: GROUP,
       mode: magnet ? OverlayMode.StrongMagnet : OverlayMode.Normal,
+      ...(id === "lbEmoji" ? { extendData: { emoji: emojiRef.current } } : {}),
       ...handlers,
     }) as string | null;
   };
+  /** The Emoji tool asks which emoji first. */
+  const emojiRef = useRef("🚀");
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const chooseTool = (id: ToolId | null) => {
+    if (id === "lbEmoji") {
+      setMenu(null);
+      setEmojiOpen(true);
+      return;
+    }
+    pickTool(id);
+  };
+
+  // ── Drag to draw (TradingView): press, drag and release draws a two-point tool in one go; the
+  //    Brush draws freehand. A plain click still starts point-by-point drawing. ──
+  const toolRef = useRef<ToolId | null>(null);
+  toolRef.current = tool;
+  const finishDrawing = useRef<(id: string) => void>(() => undefined);
+  finishDrawing.current = (id: string) => {
+    ids.current.add(id);
+    pendingId.current = null;
+    setTool(null);
+    scheduleSave();
+  };
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    let drag: { x0: number; y0: number; overlay: string | null; pts: { x: number; y: number }[] } | null = null;
+    const local = (cx: number, cy: number) => {
+      const r = box.getBoundingClientRect();
+      return { x: cx - r.left, y: cy - r.top };
+    };
+    const toPoint = (p: { x: number; y: number }) => {
+      const chart = chartRef.current;
+      const main = chart?.getSize("candle_pane", DomPosition.Main);
+      if (!chart || !main) return null;
+      const [pt] = chart.convertFromPixel([{ x: p.x - main.left, y: p.y - main.top }], { paneId: "candle_pane" }) as { dataIndex?: number; timestamp?: number; value?: number }[];
+      if (!pt || typeof pt.value !== "number") return null;
+      return typeof pt.timestamp === "number" ? { timestamp: pt.timestamp, value: pt.value } : { dataIndex: pt.dataIndex, value: pt.value };
+    };
+    const inCandles = (p: { x: number; y: number }) => {
+      const m = chartRef.current?.getSize("candle_pane", DomPosition.Main);
+      return Boolean(m) && p.x >= m!.left && p.x <= m!.left + m!.width && p.y >= m!.top && p.y <= m!.top + m!.height;
+    };
+    const start = (cx: number, cy: number) => {
+      const t = toolRef.current;
+      if (!t || !DRAG_TOOLS.has(t)) return false;
+      const p = local(cx, cy);
+      if (!inCandles(p)) return false;
+      drag = { x0: p.x, y0: p.y, overlay: null, pts: [p] };
+      return true;
+    };
+    const move = (cx: number, cy: number) => {
+      const chart = chartRef.current;
+      const t = toolRef.current;
+      if (!drag || !chart || !t) return false;
+      const p = local(cx, cy);
+      if (!drag.overlay) {
+        if (Math.hypot(p.x - drag.x0, p.y - drag.y0) < 6) return false;
+        // A real drag: draw it ourselves (the chart would otherwise scroll).
+        if (pendingId.current) chart.removeOverlay(pendingId.current);
+        pendingId.current = null;
+        const a = toPoint({ x: drag.x0, y: drag.y0 });
+        const b = toPoint(p);
+        if (!a || !b) return false;
+        drag.overlay = chart.createOverlay({ name: t, groupId: GROUP, points: [a, b], ...handlers }) as string | null;
+      } else if (t === "lbBrush") {
+        const last = drag.pts[drag.pts.length - 1];
+        if (Math.hypot(p.x - last.x, p.y - last.y) >= 3 && drag.pts.length < 400) {
+          drag.pts.push(p);
+          const pts = drag.pts.map(toPoint).filter((q): q is NonNullable<typeof q> => q !== null);
+          chart.overrideOverlay({ id: drag.overlay!, points: pts });
+        }
+      } else {
+        const a = toPoint({ x: drag.x0, y: drag.y0 });
+        const b = toPoint(p);
+        if (a && b) chart.overrideOverlay({ id: drag.overlay!, points: [a, b] });
+      }
+      return true;
+    };
+    const end = () => {
+      const d = drag;
+      drag = null;
+      if (!d?.overlay) return false;
+      finishDrawing.current(d.overlay);
+      return true;
+    };
+    const onDown = (e: MouseEvent) => {
+      if (e.button === 0) start(e.clientX, e.clientY);
+    };
+    const onMove = (e: MouseEvent) => {
+      if (drag && move(e.clientX, e.clientY)) e.stopPropagation();
+    };
+    // The release goes through: KLineCharts must see its button come up.
+    const onUp = () => {
+      end();
+    };
+    const onTStart = (e: TouchEvent) => {
+      if (e.touches.length === 1) start(e.touches[0].clientX, e.touches[0].clientY);
+    };
+    const onTMove = (e: TouchEvent) => {
+      if (drag && e.touches.length === 1 && move(e.touches[0].clientX, e.touches[0].clientY)) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    };
+    const onTEnd = () => {
+      end();
+    };
+    box.addEventListener("mousedown", onDown, true);
+    window.addEventListener("mousemove", onMove, true);
+    window.addEventListener("mouseup", onUp, true);
+    box.addEventListener("touchstart", onTStart, { capture: true, passive: true });
+    box.addEventListener("touchmove", onTMove, { capture: true, passive: false });
+    box.addEventListener("touchend", onTEnd, true);
+    return () => {
+      box.removeEventListener("mousedown", onDown, true);
+      window.removeEventListener("mousemove", onMove, true);
+      window.removeEventListener("mouseup", onUp, true);
+      box.removeEventListener("touchstart", onTStart, true);
+      box.removeEventListener("touchmove", onTMove, true);
+      box.removeEventListener("touchend", onTEnd, true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const removeSelected = useCallback(() => {
     const chart = chartRef.current;
@@ -798,7 +1037,7 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
     const next = !sideOpen;
     setSideOpen(next);
     try {
-      window.localStorage.setItem("lb_chart_side", next ? "on" : "off");
+      window.localStorage.setItem("lb_chart_side", next ? "on" : "off"); markSettingsChanged();
     } catch {
       // this visit only
     }
@@ -822,7 +1061,7 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
   const pickKind = (k: Kind) => {
     setKind(k);
     try {
-      window.localStorage.setItem(KIND_KEY, k);
+      window.localStorage.setItem(KIND_KEY, k); markSettingsChanged();
     } catch {
       // Private mode: the choice lasts for this visit.
     }
@@ -847,6 +1086,18 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
   const toolLabel = ALL_TOOLS.find((t) => t.id === tool)?.label;
   const moreActive = MORE_TOOLS.some((t) => t.id === tool);
 
+  const orderedTools = toolOrder.map((id) => MAIN_TOOLS.find((t) => t.id === id)!).filter(Boolean);
+  const moveTool = (from: ToolId, to: ToolId) => {
+    const next = toolOrder.filter((id) => id !== from);
+    next.splice(next.indexOf(to), 0, from);
+    setToolOrder(next);
+    writeLocal(TOOL_ORDER_KEY, JSON.stringify(next));
+  };
+  const setCursor = (m: CursorMode) => {
+    setCursorMode(m);
+    writeLocal(CURSOR_KEY, m);
+  };
+
   const toolButton = (t: { id: ToolId; label: string; pro?: boolean }) => (
     <button
       key={t.id}
@@ -856,7 +1107,22 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
       aria-label={t.label}
       title={t.label}
       disabled={t.pro && !proReady}
-      onClick={() => pickTool(tool === t.id ? null : t.id)}
+      onClick={() => chooseTool(tool === t.id ? null : t.id)}
+      // Drag a tool up or down the sidebar to reorder it (kept with the member's settings).
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/x-lb-tool", t.id);
+        e.dataTransfer.effectAllowed = "move";
+      }}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("text/x-lb-tool")) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        const from = e.dataTransfer.getData("text/x-lb-tool") as ToolId;
+        if (!from || from === t.id) return;
+        e.preventDefault();
+        moveTool(from, t.id);
+      }}
     >
       <ToolIcon id={t.id} />
     </button>
@@ -1170,19 +1436,32 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
           <button type="button" className="tb-btn tb-icon" aria-label="Save a picture of the chart" data-tip="Snapshot" onClick={snapshot}>
             <Camera size={18} strokeWidth={1.8} aria-hidden="true" />
           </button>
-          <button type="button" className="tb-btn tb-icon" aria-label={theme === "dark" ? "Light theme" : "Dark theme"} data-tip={theme === "dark" ? "Light theme" : "Dark theme"} onClick={flipTheme}>
-            {theme === "dark" ? <Sun size={18} strokeWidth={1.8} aria-hidden="true" /> : <Moon size={18} strokeWidth={1.8} aria-hidden="true" />}
+          <button type="button" className="tb-btn tb-icon" aria-label="Chart settings" data-tip="Chart settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(true)}>
+            <Settings size={18} strokeWidth={1.8} aria-hidden="true" />
           </button>
         </div>
       </header>
 
       <div className="ct-body">
         <nav className="ct-tools" aria-label="Drawing tools">
-          <button type="button" className="ct-tool" aria-pressed={tool === null} aria-label="Cursor" title="Cursor" onClick={() => pickTool(null)}>
-            <ToolIcon id="cursor" />
-          </button>
+          {CURSORS.map(([m, label]) => (
+            <button
+              key={m}
+              type="button"
+              className="ct-tool"
+              aria-pressed={tool === null && cursorMode === m}
+              aria-label={label}
+              title={label}
+              onClick={() => {
+                pickTool(null);
+                setCursor(m);
+              }}
+            >
+              <ToolIcon id={m} />
+            </button>
+          ))}
           <span className="ct-sep" aria-hidden="true" />
-          {MAIN_TOOLS.map(toolButton)}
+          {orderedTools.map(toolButton)}
           <div className="ct-menu-wrap">
             <button
               type="button"
@@ -1191,12 +1470,17 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
               aria-expanded={menu === "more"}
               aria-label="More drawing tools"
               title="More drawing tools"
-              onClick={() => setMenu(menu === "more" ? null : "more")}
+              onClick={(e) => {
+                // The sidebar scrolls, so the menu is placed against the screen beside its button.
+                const b = e.currentTarget.getBoundingClientRect();
+                setMoreAt({ left: b.right + 6, top: Math.min(b.top, window.innerHeight - 380) });
+                setMenu(menu === "more" ? null : "more");
+              }}
             >
               <MoreHorizontal size={18} strokeWidth={1.8} aria-hidden="true" />
             </button>
             {menu === "more" && (
-              <div className="ct-pop ct-more" role="menu">
+              <div className="ct-pop ct-more" role="menu" style={moreAt ? { position: "fixed", left: moreAt.left, top: Math.max(8, moreAt.top) } : undefined}>
                 {MORE_TOOLS.map((t) => (
                   <button key={t.id} type="button" role="menuitem" disabled={t.pro && !proReady} aria-pressed={tool === t.id} onClick={() => pickTool(t.id)}>
                     <ToolIcon id={t.id} />
@@ -1223,9 +1507,11 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
             ref={boxRef}
             className="ct-chart"
             data-testid="chart"
+            data-cursor={tool ? "draw" : cursorMode}
             role="img"
             aria-label={`${symbol} ${TF_NAME[tf].toLowerCase()} chart${shownIndicators.length ? ` with ${shownIndicators.join(", ")}` : ""}`}
           />
+          <canvas ref={demoRef} className="ct-demo" aria-hidden="true" hidden={cursorMode !== "demo"} />
           {scales.map((sc) => (
             <div
               key={sc.id}
@@ -1388,8 +1674,8 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
                   <ToolIcon id="cursor" />
                   <span>Cursor</span>
                 </button>
-                {[...MAIN_TOOLS, ...MORE_TOOLS].map((t) => (
-                  <button key={t.id} type="button" disabled={t.pro && !proReady} aria-pressed={tool === t.id} onClick={() => { pickTool(t.id); setMenu(null); }}>
+                {[...orderedTools, ...MORE_TOOLS].map((t) => (
+                  <button key={t.id} type="button" disabled={t.pro && !proReady} aria-pressed={tool === t.id} onClick={() => { chooseTool(t.id); setMenu(null); }}>
                     <ToolIcon id={t.id} />
                     <span>{t.label}</span>
                   </button>
@@ -1433,9 +1719,9 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
                   <Layers size={18} strokeWidth={1.8} aria-hidden="true" />
                   <span>Indicators</span>
                 </button>
-                <button type="button" onClick={() => { flipTheme(); setMenu(null); }}>
-                  {theme === "dark" ? <Sun size={18} strokeWidth={1.8} aria-hidden="true" /> : <Moon size={18} strokeWidth={1.8} aria-hidden="true" />}
-                  <span>{theme === "dark" ? "Light theme" : "Dark theme"}</span>
+                <button type="button" onClick={() => { setMenu(null); setSettingsOpen(true); }}>
+                  <Settings size={18} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Chart settings</span>
                 </button>
                 <button type="button" aria-pressed={magnet} onClick={toggleMagnet}>
                   <Magnet size={18} strokeWidth={1.8} aria-hidden="true" />
@@ -1530,15 +1816,6 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
                   ))}
                   {styleOf === "boom" && (
                     <section className="sd-group">
-                      <h3>Chart</h3>
-                      <label className="sd-row sd-check">
-                        <input type="checkbox" checked={prefs.boom.watermark} onChange={() => boomOpt("watermark")} />
-                        Ticker and timeframe watermark
-                      </label>
-                    </section>
-                  )}
-                  {styleOf === "boom" && (
-                    <section className="sd-group">
                       <h3>Info table</h3>
                       <label className="sd-row sd-check">
                         <input type="checkbox" checked={prefs.boom.table} onChange={() => boomOpt("table")} />
@@ -1563,6 +1840,81 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
                 Done
               </button>
             </footer>
+          </aside>
+        </div>
+      )}
+
+      {emojiOpen && (
+        <EmojiPicker
+          onClose={() => setEmojiOpen(false)}
+          onPick={(e) => {
+            emojiRef.current = e;
+            setEmojiOpen(false);
+            pickTool("lbEmoji");
+          }}
+        />
+      )}
+
+      {settingsOpen && (
+        <div className="sd-back" onClick={() => setSettingsOpen(false)}>
+          <aside className="sd" role="dialog" aria-modal="true" aria-labelledby="cs-title" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && setSettingsOpen(false)}>
+            <header className="sd-head">
+              <h2 id="cs-title">Chart settings</h2>
+              <button type="button" className="sd-close" aria-label="Close chart settings" autoFocus onClick={() => setSettingsOpen(false)}>
+                <X size={18} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </header>
+            <div className="sd-body">
+              <section className="sd-group">
+                <h3>Appearance</h3>
+                <div className="sd-row cs-row">
+                  <span className="sd-label">Theme</span>
+                  <div className="cs-seg" role="radiogroup" aria-label="Theme">
+                    {(["light", "dark"] as const).map((t) => (
+                      <button key={t} type="button" role="radio" aria-checked={theme === t} onClick={() => theme !== t && flipTheme()}>
+                        {t === "light" ? <Sun size={15} strokeWidth={1.9} aria-hidden="true" /> : <Moon size={15} strokeWidth={1.9} aria-hidden="true" />}
+                        {t === "light" ? "Light" : "Dark"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </section>
+              <section className="sd-group">
+                <h3>Watermark</h3>
+                <div className="sd-row">
+                  <label className="sd-label sd-check">
+                    <input type="checkbox" checked={prefs.boom.watermark} onChange={() => boomOpt("watermark")} />
+                    Ticker and timeframe
+                  </label>
+                  <ColorPicker
+                    value={prefs.boom.watermarkColor || `${theme === "dark" ? "#d1d4dc" : "#131722"}12`}
+                    label="Watermark"
+                    onChange={(v) => changePrefs({ ...prefs, boom: { ...prefs.boom, watermarkColor: v } })}
+                  />
+                  <span aria-hidden="true" />
+                </div>
+              </section>
+              <section className="sd-group">
+                <h3>Reset</h3>
+                <p className="sd-note">Indicators, styles, the tool order, chart type, panel sizes and these settings go back to LuxBoom&apos;s defaults, on every device. Your drawings stay.</p>
+                <button
+                  type="button"
+                  className={confirmReset ? "button cs-danger" : "button"}
+                  onClick={async () => {
+                    if (!confirmReset) {
+                      setConfirmReset(true);
+                      window.setTimeout(() => setConfirmReset(false), 4000);
+                      return;
+                    }
+                    await resetSettings();
+                    window.location.reload();
+                  }}
+                >
+                  <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />
+                  {confirmReset ? "Tap again to reset" : "Reset to default view"}
+                </button>
+              </section>
+            </div>
           </aside>
         </div>
       )}

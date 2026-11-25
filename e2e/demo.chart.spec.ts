@@ -289,16 +289,63 @@ test("stock search: opens on the list the chart came from, searches names, sugge
   await expect(search).toBeHidden();
 });
 
-test("the ticker and timeframe watermark can be switched off in LuxBoom's settings, and stays off", async ({ page }) => {
+test("chart settings: watermark on / off with its own colour, and reset back to the defaults", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Indicators" }).click();
-  await page.getByRole("button", { name: "LuxBoom settings" }).click();
-  const box = page.getByRole("dialog", { name: "LuxBoom V5.02" }).getByRole("checkbox", { name: "Ticker and timeframe watermark" });
+  await page.getByRole("button", { name: "Chart settings" }).click();
+  const panel = page.getByRole("dialog", { name: "Chart settings" });
+  const box = panel.getByRole("checkbox", { name: "Ticker and timeframe" });
   await expect(box).toBeChecked();
   await box.uncheck();
-  const on = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.watermark);
-  expect(await on()).toBe(false);
+  const prefs = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom ?? {});
+  expect((await prefs()).watermark).toBe(false);
   await page.reload();
   await expect(chart(page).locator("canvas").first()).toBeVisible();
-  expect(await on()).toBe(false);
+  expect((await prefs()).watermark).toBe(false);
+
+  // Reset: a second tap confirms; everything goes back to the defaults.
+  await page.getByRole("button", { name: "Chart settings" }).click();
+  await panel.getByRole("button", { name: "Reset to default view" }).click();
+  await panel.getByRole("button", { name: "Tap again to reset" }).click();
+  await expect(chart(page).locator("canvas").first()).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("lb_chart_prefs"))).toBeNull();
+});
+
+test("drawing like TradingView: press-drag-release draws a rectangle, the brush draws freehand", async ({ page }) => {
+  await open(page);
+  const drawings = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]"));
+  const box = (await chart(page).boundingBox())!;
+  const drag = async (fx0: number, fy0: number, fx1: number, fy1: number) => {
+    await page.waitForTimeout(600);
+    await page.mouse.move(box.x + box.width * fx0, box.y + box.height * fy0);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * ((fx0 + fx1) / 2), box.y + box.height * ((fy0 + fy1) / 2), { steps: 6 });
+    await page.mouse.move(box.x + box.width * fx1, box.y + box.height * fy1, { steps: 6 });
+    await page.mouse.up();
+  };
+  await expect(page.getByRole("button", { name: "Rectangle" })).toBeEnabled();
+  await page.getByRole("button", { name: "Rectangle" }).click();
+  await drag(0.3, 0.2, 0.5, 0.35);
+  await expect.poll(async () => (await drawings()).length).toBe(1);
+  expect((await drawings())[0]).toMatchObject({ name: "rect" });
+  expect((await drawings())[0].points).toHaveLength(2);
+
+  await page.getByRole("button", { name: "Brush" }).click();
+  await drag(0.2, 0.4, 0.45, 0.3);
+  await expect.poll(async () => (await drawings()).length).toBe(2);
+  expect((await drawings())[1].name).toBe("lbBrush");
+  expect((await drawings())[1].points.length).toBeGreaterThan(4);
+});
+
+test("the sidebar can be reordered by dragging, and the cursor mode is kept", async ({ page }) => {
+  await open(page);
+  const tools = page.getByRole("navigation", { name: "Drawing tools" });
+  await tools.getByRole("button", { name: "Brush" }).dragTo(tools.getByRole("button", { name: "Trend line" }));
+  const order = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_tool_order") ?? "[]"));
+  expect((await order())[0]).toBe("lbBrush");
+  await tools.getByRole("button", { name: "Demonstration" }).click();
+  await expect(chart(page)).toHaveAttribute("data-cursor", "demo");
+  await page.reload();
+  await expect(chart(page)).toHaveAttribute("data-cursor", "demo");
+  const labels = await tools.locator(".ct-tool").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  expect(labels.slice(0, 5)).toEqual(["Cross", "Arrow", "Demonstration", "Brush", "Trend line"]);
 });
