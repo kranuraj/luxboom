@@ -128,7 +128,7 @@ export function StockWheel({ items, at, symbol, listName, onGo, onOpenList, list
             style={style}
             tabIndex={near ? 0 : -1}
             aria-hidden={near ? undefined : true}
-            aria-label={near ? `${k < 0 ? "Previous" : "Next"}: ${item.symbol}` : undefined}
+            aria-label={near ? `${k < 0 ? "Previous" : "Next"}${noun === "stock" ? "" : ` ${noun}`}: ${item.symbol}` : undefined}
             onClick={() => !moved.current && settle(k < 0 ? -1 : 1)}
           >
             {item.symbol}
