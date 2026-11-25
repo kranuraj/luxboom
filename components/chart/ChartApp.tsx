@@ -1522,6 +1522,15 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
                   ))}
                   {styleOf === "boom" && (
                     <section className="sd-group">
+                      <h3>Chart</h3>
+                      <label className="sd-row sd-check">
+                        <input type="checkbox" checked={prefs.boom.watermark} onChange={() => boomOpt("watermark")} />
+                        Ticker and timeframe watermark
+                      </label>
+                    </section>
+                  )}
+                  {styleOf === "boom" && (
+                    <section className="sd-group">
                       <h3>Info table</h3>
                       <label className="sd-row sd-check">
                         <input type="checkbox" checked={prefs.boom.table} onChange={() => boomOpt("table")} />

@@ -288,3 +288,17 @@ test("stock search: opens on the list the chart came from, searches names, sugge
   await expect(tab).toHaveURL(/\/chart\/NSE\/TCS$/);
   await expect(search).toBeHidden();
 });
+
+test("the ticker and timeframe watermark can be switched off in LuxBoom's settings, and stays off", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("button", { name: "LuxBoom settings" }).click();
+  const box = page.getByRole("dialog", { name: "LuxBoom V5.02" }).getByRole("checkbox", { name: "Ticker and timeframe watermark" });
+  await expect(box).toBeChecked();
+  await box.uncheck();
+  const on = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.watermark);
+  expect(await on()).toBe(false);
+  await page.reload();
+  await expect(chart(page).locator("canvas").first()).toBeVisible();
+  expect(await on()).toBe(false);
+});
