@@ -6,6 +6,7 @@ they confirm them.
 
 ## Needed now
 
+- [ ] Week of 2 Dec 2026: decide on stock logos for the chart and side panels (self-hosted logo files collected once from each company's own site icon, letter mark when missing). Claude to remind the owner.
 - [x] Watch lists (`watchlist` branch): run `supabase/watchlists.sql` in the Supabase SQL editor (each member's own watch list, 50 stocks; admins any number of lists), then say "merge".
 - [x] Run `supabase/speed.sql` in the Supabase SQL editor (fixes "statement timeout" on loading).
 - [x] Check the `copy-guard` branch (members: no select / copy / right-click / print, faint username watermark, developer-tools warning; admins unaffected), then say "merge".
