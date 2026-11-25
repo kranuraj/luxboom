@@ -14,7 +14,7 @@ import { chartUrl } from "@/lib/chart/url";
 import { ToolIcon } from "./icons";
 import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel } from "./lineStyles";
 import { StockWheel } from "./StockWheel";
-import { attachTimeAxis, attachTouchPriceScale, MIN_PANE } from "./touchScale";
+import { attachPinch, attachTimeAxis, attachTouchPriceScale, MIN_PANE } from "./touchScale";
 import { DEFAULT_BOOM, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend } from "./indicators";
 import { AXIS_INK, chartStyles, palette, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
@@ -393,10 +393,12 @@ export function ChartApp({ payload, demo }: Props) {
     };
     box.addEventListener("mouseup", onPointerUp);
     const detachTime = attachTimeAxis(chart, box);
+    const detachPinch = attachPinch(chart, box);
     return () => {
       chart.unsubscribeAction(ActionType.OnCrosshairChange, onCross);
       detachTouch();
       detachTime();
+      detachPinch();
       box.removeEventListener("mouseup", onPointerUp);
       ro.disconnect();
       dispose(box);
