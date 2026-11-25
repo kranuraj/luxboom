@@ -1,0 +1,341 @@
+"use client";
+
+import { Check, ChevronDown, GripVertical, ListPlus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { DiamondMark, RetestMark, StarMark } from "@/components/Marks";
+import { WatchStar } from "@/components/WatchStar";
+import { loadSearchLists, type SearchItem, type SearchLists, type SearchTab } from "@/lib/chart/search-data";
+import type { Exchange } from "@/lib/types";
+import {
+  activeList,
+  addItem,
+  canAdd,
+  clearWatchError,
+  createList,
+  deleteList,
+  MEMBER_LIMIT,
+  moveItem,
+  removeItem,
+  renameList,
+  setActiveList,
+  totalItems,
+  useWatchlists,
+  type WatchItem,
+} from "@/lib/watchlist";
+
+// The chart's right side, as on TradingView: a strip of icons on the far right (the watch list, then
+// the screener's lists) and, beside it, the panel of the one picked. Click a stock to switch to it.
+
+export type PanelId = "watch" | Exclude<SearchTab, "all">;
+type Go = (item: WatchItem, listName: string, items: WatchItem[]) => void;
+
+export const PANELS: { id: PanelId; label: string }[] = [
+  { id: "watch", label: "Watch list" },
+  { id: "gd", label: "GD" },
+  { id: "gdb", label: "GD Breakout" },
+  { id: "rt", label: "RT" },
+  { id: "rs", label: "RS" },
+];
+
+export function PanelIcon({ id, size = 18 }: { id: PanelId; size?: number }) {
+  if (id === "watch") return <WatchIcon size={size} />;
+  if (id === "gd")
+    return (
+      <svg width={size * 0.7} height={size * 0.7} viewBox="0 0 12 12" aria-hidden="true">
+        <circle cx="6" cy="6" r="5.4" fill="var(--green, #16a34a)" />
+      </svg>
+    );
+  if (id === "gdb") return <DiamondMark size={size * 0.75} />;
+  if (id === "rt") return <RetestMark size={size * 0.75} />;
+  return <StarMark size={size * 0.8} />;
+}
+
+/** A list with a star: the watch list. */
+export function WatchIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 6h10M3 12h7M3 18h7" />
+      <path d="m17.5 10.5 1.4 2.9 3.1.4-2.3 2.2.6 3.1-2.8-1.5-2.8 1.5.6-3.1-2.3-2.2 3.1-.4z" />
+    </svg>
+  );
+}
+
+type Props = {
+  demo: boolean;
+  exchange: string;
+  current: WatchItem;
+  open: PanelId | null;
+  onOpen: (id: PanelId | null) => void;
+  onGo: Go;
+};
+
+/** Desktop: the icon strip and the open panel. */
+export function SidePanel({ demo, exchange, current, open, onOpen, onGo }: Props) {
+  return (
+    <div className="sp">
+      {open && (
+        <aside className="sp-panel" aria-label={PANELS.find((p) => p.id === open)?.label}>
+          {open === "watch" ? <WatchPanel demo={demo} exchange={exchange} current={current} onGo={onGo} /> : <TabPanel demo={demo} exchange={exchange} tab={open} current={current} onGo={onGo} />}
+        </aside>
+      )}
+      <nav className="sp-rail" aria-label="Stock lists">
+        {PANELS.map((p) => (
+          <button key={p.id} type="button" className="sp-rail-btn" aria-pressed={open === p.id} aria-label={p.label} title={p.label} onClick={() => onOpen(open === p.id ? null : p.id)}>
+            <PanelIcon id={p.id} />
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+function useSearchLists(demo: boolean, exchange: string) {
+  const [lists, setLists] = useState<SearchLists | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadSearchLists(demo, exchange as Exchange).then(
+      (l) => live && setLists(l),
+      () => live && setLists({ all: [], gd: [], gdb: [], rt: [], rs: [] }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [demo, exchange]);
+  return lists;
+}
+
+const same = (a: WatchItem, b: WatchItem) => a.exchange === b.exchange && a.symbol === b.symbol;
+
+/** One of the screener's lists, as it is today. */
+function TabPanel({ demo, exchange, tab, current, onGo }: { demo: boolean; exchange: string; tab: Exclude<SearchTab, "all">; current: WatchItem; onGo: Go }) {
+  const lists = useSearchLists(demo, exchange);
+  const items = lists?.[tab] ?? null;
+  const label = PANELS.find((p) => p.id === tab)!.label;
+  return (
+    <>
+      <header className="sp-head">
+        <h2 className="sp-title">
+          <PanelIcon id={tab} size={14} /> {label}
+        </h2>
+        {items && <span className="sp-count">{items.length}</span>}
+      </header>
+      {!items ? (
+        <p className="sp-empty">Loading…</p>
+      ) : items.length === 0 ? (
+        <p className="sp-empty">No stocks in {label} today.</p>
+      ) : (
+        <ul className="sp-list">
+          {items.map((i) => (
+            <li key={`${i.exchange}:${i.symbol}`} className="sp-row" aria-current={same(i, current) ? "true" : undefined}>
+              <button type="button" className="sp-go" ref={same(i, current) ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} onClick={() => onGo(i, label, items)}>
+                <span className="sp-sym">{i.symbol}</span>
+                {i.tag && <span className="sp-tag">{i.tag}</span>}
+              </button>
+              <WatchStar demo={demo} exchange={i.exchange} symbol={i.symbol} size={14} className="watch-star sp-star" />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+/** The member's watch list: switch, add, remove, reorder, rename (admins: several lists). */
+export function WatchPanel({ demo, exchange, current, onGo }: { demo: boolean; exchange: string; current: WatchItem; onGo: Go }) {
+  const s = useWatchlists(demo);
+  const list = activeList(s);
+  const search = useSearchLists(demo, exchange);
+  const names = useMemo(() => new Map((search?.all ?? []).map((i) => [`${i.exchange}:${i.symbol}`, i.name])), [search]);
+  const [renaming, setRenaming] = useState(false);
+  const [name, setName] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [q, setQ] = useState("");
+  const [listsOpen, setListsOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const dragFrom = useRef<number | null>(null);
+
+  const items = list?.items ?? [];
+  const has = (i: WatchItem) => items.some((x) => same(x, i));
+  const matches = useMemo(() => {
+    const t = q.trim().toUpperCase();
+    if (!t || !search) return [];
+    return search.all
+      .filter((i) => i.symbol.includes(t) || i.name.toUpperCase().includes(t))
+      .sort((a, b) => Number(b.symbol.startsWith(t)) - Number(a.symbol.startsWith(t)))
+      .slice(0, 8);
+  }, [q, search]);
+  const add = (i: SearchItem | WatchItem) => {
+    void addItem({ exchange: i.exchange, symbol: i.symbol });
+    setQ("");
+  };
+
+  return (
+    <>
+      <header className="sp-head">
+        {renaming && list ? (
+          <form
+            className="sp-rename"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void renameList(list.id, name);
+              setRenaming(false);
+            }}
+          >
+            <input autoFocus maxLength={40} value={name} aria-label="Watch list name" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setRenaming(false)} onBlur={() => { void renameList(list.id, name); setRenaming(false); }} />
+            <button type="submit" className="sp-icon" aria-label="Save name">
+              <Check size={15} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </form>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="sp-title sp-title-btn"
+              aria-haspopup={s.isAdmin ? "menu" : undefined}
+              aria-expanded={s.isAdmin ? listsOpen : undefined}
+              title={s.isAdmin ? "Switch watch list" : "Rename"}
+              onClick={() => {
+                if (s.isAdmin) setListsOpen(!listsOpen);
+                else if (list) {
+                  setName(list.name);
+                  setRenaming(true);
+                }
+              }}
+            >
+              <WatchIcon size={15} />
+              <span>{list?.name ?? "Watch list"}</span>
+              {s.isAdmin && <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />}
+            </button>
+            {list && (
+              <button type="button" className="sp-icon" aria-label="Rename watch list" title="Rename" onClick={() => { setName(list.name); setRenaming(true); }}>
+                <Pencil size={14} strokeWidth={1.9} aria-hidden="true" />
+              </button>
+            )}
+            <button type="button" className="sp-icon" aria-label="Add a stock" title="Add a stock" aria-pressed={adding} disabled={!canAdd(s)} onClick={() => setAdding(!adding)}>
+              <Plus size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </>
+        )}
+      </header>
+
+      {listsOpen && s.isAdmin && (
+        <div className="sp-lists" role="menu" aria-label="Watch lists">
+          {s.lists.map((l) => (
+            <button key={l.id} type="button" role="menuitemradio" aria-checked={l.id === list?.id} onClick={() => { setActiveList(l.id); setListsOpen(false); setConfirmDelete(false); }}>
+              <span>{l.name}</span>
+              <span className="sp-count">{l.items.length}</span>
+            </button>
+          ))}
+          <button type="button" role="menuitem" className="sp-new" onClick={() => { void createList(`Watchlist ${s.lists.length + 1}`).then((l) => { if (l) { setName(l.name); setRenaming(true); } }); setListsOpen(false); }}>
+            <ListPlus size={15} strokeWidth={1.9} aria-hidden="true" /> New watch list
+          </button>
+          {list && (
+            <button
+              type="button"
+              role="menuitem"
+              className="sp-danger"
+              onClick={() => {
+                if (!confirmDelete) return setConfirmDelete(true);
+                void deleteList(list.id);
+                setConfirmDelete(false);
+                setListsOpen(false);
+              }}
+            >
+              <Trash2 size={15} strokeWidth={1.9} aria-hidden="true" /> {confirmDelete ? `Click again to delete “${list.name}”` : "Delete this list"}
+            </button>
+          )}
+        </div>
+      )}
+
+      {adding && (
+        <div className="sp-add">
+          <input
+            autoFocus
+            value={q}
+            placeholder="Symbol or company"
+            aria-label="Find a stock to add"
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && matches[0]) add(matches[0]);
+              if (e.key === "Escape") setAdding(false);
+            }}
+          />
+          {!has(current) && (
+            <button type="button" className="sp-add-current" onClick={() => add(current)}>
+              <Plus size={14} strokeWidth={2} aria-hidden="true" /> {current.symbol} (this chart)
+            </button>
+          )}
+          {matches.length > 0 && (
+            <ul className="sp-matches" role="listbox" aria-label="Matching stocks">
+              {matches.map((m) => (
+                <li key={`${m.exchange}:${m.symbol}`}>
+                  <button type="button" role="option" aria-selected="false" disabled={has(m)} onClick={() => add(m)}>
+                    <span className="sp-sym">{m.symbol}</span>
+                    <span className="sp-tag">{has(m) ? "Added" : m.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {s.error && (
+        <p className="sp-error" role="alert">
+          {/relation .* does not exist|schema cache/i.test(s.error) ? "Watch lists aren't switched on yet." : s.error}
+          <button type="button" className="sp-icon" aria-label="Dismiss" onClick={clearWatchError}>
+            <X size={14} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </p>
+      )}
+
+      {!s.ready ? (
+        <p className="sp-empty">Loading…</p>
+      ) : items.length === 0 ? (
+        <p className="sp-empty">
+          No stocks yet. Tap ☆ beside a stock on the GD, GD Breakout, RT or RS lists, on this chart&apos;s name, or use +.
+        </p>
+      ) : (
+        <ul className="sp-list" aria-label={list?.name}>
+          {items.map((i, k) => (
+            <li
+              key={`${i.exchange}:${i.symbol}`}
+              className="sp-row"
+              aria-current={same(i, current) ? "true" : undefined}
+              draggable
+              onDragStart={(e) => {
+                dragFrom.current = k;
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/x-lb-watch", String(k));
+              }}
+              onDragOver={(e) => {
+                if (dragFrom.current !== null) e.preventDefault();
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (list && dragFrom.current !== null) void moveItem(list.id, dragFrom.current, k);
+                dragFrom.current = null;
+              }}
+            >
+              <span className="sp-grip" aria-hidden="true">
+                <GripVertical size={13} strokeWidth={1.8} />
+              </span>
+              <button type="button" className="sp-go" ref={same(i, current) ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} onClick={() => onGo(i, list?.name ?? "Watch list", items)}>
+                <span className="sp-sym">{i.symbol}</span>
+                <span className="sp-tag">{names.get(`${i.exchange}:${i.symbol}`) ?? i.exchange}</span>
+              </button>
+              <button type="button" className="sp-icon sp-remove" aria-label={`Remove ${i.symbol}`} title="Remove" onClick={() => void removeItem(i)}>
+                <X size={14} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!s.isAdmin && s.ready && (
+        <p className="sp-foot">
+          {totalItems(s)} / {MEMBER_LIMIT} stocks
+        </p>
+      )}
+    </>
+  );
+}

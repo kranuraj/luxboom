@@ -1,5 +1,7 @@
 "use client";
 
+import { WatchStar } from "@/components/WatchStar";
+
 import Link from "next/link";
 import { chartUrl } from "@/lib/chart/url";
 import { pickChart } from "@/components/ChartPicker";
@@ -443,7 +445,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
                             </th>
                           </tr>
                         )}
-                        <RsRowView row={row} />
+                        <RsRowView row={row} demo={demo} />
                       </Fragment>
                     );
                   })}
@@ -477,7 +479,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
   );
 }
 
-function RsRowView({ row }: { row: RsRow }) {
+function RsRowView({ row, demo }: { row: RsRow; demo: boolean }) {
   const rel = row.dayChange != null && row.marketChange != null ? row.dayChange - row.marketChange : null;
   return (
     <tr className="row" role="row" onClick={(e) => pickChart(e, row.exchange, row.symbol)}>
@@ -492,6 +494,7 @@ function RsRowView({ row }: { row: RsRow }) {
         <Link className="symbol" href={chartUrl(row.exchange, row.symbol)} prefetch={false} onClick={(e) => pickChart(e, row.exchange, row.symbol)}>
           {row.symbol}
         </Link>
+        <WatchStar demo={demo} exchange={row.exchange} symbol={row.symbol} />
         {row.name !== row.symbol && (
           <>
             <span className="company">{row.name}</span>

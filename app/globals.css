@@ -3983,3 +3983,40 @@ html { scrollbar-gutter: stable; }
   }
   .topbar-end > .nav-search[aria-expanded="true"] { color: var(--ink); background: var(--chip); }
 }
+
+/* Watch list star beside each stock (screener lists and the chart). */
+.watch-star {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink-3);
+  vertical-align: middle;
+  cursor: pointer;
+  opacity: 0.45;
+}
+.row:hover .watch-star,
+.watch-star:focus-visible,
+.watch-star[aria-pressed="true"] {
+  opacity: 1;
+}
+.watch-star:hover:not(:disabled) {
+  background: var(--chip);
+  color: var(--ink);
+}
+.watch-star[aria-pressed="true"] {
+  color: #f5a623;
+}
+.watch-star:disabled {
+  cursor: default;
+}
+@media (hover: none) {
+  .watch-star {
+    opacity: 0.7;
+  }
+}

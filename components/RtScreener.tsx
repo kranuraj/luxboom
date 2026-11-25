@@ -1,5 +1,7 @@
 "use client";
 
+import { WatchStar } from "@/components/WatchStar";
+
 import Link from "next/link";
 import { chartUrl } from "@/lib/chart/url";
 import { pickChart } from "@/components/ChartPicker";
@@ -382,6 +384,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                           <Link className="symbol" href={chartUrl(exchange, r.symbol, timeframe)} prefetch={false} onClick={(e) => pickChart(e, exchange, r.symbol, timeframe)}>
                             {r.symbol}
                           </Link>
+                          <WatchStar demo={demo} exchange={exchange} symbol={r.symbol} />
                           {r.name !== r.symbol && (
                             <>
                               <span className="company">{r.name}</span>
