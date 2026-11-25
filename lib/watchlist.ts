@@ -6,6 +6,7 @@
 import { useSyncExternalStore } from "react";
 import { loadMe } from "@/lib/client-data";
 import { createClient } from "@/lib/supabase/client";
+import { toast } from "@/lib/toast";
 
 export type WatchItem = { exchange: string; symbol: string };
 export type WatchList = { id: string; name: string; items: WatchItem[] };
@@ -114,7 +115,12 @@ export const canAdd = (s: WatchState = state) => s.isAdmin || totalItems(s) < ME
 async function save(before: WatchList[], run: () => PromiseLike<{ error: { message: string } | null }>) {
   if (demoMode) return;
   const { error } = await run();
-  if (error) set({ lists: before, error: error.message });
+  if (error) {
+    set({ lists: before, error: error.message });
+    toast(/relation .* does not exist|schema cache/i.test(error.message) ? "Watch lists aren't switched on yet" : `Couldn't save: ${error.message}`, { tone: "error" });
+    return false;
+  }
+  return true;
 }
 const db = () => createClient();
 
@@ -137,7 +143,7 @@ async function ensureList(): Promise<WatchList | null> {
 export async function createList(name: string): Promise<WatchList | null> {
   const n = name.trim().slice(0, 40) || "Watchlist";
   if (!state.isAdmin && state.lists.length >= 1) {
-    set({ error: "Members have one watch list" });
+    toast("Members have one watch list", { tone: "error" });
     return null;
   }
   const list: WatchList = { id: newId(), name: n, items: [] };
@@ -145,6 +151,7 @@ export async function createList(name: string): Promise<WatchList | null> {
   set({ lists: [...state.lists, list], error: null });
   setActiveList(list.id);
   await save(before, () => db().from("watchlists").insert({ id: list.id, name: n, position: before.length }));
+  if (before.length) toast(`Created “${n}”`);
   return list;
 }
 
@@ -153,33 +160,38 @@ export async function renameList(id: string, name: string) {
   if (!n) return;
   const before = state.lists;
   set({ lists: state.lists.map((l) => (l.id === id ? { ...l, name: n } : l)), error: null });
-  await save(before, () => db().from("watchlists").update({ name: n }).eq("id", id));
+  if (before.find((l) => l.id === id)?.name === n) return;
+  if ((await save(before, () => db().from("watchlists").update({ name: n }).eq("id", id))) !== false) toast(`Renamed to “${n}”`);
 }
 
 export async function deleteList(id: string) {
   const before = state.lists;
   const lists = state.lists.filter((l) => l.id !== id);
   set({ lists, activeId: state.activeId === id ? (lists[0]?.id ?? null) : state.activeId, error: null });
-  await save(before, () => db().from("watchlists").delete().eq("id", id));
+  const gone = before.find((l) => l.id === id);
+  if ((await save(before, () => db().from("watchlists").delete().eq("id", id))) !== false) toast(`Deleted “${gone?.name ?? "watch list"}”`);
 }
 
 export async function addItem(item: WatchItem) {
   if (!canAdd()) {
-    set({ error: `Watch list full (${MEMBER_LIMIT} stocks)` });
+    toast(`Watch list full (${MEMBER_LIMIT} stocks). Remove one to add another.`, { tone: "error" });
     return;
   }
   const list = await ensureList();
   if (!list || list.items.some((i) => key(i) === key(item))) return;
   const before = state.lists;
   set({ lists: state.lists.map((l) => (l.id === list.id ? { ...l, items: [...l.items, item] } : l)), error: null });
-  await save(before, () => db().from("watchlist_items").insert({ list_id: list.id, exchange: item.exchange, symbol: item.symbol, position: list.items.length }));
+  if ((await save(before, () => db().from("watchlist_items").insert({ list_id: list.id, exchange: item.exchange, symbol: item.symbol, position: list.items.length }))) !== false)
+    toast(`Added ${item.symbol} to ${list.name}`);
 }
 
 export async function removeItem(item: WatchItem, listId = activeList()?.id) {
   if (!listId) return;
   const before = state.lists;
   set({ lists: state.lists.map((l) => (l.id === listId ? { ...l, items: l.items.filter((i) => key(i) !== key(item)) } : l)), error: null });
-  await save(before, () => db().from("watchlist_items").delete().eq("list_id", listId).eq("exchange", item.exchange).eq("symbol", item.symbol));
+  const name = before.find((l) => l.id === listId)?.name ?? "watch list";
+  if ((await save(before, () => db().from("watchlist_items").delete().eq("list_id", listId).eq("exchange", item.exchange).eq("symbol", item.symbol))) !== false)
+    toast(`Removed ${item.symbol} from ${name}`, { action: { label: "Undo", run: () => void addItem(item) } });
 }
 
 export function toggleItem(item: WatchItem) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCcw, Settings, ChartColumnBig, ChartColumnStacked, ChartLine, AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
+import { Bookmark, RotateCcw, Settings, ChartColumnBig, ChartColumnStacked, ChartLine, AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -19,7 +19,9 @@ import { ToolIcon, type CursorMode } from "./icons";
 import { applySavedSettings, initSettingsSync, markSettingsChanged, resetSettings } from "@/lib/chart/settings-sync";
 import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel, type StyleField } from "./lineStyles";
 import { EmojiPicker } from "./EmojiPicker";
-import { PANELS, SidePanel, WatchIcon, WatchPanel, type PanelId } from "./SidePanel";
+import { PANELS, SidePanel, WatchPanel, type PanelId } from "./SidePanel";
+import { StockLogo } from "@/components/StockLogo";
+import { toast } from "@/lib/toast";
 import { WatchStar } from "@/components/WatchStar";
 import { StockSearch } from "./StockSearch";
 import { StockWheel } from "./StockWheel";
@@ -27,7 +29,7 @@ import { attachMousePan, attachPinch, attachTimeAxis, attachTouchPriceScale, MIN
 import { DEFAULT_BOOM, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend } from "./indicators";
 import { AXIS_INK, chartStyles, palette, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
-import { ALL_TOOLS, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, MORE_TOOLS, overlayStyles, registerTextOverlay, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
+import { ALL_TOOLS, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
 import { DrawingBar } from "./DrawingBar";
 import "./chart.css";
 
@@ -960,9 +962,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
 
   const removeSelected = useCallback(() => {
     const chart = chartRef.current;
-    if (chart && selected) chart.removeOverlay(selected);
+    if (chart && selected) {
+      chart.removeOverlay(selected);
+      toast("Drawing deleted", { action: { label: "Undo", run: () => undoRef.current() } });
+    }
     setSelected(null);
   }, [selected]);
+  const undoRef = useRef<() => void>(() => undefined);
 
   const clearAll = () => {
     const chart = chartRef.current;
@@ -978,6 +984,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     ids.current.clear();
     for (const id of list) chart.removeOverlay(id);
     scheduleSave();
+    if (list.length) toast(`Cleared ${list.length} drawing${list.length === 1 ? "" : "s"} on ${payloadRef.current.symbol}`, { action: { label: "Undo", run: () => undoRef.current() } });
   };
 
   /** Puts the drawings back to a snapshot (undo / redo). */
@@ -996,6 +1003,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     setHistoryTick((n) => n + 1);
     scheduleSave(false);
   };
+  undoRef.current = () => undo();
   const undo = () => {
     const prev = undoStack.current.at(-1);
     if (!prev || !snap.current) return;
@@ -1219,7 +1227,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     prefs.panels.vol && "LuxVol",
   ].filter(Boolean) as string[];
   const toolLabel = ALL_TOOLS.find((t) => t.id === tool)?.label;
-  const moreActive = MORE_TOOLS.some((t) => t.id === tool);
 
   const orderedTools = toolOrder.map((id) => MAIN_TOOLS.find((t) => t.id === id)!).filter(Boolean);
   const moveTool = (from: ToolId, to: ToolId) => {
@@ -1498,6 +1505,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
                 setMenu(menu === "pick" ? null : "pick");
               }}
             >
+              <StockLogo symbol={symbol} size={26} />
               {/* Full company name, as on TradingView (the footer shows the ticker). */}
               <span className="ct-co">{payload.name || symbol}</span>
               <span className="ct-ex">{exchange}</span>
@@ -1527,7 +1535,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
         </div>
         {/* Phones: the watch list from the top bar. */}
         <button type="button" className="ct-watch-btn" aria-label="Watch list" aria-expanded={menu === "watch"} onClick={() => setMenu(menu === "watch" ? null : "watch")}>
-          <WatchIcon size={21} />
+          <Bookmark size={21} strokeWidth={1.8} aria-hidden="true" />
         </button>
         <div className="ct-actions tb" role="toolbar" aria-label="Chart toolbar">
           {/* TradingView's top toolbar. Phones keep the footer, with these in its menus. */}
@@ -1619,34 +1627,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
           ))}
           <span className="ct-sep" aria-hidden="true" />
           {orderedTools.map(toolButton)}
-          <div className="ct-menu-wrap">
-            <button
-              type="button"
-              className="ct-tool"
-              aria-pressed={moreActive}
-              aria-expanded={menu === "more"}
-              aria-label="More drawing tools"
-              data-tip="More drawing tools"
-              onClick={(e) => {
-                // The sidebar scrolls, so the menu is placed against the screen beside its button.
-                const b = e.currentTarget.getBoundingClientRect();
-                setMoreAt({ left: b.right + 6, top: Math.min(b.top, window.innerHeight - 380) });
-                setMenu(menu === "more" ? null : "more");
-              }}
-            >
-              <MoreHorizontal size={18} strokeWidth={1.8} aria-hidden="true" />
-            </button>
-            {menu === "more" && (
-              <div className="ct-pop ct-more" role="menu" style={moreAt ? { position: "fixed", left: moreAt.left, top: Math.max(8, moreAt.top) } : undefined}>
-                {MORE_TOOLS.map((t) => (
-                  <button key={t.id} type="button" role="menuitem" disabled={t.pro && !proReady} aria-pressed={tool === t.id} onClick={() => pickTool(t.id)}>
-                    <ToolIcon id={t.id} />
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
           <span className="ct-sep" aria-hidden="true" />
           <button type="button" className="ct-tool" aria-pressed={magnet} aria-label="Magnet: snap to prices" data-tip="Magnet: snap to open, high, low or close" onClick={toggleMagnet}>
             <Magnet size={17} strokeWidth={1.8} aria-hidden="true" />
@@ -1855,7 +1835,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
                   <ToolIcon id="cursor" />
                   <span>Cursor</span>
                 </button>
-                {[...orderedTools, ...MORE_TOOLS].map((t) => (
+                {orderedTools.map((t) => (
                   <button key={t.id} type="button" disabled={t.pro && !proReady} aria-pressed={tool === t.id} onClick={() => { chooseTool(t.id); setMenu(null); }}>
                     <ToolIcon id={t.id} />
                     <span>{t.label}</span>
