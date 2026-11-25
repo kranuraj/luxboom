@@ -27,6 +27,11 @@ type Props = { payload: ChartPayload; demo: boolean };
 const GROUP = "drawings";
 const PANES = { rs: "lux_rs", vol: "lux_vol" };
 const HEIGHTS_KEY = "lb_chart_heights";
+/** The footer's timeframe wheel. */
+const TF_ITEMS = [
+  { exchange: "TF", symbol: "1D" },
+  { exchange: "TF", symbol: "1W" },
+];
 
 /** Panel heights the member dragged to (per device). */
 function readHeights(): Record<string, number> {
@@ -1216,9 +1221,20 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
             onOpenList={() => setMenu(menu === "list" ? null : "list")}
             listOpen={menu === "list"}
           />
-          <button type="button" className="ct-tf-btn" aria-label={`Timeframe: ${tf === "W" ? "1 week" : "1 day"}`} aria-expanded={menu === "tf"} onClick={() => setMenu(menu === "tf" ? null : "tf")}>
-            {tf === "W" ? "1W" : "1D"}
-          </button>
+          {/* The timeframe as a second wheel, like TradingView's app: swipe it, or tap for the list. */}
+          <StockWheel
+            className="ct-wheel-tf"
+            noun="timeframe"
+            maxWidth="20vw"
+            items={TF_ITEMS}
+            at={tf === "W" ? 1 : 0}
+            symbol={tf === "W" ? "1W" : "1D"}
+            listName="Timeframe"
+            openLabel="Change timeframe"
+            onGo={(i) => setTf(i.symbol === "1W" ? "W" : "D")}
+            onOpenList={() => setMenu(menu === "tf" ? null : "tf")}
+            listOpen={menu === "tf"}
+          />
         </div>
         <div className="ct-dock-actions">
           <button type="button" className="ct-dock-btn" aria-label="Drawing tools" aria-pressed={tool !== null} aria-expanded={menu === "draw"} onClick={() => setMenu(menu === "draw" ? null : "draw")}>

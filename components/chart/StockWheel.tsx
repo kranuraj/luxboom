@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChartListItem } from "@/lib/chart/list";
 
-/** Row height (px) of the wheel; the dock shows three rows. */
-const ROW = 20;
+/** Row height (px): the footer shows the middle row whole and half of the rows above and below. */
+const ROW = 28;
 const SETTLE_MS = 220;
 
 type Props = {
@@ -16,13 +16,20 @@ type Props = {
   onGo: (item: ChartListItem) => void;
   onOpenList: () => void;
   listOpen: boolean;
+  /** What the rows are, for screen readers ("stock", "timeframe"). */
+  noun?: string;
+  /** Widest the wheel may be (CSS length); longer names fade out on the right. */
+  maxWidth?: string;
+  className?: string;
+  /** What tapping the middle row does, for screen readers. */
+  openLabel?: string;
 };
 
 /**
  * The footer's stock picker, like TradingView's: the names follow the finger while swiping, the
  * one in the middle grows and the others fade, and on release it settles on the next stock.
  */
-export function StockWheel({ items, at, symbol, listName, onGo, onOpenList, listOpen }: Props) {
+export function StockWheel({ items, at, symbol, listName, onGo, onOpenList, listOpen, noun = "stock", maxWidth = "40vw", className, openLabel = "Show the list" }: Props) {
   const [offset, setOffset] = useState(0);
   const [settling, setSettling] = useState(false);
   const start = useRef<{ y: number; t: number } | null>(null);
@@ -76,8 +83,8 @@ export function StockWheel({ items, at, symbol, listName, onGo, onOpenList, list
 
   return (
     <div
-      className="ct-wheel"
-      style={{ width: `calc(${(longest * 1.22).toFixed(1)}ch + 10px)` }}
+      className={className ? `ct-wheel ${className}` : "ct-wheel"}
+      style={{ width: `min(calc(${(longest * 1.22).toFixed(1)}ch + 30px), ${maxWidth})` }}
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
@@ -90,8 +97,9 @@ export function StockWheel({ items, at, symbol, listName, onGo, onOpenList, list
         const y = k * ROW + offset;
         const t = Math.min(1, Math.abs(y) / ROW);
         const style: React.CSSProperties = {
-          transform: `translateY(${y}px) scale(${1 - 0.34 * t})`,
-          opacity: Math.max(0, 1 - 0.62 * t - (Math.abs(y) > ROW ? 0.5 * (Math.abs(y) / ROW - 1) : 0)),
+          // Same size on every row (as TradingView's): the middle one bright, the others dimmer.
+          transform: `translateY(${y}px)`,
+          opacity: Math.max(0, 1 - 0.6 * t - (Math.abs(y) > ROW ? 0.4 * (Math.abs(y) / ROW - 1) : 0)),
           transition: settling ? `transform ${SETTLE_MS}ms cubic-bezier(.2,.8,.2,1), opacity ${SETTLE_MS}ms` : "none",
         };
         if (k === 0) {
@@ -103,7 +111,7 @@ export function StockWheel({ items, at, symbol, listName, onGo, onOpenList, list
               style={style}
               aria-haspopup="dialog"
               aria-expanded={listOpen}
-              aria-label={listName ? `${symbol}, ${at + 1} of ${items.length} in ${listName}. Show the list` : symbol}
+              aria-label={listName ? `${symbol}, ${at + 1} of ${items.length} in ${listName}. ${openLabel}` : symbol}
               disabled={!listName}
               onClick={() => !moved.current && onOpenList()}
             >
@@ -127,7 +135,7 @@ export function StockWheel({ items, at, symbol, listName, onGo, onOpenList, list
           </button>
         );
       })}
-      {at >= 0 && !has(-1) && <span className="sr-only">No previous stock</span>}
+      {at >= 0 && !has(-1) && <span className="sr-only">No previous {noun}</span>}
     </div>
   );
 }
