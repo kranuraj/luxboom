@@ -1086,6 +1086,7 @@
 }
 .ct-scale-btns button {
   position: relative;
+  flex: none; /* always square, never squeezed by a narrow price scale */
   pointer-events: auto;
   display: grid;
   place-items: center;
@@ -1717,4 +1718,11 @@ label.sd-row.sd-check {
 .tb-soon[data-tip]:hover::after {
   opacity: 1;
   transition-delay: 0ms;
+}
+
+/* Phones: no top toolbar (the footer has the stock and timeframe wheels and the menus). */
+@media (max-width: 720px) {
+  .ct-head .tb {
+    display: none;
+  }
 }
