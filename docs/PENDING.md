@@ -47,7 +47,8 @@ they confirm them.
       stock wheel; Indicators and theme under ⋯; desktop stock list on the right; tap the stock name to change stock;
       info table rows), then say "merge". No SQL needed.
 - [ ] Check the `price-axis` branch (TradingView-style price scale and green / red last-price tag; volume candles
-      sized by volume with a minimum width), then say "merge". No SQL needed.
+      sized by volume with a minimum width; phone opens on about a month of candles; new drawing icons), then say
+      "merge". No SQL needed.
 
 ## Usage safeguards (keep within the free plans)
 

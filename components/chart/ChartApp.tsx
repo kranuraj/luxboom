@@ -376,7 +376,11 @@ export function ChartApp({ payload, demo }: Props) {
     chart.applyNewData(toData(payload));
     if (first || switched) {
       const width = boxRef.current?.clientWidth ?? 800;
-      chart.setBarSpace(Math.max(4, Math.min(12, width / (compact ? 70 : 140))));
+      // Phones open on about a month of candles, like TradingView's app (22 trading days across
+      // the plot, which leaves out the price scale and the space right of the last candle);
+      // desktops show a few months.
+      const phone = window.matchMedia("(max-width: 720px)").matches;
+      chart.setBarSpace(phone ? Math.max(6, Math.min(40, (width - 100) / 22)) : Math.max(4, Math.min(12, width / 140)));
       if (boxRef.current) boxRef.current.dataset.barSpace = String(chart.getBarSpace());
       chart.scrollToRealTime();
     }
