@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseOrder } from "@/lib/ema";
+import { cacheGet, cacheSet } from "@/lib/local-cache";
 import type { Exchange, FeedMeta, SignalRow } from "@/lib/types";
 
 // Supabase returns at most 1,000 rows per request, so larger lists are read in parallel pages.
@@ -90,7 +91,27 @@ export async function fetchExchange(
   /** Called with the newest page of signals while the rest load. */
   onFirst?: (rows: SignalRow[]) => void,
 ): Promise<{ rows: SignalRow[]; meta: FeedMeta | null }> {
-  const metaQuery = supabase.from("feed_meta").select("updated_at, status").eq("exchange", exchange).maybeSingle();
+  // Sent once (a query re-sends itself each time it's awaited), shared by the two uses below.
+  const metaQuery = supabase.from("feed_meta").select("updated_at, status").eq("exchange", exchange).maybeSingle().then((r) => r);
+
+  // In the browser: if no scan has run since this list was last downloaded, use the stored copy
+  // (one tiny request instead of the whole list). Same rows, same order.
+  const browser = typeof window !== "undefined";
+  let cacheKey: string | null = null;
+  if (browser) {
+    const [{ data: meta }, { data: auth }] = await Promise.all([metaQuery, supabase.auth.getSession()]);
+    const user = auth.session?.user.id;
+    if (meta?.updated_at && user) {
+      cacheKey = `signals:${user}:${table}:${exchange}`;
+      const hit = await cacheGet<{ updatedAt: string; since: string; rows: SignalRow[] }>(cacheKey);
+      if (hit && hit.updatedAt === meta.updated_at && hit.since <= since) {
+        return {
+          rows: hit.rows.filter((r) => r.date >= since),
+          meta: { updatedAt: meta.updated_at as string, status: meta.status === "confirmed" ? "confirmed" : "provisional" },
+        };
+      }
+    }
+  }
 
   // Older databases may not have the newer columns yet; fall back step by step.
   const early = onFirst ? (rows: SignalRecord[]) => onFirst(rows.map((r) => toRow(exchange, r))) : undefined;
@@ -103,8 +124,10 @@ export async function fetchExchange(
   if (result.error) throw result.error;
 
   const { data: meta } = await metaQuery;
+  const rows = (result.data ?? []).map((r) => toRow(exchange, r));
+  if (cacheKey && meta?.updated_at) void cacheSet(cacheKey, { updatedAt: meta.updated_at, since, rows });
   return {
-    rows: (result.data ?? []).map((r) => toRow(exchange, r)),
+    rows,
     meta: meta ? { updatedAt: meta.updated_at as string, status: meta.status === "confirmed" ? "confirmed" : "provisional" } : null,
   };
 }
