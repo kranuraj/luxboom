@@ -2739,3 +2739,34 @@ label.sd-row.sd-check {
 .ct-sheet-top .sp-go {
   height: 52px;
 }
+
+/* Watermark position: a little frame with a dot where it goes. */
+.cs-pos {
+  position: relative;
+  display: block;
+  width: 18px;
+  height: 13px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+}
+.cs-pos::after {
+  content: "";
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 1px;
+  background: currentColor;
+}
+.cs-pos-tl::after { top: 1px; left: 1px; }
+.cs-pos-tr::after { top: 1px; right: 1px; }
+.cs-pos-c::after { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.cs-pos-bl::after { bottom: 1px; left: 1px; }
+.cs-pos-br::after { bottom: 1px; right: 1px; }
+.cs-seg button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* Below the drawing hint, which sits at the top while a tool is on. */
+.db {
+  top: 48px;
+}

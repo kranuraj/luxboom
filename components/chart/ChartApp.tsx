@@ -26,7 +26,7 @@ import { WatchStar } from "@/components/WatchStar";
 import { StockSearch } from "./StockSearch";
 import { StockWheel } from "./StockWheel";
 import { attachMousePan, attachPinch, attachTimeAxis, attachTouchPriceScale, MIN_PANE } from "./touchScale";
-import { DEFAULT_BOOM, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend } from "./indicators";
+import { DEFAULT_BOOM, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
 import { AXIS_INK, chartStyles, palette, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
 import { ALL_TOOLS, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
@@ -391,6 +391,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
         if (e.overlay.name === "lbText") setTextEdit({ id, value: "", fresh: true });
         else {
           scheduleSave();
+          // The new drawing's style bar stays up while the tool is ready for the next one.
+          setSelected(id);
           rearmRef.current(e.overlay.name as ToolId);
         }
         return false;
@@ -818,6 +820,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     setTool(null);
     scheduleSave();
     const name = chartRef.current?.getOverlayById(id)?.name as ToolId | undefined;
+    setSelected(id);
     if (name) rearmRef.current(name);
   };
   useEffect(() => {
@@ -1873,7 +1876,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
 <p className="ct-sheet-sub">Chart type</p>
                 {KINDS.map(([k, label]) => (
                   <button key={k} type="button" aria-pressed={kind === k} onClick={() => { pickKind(k); setMenu(null); }}>
-                    <ChartCandlestick size={18} strokeWidth={1.8} aria-hidden="true" />
+                    <KindIcon kind={k} />
                     <span>{label}</span>
                     {kind === k && <span className="ct-sheet-state">✓</span>}
                   </button>
@@ -2061,6 +2064,26 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
                   />
                   <span aria-hidden="true" />
                 </div>
+                <div className="sd-row cs-row">
+                  <span className="sd-label">Position</span>
+                  <div className="cs-seg" role="radiogroup" aria-label="Watermark position">
+                    {WM_POS.map(([v, label]) => (
+                      <button key={v} type="button" role="radio" aria-checked={prefs.boom.watermarkPos === v} aria-label={label} title={label} disabled={!prefs.boom.watermark} onClick={() => changePrefs({ ...prefs, boom: { ...prefs.boom, watermarkPos: v } })}>
+                        <span className={`cs-pos cs-pos-${v}`} aria-hidden="true" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="sd-row cs-row">
+                  <span className="sd-label">Size</span>
+                  <div className="cs-seg" role="radiogroup" aria-label="Watermark size">
+                    {(["S", "M", "L", "XL"] as const).map((label, k) => (
+                      <button key={label} type="button" role="radio" aria-checked={prefs.boom.watermarkSize === k + 1} disabled={!prefs.boom.watermark} onClick={() => changePrefs({ ...prefs, boom: { ...prefs.boom, watermarkSize: k + 1 } })}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </section>
               <section className="sd-group">
                 <h3>Reset</h3>
@@ -2109,8 +2132,39 @@ function StyleButton({ name, onClick }: { name: string; onClick: () => void }) {
 }
 
 /** The chart types, in the same icon set, size and stroke as the drawing toolbar. */
-const KIND_ICONS: Record<Kind, typeof ChartLine> = { candles: ChartCandlestick, volume: ChartColumnBig, ha: ChartColumnStacked, line: ChartLine };
-function KindIcon({ kind }: { kind: Kind }) {
-  const Icon = KIND_ICONS[kind];
-  return <Icon size={18} strokeWidth={1.8} aria-hidden="true" />;
+const WM_POS: [WatermarkPos, string][] = [
+  ["tl", "Top left"],
+  ["tr", "Top right"],
+  ["c", "Centre"],
+  ["bl", "Bottom left"],
+  ["br", "Bottom right"],
+];
+
+/** Chart type icons: just the shapes (no axes). */
+function KindIcon({ kind, size = 18 }: { kind: Kind; size?: number }) {
+  const p = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  if (kind === "line") return <svg {...p}><path d="M3 17l5-6 4 3 5-7 4 4" /></svg>;
+  if (kind === "volume")
+    return (
+      <svg {...p}>
+        <path d="M6 3v3M6 15v5M17 5v3M17 16v4" />
+        <rect x="3" y="6" width="6" height="9" rx="1" />
+        <rect x="15" y="8" width="4" height="8" rx="1" />
+      </svg>
+    );
+  if (kind === "ha")
+    return (
+      <svg {...p}>
+        <path d="M8 3v4M8 15v6M16 4v3M16 13v4" />
+        <rect x="5.5" y="7" width="5" height="8" rx="1" fill="currentColor" />
+        <rect x="13.5" y="7" width="5" height="6" rx="1" />
+      </svg>
+    );
+  return (
+    <svg {...p}>
+      <path d="M8 3v4M8 16v5M16 5v4M16 15v4" />
+      <rect x="5.5" y="7" width="5" height="9" rx="1" />
+      <rect x="13.5" y="9" width="5" height="6" rx="1" />
+    </svg>
+  );
 }

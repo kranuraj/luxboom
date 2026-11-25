@@ -218,14 +218,15 @@ export function registerTextOverlay() {
       const diff = v1 - v0;
       const pct = v0 ? (diff / v0) * 100 : 0;
       const up = diff >= 0;
-      const color = up ? "#2962ff" : "#f23645";
+      // The member's colour (the style bar), else TradingView's blue.
+      const color = (extOf(overlay).style?.color ?? "#2962ff").slice(0, 7);
       const x = (a.x + b.x) / 2;
       const label = `${up ? "+" : "−"}${Math.abs(diff).toFixed(precision.price)} (${up ? "+" : "−"}${Math.abs(pct).toFixed(2)}%)`;
       return [
         {
           type: "polygon",
           attrs: { coordinates: [{ x: a.x, y: a.y }, { x: b.x, y: a.y }, { x: b.x, y: b.y }, { x: a.x, y: b.y }] },
-          styles: { style: "fill", color: up ? "rgba(41,98,255,0.12)" : "rgba(242,54,69,0.12)" },
+          styles: { style: "fill", color: `${color}1f`, borderSize: 0 },
           ignoreEvent: false,
         },
         { type: "line", attrs: { coordinates: [{ x, y: a.y }, { x, y: b.y }] }, styles: { color, dashedValue: [], style: "solid" } },

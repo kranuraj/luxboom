@@ -1,5 +1,4 @@
 import {
-  ArrowUpDown,
   Brush,
   CircleDot,
   Crosshair,
@@ -35,7 +34,7 @@ const ICONS: Record<ToolId | "cursor" | CursorMode, { Icon: LucideIcon; rotate?:
   demo: { Icon: CircleDot },
   lbPath: { Icon: Waypoints },
   lbCurve: { Icon: Spline },
-  lbRange: { Icon: ArrowUpDown },
+  lbRange: { Icon: PriceRangeIcon as unknown as LucideIcon },
   lbBrush: { Icon: Brush },
   lbEmoji: { Icon: Smile },
   segment: { Icon: Slash },
@@ -54,6 +53,15 @@ const ICONS: Record<ToolId | "cursor" | CursorMode, { Icon: LucideIcon; rotate?:
   triangle: { Icon: Triangle },
   circle: { Icon: Circle },
 };
+
+/** TradingView's price range: two levels with a two-way arrow between them. */
+function PriceRangeIcon({ size, strokeWidth, style }: { size?: number | string; strokeWidth?: number | string; style?: React.CSSProperties }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" style={style} aria-hidden="true">
+      <path d="M4 3.5h16M4 20.5h16M12 6.5v11M9 9l3-2.5L15 9M9 15l3 2.5 3-2.5" />
+    </svg>
+  );
+}
 
 export function ToolIcon({ id }: { id: ToolId | "cursor" | CursorMode }) {
   const { Icon, rotate } = ICONS[id];

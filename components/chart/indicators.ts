@@ -23,7 +23,12 @@ export interface BoomOptions {
   watermark: boolean;
   /** Its colour with opacity (#rrggbbaa); empty = the theme's text colour, very faint. */
   watermarkColor: string;
+  /** Where it sits: a corner or the centre. */
+  watermarkPos: WatermarkPos;
+  /** Its size, 1 (small) to 4 (the full, original size). */
+  watermarkSize: number;
 }
+export type WatermarkPos = "tl" | "tr" | "c" | "bl" | "br";
 
 export type TableRow = "adr" | "rsi" | "from52" | "high52" | "ema10";
 export type TableRows = Record<TableRow, boolean>;
@@ -48,6 +53,8 @@ export const DEFAULT_BOOM: BoomOptions = {
   tableRows: { adr: true, rsi: true, from52: true, high52: false, ema10: false },
   watermark: true,
   watermarkColor: "",
+  watermarkPos: "c",
+  watermarkSize: 4,
 };
 
 export interface Extend {
@@ -284,7 +291,8 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
   // Watermark: the ticker and timeframe, large and very faint in the middle, behind everything.
   if (o.watermark) {
     const label = `${p.symbol} · 1${p.tf}`;
-    let size = Math.min(72, Math.max(22, bounding.width / 7));
+    const scale = [0.35, 0.55, 0.75, 1][Math.max(1, Math.min(4, Math.round(o.watermarkSize ?? 4))) - 1];
+    let size = Math.max(12, Math.min(72, Math.max(22, bounding.width / 7)) * scale);
     ctx.font = `600 ${size}px ${FONT}`;
     while (size > 18 && ctx.measureText(label).width > bounding.width * 0.85) {
       size -= 2;
@@ -296,9 +304,16 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
       ctx.globalAlpha = 0.07;
       ctx.fillStyle = pal.text;
     }
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(label, bounding.width / 2, bounding.height / 2);
+    const pos = o.watermarkPos ?? "c";
+    const m = 16;
+    const left = pos === "tl" || pos === "bl";
+    const right = pos === "tr" || pos === "br";
+    const top = pos === "tl" || pos === "tr";
+    const bottom = pos === "bl" || pos === "br";
+    ctx.textAlign = left ? "left" : right ? "right" : "center";
+    ctx.textBaseline = top ? "top" : bottom ? "bottom" : "middle";
+    // Top corners sit under the info table / legend row; bottom ones clear of the scale.
+    ctx.fillText(label, left ? m : right ? bounding.width - m : bounding.width / 2, top ? m + 30 : bottom ? bounding.height - m : bounding.height / 2);
     ctx.restore();
   }
 
