@@ -47,6 +47,8 @@ export interface Extend {
   compact: boolean;
   /** The member's line thickness choices (colours are already in `pal`). */
   styles: LineStyles;
+  /** Chart type: plain candles, volume candles (width by volume, as on TradingView) or Heikin Ashi. */
+  kind?: "candles" | "volume" | "ha";
 }
 
 /** A line's thickness: the member's choice, else the default. */
@@ -90,6 +92,10 @@ const FONT = "Geist, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, 
 
 type Cell = { text: string; color: string };
 
+/** All three panels' tables share one look: one row of up to 4 cells, anything more on a second row. */
+const fourPerRow = (cells: Cell[]) => Array.from({ length: Math.ceil(cells.length / 4) }, (_, k) => cells.slice(k * 4, k * 4 + 4));
+const tableSize = (compact: boolean) => (compact ? 10 : 11);
+
 /** A small table drawn on the chart (the Pine indicators' tables), in a row or a column. */
 function drawTable(
   ctx: CanvasRenderingContext2D,
@@ -112,35 +118,33 @@ function drawTable(
   // Flush against the panel's edge (top corner of its section), with no gap around it.
   const x0 = corner.endsWith("left") ? 0 : width - w - 1;
   const y0 = corner.startsWith("top") ? topOffset : height - h - 1;
-  ctx.fillStyle = pal.tableBg;
-  ctx.strokeStyle = pal.tableRule;
   ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.rect(Math.round(x0) + 0.5, Math.round(y0) + 0.5, Math.round(w), Math.round(h));
-  ctx.fill();
-  ctx.stroke();
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
+  // Each row is its own strip, only as wide as its cells (a short second row doesn't draw empty boxes).
   rows.forEach((r, ri) => {
-    let x = x0;
+    const rowW = r.reduce((sum, _c, ci) => sum + colW[ci], 0);
+    const rx = corner.endsWith("left") ? x0 : x0 + w - rowW;
+    const ry = y0 + ri * rowH;
+    ctx.fillStyle = pal.tableBg;
+    ctx.strokeStyle = pal.tableRule;
+    ctx.beginPath();
+    ctx.rect(Math.round(rx) + 0.5, Math.round(ry) + 0.5, Math.round(rowW), Math.round(rowH));
+    ctx.fill();
+    ctx.stroke();
+    let x = rx;
     r.forEach((cell, ci) => {
       ctx.fillStyle = cell.color;
-      ctx.fillText(cell.text, x + padX, y0 + ri * rowH + rowH / 2 + 0.5);
+      ctx.fillText(cell.text, x + padX, ry + rowH / 2 + 0.5);
       if (ci > 0) {
         ctx.beginPath();
-        ctx.moveTo(Math.round(x) + 0.5, y0);
-        ctx.lineTo(Math.round(x) + 0.5, y0 + h);
+        ctx.moveTo(Math.round(x) + 0.5, ry);
+        ctx.lineTo(Math.round(x) + 0.5, ry + rowH);
         ctx.strokeStyle = pal.tableRule;
         ctx.stroke();
       }
       x += colW[ci];
     });
-    if (ri > 0) {
-      ctx.beginPath();
-      ctx.moveTo(x0, Math.round(y0 + ri * rowH) + 0.5);
-      ctx.lineTo(x0 + w, Math.round(y0 + ri * rowH) + 0.5);
-      ctx.stroke();
-    }
   });
 }
 
@@ -197,7 +201,7 @@ const pct = (v: Num, digits = 2) => (v === null ? "—" : `${v.toFixed(digits)}%
 
 // ── LuxBoom (main pane) ──────────────────────────────────────────────────────
 
-function drawBoom({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis }: IndicatorDrawParams): boolean {
+function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSpace, xAxis, yAxis }: IndicatorDrawParams): boolean {
   const ext = indicator.extendData as Extend | undefined;
   if (!ext) return true;
   const { p, pal, boom: o, compact } = ext;
@@ -250,20 +254,35 @@ function drawBoom({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAx
     ctx.setLineDash([]);
   }
 
-  // Volume candles (and the purple breakout candle), drawn over the hidden stock candles.
+  // The candles, in LuxBoom's volume colours (and the purple breakout candle) for every chart type, drawn
+  // over the hidden stock candles. Prices come from the chart's own data, so Heikin Ashi draws its
+  // averaged candles. Volume candles: each body is as wide as its volume compared with the biggest
+  // volume on screen (TradingView's volume candles), from a fifth of the bar up to its full width.
   if (o.volumeCandles) {
     const breakoutBars = new Set(o.breakout ? b.breakouts.map((r) => r[0]) : []);
-    const body = Math.max(1, barSpace.gapBar);
-    for (let i = Math.max(from, 0); i < Math.min(to, c.close.length); i++) {
-      const up = c.close[i] >= c.open[i];
+    const data = kLineDataList.length === c.close.length ? kLineDataList : null;
+    const open = (i: number) => (data ? data[i].open : c.open[i]);
+    const high = (i: number) => (data ? data[i].high : c.high[i]);
+    const low = (i: number) => (data ? data[i].low : c.low[i]);
+    const close = (i: number) => (data ? data[i].close : c.close[i]);
+    const first = Math.max(from, 0);
+    const end = Math.min(to, c.close.length);
+    let maxVol = 0;
+    if (ext.kind === "volume") for (let i = first; i < end; i++) maxVol = Math.max(maxVol, c.volume[i] || 0);
+    const full = Math.max(1, barSpace.bar);
+    const plain = Math.max(1, barSpace.gapBar);
+    for (let i = first; i < end; i++) {
+      const up = close(i) >= open(i);
       const key = b.volKey[i];
       const color = breakoutBars.has(i) ? pal.purple : key ? pal.vol[key] : up ? pal.vol.Nu : pal.vol.Nd;
+      // Never thinner than a fifth of the bar, so a single huge day doesn't turn the rest into hairlines.
+      const body = ext.kind === "volume" && maxVol > 0 ? Math.max(1, full * (0.2 + (0.8 * (c.volume[i] || 0)) / maxVol)) : plain;
       const cx = Math.round(x(i));
       ctx.fillStyle = color;
-      ctx.fillRect(cx - 0.5, y(c.high[i]), 1, Math.max(1, y(c.low[i]) - y(c.high[i])));
-      const top = y(Math.max(c.open[i], c.close[i]));
-      const bottom = y(Math.min(c.open[i], c.close[i]));
-      ctx.fillRect(Math.round(cx - body / 2), top, Math.round(body), Math.max(1, bottom - top));
+      ctx.fillRect(cx - 0.5, y(high(i)), 1, Math.max(1, y(low(i)) - y(high(i))));
+      const top = y(Math.max(open(i), close(i)));
+      const bottom = y(Math.min(open(i), close(i)));
+      ctx.fillRect(Math.round(cx - body / 2), top, Math.max(1, Math.round(body)), Math.max(1, bottom - top));
     }
   }
 
@@ -316,14 +335,14 @@ function drawBoom({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAx
   // Info table and watermark.
   if (o.table) {
     const info = p.info;
-    const rows: Cell[][] = [];
-    if (o.tableRows.adr && info.adr !== null) rows.push([{ text: "ADR", color: pal.neutral }, { text: pct(info.adr), color: info.adr > 4 ? pal.bull : pal.neutral }]);
-    if (o.tableRows.rsi && info.rsi !== null) rows.push([{ text: "RSI", color: pal.neutral }, { text: info.rsi.toFixed(2), color: info.rsi > 55 ? pal.bull : pal.neutral }]);
-    if (o.tableRows.from52 && info.fromHigh52 !== null) rows.push([{ text: "52W High", color: pal.neutral }, { text: pct(info.fromHigh52), color: pal.neutral }]);
-    if (o.tableRows.high52 && info.high52 !== null) rows.push([{ text: "52W High ₹", color: pal.neutral }, { text: info.high52.toLocaleString("en-IN", { maximumFractionDigits: 2 }), color: pal.neutral }]);
-    if (o.tableRows.ema10 && info.ema10Dist !== null)
-      rows.push([{ text: "From EMA 10", color: pal.neutral }, { text: pct(info.ema10Dist), color: info.ema10Dist >= 0 ? pal.bull : pal.bear }]);
-    if (rows.length) drawTable(ctx, rows, compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, compact ? 10 : 11);
+    const cells: Cell[] = [];
+    if (o.tableRows.adr && info.adr !== null) cells.push({ text: `ADR ${pct(info.adr)}`, color: info.adr > 4 ? pal.bull : pal.neutral });
+    if (o.tableRows.rsi && info.rsi !== null) cells.push({ text: `RSI ${info.rsi.toFixed(2)}`, color: info.rsi > 55 ? pal.bull : pal.neutral });
+    if (o.tableRows.from52 && info.fromHigh52 !== null) cells.push({ text: `52W High ${pct(info.fromHigh52)}`, color: pal.neutral });
+    if (o.tableRows.high52 && info.high52 !== null) cells.push({ text: `52W High ₹${info.high52.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`, color: pal.neutral });
+    if (o.tableRows.ema10 && info.ema10Dist !== null) cells.push({ text: `From EMA 10 ${pct(info.ema10Dist)}`, color: info.ema10Dist >= 0 ? pal.bull : pal.bear });
+    const rows = fourPerRow(cells);
+    if (rows.length) drawTable(ctx, rows, compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
   }
   ctx.font = `${compact ? 10 : 12}px ${FONT}`;
   ctx.textAlign = "right";
@@ -404,7 +423,7 @@ function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis
     { text: `RS NH ${t.newHigh ? "✓" : "—"}`, color: t.newHigh ? pal.bull : pal.neutral },
     { text: `RS > P ${t.beforePrice ? "✓" : "—"}`, color: t.beforePrice ? pal.bull : pal.neutral },
   ];
-  drawTable(ctx, compact ? [cells.slice(0, 3), cells.slice(3)] : [cells], compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, compact ? 9 : 11);
+  drawTable(ctx, fourPerRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
   return true;
 }
 
@@ -467,7 +486,7 @@ function drawVol({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxi
       color: ud === null ? pal.neutral : ud >= 1.2 ? pal.bull : ud <= 0.8 ? pal.bear : pal.neutral,
     },
   ];
-  drawTable(ctx, [cells], compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, compact ? 9 : 11);
+  drawTable(ctx, fourPerRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
   return true;
 }
 
