@@ -227,3 +227,13 @@ function madeUp(symbol: string) {
   }
   return { daily, bench };
 }
+
+/** The member's chart settings saved on their account (null before supabase/chart-settings.sql, or none yet). */
+export async function loadChartSettings(): Promise<Record<string, string> | null> {
+  const { createClient } = await import("@/lib/supabase/server");
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("chart_settings").select("settings").maybeSingle();
+  if (error || !data) return null;
+  const v = (data as { settings?: unknown }).settings;
+  return v && typeof v === "object" ? (v as Record<string, string>) : null;
+}

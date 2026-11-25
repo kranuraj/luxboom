@@ -1,4 +1,11 @@
 import {
+  ArrowUpDown,
+  Brush,
+  CircleDot,
+  Crosshair,
+  Smile,
+  Spline,
+  Waypoints,
   AlignJustify,
   AlignLeft,
   ArrowRight,
@@ -20,8 +27,17 @@ import {
 import type { ToolId } from "./tools";
 
 // Drawing tool icons: the same icon set, size and stroke as the chart's other menus.
-const ICONS: Record<ToolId | "cursor", { Icon: LucideIcon; rotate?: number }> = {
+export type CursorMode = "cross" | "pointer" | "demo";
+const ICONS: Record<ToolId | "cursor" | CursorMode, { Icon: LucideIcon; rotate?: number }> = {
   cursor: { Icon: MousePointer2 },
+  cross: { Icon: Crosshair },
+  pointer: { Icon: MousePointer2 },
+  demo: { Icon: CircleDot },
+  lbPath: { Icon: Waypoints },
+  lbCurve: { Icon: Spline },
+  lbRange: { Icon: ArrowUpDown },
+  lbBrush: { Icon: Brush },
+  lbEmoji: { Icon: Smile },
   segment: { Icon: Slash },
   rayLine: { Icon: MoveUpRight },
   horizontalStraightLine: { Icon: Minus },
@@ -39,7 +55,7 @@ const ICONS: Record<ToolId | "cursor", { Icon: LucideIcon; rotate?: number }> = 
   circle: { Icon: Circle },
 };
 
-export function ToolIcon({ id }: { id: ToolId | "cursor" }) {
+export function ToolIcon({ id }: { id: ToolId | "cursor" | CursorMode }) {
   const { Icon, rotate } = ICONS[id];
   return <Icon size={18} strokeWidth={1.8} aria-hidden="true" style={rotate ? { transform: `rotate(${rotate}deg)` } : undefined} />;
 }
