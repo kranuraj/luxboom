@@ -430,3 +430,15 @@ test("LuxRS marks: their size can be set (four steps)", async ({ page }) => {
   await size.getByRole("radio", { name: "Size 4" }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").styles?.widths?.rsNewHigh)).toBe(4);
 });
+
+test("a drawing tool stays on: draw again and again until another tool or Escape", async ({ page }) => {
+  await open(page);
+  const tools = page.getByRole("navigation", { name: "Drawing tools" });
+  await tools.getByRole("button", { name: "Horizontal line" }).click();
+  await clickAt(page, 0.5, 0.2);
+  await clickAt(page, 0.5, 0.3);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]").length)).toBe(2);
+  await expect(tools.getByRole("button", { name: "Horizontal line" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(tools.getByRole("button", { name: "Horizontal line" })).toHaveAttribute("aria-pressed", "false");
+});

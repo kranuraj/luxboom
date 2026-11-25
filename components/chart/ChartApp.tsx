@@ -389,7 +389,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
         pendingId.current = null;
         setTool(null);
         if (e.overlay.name === "lbText") setTextEdit({ id, value: "", fresh: true });
-        else scheduleSave();
+        else {
+          scheduleSave();
+          rearmRef.current(e.overlay.name as ToolId);
+        }
         return false;
       },
       onPressedMoveEnd: () => {
@@ -764,6 +767,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
       ...handlers,
     }) as string | null;
   };
+  // A drawing tool stays on after each drawing (draw again and again) until another tool, the same
+  // tool's button or Escape turns it off.
+  const rearmRef = useRef<(t: ToolId) => void>(() => undefined);
+  rearmRef.current = (t: ToolId) => window.setTimeout(() => pickTool(t), 0);
   /** Each tool's last-used look (TradingView keeps them), with the member's settings. */
   const toolStyle = (id: ToolId): DrawStyle => {
     try {
@@ -810,6 +817,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     pendingId.current = null;
     setTool(null);
     scheduleSave();
+    const name = chartRef.current?.getOverlayById(id)?.name as ToolId | undefined;
+    if (name) rearmRef.current(name);
   };
   useEffect(() => {
     const box = boxRef.current;
@@ -1072,6 +1081,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     }
     setTextEdit(null);
     setTextAt(null);
+    if (textEdit.fresh && text.trim()) rearmRef.current("lbText");
   };
 
   // Text is typed where it goes: an editor over the text's point, in its colour and size, with the
