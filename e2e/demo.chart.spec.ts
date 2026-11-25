@@ -109,25 +109,29 @@ test("unknown exchanges and odd symbols are not found", async ({ page }) => {
   expect((await page.goto("/chart/NSE/%3Cscript%3E"))?.status()).toBe(404);
 });
 
-test("indicator line colour and thickness can be changed, kept, and reset", async ({ page }) => {
+test("indicator settings: colour with opacity and thickness can be changed, kept, and reset", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
   await page.getByRole("button", { name: "LuxRS settings" }).click();
-  const dialog = page.getByRole("dialog", { name: "LuxRS style" });
-  await dialog.getByLabel("SMA 50 colour").fill("#123456");
-  await dialog.getByLabel("SMA 50 thickness").selectOption("3");
-  await dialog.getByRole("button", { name: "Done" }).click();
-  await expect(dialog).toBeHidden();
+  const panel = page.getByRole("dialog", { name: "LuxRS V05.02" });
+  await panel.getByRole("button", { name: "SMA 50 colour" }).click();
+  const picker = page.getByRole("dialog", { name: "SMA 50 colour" });
+  await picker.getByRole("button", { name: "Custom colour" }).click();
+  await picker.getByLabel("Hex colour").fill("123456");
+  await picker.getByLabel("Opacity percent").fill("50");
+  await page.keyboard.press("Escape");
+  await panel.getByRole("radiogroup", { name: "SMA 50 thickness" }).getByRole("radio", { name: "3 px" }).click();
   const prefs = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").styles);
-  expect(await prefs()).toEqual({ colors: { rsSlow: "#123456" }, widths: { rsSlow: 3 } });
+  expect(await prefs()).toEqual({ colors: { rsSlow: "#12345680" }, widths: { rsSlow: 3 } });
 
+  // Kept after a reload, then back to the defaults.
   await page.reload();
   await expect(chart(page).locator("canvas").first()).toBeVisible();
   await page.getByRole("button", { name: "Indicators" }).click();
   await page.getByRole("button", { name: "LuxRS settings" }).click();
-  await expect(dialog.getByLabel("SMA 50 colour")).toHaveValue("#123456");
-  await dialog.getByRole("button", { name: "Reset to defaults" }).click();
-  await expect(dialog.getByLabel("SMA 50 thickness")).toHaveValue("1");
+  await expect(panel.getByRole("radiogroup", { name: "SMA 50 thickness" }).getByRole("radio", { name: "3 px" })).toHaveAttribute("aria-checked", "true");
+  await panel.getByRole("button", { name: "Reset to defaults" }).click();
+  await expect(panel.getByRole("radiogroup", { name: "SMA 50 thickness" }).getByRole("radio", { name: "1 px" })).toHaveAttribute("aria-checked", "true");
   expect(await prefs()).toEqual({ colors: {}, widths: {} });
 });
 

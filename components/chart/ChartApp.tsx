@@ -12,8 +12,9 @@ import { cache, loadMe, type Me } from "@/lib/client-data";
 import { readList, type ChartList } from "@/lib/chart/list";
 import { chartData } from "@/app/chart/actions";
 import { chartUrl } from "@/lib/chart/url";
+import { ColorPicker, WidthPicker } from "./ColorPicker";
 import { ToolIcon } from "./icons";
-import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel } from "./lineStyles";
+import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel, type StyleField } from "./lineStyles";
 import { StockWheel } from "./StockWheel";
 import { attachMousePan, attachPinch, attachTimeAxis, attachTouchPriceScale, MIN_PANE } from "./touchScale";
 import { DEFAULT_BOOM, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend } from "./indicators";
@@ -56,6 +57,34 @@ type Panels = { boom: boolean; rs: boolean; vol: boolean };
 type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean };
 const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, rs: true, vol: true }, styles: EMPTY_STYLES };
 const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", rs: "LuxRS", vol: "LuxVol" };
+const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", rs: "LuxRS V05.02", vol: "LuxVol V03" };
+/** The settings each indicator runs with (fixed, matching the scanner). */
+const INPUTS: Record<Panel, [string, string][]> = {
+  boom: [
+    ["EMAs", "10 · 20 · 50 · 200"],
+    ["MACD", "EMA 12 − EMA 26"],
+    ["MACD signal", "SMA 9"],
+    ["Volume average", "21 bars"],
+    ["Deviation channel", "128 bars"],
+    ["RSI", "14"],
+  ],
+  rs: [
+    ["Benchmark", ""],
+    ["RS line EMA", "10"],
+    ["RS line SMA", "50"],
+  ],
+  vol: [["Volume SMA", "50"]],
+};
+/** A panel's style fields, grouped in order. */
+function groupsOf(p: Panel): [string, StyleField[]][] {
+  const out: [string, StyleField[]][] = [];
+  for (const f of STYLE_FIELDS[p]) {
+    const g = out.find(([name]) => name === f.group);
+    if (g) g[1].push(f);
+    else out.push([f.group, [f]]);
+  }
+  return out;
+}
 const PREFS_KEY = "lb_chart_prefs";
 // Chart type, as in TradingView's chart-type menu.
 type Kind = "candles" | "volume" | "ha";
@@ -138,6 +167,7 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
   const [textEdit, setTextEdit] = useState<{ id: string; value: string; fresh: boolean } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [styleOf, setStyleOf] = useState<Panel | null>(null);
+  const [styleTab, setStyleTab] = useState<"style" | "inputs">("style");
   /** Each panel's price scale (for its A / L buttons) and whether it is auto-fitting. */
   const [scales, setScales] = useState<{ id: string; left: number; top: number; width: number; auto: boolean }[]>([]);
   const [awayFromLatest, setAwayFromLatest] = useState(false);
@@ -187,6 +217,7 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
 
   const openStyles = (p: Panel) => {
     setMenu(null);
+    setStyleTab("style");
     setStyleOf(p);
   };
   const setStyle = (id: string, change: { color?: string; width?: number }) => {
@@ -198,6 +229,12 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
         widths: change.width ? { ...st.widths, [id]: change.width } : st.widths,
       },
     });
+  };
+  /** A style field's on / off switch: "emas.2" or a LuxBoom option. */
+  const toggleOn = (t: string) => (t.startsWith("emas.") ? prefs.boom.emas[Number(t.slice(5))] : Boolean(prefs.boom[t as keyof BoomOptions]));
+  const flipToggle = (t: string) => {
+    if (t.startsWith("emas.")) emaOpt(Number(t.slice(5)));
+    else boomOpt(t as keyof Omit<BoomOptions, "emas" | "tableRows">);
   };
   const resetStyles = (p: Panel) => {
     const ids = new Set(STYLE_FIELDS[p].map((f) => f.id));
@@ -1355,50 +1392,103 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
       )}
 
       {styleOf && (
-        <div className="ct-modal" role="dialog" aria-modal="true" aria-labelledby="ct-style-title" onKeyDown={(e) => e.key === "Escape" && setStyleOf(null)}>
-          <div className="ct-dialog ct-style">
-            <h2 id="ct-style-title">{PANEL_NAMES[styleOf]} style</h2>
-            <div className="ct-style-rows">
-              {STYLE_FIELDS[styleOf].map((f) => {
-                const basePal = palette(theme);
-                const current = prefs.styles.colors[f.id] ?? fieldColor(basePal, f);
-                return (
-                  <div key={f.id} className="ct-style-row">
-                    <span className="ct-style-label">{f.label}</span>
-                    <input
-                      type="color"
-                      value={current}
-                      aria-label={`${f.label} colour`}
-                      onChange={(e) => setStyle(f.id, { color: e.target.value })}
-                    />
-                    {f.width !== undefined ? (
-                      <select
-                        aria-label={`${f.label} thickness`}
-                        value={String(prefs.styles.widths[f.id] ?? f.width)}
-                        onChange={(e) => setStyle(f.id, { width: Number(e.target.value) })}
-                      >
-                        {[1, 2, 3, 4].map((w) => (
-                          <option key={w} value={w}>
-                            {w} px
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <span aria-hidden="true" />
-                    )}
-                  </div>
-                );
-              })}
+        <div className="sd-back" onClick={() => setStyleOf(null)}>
+          <aside
+            className="sd"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sd-title"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.key === "Escape" && setStyleOf(null)}
+          >
+            <header className="sd-head">
+              <h2 id="sd-title">{PANEL_TITLES[styleOf]}</h2>
+              <label className="sd-switch">
+                <input type="checkbox" checked={prefs.panels[styleOf]} disabled={styleOf === "rs" && !payload.rs} onChange={() => panel(styleOf)} />
+                <span aria-hidden="true" />
+                Show on chart
+              </label>
+              <button type="button" className="sd-close" aria-label="Close settings" autoFocus onClick={() => setStyleOf(null)}>
+                <X size={18} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </header>
+            <div className="sd-tabs" role="tablist" aria-label="Settings">
+              {(["style", "inputs"] as const).map((t) => (
+                <button key={t} type="button" role="tab" aria-selected={styleTab === t} onClick={() => setStyleTab(t)}>
+                  {t === "style" ? "Style" : "Inputs"}
+                </button>
+              ))}
             </div>
-            <div className="ct-dialog-actions">
+            <div className="sd-body">
+              {styleTab === "style" ? (
+                <>
+                  {groupsOf(styleOf).map(([group, fields]) => (
+                    <section key={group} className="sd-group">
+                      <h3>{group}</h3>
+                      {fields.map((f) => {
+                        const current = prefs.styles.colors[f.id] ?? fieldColor(palette(theme), f);
+                        const on = f.toggle ? toggleOn(f.toggle) : null;
+                        return (
+                          <div key={f.id} className="sd-row">
+                            {on === null ? (
+                              <span className="sd-label">{f.label}</span>
+                            ) : (
+                              <label className="sd-label sd-check">
+                                <input type="checkbox" checked={on} onChange={() => flipToggle(f.toggle!)} />
+                                {f.label}
+                              </label>
+                            )}
+                            <ColorPicker value={current} label={f.label} onChange={(v) => setStyle(f.id, { color: v })} />
+                            {f.width !== undefined ? (
+                              <WidthPicker value={prefs.styles.widths[f.id] ?? f.width} label={f.label} onChange={(w) => setStyle(f.id, { width: w })} />
+                            ) : (
+                              <span aria-hidden="true" />
+                            )}
+                          </div>
+                        );
+                      })}
+                    </section>
+                  ))}
+                  {styleOf === "boom" && (
+                    <section className="sd-group">
+                      <h3>Info table</h3>
+                      <label className="sd-row sd-check">
+                        <input type="checkbox" checked={prefs.boom.table} onChange={() => boomOpt("table")} />
+                        Show the table
+                      </label>
+                      {TABLE_ROWS.map((row) => (
+                        <label key={row.id} className="sd-row sd-check sd-indent">
+                          <input type="checkbox" checked={prefs.boom.tableRows[row.id]} disabled={!prefs.boom.table} onChange={() => tableRowOpt(row.id)} />
+                          {row.label}
+                        </label>
+                      ))}
+                    </section>
+                  )}
+                </>
+              ) : (
+                <section className="sd-group">
+                  <p className="sd-note">
+                    These match the scanner, so the dots, breakouts and RS marks on the chart are exactly the scanner&apos;s. They are worked out on the
+                    server.
+                  </p>
+                  {INPUTS[styleOf].map(([k, v]) => (
+                    <div key={k} className="sd-input">
+                      <span>{k}</span>
+                      <output>{k === "Benchmark" ? (payload.benchmark?.replace(/^\^/, "") ?? "—") : v}</output>
+                    </div>
+                  ))}
+                </section>
+              )}
+            </div>
+            <footer className="sd-foot">
               <button type="button" className="button" onClick={() => resetStyles(styleOf)}>
                 Reset to defaults
               </button>
-              <button type="button" className="button primary" autoFocus onClick={() => setStyleOf(null)}>
+              <button type="button" className="button primary" onClick={() => setStyleOf(null)}>
                 Done
               </button>
-            </div>
-          </div>
+            </footer>
+          </aside>
         </div>
       )}
 
