@@ -1,12 +1,16 @@
-import { Blocks, ChartColumnIncreasing, ChartSpline, Gem, type LucideIcon } from "lucide-react";
-
-// One plain line icon per indicator: LuxBoom's signal diamonds, price action's order blocks, LuxRS's
-// relative-strength line, LuxVol's volume columns. Used in the Indicators menu and the right strip.
+// One small monogram per indicator (LB, PA, RS, LV), drawn as an outlined rounded square in the
+// chart's icon style. Used in the Indicators menu and on the right strip.
 export type IndicatorId = "boom" | "pac" | "rs" | "vol";
 
-const ICONS: Record<IndicatorId, LucideIcon> = { boom: Gem, pac: Blocks, rs: ChartSpline, vol: ChartColumnIncreasing };
+const LETTERS: Record<IndicatorId, string> = { boom: "LB", pac: "PA", rs: "RS", vol: "LV" };
 
 export function IndicatorIcon({ id, size = 16 }: { id: IndicatorId; size?: number }) {
-  const Icon = ICONS[id];
-  return <Icon size={size} strokeWidth={1.8} aria-hidden="true" className="ind-icon" />;
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="ind-icon">
+      <rect x="2.5" y="3.5" width="19" height="17" rx="4" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <text x="12" y="12.6" textAnchor="middle" dominantBaseline="middle" fontSize="9.5" fontWeight="700" fill="currentColor" style={{ letterSpacing: "-0.03em", fontFamily: "inherit" }}>
+        {LETTERS[id]}
+      </text>
+    </svg>
+  );
 }
