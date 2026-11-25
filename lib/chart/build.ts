@@ -2,6 +2,7 @@ import "server-only";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { infoValues, luxboom } from "./luxboom";
+import { pac } from "./pac";
 import { alignBenchmark, luxrs } from "./luxrs";
 import { luxvol, volStats } from "./luxvol";
 import type { ChartPayload, Exchange, Num } from "./payload";
@@ -81,6 +82,7 @@ export function buildPayload(
       ayq: boom.ayq.flatMap((m, i) => (m ? [[i, m, boom.barUp[i]] as [number, "A" | "Y" | "Q", boolean]] : [])),
       channel: boom.channel,
     },
+    pac: pac(chart),
     info: infoValues(daily, chart, boom),
     rs,
     vol: {

@@ -19,8 +19,9 @@ import { ToolIcon, type CursorMode } from "./icons";
 import { applySavedSettings, initSettingsSync, markSettingsChanged, resetSettings } from "@/lib/chart/settings-sync";
 import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel, type StyleField } from "./lineStyles";
 import { EmojiPicker } from "./EmojiPicker";
-import { PANELS, SidePanel, WatchPanel, type PanelId } from "./SidePanel";
+import { PANELS, SidePanel, WatchPanel, type IndicatorSwitch, type PanelId } from "./SidePanel";
 import { StockLogo } from "@/components/StockLogo";
+import { IndicatorIcon } from "./IndicatorIcon";
 import { toast } from "@/lib/toast";
 import { WatchStar } from "@/components/WatchStar";
 import { StockSearch } from "./StockSearch";
@@ -1063,6 +1064,19 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     chartRef.current?.overrideOverlay({ groupId: GROUP, mode: next ? OverlayMode.StrongMagnet : OverlayMode.Normal });
   };
 
+  // Drop-down menus (Indicators, Snapshot…) close on a click anywhere else, as on TradingView.
+  useEffect(() => {
+    if (menu !== "indicators" && menu !== "snap" && menu !== "more") return;
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as HTMLElement | null;
+      // Inside the menu or its button, or a panel it opened (settings drawer, colour picker): stays.
+      if (t?.closest(".ct-menu-wrap, .ct-sheet, .sd-back, .cp-pop")) return;
+      setMenu(null);
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    return () => window.removeEventListener("pointerdown", onDown, true);
+  }, [menu]);
+
   // Keyboard: Delete removes the selected drawing, Escape drops the tool.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1497,22 +1511,39 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
 
   // The Indicators menu: just the three indicators (show / hide, ⚙ for everything else), a drop-down
   // on desktop and a sheet from the footer on phones.
+  /** The four indicators as one-click switches (the right strip). */
+  const indicatorSwitches: IndicatorSwitch[] = [
+    { id: "boom", label: "LuxBoom", on: prefs.panels.boom, toggle: () => panel("boom") },
+    { id: "pac", label: "Price action", on: prefs.boom.pac && prefs.panels.boom, disabled: !prefs.panels.boom, toggle: () => boomOpt("pac") },
+    { id: "rs", label: "LuxRS", on: prefs.panels.rs && Boolean(payload.rs), disabled: !payload.rs, toggle: () => panel("rs") },
+    { id: "vol", label: "LuxVol", on: prefs.panels.vol, toggle: () => panel("vol") },
+  ];
   const indicatorItems = (
     <>
                 <div className="ct-ind-row">
                   <Check on={prefs.panels.boom} onClick={() => panel("boom")} strong>
+                    <IndicatorIcon id="boom" />
                     LuxBoom V5.02
                   </Check>
                   <StyleButton name="LuxBoom" onClick={() => openStyles("boom")} />
                 </div>
                 <div className="ct-ind-row">
+                  <Check on={prefs.boom.pac && prefs.panels.boom} onClick={() => boomOpt("pac")} strong disabled={!prefs.panels.boom}>
+                    <IndicatorIcon id="pac" />
+                    Price action
+                  </Check>
+                  <StyleButton name="Price action" onClick={() => openStyles("boom")} />
+                </div>
+                <div className="ct-ind-row">
                   <Check on={prefs.panels.rs} onClick={() => panel("rs")} strong disabled={!payload.rs}>
+                    <IndicatorIcon id="rs" />
                     LuxRS V05.02{payload.benchmark ? ` · vs ${payload.benchmark.replace(/^\^/, "")}` : ""}
                   </Check>
                   <StyleButton name="LuxRS" onClick={() => openStyles("rs")} />
                 </div>
                 <div className="ct-ind-row">
                   <Check on={prefs.panels.vol} onClick={() => panel("vol")} strong>
+                    <IndicatorIcon id="vol" />
                     LuxVol V03
                   </Check>
                   <StyleButton name="LuxVol" onClick={() => openStyles("vol")} />
@@ -1856,7 +1887,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
           </div>
         </div>
         {!compact && (
-          <SidePanel demo={demo} exchange={exchange} current={{ exchange, symbol }} open={sidePanel} onOpen={openSide} onGo={goFromList} onList={onPanelList} />
+          <SidePanel demo={demo} exchange={exchange} current={{ exchange, symbol }} open={sidePanel} onOpen={openSide} onGo={goFromList} onList={onPanelList} indicators={indicatorSwitches} />
         )}
       </div>
 
@@ -2062,6 +2093,23 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
                           </div>
                         );
                       })}
+                      {styleOf === "boom" && group === "Price action" && (
+                        <>
+                          {(
+                            [
+                              ["pacSwing", "Swing structure (solid lines)"],
+                              ["pacInternal", "Internal structure (dashed lines)"],
+                              ["pacExtremes", "Strong / weak high and low"],
+                              ["pacPoints", "Swing points (HH / HL / LH / LL)"],
+                            ] as const
+                          ).map(([k, label]) => (
+                            <label key={k} className="sd-row sd-check sd-indent">
+                              <input type="checkbox" checked={prefs.boom[k]} disabled={!prefs.boom.pac} onChange={() => boomOpt(k)} />
+                              {label}
+                            </label>
+                          ))}
+                        </>
+                      )}
                       {styleOf === "boom" && group === "Deviation channel" && (
                         <label className="sd-row sd-check sd-indent">
                           <input type="checkbox" checked={prefs.boom.channelExtend} disabled={!prefs.boom.channel} onChange={() => boomOpt("channelExtend")} />

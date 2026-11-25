@@ -31,6 +31,8 @@ export interface ChartPayload {
     ayq: [number, "A" | "Y" | "Q", boolean][];
     channel: { from: number; to: number; start: number; end: number; sd: number } | null;
   };
+  /** Price action: structure breaks, order blocks, equal highs / lows, swing range, fair value gaps. */
+  pac: import("./pac").Pac | null;
   info: { adr: Num; rsi: Num; fromHigh52: Num; high52: Num; ema10Dist: Num };
   rs: {
     rs: Num[];

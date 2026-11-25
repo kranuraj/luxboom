@@ -209,7 +209,7 @@ test("info table rows can be picked", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
   // The menu lists only the three indicators; table rows are in LuxBoom's settings.
-  await expect(page.getByRole("menuitemcheckbox")).toHaveCount(3);
+  await expect(page.getByRole("menuitemcheckbox")).toHaveCount(4);
   await page.getByRole("button", { name: "LuxBoom settings" }).click();
   await page.getByRole("dialog", { name: "LuxBoom V5.02" }).getByRole("checkbox", { name: "Distance from EMA 10" }).check();
   const rows = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.tableRows);
@@ -489,4 +489,32 @@ test("right panel: ticker only, and the up / down keys step through its stocks",
   await expect(page.getByRole("heading", { level: 1 })).toContainText(second);
   await page.keyboard.press("ArrowUp");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(sym);
+});
+
+test("price action: on from the Indicators menu, each part switchable in its settings", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Price action" }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.pac)).toBe(true);
+  await page.getByRole("button", { name: "Price action settings" }).click();
+  const fvg = page.getByRole("checkbox", { name: "Fair value gaps: bullish" });
+  await expect(fvg).not.toBeChecked();
+  await fvg.check();
+  await page.getByRole("checkbox", { name: "Internal structure (dashed lines)" }).uncheck();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom)).toMatchObject({ pacFvg: true, pacInternal: false });
+});
+
+test("menus close on a click elsewhere; indicator switches on the right strip", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: /LuxVol/ })).toBeVisible();
+  await page.mouse.click(400, 300);
+  await expect(page.getByRole("menuitemcheckbox", { name: /LuxVol/ })).toHaveCount(0);
+
+  const strip = page.getByRole("group", { name: "Indicators" });
+  await strip.getByRole("button", { name: "LuxVol: on" }).click();
+  await expect(strip.getByRole("button", { name: "LuxVol: off" })).toBeVisible();
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS");
+  await strip.getByRole("button", { name: "LuxVol: off" }).click();
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, LuxVol");
 });
