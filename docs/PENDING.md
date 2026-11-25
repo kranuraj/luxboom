@@ -63,7 +63,8 @@ they confirm them.
 - [ ] Supabase → Billing: keep **Spend cap** on.
 - [ ] Vercel → Settings → Usage: turn on usage alert emails.
 - [ ] **Monthly (1st of the month):** check usage:
-  - GitHub Actions minutes: free limit 2,000 / month; expected about 1,300.
+  - GitHub Actions minutes: free limit 2,000 / month. Nov 2026 was on pace for about 2,050 (late backup scans
+    repeating finished ones overnight, plus a one-off Purple check); after the `usage-trim` fix expect about 1,400–1,500.
   - Supabase egress: free limit 5 GB / month; database 500 MB.
   - Vercel bandwidth: free limit 100 GB / month, 1M function calls.
 - [ ] If LuxBoom becomes paid / commercial: move Vercel to Pro ($20/month). Hobby is non-commercial only.

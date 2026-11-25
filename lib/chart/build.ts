@@ -117,6 +117,10 @@ function joinRows(rows: Row[], from = -Infinity): Candles {
   return c;
 }
 
+/** The benchmark's closes, shared by every chart view on this server (see loadChart). */
+const benchCache = new Map<string, { at: number; bench: { time: number[]; close: number[] } }>();
+const BENCH_TTL_MS = 30 * 60 * 1000;
+
 /** Live data: the stored candles, read with the member's own session (members-only rules apply). */
 /** Chart opens a member may make per hour (1D / 1W switches and the quiet refresh count too). */
 export const CHART_VIEWS_PER_HOUR = 150;
@@ -164,8 +168,21 @@ export async function loadChart(exchange: Exchange, symbol: string, tf: Timefram
   }
   let bench: { time: number[]; close: number[] } | null = null;
   if (benchmark) {
-    const { data: b } = await supabase.from("chart_candles").select(cols).eq("exchange", "INDEX").eq("symbol", benchmark).order("period");
-    if (b?.length) bench = joinRows(b as Row[]);
+    // The same for every member and stock: kept in this server's memory until the next scan
+    // (keyed by its update time), and only the closes are read. Saves most of a chart view's
+    // database traffic.
+    const key = `${benchmark}|${meta?.updated_at ?? ""}`;
+    const hit = benchCache.get(key);
+    if (hit && Date.now() - hit.at < BENCH_TTL_MS) bench = hit.bench;
+    else {
+      const { data: b } = await supabase.from("chart_candles").select("period, days, close").eq("exchange", "INDEX").eq("symbol", benchmark).order("period");
+      if (b?.length) {
+        // Closes only: the other prices stand in as the close (LuxRS uses just the close).
+        bench = joinRows((b as { days: number[]; close: Num[] }[]).map((r) => ({ days: r.days, open: r.close, high: r.close, low: r.close, close: r.close, volume: [] })));
+        benchCache.clear();
+        benchCache.set(key, { at: Date.now(), bench });
+      }
+    }
   }
   let name = (named as { name?: string } | null)?.name ?? null;
   if (!name) {

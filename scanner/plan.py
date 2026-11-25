@@ -76,12 +76,38 @@ def already_fresh(exchanges: list[str]) -> dict[str, str]:
             updated = datetime.fromisoformat(row["updated_at"].replace("Z", "+00:00")).astimezone(IST)
         except ValueError:
             continue
-        closed_scan_today = row.get("status") == "confirmed" and updated.date() == now.date() and updated.strftime("%H:%M") >= "15:35"
+        confirmed = row.get("status") == "confirmed"
+        closed_scan_today = confirmed and updated.date() == now.date() and updated.strftime("%H:%M") >= "15:35"
+        # GitHub's backup timer often fires after midnight: before the next open, the last close
+        # (scanned the evening before) is still the newest there is.
+        before_open = now.strftime("%H:%M") < "09:15" and confirmed and now - updated < timedelta(hours=20)
         if closed_scan_today:
             skip[ex] = f"today's close already scanned at {updated:%H:%M} IST"
+        elif before_open:
+            skip[ex] = f"nothing new before the open (last close scanned {updated:%d %b %H:%M} IST)"
         elif now - updated < timedelta(minutes=RECENT_MINUTES):
             skip[ex] = f"scanned {int((now - updated).total_seconds() // 60)} min ago"
     return skip
+
+
+def official_done() -> bool:
+    """NSE was re-scanned this evening (7:30 pm IST or later) on the official prices."""
+    url = os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/feed_meta?exchange=eq.NSE&select=updated_at,status"
+    key = os.environ["SUPABASE_SERVICE_KEY"]
+    req = urllib.request.Request(url, headers={"apikey": key, "Authorization": f"Bearer {key}"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            rows = json.load(r)
+        updated = datetime.fromisoformat(rows[0]["updated_at"].replace("Z", "+00:00")).astimezone(IST)
+    except Exception:  # noqa: BLE001  (unreadable: scan as usual)
+        return False
+    now = datetime.now(IST)
+    if rows[0].get("status") != "confirmed":
+        return False
+    # This evening after 7:30 pm, or (a run after midnight) last evening.
+    return (updated.date() == now.date() and updated.strftime("%H:%M") >= "19:30") or (
+        now.strftime("%H:%M") < "09:15" and now - updated < timedelta(hours=14) and updated.strftime("%H:%M") >= "19:30"
+    )
 
 
 def main() -> int:
@@ -101,6 +127,10 @@ def main() -> int:
         # Re-scans NSE on the exchange's official end-of-day prices, even though today's close was
         # already scanned at 4:45 pm on Yahoo's candle.
         scan = [ex for ex in on if ex == "NSE"]
+        # A late repeat of this run (GitHub's backup timer) skips it once the official prices are in.
+        if scan and os.environ.get("AUTOMATIC") == "true" and official_done():
+            print("::notice::NSE not scanned: today's official prices are already in.")
+            scan = []
         with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a") as out:
             out.write(f"exchanges={' '.join(scan)}\n")
         print(f"::notice::Slot official: {'NSE re-scanned on official prices' if scan else 'NSE is switched off'}.")

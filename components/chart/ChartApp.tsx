@@ -738,16 +738,26 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
 
   // Quiet refresh every 30 minutes (the scan stores new candles a few times a day).
   useEffect(() => {
-    // Fresh candles for the stock on screen, swapped in place like a switch (no page rebuild).
-    const t = window.setInterval(() => {
+    // Fresh candles for the stock on screen, swapped in place like a switch (no page rebuild). Only
+    // while the tab is being looked at: a tab left open in the background costs nothing, and catches
+    // up when it's shown again.
+    let last = Date.now();
+    const refresh = () => {
+      if (document.hidden || Date.now() - last < REFRESH_MS - 1000) return;
+      last = Date.now();
       const p = payloadRef.current;
       startTransition(async () => {
         const res = await chartData(p.exchange, p.symbol, p.tf).catch(() => null);
         const now = payloadRef.current;
         if (res?.ok && now.exchange === p.exchange && now.symbol === p.symbol && now.tf === p.tf) setPayload(res.payload);
       });
-    }, REFRESH_MS);
-    return () => window.clearInterval(t);
+    };
+    const t = window.setInterval(refresh, REFRESH_MS);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [router]);
 
   // ── Drawing tools ──
