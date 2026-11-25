@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CircleHelp, LogOut, Settings2, UserRound } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { signOut } from "@/app/actions";
+import { cacheClear } from "@/lib/local-cache";
 import { Avatar } from "@/components/Avatar";
 import { Wordmark } from "@/components/Marks";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
@@ -117,7 +118,7 @@ export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo,
                 </Link>
               )}
               {!demo && (
-                <form action={signOut}>
+                <form action={signOut} onSubmit={() => void cacheClear()}>
                   <button type="submit" className="menu-item">
                     <LogOut size={16} strokeWidth={1.75} />
                     Sign out

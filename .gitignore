@@ -15,3 +15,4 @@ playwright-report
 # Extra build folders (tests, previews)
 /.next-*/
 scanner/price-cache/
+scanner/.venv/
