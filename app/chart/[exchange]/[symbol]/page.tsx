@@ -38,7 +38,15 @@ export default async function ChartPage({ params, searchParams }: { params: Prom
       </div>
     );
   }
-  const payload = isDemo ? demoChart(exchange, symbol, tf) : await loadChart(exchange, symbol, tf);
+  // The member's settings first: they say which index LuxRS compares against.
+  const savedSettings = isDemo ? null : await loadChartSettings().catch(() => null);
+  let compareWith: string | undefined;
+  try {
+    compareWith = (JSON.parse(savedSettings?.lb_chart_prefs ?? "null") as { rsBench?: string } | null)?.rsBench;
+  } catch {
+    // unreadable: the default
+  }
+  const payload = isDemo ? demoChart(exchange, symbol, tf) : await loadChart(exchange, symbol, tf, false, compareWith);
 
   if (!payload) {
     return (
@@ -52,6 +60,5 @@ export default async function ChartPage({ params, searchParams }: { params: Prom
     );
   }
   // One chart for every stock: switching swaps the candles in place (no rebuild), as TradingView does.
-  const savedSettings = isDemo ? null : await loadChartSettings().catch(() => null);
   return <ChartApp payload={payload} demo={isDemo} savedSettings={savedSettings} />;
 }

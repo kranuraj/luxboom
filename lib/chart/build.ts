@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { infoValues, luxboom } from "./luxboom";
 import { pac } from "./pac";
+import { CHART_RS_BENCHMARKS } from "@/lib/rs";
 import { alignBenchmark, luxrs } from "./luxrs";
 import { luxvol, volStats } from "./luxvol";
 import type { ChartPayload, Exchange, Num } from "./payload";
@@ -190,7 +191,7 @@ function alignOlder(older: Row, stored: Row[]) {
  * `full`: the whole history (older stored quarters and the stock's history file), for when a member
  * scrolls back past the usual three years. The indicators are worked out over everything shown.
  */
-export async function loadChart(exchange: Exchange, symbol: string, tf: Timeframe, full = false): Promise<ChartPayload | null> {
+export async function loadChart(exchange: Exchange, symbol: string, tf: Timeframe, full = false, compareWith?: string): Promise<ChartPayload | null> {
   const { createClient } = await import("@/lib/supabase/server");
   const supabase = await createClient();
   const cols = "period, days, open, high, low, close, volume";
@@ -223,6 +224,12 @@ export async function loadChart(exchange: Exchange, symbol: string, tf: Timefram
   if (!benchmark) {
     const { data: nse } = await supabase.from("chart_meta").select("benchmark").eq("exchange", "NSE").maybeSingle();
     benchmark = nse?.benchmark ?? null;
+  }
+  // The member's own choice of index for LuxRS (Nifty 500 by default), when its prices are stored.
+  const wanted = CHART_RS_BENCHMARKS.find((b) => b.symbol === compareWith)?.symbol;
+  if (wanted && wanted !== benchmark) {
+    const { count } = await supabase.from("chart_candles").select("symbol", { count: "exact", head: true }).eq("exchange", "INDEX").eq("symbol", wanted);
+    if (count) benchmark = wanted;
   }
   let bench: { time: number[]; close: number[] } | null = null;
   if (benchmark) {

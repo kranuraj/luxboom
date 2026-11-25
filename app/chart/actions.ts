@@ -14,6 +14,8 @@ export async function chartData(
   tfIn: string,
   /** The whole history (scrolled back past the usual three years). */
   full = false,
+  /** The index LuxRS compares against (lib/rs.ts CHART_RS_BENCHMARKS); the scan's benchmark if unset. */
+  compareWith?: string,
 ): Promise<{ ok: true; payload: ChartPayload } | { ok: false; reason: "off" | "limited" | "none" | "bad" }> {
   const exchange = String(exchangeIn).toUpperCase();
   const symbol = String(symbolIn).toUpperCase();
@@ -22,6 +24,6 @@ export async function chartData(
   if (isDemo) return { ok: true, payload: demoChart(exchange, symbol, tf, full === true) };
   const access = await chartAccess();
   if (access !== "ok") return { ok: false, reason: access };
-  const payload = await loadChart(exchange, symbol, tf, full === true);
+  const payload = await loadChart(exchange, symbol, tf, full === true, typeof compareWith === "string" ? compareWith : undefined);
   return payload ? { ok: true, payload } : { ok: false, reason: "none" };
 }

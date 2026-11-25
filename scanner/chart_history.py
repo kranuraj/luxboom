@@ -156,10 +156,8 @@ def main() -> int:
         return 2
     start = window_start(exchange)
     cut = pd.Timestamp(start + timedelta(days=OVERLAP_DAYS))
-    if exchange == "INDEX":
-        syms = sorted({r["benchmark"] for r in rest("chart_meta?select=benchmark") if r.get("benchmark")})
-    else:
-        syms = chart_symbols(exchange)
+    # Every stored index too (the benchmark and the ones members can compare LuxRS against).
+    syms = chart_symbols(exchange)
     if mode == "missing":
         have = existing(exchange)
         syms = [s for s in syms if s not in have]

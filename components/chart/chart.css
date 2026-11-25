@@ -2832,3 +2832,13 @@ label.sd-row.sd-check {
 .tb-btn[aria-expanded="true"]::after {
   opacity: 0 !important;
 }
+.sd-select {
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}

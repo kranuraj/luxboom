@@ -62,6 +62,7 @@ def write(
     benchmark: tuple[str, pd.Series] | None,
     universe: set[str] | None,
     log: Callable[[str], None] = print,
+    indexes: list[tuple[str, pd.Series]] | None = None,
 ) -> dict[str, int]:
     """Writes changed quarters for `data` (and the benchmark under INDEX) and, for NSE, removes stocks no
     longer listed. Quarters before the window are kept (the chart's full history reads them). A stock
@@ -69,11 +70,14 @@ def write(
     to be rebuilt (scanner/chart_history.py). Returns counts for the run summary."""
     upsert = {"Prefer": "resolution=merge-duplicates,return=minimal"}
     jobs: list[tuple[str, str, dict[str, pd.DataFrame]]] = [(exchange, "", data)]
-    if benchmark is not None:
-        sym, close = benchmark
-        bench = pd.DataFrame({"Open": close, "High": close, "Low": close, "Close": close, "Volume": 0.0})
-        bench.index = pd.DatetimeIndex(pd.to_datetime(bench.index)).tz_localize(None)
-        jobs.append(("INDEX", sym, {sym: bench}))
+    # The benchmark and the chart's other indexes, closes only, under INDEX.
+    index_frames: dict[str, pd.DataFrame] = {}
+    for sym, close in ([benchmark] if benchmark is not None else []) + list(indexes or []):
+        frame = pd.DataFrame({"Open": close, "High": close, "Low": close, "Close": close, "Volume": 0.0})
+        frame.index = pd.DatetimeIndex(pd.to_datetime(frame.index)).tz_localize(None)
+        index_frames[sym] = frame
+    if index_frames:
+        jobs.append(("INDEX", "", index_frames))
     first = period_of(window_start)
     stats = {"stocks": 0, "written": 0, "unchanged": 0, "restated": 0}
     today_q = period_of(date.today())

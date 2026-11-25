@@ -517,6 +517,8 @@ test("menus close on a click elsewhere; indicator switches on the right strip", 
   await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS");
   await strip.getByRole("button", { name: "LuxVol: off" }).click();
   await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, LuxVol");
+});
+
 test("scrolling back to the first candle loads the older years, with the view kept", async ({ page }) => {
   await open(page);
   const box = (await chart(page).boundingBox())!;
@@ -530,4 +532,14 @@ test("scrolling back to the first candle loads the older years, with the view ke
     await page.waitForTimeout(300);
   }
   await expect(page.getByText(/Loaded .* of RELIANCE history/)).toBeVisible();
+});
+
+test("LuxRS: compare with another index, Nifty 500 by default, kept with the settings", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("button", { name: "LuxRS settings" }).click();
+  const pick = page.getByRole("combobox", { name: "LuxRS compares with" });
+  await expect(pick).toHaveValue("^CRSLDX");
+  await pick.selectOption({ label: "Nifty 50" });
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").rsBench)).toBe("^NSEI");
 });

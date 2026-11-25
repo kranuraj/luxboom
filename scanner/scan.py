@@ -726,6 +726,21 @@ def sb_get(path: str) -> list[dict] | None:
             return rows
 
 
+# Indexes members can compare LuxRS against on the chart (lib/rs.ts CHART_RS_BENCHMARKS): their closes
+# are stored with the chart candles. The RS screener keeps using the admin's benchmark.
+CHART_INDEXES = ["^CRSLDX", "^NSEI", "^CNX100", "^CNX200", "^NSMIDCP", "NIFTY_MIDCAP_100.NS", "^NSEBANK", "^BSESN"]
+
+
+def chart_indexes(skip: str | None) -> list[tuple[str, pd.Series]]:
+    """Daily closes of the chart's other indexes (the scan's own benchmark is stored already)."""
+    want = [s for s in CHART_INDEXES if s != skip]
+    got = download(want, "", min_candles=60)
+    missing = [s for s in want if s not in got]
+    if missing:
+        log(f"Chart indexes not downloaded: {' '.join(missing)}")
+    return [(s, got[s]["Close"]) for s in want if s in got]
+
+
 def rs_benchmark() -> tuple[dict, pd.Series | None]:
     """The admin's RS benchmark and its daily closes; falls back to Nifty 500 if it can't be downloaded."""
     chosen = DEFAULT_RS_BENCHMARK
@@ -1134,7 +1149,8 @@ def main() -> int:
                 tappable = {r["symbol"] for r in rows + weekly_rows + rt_rows + rt_weekly_rows}
                 keep, chart_universe = {s: d for s, d in chart_data.items() if s in tappable}, tappable
             bench = (rs_bench["symbol"], rs_closes) if rs_closes is not None and rs_bench else None
-            chart_store.write(sb, sb_get, in_list, exchange, keep, pd.Timestamp(window_start).date(), bench, chart_universe, log=log)
+            extra = chart_indexes(rs_bench["symbol"] if rs_bench else None) if exchange == "NSE" else []
+            chart_store.write(sb, sb_get, in_list, exchange, keep, pd.Timestamp(window_start).date(), bench, chart_universe, log=log, indexes=extra)
         except Exception as e:  # noqa: BLE001
             annotate("warning", f"Charts: candles not stored ({type(e).__name__}: {str(e)[:200]}). Run supabase/charts.sql if you haven't.")
 
