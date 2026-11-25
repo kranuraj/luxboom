@@ -48,7 +48,7 @@ const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
 type Panels = { boom: boolean; rs: boolean; vol: boolean };
-type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean };
+type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean };
 const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, rs: true, vol: true }, styles: EMPTY_STYLES };
 const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", rs: "LuxRS", vol: "LuxVol" };
 const PREFS_KEY = "lb_chart_prefs";
@@ -81,7 +81,7 @@ function readPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!raw) return DEFAULT_PREFS;
-    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true };
+    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -527,6 +527,15 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
     sync("LUXVOL", PANES.vol, prefs.panels.vol, saved[PANES.vol] ?? Math.round(h * (compact ? 0.16 : 0.18)), {
       lines: [{ color: pal.volUp }, { color: pal.volSma }],
     });
+    // LuxRS on a log scale (KLineCharts only offers log on the candles, so its axis is told directly).
+    const rsAxis = (chart as Chart & { getDrawPaneById?(id: string): { getAxisComponent(): { getType: () => string } } | null })
+      .getDrawPaneById?.(PANES.rs)
+      ?.getAxisComponent();
+    if (rsAxis) {
+      const logRs = prefs.logRs === true;
+      rsAxis.getType = () => (logRs ? "log" : "normal");
+      (chart as Chart & { adjustPaneViewport?(h: boolean, w: boolean, u: boolean, y: boolean, f?: boolean): void }).adjustPaneViewport?.(false, true, true, true, true);
+    }
     // TradingView-style price scales: every other step in bold (once the panels are laid out).
     const box = boxRef.current;
     const ink = AXIS_INK[theme];
@@ -822,7 +831,9 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
     chart?.adjustPaneViewport?.(false, true, true, true);
     measureScales();
   };
-  const toggleLog = () => changePrefs({ ...prefs, logScale: !prefs.logScale });
+  const toggleLog = (id: string) =>
+    changePrefs(id === "candle_pane" ? { ...prefs, logScale: !prefs.logScale } : { ...prefs, logRs: !prefs.logRs });
+  const isLog = (id: string) => (id === "candle_pane" ? prefs.logScale === true : prefs.logRs === true);
   useEffect(() => {
     const chart = chartRef.current;
     const box = boxRef.current;
@@ -1093,11 +1104,6 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
           />
           {scales.map((sc) => (
             <div key={sc.id} className="ct-scale-btns" style={{ left: sc.left, top: sc.top - 24, width: sc.width }}>
-              {sc.id === "candle_pane" && (
-                <button type="button" aria-pressed={prefs.logScale === true} aria-label="Logarithmic price scale" title="Logarithmic scale (L)" onClick={toggleLog}>
-                  L
-                </button>
-              )}
               <button
                 type="button"
                 aria-pressed={sc.auto}
@@ -1107,6 +1113,18 @@ export function ChartApp({ payload: fromPage, demo }: Props) {
               >
                 A
               </button>
+              {/* Log needs values above 0: candles and LuxRS (volume can be 0). */}
+              {sc.id !== PANES.vol && (
+                <button
+                  type="button"
+                  aria-pressed={isLog(sc.id)}
+                  aria-label={`Logarithmic ${sc.id === "candle_pane" ? "price" : "LuxRS"} scale`}
+                  title="Logarithmic scale (L)"
+                  onClick={() => toggleLog(sc.id)}
+                >
+                  L
+                </button>
+              )}
             </div>
           ))}
           {awayFromLatest && scales[0] && (

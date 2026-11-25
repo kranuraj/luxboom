@@ -1054,8 +1054,8 @@
   z-index: 5;
   display: flex;
   justify-content: flex-end;
-  gap: 2px;
-  padding: 0 3px;
+  gap: 3px;
+  padding: 0 4px;
   pointer-events: none;
 }
 .ct-scale-btns button {
@@ -1076,8 +1076,11 @@
   background: var(--chip);
   color: var(--ink);
 }
-.ct-scale-btns button[aria-pressed="true"] {
-  color: #2962ff;
+/* On: TradingView's black button with white text (inverted in dark mode). */
+.ct-scale-btns button[aria-pressed="true"],
+.ct-scale-btns button[aria-pressed="true"]:hover {
+  background: var(--ink);
+  color: var(--bg);
 }
 .ct-to-latest {
   position: absolute;
