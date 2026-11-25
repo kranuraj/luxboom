@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, RotateCcw, Settings, ChartColumnBig, ChartColumnStacked, ChartLine, AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
+import { Bookmark, Copy, Download, RotateCcw, Settings, ChartColumnBig, ChartColumnStacked, ChartLine, AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -196,7 +196,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
   selectedRef.current = selected;
-  const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | "watch" | null>(null);
+  const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | "watch" | "snap" | null>(null);
   const [list, setList] = useState<ChartList | null>(null);
   const [textEdit, setTextEdit] = useState<{ id: string; value: string; fresh: boolean; original?: string } | null>(null);
   /** Where the in-place text editor sits (over the text's point) and how it looks. */
@@ -373,6 +373,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     () => ({
       onDrawEnd: (e) => {
         const id = e.overlay.id;
+        // A brush stroke is only ever drawn by dragging: a bare press leaves nothing behind.
+        if (e.overlay.name === "lbBrush" && !(e.overlay.extendData as { path?: number[] } | null)?.path) {
+          if (pendingId.current === id) pendingId.current = null;
+          window.setTimeout(() => chartRef.current?.removeOverlay(id), 0);
+          return false;
+        }
         // A point placed on the price scale has a price but no time; KLineCharts would draw it at the
         // left edge. Pin it one bar past the last candle, where saving puts it anyway.
         const pts = e.overlay.points;
@@ -777,10 +783,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
   const rearmRef = useRef<(t: ToolId) => void>(() => undefined);
   // Only the brush stays on (write again and again); other tools are picked for each drawing.
   rearmRef.current = (t: ToolId) => {
-    if (t !== "lbBrush") return;
-    // Ready for the next stroke straight away, even before the screen updates.
-    toolRef.current = t;
-    window.setTimeout(() => pickTool(t), 0);
+    if (t === "lbBrush") window.setTimeout(() => pickTool(t), 0);
   };
   /** Each tool's last-used look (TradingView keeps them), with the member's settings. */
   const toolStyle = (id: ToolId): DrawStyle => {
@@ -826,11 +829,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
   finishDrawing.current = (id: string) => {
     ids.current.add(id);
     pendingId.current = null;
-    setTool(null);
     scheduleSave();
     const name = chartRef.current?.getOverlayById(id)?.name as ToolId | undefined;
     setSelected(id);
-    if (name) rearmRef.current(name);
+    // The brush stays on, ready for the next stroke at once; other tools are done.
+    // (Armed once the release has gone through the chart, or the release itself would place it.)
+    if (name === "lbBrush") window.setTimeout(() => pickTool("lbBrush"), 0);
+    else setTool(null);
   };
   useEffect(() => {
     const box = boxRef.current;
@@ -1065,6 +1070,17 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
         redo();
         return;
       }
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !mod && !e.altKey) {
+        // Up / down: the previous or next stock in the open side panel (else the list it came from).
+        const src = sidePanel && !compact && panelList.current?.items.length ? panelList.current : list ? { name: list.name, items: list.items } : null;
+        if (src && src.items.length) {
+          e.preventDefault();
+          const k = src.items.findIndex((i) => i.exchange === payload.exchange && i.symbol === payload.symbol);
+          const next = k < 0 ? 0 : Math.max(0, Math.min(src.items.length - 1, k + (e.key === "ArrowDown" ? 1 : -1)));
+          if (next !== k) goFromList(src.items[next], src.name, src.items);
+        }
+        return;
+      }
       if ((e.key === "Delete" || e.key === "Backspace") && selected) {
         e.preventDefault();
         removeSelected();
@@ -1193,6 +1209,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     setSidePanel(id);
     writeLocal("lb_chart_side", id ?? "off");
   };
+  /** The open side panel's stocks: the up / down arrow keys step through them. */
+  const panelList = useRef<{ name: string; items: { exchange: string; symbol: string }[] } | null>(null);
+  const onPanelList = useCallback((name: string, items: { exchange: string; symbol: string }[]) => {
+    panelList.current = { name, items };
+  }, []);
   /** A stock clicked in a list: the wheel and arrow keys follow that list from now on. */
   const goFromList = (item: { exchange: string; symbol: string }, name: string, items: { exchange: string; symbol: string }[]) => {
     const l = saveList(name, items);
@@ -1407,12 +1428,16 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
     else void document.documentElement.requestFullscreen?.().catch(() => undefined);
   };
   /** Saves the whole chart (all panels, drawings included) as a PNG, marked with who saved it. */
-  const snapshot = () => {
+  /** The chart as a picture with a heading: downloaded, or copied to the clipboard to paste anywhere. */
+  const snapshot = (mode: "download" | "copy") => {
     const chart = chartRef.current;
     if (!chart) return;
     const src = chart.getConvertPictureUrl(true, "png", palette(theme).bg);
-    const img = new Image();
-    img.onload = () => {
+    const name = `luxboom-${symbol.toLowerCase()}-${TF_NAME[tf].toLowerCase()}-${new Date().toISOString().slice(0, 10)}.png`;
+    const picture = new Promise<HTMLCanvasElement>((resolve, reject) => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
       // The picture is at the screen's pixel density: size the heading to match.
       const k = img.width / Math.max(1, boxRef.current?.clientWidth ?? img.width);
       const band = Math.round(30 * k);
@@ -1434,12 +1459,30 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
       ctx.font = `${Math.round(12 * k)}px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif`;
       const who = me?.viewer?.email ?? me?.viewer?.name ?? "";
       ctx.fillText(`LuxBoom${who ? ` · ${who}` : ""}`, c.width - 10 * k, band / 2);
-      const a = document.createElement("a");
-      a.href = c.toDataURL("image/png");
-      a.download = `luxboom-${symbol.toLowerCase()}-${TF_NAME[tf].toLowerCase()}-${new Date().toISOString().slice(0, 10)}.png`;
-      a.click();
-    };
-    img.src = src;
+      resolve(c);
+      };
+      img.src = src;
+    });
+    if (mode === "download") {
+      void picture.then((c) => {
+        const a = document.createElement("a");
+        a.href = c.toDataURL("image/png");
+        a.download = name;
+        a.click();
+        toast("Chart image downloaded");
+      });
+      return;
+    }
+    // The clipboard item is made right away (Safari needs that), with the picture to follow.
+    const blob = picture.then((c) => new Promise<Blob>((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error("no image"))), "image/png")));
+    if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) {
+      toast("This browser can't copy images. Use Download image.", { tone: "error" });
+      return;
+    }
+    navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]).then(
+      () => toast("Chart image copied. Paste it anywhere."),
+      () => toast("Couldn't copy the image. Use Download image.", { tone: "error" }),
+    );
   };
 
   // The Indicators menu: just the three indicators (show / hide, ⚙ for everything else), a drop-down
@@ -1605,9 +1648,23 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
           <button type="button" className="tb-btn tb-icon" aria-label={fullscreen ? "Exit full screen" : "Full screen"} data-tip={fullscreen ? "Exit full screen" : "Full screen"} onClick={toggleFullscreen}>
             {fullscreen ? <Minimize size={18} strokeWidth={1.8} aria-hidden="true" /> : <Maximize size={18} strokeWidth={1.8} aria-hidden="true" />}
           </button>
-          <button type="button" className="tb-btn tb-icon" aria-label="Save a picture of the chart" data-tip="Snapshot" onClick={snapshot}>
-            <Camera size={18} strokeWidth={1.8} aria-hidden="true" />
-          </button>
+          <div className="ct-menu-wrap">
+            <button type="button" className="tb-btn tb-icon" aria-label="Snapshot" data-tip="Snapshot" aria-haspopup="menu" aria-expanded={menu === "snap"} onClick={() => setMenu(menu === "snap" ? null : "snap")}>
+              <Camera size={18} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+            {menu === "snap" && (
+              <div className="ct-pop ct-snap" role="menu" aria-label="Snapshot">
+                <button type="button" role="menuitem" onClick={() => { setMenu(null); snapshot("copy"); }}>
+                  <Copy size={16} strokeWidth={1.8} aria-hidden="true" />
+                  Copy image
+                </button>
+                <button type="button" role="menuitem" onClick={() => { setMenu(null); snapshot("download"); }}>
+                  <Download size={16} strokeWidth={1.8} aria-hidden="true" />
+                  Download image
+                </button>
+              </div>
+            )}
+          </div>
           <button type="button" className="tb-btn tb-icon" aria-label="Chart settings" data-tip="Chart settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(true)}>
             <Settings size={18} strokeWidth={1.8} aria-hidden="true" />
           </button>
@@ -1789,7 +1846,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
           </div>
         </div>
         {!compact && (
-          <SidePanel demo={demo} exchange={exchange} current={{ exchange, symbol }} open={sidePanel} onOpen={openSide} onGo={goFromList} />
+          <SidePanel demo={demo} exchange={exchange} current={{ exchange, symbol }} open={sidePanel} onOpen={openSide} onGo={goFromList} onList={onPanelList} />
         )}
       </div>
 
@@ -1963,7 +2020,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings }: Props) {
                 <X size={18} strokeWidth={2} aria-hidden="true" />
               </button>
             </header>
-            <div className="sd-body">
+            <div className="sd-body sd-styles">
               {(
                 <>
                   {groupsOf(styleOf).map(([group, fields]) => (

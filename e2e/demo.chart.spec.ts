@@ -459,3 +459,34 @@ test("watermark: position (corners or centre) and size, kept with the settings",
   await page.getByRole("radiogroup", { name: "Watermark size" }).getByRole("radio", { name: "M" }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom)).toMatchObject({ watermarkPos: "br", watermarkSize: 2 });
 });
+
+test("snapshot: copy the chart image to the clipboard, or download it", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(page);
+  await page.getByRole("button", { name: "Snapshot" }).click();
+  await page.getByRole("menuitem", { name: "Copy image" }).click();
+  await expect(page.getByText("Chart image copied")).toBeVisible();
+  const types = await page.evaluate(async () => (await navigator.clipboard.read())[0]?.types ?? []);
+  expect(types).toContain("image/png");
+  await page.getByRole("button", { name: "Snapshot" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "Download image" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^luxboom-reliance-daily-.*\.png$/);
+});
+
+test("right panel: ticker only, and the up / down keys step through its stocks", async ({ page }) => {
+  await open(page);
+  await page.getByRole("navigation", { name: "Stock lists" }).getByRole("button", { name: "GD Breakout" }).click();
+  const panel = page.getByRole("complementary", { name: "GD Breakout" });
+  const first = panel.locator(".sp-row").first();
+  await expect(first).toBeVisible();
+  await expect(panel.locator(".sp-tag")).toHaveCount(0);
+  const sym = (await first.locator(".sp-sym").innerText()).trim();
+  await first.locator(".sp-go").click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(sym);
+  const second = (await panel.locator(".sp-row").nth(1).locator(".sp-sym").innerText()).trim();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(second);
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(sym);
+});
