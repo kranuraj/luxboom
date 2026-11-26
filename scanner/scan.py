@@ -809,6 +809,23 @@ def write_retests(table: str, exchange: str, rows: list[dict], scanned: set[str]
         annotate("notice", f"{exchange} RT: {len(rows)} retests ({len(rows) - bounced} retesting, {bounced} bounced, {inside} inside the breakout candle, {tight} tight 60+).")
 
 
+def weekly_symbols(exchange: str, tables: tuple[str, ...]) -> set[str]:
+    """Every symbol on these tables for one exchange (empty if a table can't be read)."""
+    out: set[str] = set()
+    for table in tables:
+        offset = 0
+        try:
+            while True:
+                page = sb("GET", f"{table}?exchange=eq.{exchange}&select=symbol&order=symbol&offset={offset}&limit=1000").json()
+                out |= {r["symbol"] for r in page}
+                if len(page) < 1000:
+                    break
+                offset += 1000
+        except Exception as e:  # noqa: BLE001
+            log(f"{table}: symbols not read ({e})")
+    return out
+
+
 def write_weekly(exchange: str, rows: list[dict], scanned: set[str], universe: set[str], run_at: str, since: str) -> None:
     """Stores the weekly Green Dots and GD Breakouts, then clears rows this run didn't produce (as for daily)."""
     save_rows(rows, "signals_weekly")
@@ -957,6 +974,12 @@ def main() -> int:
     # Weekly timeframe: the same signals and RS on weekly candles, kept for a year.
     weekly_since = (now.date() - timedelta(days=max(days, WEEKLY_LOOKBACK_DAYS))).isoformat()
     weekly_rows: list[dict] = []
+    # Weekly candles barely move during a day: the weekly signals, weekly RT and weekly RS are worked
+    # out after the close (and on runs started by hand), not in the intraday runs. Saves GitHub minutes.
+    scheduled = os.environ.get("GITHUB_EVENT_NAME") == "schedule" or os.environ.get("SCHEDULED_RUN") == "true"
+    do_weekly = not scheduled or now.weekday() >= 5 or now.time() >= datetime.strptime("15:35", "%H:%M").time()
+    if not do_weekly:
+        log("Weekly signals, RT and RS: after the close only (this is an intraday run)")
     # RT tab: breakouts back at the 10 / 20 EMA, daily and weekly.
     rt_rows: list[dict] = []
     rt_weekly_rows: list[dict] = []
@@ -1037,8 +1060,8 @@ def main() -> int:
                 except Exception as e:  # noqa: BLE001
                     log(f"{sym} RT: {e}")
                 try:
-                    wk = weekly(df)
-                    if len(wk) >= MIN_CANDLES:
+                    wk = weekly(df) if do_weekly else df.iloc[0:0]
+                    if do_weekly and len(wk) >= MIN_CANDLES:
                         weekly_rows.extend(scan_symbol(exchange, sym, names[sym], listed[sym], wk, weekly_since, run_at, now.date()))
                         rt_weekly_rows.extend({**r, "adr_pct": adr} for r in rt_for(exchange, sym, names[sym], wk, run_at, "W"))
                         if rs_bench_weekly is not None:
@@ -1111,14 +1134,16 @@ def main() -> int:
         headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
     )
 
-    for table, rt in (("retests", rt_rows), ("retests_weekly", rt_weekly_rows)):
+    for table, rt in (("retests", rt_rows), ("retests_weekly", rt_weekly_rows)) if do_weekly else (("retests", rt_rows),):
         try:
             write_retests(table, exchange, rt, scanned, set(symbols), run_at)
         except Exception as e:  # noqa: BLE001
             annotate("warning", f"RT ({table}) not updated ({type(e).__name__}: {str(e)[:200]}). Run supabase/retest.sql if you haven't.")
 
     try:
-        write_weekly(exchange, weekly_rows, scanned, set(symbols), run_at, weekly_since)
+        # An intraday run computed no weekly rows: leave the stored ones alone (writing would clear them).
+        if do_weekly:
+            write_weekly(exchange, weekly_rows, scanned, set(symbols), run_at, weekly_since)
     except Exception as e:  # noqa: BLE001
         annotate("warning", f"Weekly signals not updated ({type(e).__name__}: {str(e)[:200]}). Run supabase/weekly.sql if you haven't.")
 
@@ -1134,7 +1159,7 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             annotate("warning", f"RS: readings not updated ({type(e).__name__}: {str(e)[:200]}). Run supabase/rs.sql if you haven't.")
 
-    if rs_closes is not None and rs_weekly_rows:
+    if do_weekly and rs_closes is not None and rs_weekly_rows:
         try:
             write_rs(exchange, rs_weekly_rows, scanned, set(symbols), rs_bench, latest_bar, "confirmed" if closed else "provisional", table="rs_weekly")
         except Exception as e:  # noqa: BLE001
@@ -1147,6 +1172,9 @@ def main() -> int:
             else:
                 # BSE: only the stocks a member can tap (signals, weekly signals, RT).
                 tappable = {r["symbol"] for r in rows + weekly_rows + rt_rows + rt_weekly_rows}
+                if not do_weekly:
+                    # An intraday run worked out no weekly rows: keep the charts of stocks on the stored weekly lists.
+                    tappable |= weekly_symbols(exchange, ("signals_weekly", "retests_weekly"))
                 keep, chart_universe = {s: d for s, d in chart_data.items() if s in tappable}, tappable
             bench = (rs_bench["symbol"], rs_closes) if rs_closes is not None and rs_bench else None
             extra = chart_indexes(rs_bench["symbol"] if rs_bench else None) if exchange == "NSE" else []
