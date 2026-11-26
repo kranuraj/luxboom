@@ -12,7 +12,8 @@ import { PinnedHead } from "@/components/PinnedHead";
 import { SearchToggle } from "@/components/SearchToggle";
 import { TopBar } from "@/components/TopBar";
 import { freshnessNote, StaleNotice, UpdateClock } from "@/components/UpdateClock";
-import { cache, FRESH_MS, loadFeed, loadMe, loadWeeklyFeed, type Feed, type Me } from "@/lib/client-data";
+import { cache, FRESH_MS, loadFeed, loadMe, loadWeeklyFeed, SIGNED_OUT, type Feed, type Me } from "@/lib/client-data";
+import { signOut } from "@/app/actions";
 import { DEFAULT_LOOKBACK_DAYS } from "@/lib/config";
 import { shortDate } from "@/lib/dates";
 import type { Exchange, Timeframe } from "@/lib/types";
@@ -54,6 +55,7 @@ export function ScreenerApp(props: Props) {
   const [feeds, setFeeds] = useState(cache.feeds);
   const [loading, setLoading] = useState<Exchange | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [signedOut, setSignedOut] = useState(false);
   const inFlight = useRef<Partial<Record<Exchange, Promise<void>>>>({});
   const meRef = useRef<Promise<Me> | null>(null);
 
@@ -106,6 +108,10 @@ export function ScreenerApp(props: Props) {
           const why = (e as { message?: string; code?: string } | null)?.message ?? "";
           const code = (e as { code?: string } | null)?.code;
           console.error(`load ${ex}:`, e);
+          if (e === SIGNED_OUT || code === "42501") {
+            setSignedOut(true);
+            return;
+          }
           if (!quiet) setError(`Couldn't load ${ex}. Check your connection and try again.${why ? ` (${code ? `${code}: ` : ""}${why.slice(0, 140)})` : ""}`);
         } finally {
           delete inFlight.current[ex];
@@ -233,7 +239,17 @@ export function ScreenerApp(props: Props) {
             Sample data, not real signals. Connect Supabase to show live results.
           </p>
         )}
-        {error && (
+        {signedOut && (
+          <div className="notice" role="alert">
+            <Info size={15} strokeWidth={1.75} aria-hidden="true" />
+            <span>Your sign-in has ended (for example, you signed in on another device). Please sign in again.</span>
+            {/* Signing out clears the old sign-in first, so the sign-in page doesn't send them straight back here. */}
+            <form action={signOut}>
+              <button type="submit" className="button primary">Sign in again</button>
+            </form>
+          </div>
+        )}
+        {error && !signedOut && (
           <p className="notice" role="alert">
             <Info size={15} strokeWidth={1.75} aria-hidden="true" />
             {error}

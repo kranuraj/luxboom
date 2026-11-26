@@ -40,12 +40,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               )}
               {error === "elsewhere" && (
                 <p className="notice" role="status">
-                  You were signed out because your account was signed in on two other devices.
+                  You were signed out because your account was signed in on other devices (up to 3 can be signed in at once). Sign in below to continue here.
                 </p>
               )}
               {error === "devices" && (
                 <p className="notice" role="status">
-                  Your account is already used on 2 devices. Message the LuxBoom team on TradingView to switch devices.
+                  Please sign in again to continue on this device.
                 </p>
               )}
               <LoginForm linkError={error === "link"} />

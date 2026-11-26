@@ -40,6 +40,9 @@ export const cache: { me?: Me; feeds: Partial<Record<Exchange, Feed>>; weekly: P
 /** Data newer than this is shown without reloading in the background. */
 export const FRESH_MS = 2 * 60 * 1000;
 
+/** The browser is no longer signed in (the session ended, e.g. a newer sign-in on other devices). */
+export const SIGNED_OUT = Object.assign(new Error("signed out"), { code: "signed_out" });
+
 export async function loadMe(demo: boolean): Promise<Me> {
   if (demo) {
     return {
@@ -57,9 +60,12 @@ export async function loadMe(demo: boolean): Promise<Me> {
   }
 
   const supabase = createClient();
-  // The session is read from the browser; no network trip.
-  const { data: session } = await supabase.auth.getSession();
+  // The session is read from the browser; no network trip. If the browser has lost it (the short-lived
+  // token lapsed while the tab was open), refresh it once before reading anything.
+  let { data: session } = await supabase.auth.getSession();
+  if (!session.session) ({ data: session } = await supabase.auth.refreshSession());
   const user = session.session?.user;
+  if (!user) throw SIGNED_OUT;
 
   type Profile = { is_admin?: boolean; full_name?: string | null; terms_version?: number | null };
   const [profileResult, settings, latestTerms, holidayRows] = await Promise.all([
@@ -71,7 +77,8 @@ export async function loadMe(demo: boolean): Promise<Me> {
   ]);
   // A failed read would otherwise be remembered as "not an admin, default settings" for the whole visit.
   if (profileResult?.error) throw profileResult.error;
-  if (settings.error) throw settings.error;
+  // Refused as a visitor who isn't signed in (42501): the sign-in ended, e.g. on another device.
+  if (settings.error) throw settings.error.code === "42501" ? SIGNED_OUT : settings.error;
   const profile = (profileResult?.data ?? null) as Profile | null;
 
   const setting = (key: string) => settings.data?.find((s) => s.key === key)?.value;

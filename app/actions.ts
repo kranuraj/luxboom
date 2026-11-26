@@ -70,7 +70,7 @@ export async function claimSession(login = "", lastTry = true): Promise<{ ok: bo
     await logEvent("device_limit", { userId, username }, `Sign-in refused: third device · ${await whereFrom()}`);
     return {
       ok: false,
-      message: "Your account is already used on 2 devices. Message the LuxBoom team on TradingView to switch devices.",
+      message: "Couldn't finish signing in on this device. Please try again.",
     };
   }
   return { ok: true };
