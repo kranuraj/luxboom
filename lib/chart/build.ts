@@ -137,8 +137,12 @@ export async function chartAccess(): Promise<"ok" | "off" | "limited"> {
   const { createClient } = await import("@/lib/supabase/server");
   const { rateLimit } = await import("@/lib/security");
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return "off";
+  // The middleware has just checked this session with the server (and that it's still the member's
+  // live one); the token's own claims, verified locally, say who it is without another round trip.
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims?.sub as string | undefined;
+  if (!userId) return "off";
+  const auth = { user: { id: userId } };
   const [{ data: on, error }, { data: me }] = await Promise.all([
     supabase.rpc("luxchart_on"),
     supabase.from("profiles").select("is_admin").eq("id", auth.user.id).maybeSingle(),
@@ -205,8 +209,12 @@ export const REPLAY_STEPS_PER_HOUR = 3000;
 export async function replayAccess(): Promise<"ok" | "off" | "limited"> {
   const { createClient } = await import("@/lib/supabase/server");
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return "off";
+  // The middleware has just checked this session with the server (and that it's still the member's
+  // live one); the token's own claims, verified locally, say who it is without another round trip.
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims?.sub as string | undefined;
+  if (!userId) return "off";
+  const auth = { user: { id: userId } };
   const [{ data: on, error }, { data: me }] = await Promise.all([
     supabase.rpc("luxchart_on"),
     supabase.from("profiles").select("is_admin").eq("id", auth.user.id).maybeSingle(),
