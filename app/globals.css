@@ -2871,12 +2871,17 @@ input {
   background: rgba(14, 17, 22, 0.45);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
+  overflow-y: auto; /* if the panel is ever taller than the screen, the whole pop-up scrolls */
 }
 
 .terms-gate-panel {
   display: flex;
   flex-direction: column;
   width: min(760px, 100%);
+  /* vh first: older phones and in-app browsers (WhatsApp, Instagram, old Samsung Internet) don't know
+     dvh, and without a height the text never scrolls and "I agree" sits off the screen. */
+  height: 88vh;
+  max-height: 920px;
   height: min(88dvh, 920px);
   background: var(--bg);
   border-radius: 16px;
@@ -2909,6 +2914,8 @@ input {
   overscroll-behavior: contain;
   max-width: none;
   padding: 20px 28px 28px;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 .terms-gate-body:focus {
@@ -2987,6 +2994,7 @@ input {
 
   .terms-gate-panel {
     width: 100%;
+    height: 100vh;
     height: 100dvh;
     border-radius: 0;
   }

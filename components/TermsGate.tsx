@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { acceptTerms, declineTerms, type TermsAnswer } from "@/app/welcome/actions";
+import { reloadIfStale } from "@/lib/stale";
 import { TermsContent, type Terms } from "@/components/TermsContent";
 import { useModalFocus } from "@/lib/use-modal-focus";
 
@@ -24,6 +25,17 @@ export function TermsGate({ terms, updated, stay = false }: { terms: Terms; upda
     const el = body.current;
     if (el && el.scrollTop + el.clientHeight >= el.scrollHeight - 8) setReadToEnd(true);
   };
+
+  // Also unlock when the end of the text comes into view, however it got there (rounding on zoomed or
+  // high-density screens can leave scrollTop a few pixels short of the bottom).
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = end.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setReadToEnd(true), { root: body.current });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   useEffect(() => {
     check(); // a tall screen may show everything without scrolling
@@ -59,7 +71,9 @@ export function TermsGate({ terms, updated, stay = false }: { terms: Terms; upda
       // Over a page: reload it, now with their data. On /welcome: a full load lets the server send them on.
       if (stay) window.location.reload();
       else window.location.assign("/welcome");
-    } catch {
+    } catch (e) {
+      // A page from before an update: load the new version (the member agrees again there).
+      if (reloadIfStale(e)) return;
       setPending(null);
       setError("Something went wrong. Check your connection and try again.");
     }
@@ -86,6 +100,7 @@ export function TermsGate({ terms, updated, stay = false }: { terms: Terms; upda
         </div>
         <div className="terms-gate-body terms" ref={body} onScroll={check} tabIndex={0} aria-label="Terms of use text">
           <TermsContent terms={terms} withContents={false} />
+          <div ref={end} aria-hidden="true" style={{ height: 1 }} />
         </div>
         <div className="terms-gate-actions">
           {error && (
