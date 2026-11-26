@@ -8,7 +8,8 @@ import { ActionType, DomPosition, dispose, init, OverlayMode, type Chart, type K
 import { CopyGuard } from "@/components/CopyGuard";
 import { loadDrawings, saveDrawings } from "@/lib/chart/drawings";
 import type { ChartPayload } from "@/lib/chart/payload";
-import type { Timeframe } from "@/lib/chart/types";
+import { isIntraday, type Timeframe } from "@/lib/chart/types";
+import { BINANCE_INTERVAL, MARKET_NAMES, MARKET_PAIRS, MARKET_STREAM } from "@/lib/chart/market-pairs";
 import { cache, loadMe, type Me } from "@/lib/client-data";
 import { readList, saveList, type ChartList } from "@/lib/chart/list";
 import { addRecent, tabForList } from "@/lib/chart/search-data";
@@ -27,7 +28,7 @@ import { ToolIcon, type CursorMode } from "./icons";
 import { applySavedSettings, initSettingsSync, markSettingsChanged, resetSettings } from "@/lib/chart/settings-sync";
 import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel, type StyleField } from "./lineStyles";
 import { EmojiPicker } from "./EmojiPicker";
-import { PanelIcon, PANELS, SidePanel, TabPanel, WatchPanel, type IndicatorSwitch, type PanelId } from "./SidePanel";
+import { MarketsGroup, PanelIcon, PANELS, SidePanel, TabPanel, WatchPanel, type IndicatorSwitch, type PanelId } from "./SidePanel";
 import { StockLogo } from "@/components/StockLogo";
 import { IndicatorIcon } from "./IndicatorIcon";
 import { toast } from "@/lib/toast";
@@ -83,12 +84,11 @@ function readToolOrder(): ToolId[] {
   }
 }
 /** The footer's timeframe wheel. */
-const TF_ITEMS = [
-  { exchange: "TF", symbol: "1D" },
-  { exchange: "TF", symbol: "1W" },
-  { exchange: "TF", symbol: "1M" },
-];
-const TF_NAME: Record<Timeframe, string> = { D: "Daily", W: "Weekly", M: "Monthly" };
+/** Stocks: daily, weekly, monthly. Markets (live): minutes and hours too. */
+const STOCK_TFS: Timeframe[] = ["D", "W", "M"];
+const MARKET_TFS: Timeframe[] = ["1", "3", "5", "15", "60", "240", "D", "W", "M"];
+const TF_SHORT: Record<Timeframe, string> = { "1": "1m", "3": "3m", "5": "5m", "15": "15m", "60": "1h", "240": "4h", D: "D", W: "W", M: "M" };
+const TF_NAME: Record<Timeframe, string> = { "1": "1 minute", "3": "3 minutes", "5": "5 minutes", "15": "15 minutes", "60": "1 hour", "240": "4 hours", D: "Daily", W: "Weekly", M: "Monthly" };
 
 /** Panel heights the member dragged to (per device). */
 function readHeights(): Record<string, number> {
@@ -171,6 +171,50 @@ function resolvedTheme(): ChartTheme {
 const price = (v: number) => v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtDate = (t: number, withYear = true) =>
   new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
+/** Intraday candles (Markets): the time in IST too. Read by the chart's date formatter, set per payload. */
+const intradayNow = { on: false };
+const IST = "Asia/Kolkata";
+const fmtTime = (t: number) => new Date(t).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: IST });
+const fmtWhen = (t: number) =>
+  intradayNow.on ? `${new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: IST })}, ${fmtTime(t)} IST` : fmtDate(t);
+/** The time axis: intraday shows times, with the date where a new day starts (IST). */
+const fmtAxis = (t: number) => {
+  if (!intradayNow.on) return fmtDate(t, false);
+  const hm = fmtTime(t);
+  return hm === "00:00" ? new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: IST }) : hm;
+};
+
+/**
+ * Markets: live prices seen in this browser laid over the server's candles (its answer can be up to a
+ * minute old). A candle the server doesn't have yet is added at the end, with no indicator values.
+ */
+function overlayLive(p: ChartPayload, live: Map<number, [number, number, number, number, number]>): ChartPayload {
+  const c = { ...p.candles, time: [...p.candles.time], open: [...p.candles.open], high: [...p.candles.high], low: [...p.candles.low], close: [...p.candles.close], volume: [...p.candles.volume] };
+  const n0 = c.time.length;
+  for (const [t, [o, h, l, cl, v]] of [...live.entries()].sort((a, b) => a[0] - b[0])) {
+    const i = c.time.indexOf(t);
+    if (i >= 0) [c.open[i], c.high[i], c.low[i], c.close[i], c.volume[i]] = [o, h, l, cl, v];
+    else if (t > c.time[c.time.length - 1]) {
+      c.time.push(t);
+      c.open.push(o);
+      c.high.push(h);
+      c.low.push(l);
+      c.close.push(cl);
+      c.volume.push(v);
+    }
+  }
+  if (c.time.length === n0) return { ...p, candles: c };
+  // Every per-candle series gets an empty value for the added candles.
+  const extra = c.time.length - n0;
+  const pad = (x: unknown): unknown => {
+    if (Array.isArray(x)) return x.length === n0 && x.every((v) => v === null || typeof v === "number" || typeof v === "string") ? [...x, ...Array(extra).fill(typeof x[0] === "string" ? "" : null)] : x.map(pad);
+    if (typeof x === "string") return x.length === n0 ? x + " ".repeat(extra) : x;
+    if (x && typeof x === "object") return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, pad(v)]));
+    return x;
+  };
+  const { candles: _c, ...rest } = p;
+  return { ...(pad(rest) as Omit<ChartPayload, "candles">), candles: c };
+}
 
 export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles }: Props) {
   // The member's settings from their account go into this browser before anything reads them.
@@ -254,9 +298,17 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [me, setMe] = useState<Me | undefined>(cache.me);
 
   const { candles, exchange, symbol, tf } = payload;
+  /** Markets (Bitcoin, gold): live from Binance, minutes and hours, nothing stored. */
+  const market = exchange === "MKT";
+  const tfs = market ? MARKET_TFS : STOCK_TFS;
+  /** The phone's timeframe wheel: 1D / 1W / 1M for stocks, 15m / 1h… for Markets. */
+  const tfWheel = (v: Timeframe) => (market ? TF_SHORT[v] : `1${v}`);
+  intradayNow.on = isIntraday(tf);
   const last = candles.close.length - 1;
   // The candle under the crosshair (pressing or hovering), shown in the header as TradingView does.
   const [hover, setHover] = useState<{ k: KLineData; prev: number | null } | null>(null);
+  /** Markets: bumps on each live price, so the price and change at the top follow the forming candle. */
+  const [, setLiveTick] = useState(0);
   useEffect(() => setHover(null), [payload]);
   // The screener's chart button reopens the chart last viewed.
   useEffect(() => {
@@ -428,7 +480,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     setSaveState("saving");
     saveTimer.current = window.setTimeout(() => {
       const p = payloadRef.current;
-      saveDrawings(demo, p.exchange, p.symbol, serialize()).then(
+      saveDrawings(demo || p.exchange === "MKT", p.exchange, p.symbol, serialize()).then(
         () => setSaveState("saved"),
         (e) => {
           console.error("save drawings:", e);
@@ -557,7 +609,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       decimalFoldThreshold: 12,
       styles: chartStyles(resolvedTheme(), readPrefs().panels.boom, narrow, readPrefs().logScale === true, readKind() === "line"),
       customApi: {
-        formatDate: (_f, ts, _fmt, type) => (type === 2 ? fmtDate(ts, false) : fmtDate(ts)),
+        formatDate: (_f, ts, _fmt, type) => (type === 2 ? fmtAxis(ts) : fmtWhen(ts)),
       },
     });
     if (!chart) return;
@@ -621,7 +673,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       if (saveTimer.current) {
         window.clearTimeout(saveTimer.current);
         saveTimer.current = null;
-        if (loaded.current) void saveDrawings(demo, prev.exchange, prev.symbol, serialize()).catch((e) => console.error("save drawings:", e));
+        if (loaded.current) void saveDrawings(demo || prev.exchange === "MKT", prev.exchange, prev.symbol, serialize()).catch((e) => console.error("save drawings:", e));
       }
       cancelPending();
       setTool(null);
@@ -668,7 +720,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       // Drawings come once the chart has candles to place them on.
       const forStock = `${payload.exchange}:${payload.symbol}`;
       const stillHere = () => `${payloadRef.current.exchange}:${payloadRef.current.symbol}` === forStock;
-      loadDrawings(demo, payload.exchange, payload.symbol).then(
+      loadDrawings(demo || payload.exchange === "MKT", payload.exchange, payload.symbol).then(
         (list) => {
           // Moved on to another stock meanwhile: these drawings aren't for this chart.
           if (!stillHere()) return;
@@ -854,6 +906,81 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     return () => chart.unsubscribeAction(ActionType.OnVisibleRangeChange, check);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Markets: the forming candle moves live, straight from Binance's public stream in this browser (no
+  // server, no storage). When a candle closes, the server works out the indicators again (its answer is
+  // shared and cached for a minute); prices seen here since then are laid over its candles.
+  useEffect(() => {
+    if (!market) return;
+    const pair = MARKET_PAIRS[symbol];
+    const interval = BINANCE_INTERVAL[tf];
+    const liveBars = new Map<number, [number, number, number, number, number]>();
+    let ws: WebSocket | null = null;
+    let stopped = false;
+    let retry = 0;
+    let fetching = false;
+    const refetch = () => {
+      if (fetching || document.hidden || replayFull.current) return;
+      fetching = true;
+      const key = `${exchange}:${symbol}:${tf}`;
+      void chartData(exchange, symbol, tf).catch(staleOrNull).then((res) => {
+        fetching = false;
+        const chart = chartRef.current;
+        const now = payloadRef.current;
+        if (!res?.ok || !chart || `${now.exchange}:${now.symbol}:${now.tf}` !== key) return;
+        const next = overlayLive(res.payload, liveBars);
+        // Stay where the member is looking: at the latest candle, or on the same candles further back.
+        const vr = chart.getVisibleRange();
+        const atEnd = vr.realTo >= now.candles.time.length - 1;
+        const oldLast = now.candles.time[now.candles.time.length - 1];
+        const shift = next.candles.time.indexOf(oldLast) - (now.candles.time.length - 1);
+        if (!atEnd) keepView.current = { to: vr.realTo, added: shift };
+        setPayload(next);
+      });
+    };
+    const connect = () => {
+      if (!pair || !interval) return;
+      ws = new WebSocket(`${MARKET_STREAM}/${pair.toLowerCase()}@kline_${interval}`);
+      ws.onmessage = (e) => {
+        let k: { t: number; o: string; h: string; l: string; c: string; v: string } | undefined;
+        try {
+          k = JSON.parse(String(e.data)).k;
+        } catch {
+          return;
+        }
+        if (!k) return;
+        const bar: [number, number, number, number, number] = [Number(k.o), Number(k.h), Number(k.l), Number(k.c), Number(k.v)];
+        liveBars.set(k.t, bar);
+        for (const t of liveBars.keys()) if (liveBars.size > 3 && t < k.t) liveBars.delete(t);
+        const p = payloadRef.current;
+        const c = p.candles;
+        const n = c.time.length;
+        if (!n || p.exchange !== "MKT" || p.symbol !== symbol || p.tf !== tf || replayFull.current) return;
+        if (k.t === c.time[n - 1]) {
+          // The forming candle: changed in place and redrawn, nothing else moves.
+          [c.open[n - 1], c.high[n - 1], c.low[n - 1], c.close[n - 1], c.volume[n - 1]] = bar;
+          if (kind !== "ha") chartRef.current?.updateData({ timestamp: k.t, open: bar[0], high: bar[1], low: bar[2], close: bar[3], volume: bar[4] });
+          setLiveTick((x) => x + 1);
+        } else if (k.t > c.time[n - 1]) refetch();
+      };
+      ws.onclose = () => {
+        if (!stopped) retry = window.setTimeout(connect, 3000);
+      };
+    };
+    connect();
+    // Weekly and monthly (no stream), and a tab that comes back into view: ask again each minute.
+    const poll = window.setInterval(() => (!interval ? refetch() : undefined), 60_000);
+    const onShow = () => !document.hidden && refetch();
+    document.addEventListener("visibilitychange", onShow);
+    return () => {
+      stopped = true;
+      window.clearTimeout(retry);
+      window.clearInterval(poll);
+      document.removeEventListener("visibilitychange", onShow);
+      ws?.close();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [market, symbol, tf, kind]);
 
   // Quiet refresh every 30 minutes (the scan stores new candles a few times a day).
   useEffect(() => {
@@ -1332,7 +1459,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
    * screener rather than through every stock.
    */
   const switchSeq = useRef(0);
-  const switchTo = (ex: string, sym: string, nextTf: Timeframe) => {
+  const switchTo = (ex: string, sym: string, wantTf: Timeframe) => {
+    // Markets open on 15-minute candles; a stock has no minutes, so it goes back to daily.
+    const nextTf: Timeframe = ex === "MKT" ? (ex === exchange ? wantTf : "15") : isIntraday(wantTf) ? "D" : wantTf;
     // Another stock or timeframe ends a replay.
     if (replayFull.current) endReplay(false);
     const url = chartUrl(ex, sym, nextTf);
@@ -1423,10 +1552,14 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     if (!chart || !full || !main) return null;
     const [pt] = chart.convertFromPixel([{ x: x - main.left, y: 10 }], { paneId: "candle_pane" }) as { dataIndex?: number }[];
     const i = pt?.dataIndex;
-    return typeof i === "number" && i >= 0 && i < full.candles.time.length ? fmtDate(full.candles.time[i]) : null;
+    return typeof i === "number" && i >= 0 && i < full.candles.time.length ? fmtWhen(full.candles.time[i]) : null;
   };
   const startReplay = () => {
     setMenu(null);
+    if (market) {
+      toast("Bar replay is for stocks for now");
+      return;
+    }
     cancelPending();
     setTool(null);
     setSelectX(null);
@@ -1727,7 +1860,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       ctx.fillStyle = pal.text;
       ctx.font = `600 ${Math.round(13 * k)}px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif`;
       ctx.textBaseline = "middle";
-      ctx.fillText(`${symbol} · ${exchange} · ${TF_NAME[tf]} · ${fmtDate(candles.time[last])}`, 10 * k, band / 2);
+      ctx.fillText(`${market ? MARKET_NAMES[symbol] : `${symbol} · ${exchange}`} · ${TF_NAME[tf]} · ${fmtWhen(candles.time[last])}`, 10 * k, band / 2);
       ctx.textAlign = "right";
       ctx.fillStyle = pal.muted;
       ctx.font = `${Math.round(12 * k)}px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif`;
@@ -1888,17 +2021,17 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               <StockLogo symbol={symbol} size={26} />
               {/* Full company name, as on TradingView (the footer shows the ticker). */}
               <span className="ct-co">{payload.name || symbol}</span>
-              <span className="ct-ex">{exchange}</span>
+              <span className="ct-ex">{market ? "LIVE" : exchange}</span>
               <ChevronDown size={15} strokeWidth={2} aria-hidden="true" className="ct-pick-caret" />
             </button>
-            <WatchStar demo={demo} exchange={exchange} symbol={symbol} size={17} className="watch-star ct-watch-star" />
+            {!market && <WatchStar demo={demo} exchange={exchange} symbol={symbol} size={17} className="watch-star ct-watch-star" />}
           </h1>
           {/* As on TradingView: the latest price and change, or the open / high / low / close of the candle under the crosshair. */}
           <p className="ct-legend" aria-live="off" aria-label={hover ? "Candle under the cursor" : "Last close"}>{legend}</p>
           {menu === "pick" && (
             <StockSearch
               demo={demo}
-              exchange={exchange}
+              exchange={market ? "NSE" : exchange}
               symbol={symbol}
               startTab={tabForList(list?.name)}
               onClose={() => setMenu(null)}
@@ -1920,14 +2053,15 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         <div className="ct-actions tb" role="toolbar" aria-label="Chart toolbar">
           {/* TradingView's top toolbar. Phones keep the footer, with these in its menus. */}
           <div className="tb-group" role="radiogroup" aria-label="Timeframe">
-            {(["1h", "2h", "4h"] as const).map((v) => (
-              <button key={v} type="button" className="tb-btn tb-soon" aria-disabled="true" data-tip="Coming soon" aria-label={`${v}: coming soon`}>
-                {v}
-              </button>
-            ))}
-            {(["D", "W", "M"] as const).map((v) => (
+            {!market &&
+              (["1h", "2h", "4h"] as const).map((v) => (
+                <button key={v} type="button" className="tb-btn tb-soon" aria-disabled="true" data-tip="Coming soon" aria-label={`${v}: coming soon`}>
+                  {v}
+                </button>
+              ))}
+            {tfs.map((v) => (
               <button key={v} type="button" role="radio" className="tb-btn" aria-checked={tf === v} title={TF_NAME[v]} onClick={() => setTf(v)}>
-                {v}
+                {TF_SHORT[v]}
               </button>
             ))}
           </div>
@@ -2059,7 +2193,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           <canvas ref={demoRef} className="ct-demo" aria-hidden="true" hidden={cursorMode !== "demo"} />
           {replay?.phase === "on" && startX !== null && replayStart.current !== null && replayFull.current && (
             <span className="rp-start" style={{ left: startX, height: "calc(100% - 26px)" }} aria-hidden="true">
-              <span className="rp-start-tag">Replay from {fmtDate(replayFull.current.candles.time[replayStart.current])}</span>
+              <span className="rp-start-tag">Replay from {fmtWhen(replayFull.current.candles.time[replayStart.current])}</span>
             </span>
           )}
           {replay?.phase === "select" && (
@@ -2108,7 +2242,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                   </option>
                 ))}
               </select>
-              {replay.phase === "on" && <span className="rp-date">{fmtDate(candles.time[last])}</span>}
+              {replay.phase === "on" && <span className="rp-date">{fmtWhen(candles.time[last])}</span>}
               <span className="rp-sep" aria-hidden="true" />
               <button type="button" aria-label="Exit replay" title="Exit replay (Esc)" onClick={() => endReplay()}>
                 <X size={17} strokeWidth={1.8} aria-hidden="true" />
@@ -2214,8 +2348,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           )}
           <div className="ct-foot">
             <span>
-              {TF_NAME[tf]} · {fmtDate(candles.time[last])}
-              {updated && ` · updated ${updated}`}
+              {TF_NAME[tf]} · {fmtWhen(candles.time[last])}
+              {market ? " · live · prices: Binance (US$)" : updated && ` · updated ${updated}`}
             </span>
             {saveState === "saving" && <span>Saving…</span>}
             {saveState === "saved" && <span>Drawings saved</span>}
@@ -2249,12 +2383,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             className="ct-wheel-tf"
             noun="timeframe"
             maxWidth="20vw"
-            items={TF_ITEMS}
-            at={tf === "W" ? 1 : tf === "M" ? 2 : 0}
-            symbol={`1${tf}`}
+            items={tfs.map((v) => ({ exchange: "TF", symbol: tfWheel(v) }))}
+            at={Math.max(0, tfs.indexOf(tf))}
+            symbol={tfWheel(tf)}
             listName="Timeframe"
             openLabel="Change timeframe"
-            onGo={(i) => setTf(i.symbol.slice(1) as Timeframe)}
+            onGo={(i) => setTf(tfs.find((v) => tfWheel(v) === i.symbol) ?? tf)}
             onOpenList={() => setMenu(menu === "tf" ? null : "tf")}
             listOpen={menu === "tf"}
           />
@@ -2279,8 +2413,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             <div className="mm-title">
               <strong>{symbol}</strong>
               <span className="mm-info">
-                {TF_NAME[tf]} · {fmtDate(candles.time[last])}
-                {updated && ` · updated ${updated}`}
+                {TF_NAME[tf]} · {fmtWhen(candles.time[last])}
+                {market ? " · live · prices: Binance (US$)" : updated && ` · updated ${updated}`}
                 {saveState === "saving" && " · Saving…"}
                 {saveState === "saved" && " · Drawings saved"}
               </span>
@@ -2295,9 +2429,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               <div className="mm-row">
                 <span>Timeframe</span>
                 <div className="cs-seg" role="radiogroup" aria-label="Timeframe">
-                  {(["D", "W", "M"] as const).map((v) => (
+                  {tfs.map((v) => (
                     <button key={v} type="button" role="radio" aria-checked={tf === v} onClick={() => { setMenu(null); setTf(v); }}>
-                      1{v}
+                      {market ? TF_SHORT[v] : `1${v}`}
                     </button>
                   ))}
                 </div>
@@ -2440,16 +2574,18 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             )}
             {menu === "tf" && (
               <div className="ct-sheet-list">
-                {(["D", "W", "M"] as const).map((v) => (
+                {tfs.map((v) => (
                   <button key={v} type="button" aria-current={tf === v ? "true" : undefined} onClick={() => { setMenu(null); setTf(v); }}>
-                    <span>{v === "D" ? "1 day" : v === "W" ? "1 week" : "1 month"}</span>
-                    <span className="ct-sheet-state">1{v}</span>
+                    <span>{v === "D" ? "1 day" : v === "W" ? "1 week" : v === "M" ? "1 month" : TF_NAME[v]}</span>
+                    <span className="ct-sheet-state">{market ? TF_SHORT[v] : `1${v}`}</span>
                   </button>
                 ))}
-                <button type="button" disabled>
-                  <span>4 hours</span>
-                  <span className="ct-sheet-state">Needs intraday data</span>
-                </button>
+                {!market && (
+                  <button type="button" disabled>
+                    <span>4 hours</span>
+                    <span className="ct-sheet-state">Needs intraday data</span>
+                  </button>
+                )}
               </div>
             )}
             {menu === "indicators" && compact && <div className="ct-ind-sheet">{indicatorItems}</div>}
@@ -2461,6 +2597,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             {menu === "watch" && (
               <div className="ct-sheet-watch">
                 <WatchPanel demo={demo} exchange={exchange} current={{ exchange, symbol }} onGo={goFromList} />
+                <MarketsGroup current={{ exchange, symbol }} onGo={goFromList} />
               </div>
             )}
             {menu === "list" && list && (

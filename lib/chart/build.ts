@@ -30,6 +30,8 @@ export function buildPayload(
   daily: Candles,
   bench: { time: number[]; close: number[] } | null,
   tf: Timeframe,
+  /** Daily candles for the info table and volume stats when `daily` holds intraday candles (Markets). */
+  infoDaily: Candles = daily,
 ): ChartPayload {
   const chart = tf === "W" ? toWeekly(daily) : tf === "M" ? toMonthly(daily) : daily;
   const { high, low } = chart;
@@ -90,7 +92,7 @@ export function buildPayload(
     pac: pac(chart),
     cp: patterns(chart),
     avwap: avwap(chart, at(boom.breakout), at(boom.greenDot)),
-    info: infoValues(daily, chart, boom),
+    info: infoValues(infoDaily, chart, boom),
     rs,
     rsi: { rsi: line(r14.rsi), ma: line(r14.ma) },
     vol: {
@@ -98,7 +100,7 @@ export function buildPayload(
       color: vol.color.map((c) => VOL_CODE[c]).join(""),
       high: vol.high.flatMap((h, i) => (h ? [[i, h] as [number, string]] : [])),
       low: vol.low.flatMap((l, i) => (l ? [[i, l] as [number, string]] : [])),
-      stats: volStats(daily, chart, vol),
+      stats: volStats(infoDaily, chart, vol),
     },
   };
 }

@@ -20,6 +20,7 @@ export async function chartData(
   const exchange = String(exchangeIn).toUpperCase();
   const symbol = String(symbolIn).toUpperCase();
   const tf = tfIn === "W" ? "W" : tfIn === "M" ? "M" : "D";
+  if (exchange === "MKT") return marketData(symbol, String(tfIn));
   if ((exchange !== "NSE" && exchange !== "BSE") || !SYMBOL_RE.test(symbol)) return { ok: false, reason: "bad" };
   if (isDemo) return { ok: true, payload: demoChart(exchange, symbol, tf, full === true) };
   const access = await chartAccess();
@@ -49,5 +50,23 @@ export async function chartReplay(
   const access = await replayAccess();
   if (access !== "ok") return { ok: false, reason: access };
   const payload = await loadReplay(exchange, symbol, tf, until, full === true, typeof compareWith === "string" ? compareWith : undefined);
+  return payload ? { ok: true, payload } : { ok: false, reason: "none" };
+}
+
+/**
+ * Markets (Bitcoin, gold): candles from Binance, indicators worked out here, nothing stored. Members only
+ * (the middleware has checked this request), with no hourly count: the chart asks again each minute.
+ */
+async function marketData(symbol: string, tfIn: string): Promise<{ ok: true; payload: ChartPayload } | { ok: false; reason: "off" | "limited" | "none" | "bad" }> {
+  const { isMarket, loadMarket } = await import("@/lib/chart/markets");
+  const { isIntraday } = await import("@/lib/chart/types");
+  if (!isMarket(symbol)) return { ok: false, reason: "bad" };
+  const tf = isIntraday(tfIn) || tfIn === "D" || tfIn === "W" || tfIn === "M" ? tfIn : "15";
+  if (!isDemo) {
+    const { createClient } = await import("@/lib/supabase/server");
+    const { data } = await (await createClient()).auth.getClaims();
+    if (!data?.claims?.sub) return { ok: false, reason: "off" };
+  }
+  const payload = await loadMarket(symbol, tf);
   return payload ? { ok: true, payload } : { ok: false, reason: "none" };
 }
