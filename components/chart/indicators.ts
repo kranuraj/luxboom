@@ -32,6 +32,10 @@ export interface BoomOptions {
   redLine: boolean;
   /** Order blocks shown on each side (nearest to the last price first). */
   pacObCount: number;
+  /** Better RSI: the RSI 50 line, overbought / oversold candles, the timeframes table. */
+  brsiLine: boolean;
+  brsiCandles: boolean;
+  brsiTable: boolean;
   /** Candle patterns. */
   cpEngulf: boolean;
   cpHammer: boolean;
@@ -94,6 +98,9 @@ export const DEFAULT_BOOM: BoomOptions = {
   greenLine: true,
   redLine: true,
   pacObCount: 2,
+  brsiLine: true,
+  brsiCandles: true,
+  brsiTable: true,
   cpEngulf: true,
   cpHammer: true,
   cpInside: true,
@@ -891,6 +898,43 @@ function drawVol({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxi
   return true;
 }
 
+function drawBetterRsi({ ctx, kLineDataList, visibleRange, bounding, barSpace, xAxis, yAxis }: IndicatorDrawParams, ext: Extend) {
+  const { p, pal, boom: o, compact } = ext;
+  const br = p.brsi;
+  const c = p.candles;
+  const { from, to } = visibleRange;
+  const x = (i: number) => xAxis.convertToPixel(i);
+  const y = (v: number) => yAxis.convertToPixel(v);
+  // Overbought / oversold candles, in the chart's own prices (Heikin Ashi included).
+  if (o.brsiCandles && ext.kind !== "line") {
+    const data = kLineDataList.length === c.close.length ? kLineDataList : null;
+    let maxVol = 0;
+    if (ext.kind === "volume") for (let i = Math.max(from, 0); i < Math.min(to, c.close.length); i++) maxVol = Math.max(maxVol, c.volume[i] || 0);
+    for (let i = Math.max(from, 0); i < Math.min(to, c.close.length); i++) {
+      const z = br.zone[i];
+      if (z !== "o" && z !== "u") continue;
+      const [op, hi, lo, cl] = data ? [data[i].open, data[i].high, data[i].low, data[i].close] : [c.open[i], c.high[i], c.low[i], c.close[i]];
+      const body = ext.kind === "volume" && maxVol > 0 ? Math.max(1, barSpace.bar * (0.2 + (0.8 * (c.volume[i] || 0)) / maxVol)) : Math.max(1, barSpace.gapBar);
+      const cx = Math.round(x(i));
+      ctx.fillStyle = z === "o" ? pal.brsiOb : pal.brsiOs;
+      ctx.fillRect(cx - 0.5, y(hi), 1, Math.max(1, y(lo) - y(hi)));
+      const top = y(Math.max(op, cl));
+      ctx.fillRect(Math.round(cx - body / 2), top, Math.max(1, Math.round(body)), Math.max(1, y(Math.min(op, cl)) - top));
+    }
+  }
+  if (o.brsiLine) strokeSeries(ctx, br.level, from, to, x, y, pal.brsiLine, lw(ext, "brsiLine"));
+  if (o.brsiTable) {
+    const cells: Cell[] = br.mtf.map(({ tf, above }) => ({
+      label: tf,
+      value: above === null ? "—" : above ? "✓" : "✗",
+      color: above === null ? pal.neutral : above ? pal.bull : pal.bear,
+    }));
+    // Under LuxBoom's info table when that's showing at the top right.
+    const below = ext.boom.table ? tableSize(compact) + 10 : 0;
+    drawTable(ctx, oneRow(cells), "top-right", bounding.width, bounding.height, pal, tableSize(compact), below);
+  }
+}
+
 function drawCp(ctx: CanvasRenderingContext2D, ext: Extend, from: number, to: number, x: Px, y: Px, gap: number) {
   const { p, pal, boom: o, compact } = ext;
   const cp = p.cp;
@@ -1128,6 +1172,23 @@ export function registerLuxIndicators() {
         ctx.fillStyle = color;
         ctx.fillText(`${name} ${last.toLocaleString("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`, bounding.width - 6, y(last) - 2);
       }
+      return true;
+    },
+  });
+
+  // Better RSI: drawn above LuxBoom (zLevel set in ChartApp), so its overbought / oversold colours win
+  // on those candles while every other candle keeps LuxBoom's (or the chart's own) colours.
+  registerIndicator({
+    name: "LUXBRSI",
+    shortName: "Better RSI",
+    series: IndicatorSeries.Price,
+    precision: 2,
+    calcParams: [0],
+    figures: [],
+    calc: (data: KLineData[]) => data.map(() => ({})),
+    draw: (params: IndicatorDrawParams) => {
+      const ext = params.indicator.extendData as Extend | undefined;
+      if (ext?.p.brsi) drawBetterRsi(params, ext);
       return true;
     },
   });

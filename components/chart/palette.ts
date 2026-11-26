@@ -85,6 +85,10 @@ export function palette(theme: ChartTheme) {
     crossBear: "rgb(255,23,68)",
     rsNewHigh: "rgba(76,175,80,0.4)",
     rsBefore: "rgba(76,175,80,0.6)",
+    // Better RSI
+    brsiLine: dark ? "#e0b44a" : "#c28a00",
+    brsiOb: "#7fd3ff",
+    brsiOs: "#ff9e9e",
     // Candle patterns
     cpEngulf: "#089981",
     cpEngulfBear: "#f23645",

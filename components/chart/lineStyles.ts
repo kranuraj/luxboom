@@ -2,7 +2,7 @@
 // Anything not changed follows the theme's palette.
 import type { Palette } from "./palette";
 
-export type Panel = "boom" | "pac" | "cp" | "avwap" | "rs" | "rsi" | "vol";
+export type Panel = "boom" | "pac" | "cp" | "brsi" | "avwap" | "rs" | "rsi" | "vol";
 
 /**
  * One editable part of an indicator: a palette colour, a thickness when it is a line, the group it
@@ -56,6 +56,11 @@ export const STYLE_FIELDS: Record<Panel, StyleField[]> = {
     { id: "pacDiscount", label: "Discount zone", color: "pacDiscount", group: "Premium / discount" },
     { id: "pacFvgBull", label: "Fair value gaps: bullish", color: "pacFvgBull", group: "Fair value gaps", toggle: "pacFvg" },
     { id: "pacFvgBear", label: "Fair value gaps: bearish", color: "pacFvgBear", group: "Fair value gaps" },
+  ],
+  brsi: [
+    { id: "brsiLine", label: "RSI 50 line", color: "brsiLine", width: 1.5, group: "Better RSI", toggle: "brsiLine" },
+    { id: "brsiOb", label: "Overbought candles (RSI above 70)", color: "brsiOb", group: "Better RSI", toggle: "brsiCandles" },
+    { id: "brsiOs", label: "Oversold candles (RSI below 30)", color: "brsiOs", group: "Better RSI" },
   ],
   cp: [
     { id: "cpEngulf", label: "Engulfing (E)", color: "cpEngulf", group: "Patterns", toggle: "cpEngulf" },
