@@ -14,8 +14,8 @@ import type { Candles } from "./types";
 
 export type PacBreak = [from: number, to: number, price: number, choch: boolean, up: boolean];
 export type PacZone = [from: number, top: number, bottom: number, up: boolean];
-/** An order block with its volume (the block's candle and the two after it) and the share of that
- *  volume on up candles (buying), in %. */
+/** An order block with its candle's volume and the share of the volume since then on up candles
+ *  (buying), in %. */
 export type PacOb = [from: number, top: number, bottom: number, up: boolean, volume: number, buyPct: number];
 export type PacEqual = [from: number, to: number, price: number, high: boolean];
 
@@ -81,17 +81,20 @@ function pivots(c: Candles, len: number) {
 }
 
 function structure(c: Candles, len: number, range: number[], skip?: { highs: Set<number>; lows: Set<number> }) {
-  const calm = (j: number) => c.high[j] - c.low[j] < WIDE * range[j];
-  const volumeOf = (k: number, up: boolean): [number, number] => {
-    let v = 0;
-    let buy = 0;
-    for (let j = k; j < Math.min(k + 3, c.close.length); j++) {
-      const vol = Number.isFinite(c.volume[j]) ? c.volume[j] : 0;
-      v += vol;
-      if (c.close[j] >= c.open[j]) buy += vol;
-    }
-    void up;
-    return [v, v > 0 ? Math.round((buy / v) * 100) : 50];
+  void range;
+  // Volumetric order blocks, by the same rules as LuxAlgo's: the block is the lowest-low (highest-high)
+  // candle strictly between the swing point and the break, its number is that candle's volume, a
+  // block overlapping the previous one on its side is hidden (the earlier one kept), and a close
+  // through its far edge ends it.
+  const vol = (k: number) => (Number.isFinite(c.volume[k]) ? c.volume[k] : 0);
+  const addOb = (k: number, up: boolean) => {
+    const top = c.high[k];
+    const bottom = c.low[k];
+    const prev = [...obs].reverse().find((o) => o.live && o[3] === up);
+    // As LuxAlgo checks it: a bullish block whose bottom is below the previous one's top (a bearish
+    // block whose top is above the previous one's bottom).
+    if (prev && (up ? bottom < prev[1] : top > prev[2])) return;
+    obs.push(Object.assign([k, top, bottom, up, vol(k), 50] as PacOb, { live: true }));
   };
   const n = c.close.length;
   const { highs, lows } = pivots(c, len);
@@ -102,42 +105,56 @@ function structure(c: Candles, len: number, range: number[], skip?: { highs: Set
   let trend = 0;
   let h = 0;
   let l = 0;
+  // A break counts once two swing points on the other side have formed (as LuxAlgo requires).
+  let highsSeen = 0;
+  let lowsSeen = 0;
   for (let t = 0; t < n; t++) {
     while (h < highs.length && highs[h].known <= t) {
       const p = highs[h++];
       hi = { at: p.at, price: c.high[p.at], done: false };
+      highsSeen++;
     }
     while (l < lows.length && lows[l].known <= t) {
       const p = lows[l++];
       lo = { at: p.at, price: c.low[p.at], done: false };
+      lowsSeen++;
     }
     // Order blocks closed through are spent.
     for (const ob of obs) {
       if (!ob.live) continue;
       if (ob[3] ? c.close[t] < ob[2] : c.close[t] > ob[1]) ob.live = false;
     }
-    if (hi && !hi.done && c.close[t] > hi.price && !(skip?.highs.has(hi.at))) {
+    if (hi && !hi.done && c.close[t] > hi.price && lowsSeen > 1 && !(skip?.highs.has(hi.at))) {
       hi.done = true;
       breaks.push([hi.at, t, hi.price, trend === -1, true]);
       trend = 1;
       // Bullish order block: the lowest candle between the swing high and the break.
       let k = -1;
-      for (let j = hi.at; j < t; j++) if (calm(j) && (k < 0 || c.low[j] < c.low[k])) k = j;
-      if (k < 0) for (let j = hi.at; j < t; j++) if (k < 0 || c.low[j] < c.low[k]) k = j;
-      if (k >= 0) obs.push(Object.assign([k, c.high[k], c.low[k], true, ...volumeOf(k, true)] as PacOb, { live: true }));
+      for (let j = hi.at + 1; j < t; j++) if (k < 0 || c.low[j] < c.low[k]) k = j;
+      if (k >= 0) addOb(k, true);
     } else if (hi && !hi.done && c.close[t] > hi.price) hi.done = true;
-    if (lo && !lo.done && c.close[t] < lo.price && !(skip?.lows.has(lo.at))) {
+    if (lo && !lo.done && c.close[t] < lo.price && highsSeen > 1 && !(skip?.lows.has(lo.at))) {
       lo.done = true;
       breaks.push([lo.at, t, lo.price, trend === 1, false]);
       trend = -1;
       let k = -1;
-      for (let j = lo.at; j < t; j++) if (calm(j) && (k < 0 || c.high[j] > c.high[k])) k = j;
-      if (k < 0) for (let j = lo.at; j < t; j++) if (k < 0 || c.high[j] > c.high[k]) k = j;
-      if (k >= 0) obs.push(Object.assign([k, c.high[k], c.low[k], false, ...volumeOf(k, false)] as PacOb, { live: true }));
+      for (let j = lo.at + 1; j < t; j++) if (k < 0 || c.high[j] > c.high[k]) k = j;
+      if (k >= 0) addOb(k, false);
     } else if (lo && !lo.done && c.close[t] < lo.price) lo.done = true;
   }
   // The latest few still in play on each side (bullish below price, bearish above).
-  const live = obs.filter((o) => o.live).map((o) => [o[0], o[1], o[2], o[3], o[4], o[5]] as PacOb);
+  // Buying vs selling since each block formed: volume on up candles against down candles after it.
+  const live = obs
+    .filter((o) => o.live)
+    .map((o) => {
+      let up = 0;
+      let all = 0;
+      for (let j = o[0] + 1; j < n; j++) {
+        all += vol(j);
+        if (c.close[j] >= c.open[j]) up += vol(j);
+      }
+      return [o[0], o[1], o[2], o[3], o[4], all > 0 ? Math.round((up / all) * 100) : 50] as PacOb;
+    });
   const keep = [...live.filter((o) => o[3]).slice(-KEEP_OB), ...live.filter((o) => !o[3]).slice(-KEEP_OB)].sort((a, b) => a[0] - b[0]);
   return { breaks, obs: keep, trend, highs, lows };
 }
@@ -150,6 +167,8 @@ export function pac(c: Candles): Pac | null {
   // Internal breaks at the same swing point as a swing break are left to the swing one.
   const skip = { highs: new Set(swing.highs.map((p) => p.at)), lows: new Set(swing.lows.map((p) => p.at)) };
   const internal = structure(c, PAC_INTERNAL, range, skip);
+  // Order blocks come from every internal break (the skip only keeps duplicate labels off the chart).
+  const internalBlocks = structure(c, PAC_INTERNAL, range).obs;
 
   // Equal highs / lows.
   const small = pivots(c, EQ_LEN);
@@ -208,7 +227,7 @@ export function pac(c: Candles): Pac | null {
     swing: swing.breaks,
     internal: internal.breaks,
     swingOb: swing.obs,
-    internalOb: internal.obs,
+    internalOb: internalBlocks,
     equal: equal.slice(-KEEP_EQ),
     range: zone,
     extremes,

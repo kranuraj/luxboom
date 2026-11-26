@@ -350,9 +350,10 @@ function drawPacZones(ctx: CanvasRenderingContext2D, a: Pac, o: BoomOptions, pal
         const [, , , , vol, buy] = b as PacOb;
         const solid = c.slice(0, 7);
         const mid = Math.round(y1 + h / 2) + 0.5;
-        const vols0 = list.map((o) => (o.length === 6 ? (o as PacOb)[4] : 0));
-        const total0 = vols0.reduce((acc, v) => acc + v, 0);
-        const label = `${volM(vol)} (${total0 > 0 ? Math.round((vol / total0) * 100) : 0}%)`;
+        // Its share of the blocks on the same side (bullish or bearish), rounded down, as LuxAlgo does.
+        const side = list.filter((o) => o[3] === up && o.length === 6).map((o) => (o as PacOb)[4]);
+        const total0 = side.reduce((acc, v) => acc + v, 0);
+        const label = `${volM(vol)} (${total0 > 0 ? Math.floor((vol / total0) * 100) : 0}%)`;
         ctx.font = `500 ${compact ? 10 : 11}px ${FONT}`;
         const textLeft = right - 6 - ctx.measureText(label).width;
         taken.push({ y: mid, left: textLeft });
@@ -388,8 +389,9 @@ function drawPacZones(ctx: CanvasRenderingContext2D, a: Pac, o: BoomOptions, pal
     }
   };
   if (o.pacFvg) boxes(a.fvg, pal.pacFvgBull, pal.pacFvgBear);
-  if (o.pacIob) boxes(a.internalOb, pal.pacIobBull, pal.pacIobBear);
-  if (o.pacOb) boxes(a.swingOb, pal.pacObBull, pal.pacObBear);
+  // Order blocks from the internal structure (as LuxAlgo shows them); swing ones on request.
+  if (o.pacIob) boxes(a.swingOb, pal.pacIobBull, pal.pacIobBear);
+  if (o.pacOb) boxes(a.internalOb, pal.pacObBull, pal.pacObBear);
 
   // The zones' names: faint, pinned to the right edge, moved left of an order block's figure that
   // sits on the same line.

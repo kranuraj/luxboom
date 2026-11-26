@@ -175,7 +175,17 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   });
   // The stock on screen: from the page, then swapped in place when switching stock or timeframe.
   const [payload, setPayload] = useState(fromPage);
-  useEffect(() => setPayload(fromPage), [fromPage]);
+  // The page's data replaces the chart's only when it is for the stock and timeframe in the address
+  // bar. After an in-place switch Next.js still knows the page as the stock it first opened, and it
+  // re-renders that one now and then (say, when a request refreshes the sign-in cookie): taking those
+  // would jump back to the first stock, or back to 1D.
+  useEffect(() => {
+    const m = /^\/chart\/([^/]+)\/([^/?#]+)/.exec(window.location.pathname);
+    const tfHere = (new URLSearchParams(window.location.search).get("tf") ?? "D").toUpperCase();
+    const here = m ? `${m[1].toUpperCase()}:${decodeURIComponent(m[2]).toUpperCase()}:${tfHere === "W" || tfHere === "M" ? tfHere : "D"}` : null;
+    if (here && here !== `${fromPage.exchange}:${fromPage.symbol}:${fromPage.tf}`) return;
+    setPayload(fromPage);
+  }, [fromPage]);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const boxRef = useRef<HTMLDivElement>(null);
