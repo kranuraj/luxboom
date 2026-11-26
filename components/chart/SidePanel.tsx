@@ -362,7 +362,8 @@ export function WatchPanel({ demo, exchange, current, onGo, onList }: { demo: bo
 
 /** Markets: Bitcoin and gold, live (Binance's public prices, in US dollars), under the watch list. */
 const MARKET_ITEMS: (WatchItem & { label: string; name: string })[] = [
-  { exchange: "MKT", symbol: "BTC", label: "BTC/USD", name: "Bitcoin" },
+  { exchange: "MKT", symbol: "BTC", label: "BTC/USD", name: "Bitcoin (via USDC)" },
+  { exchange: "MKT", symbol: "BTCUSDT", label: "BTC/USDT", name: "Bitcoin in Tether" },
   { exchange: "MKT", symbol: "XAU", label: "XAU/USD", name: "Gold (via PAXG)" },
 ];
 
@@ -386,7 +387,7 @@ export function MarketsGroup({ current, onGo }: { current: WatchItem; onGo: Go }
           </li>
         ))}
       </ul>
-      <p className="sp-note">Prices from Binance, in US dollars. Gold follows XAU/USD through PAXG.</p>
+      <p className="sp-note">Prices from Binance. BTC/USD is priced in USDC (a US-dollar coin), BTC/USDT in Tether; gold follows XAU/USD through PAXG.</p>
     </>
   );
 }
