@@ -109,11 +109,11 @@ function saveHeight(id: string, height: number) {
 const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
-type Panels = { boom: boolean; pac: boolean; cp: boolean; brsi: boolean; avwap: boolean; rs: boolean; rsi: boolean; vol: boolean };
+type Panels = { boom: boolean; pac: boolean; cp: boolean; avwap: boolean; rs: boolean; rsi: boolean; vol: boolean };
 type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string };
-const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, cp: false, brsi: false, avwap: false, rs: true, rsi: false, vol: true }, styles: EMPTY_STYLES };
-const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", cp: "Candle patterns", brsi: "Better RSI", avwap: "Anchored VWAP", rs: "LuxRS", rsi: "RSI", vol: "LuxVol" };
-const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", pac: "Price action", cp: "Candle patterns", brsi: "Better RSI", avwap: "Anchored VWAP", rs: "LuxRS V05.02", rsi: "RSI 14", vol: "LuxVol V03" };
+const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, cp: false, avwap: false, rs: true, rsi: false, vol: true }, styles: EMPTY_STYLES };
+const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS", rsi: "RSI", vol: "LuxVol" };
+const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS V05.02", rsi: "RSI 14", vol: "LuxVol V03" };
 /** A panel's style fields, grouped in order. */
 function groupsOf(p: Panel): [string, StyleField[]][] {
   const out: [string, StyleField[]][] = [];
@@ -584,8 +584,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
   // ── The chart itself ──
   const extend = useCallback(
-    (p: ChartPayload): Extend => ({ p, pal: styledPalette(palette(theme), styles), boom: { ...prefs.boom, volumeCandles: true, table: prefs.boom.table && prefs.panels.boom }, compact, styles, kind }),
-    [theme, prefs.boom, prefs.panels.boom, styles, compact, kind],
+    (p: ChartPayload): Extend => ({ p, pal: styledPalette(palette(theme), styles), boom: { ...prefs.boom, volumeCandles: true }, compact, styles, kind }),
+    [theme, prefs.boom, styles, compact, kind],
   );
 
   const toData = (p: ChartPayload, ha: boolean) => {
@@ -777,8 +777,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         return;
       }
       if (existing) chart.overrideIndicator({ name, extendData: ext, calcParams: version, styles }, paneId);
-      // Better RSI draws above LuxBoom (its overbought / oversold candles win), whichever was switched on first.
-      else if (paneId === "candle_pane") chart.createIndicator({ name, extendData: ext, calcParams: version, styles, ...(name === "LUXBRSI" ? { zLevel: 10 } : {}) }, true, { id: paneId });
+      else if (paneId === "candle_pane") chart.createIndicator({ name, extendData: ext, calcParams: version, styles }, true, { id: paneId });
       else chart.createIndicator({ name, extendData: ext, calcParams: version, styles }, false, { id: paneId, height, minHeight: 60, gap: TABLE_GAP });
       // Room at the top for the panel's table, so the lines and dots start below it.
       if (paneId !== "candle_pane") chart.setPaneOptions({ id: paneId, gap: TABLE_GAP });
@@ -789,7 +788,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     sync("LUXBOOM", "candle_pane", prefs.panels.boom, 0, { lines: pal.ema.map((color) => ({ color, size: 1 })) });
     sync("LUXPAC", "candle_pane", prefs.panels.pac, 0);
     sync("LUXCP", "candle_pane", prefs.panels.cp, 0);
-    sync("LUXBRSI", "candle_pane", prefs.panels.brsi, 0);
     sync("LUXAVWAP", "candle_pane", prefs.panels.avwap, 0);
     const saved = readHeights();
     sync("LUXRS", PANES.rs, prefs.panels.rs && Boolean(payload.rs), saved[PANES.rs] ?? Math.round(h * (compact ? 0.2 : 0.22)), {
@@ -1672,7 +1670,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     prefs.panels.boom && "LuxBoom",
     prefs.panels.pac && "Price action",
     prefs.panels.cp && "Candle patterns",
-    prefs.panels.brsi && "Better RSI",
     prefs.panels.avwap && "Anchored VWAP",
     prefs.panels.rs && payload.rs && "LuxRS",
     prefs.panels.rsi && "RSI",
@@ -1917,7 +1914,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     { id: "boom", label: "LuxBoom", on: prefs.panels.boom, toggle: () => panel("boom") },
     { id: "pac", label: "Price action", on: prefs.panels.pac, toggle: () => panel("pac") },
     { id: "cp", label: "Candle patterns", on: prefs.panels.cp, toggle: () => panel("cp") },
-    { id: "brsi", label: "Better RSI", on: prefs.panels.brsi, toggle: () => panel("brsi") },
     { id: "avwap", label: "Anchored VWAP", on: prefs.panels.avwap, toggle: () => panel("avwap") },
     { id: "rs", label: "LuxRS", on: prefs.panels.rs && Boolean(payload.rs), disabled: !payload.rs, toggle: () => panel("rs") },
     { id: "rsi", label: "RSI", on: prefs.panels.rsi, toggle: () => panel("rsi") },
@@ -1945,13 +1941,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                     Candle patterns
                   </Check>
                   <StyleButton name="Candle patterns" onClick={() => openStyles("cp")} />
-                </div>
-                <div className="ct-ind-row">
-                  <Check on={prefs.panels.brsi} onClick={() => panel("brsi")} strong>
-                    <IndicatorIcon id="brsi" />
-                    Better RSI
-                  </Check>
-                  <StyleButton name="Better RSI" onClick={() => openStyles("brsi")} />
                 </div>
                 <div className="ct-ind-row">
                   <Check on={prefs.panels.avwap} onClick={() => panel("avwap")} strong>
@@ -2727,15 +2716,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                             ))}
                           </div>
                         </div>
-                      )}
-                      {styleOf === "brsi" && (
-                        <>
-                          <label className="sd-row sd-check">
-                            <input type="checkbox" checked={prefs.boom.brsiTable} onChange={() => boomOpt("brsiTable")} />
-                            Timeframes table (above RSI 50: ✓, below: ✗)
-                          </label>
-                          <p className="sd-note">With LuxBoom on as well, LuxBoom keeps its candle colours and Better RSI colours only the overbought and oversold candles. Stocks have daily data only, so 1H, 4H and 12H show “—”.</p>
-                        </>
                       )}
                       {styleOf === "cp" && group === "Patterns" && (
                         <label className="sd-row sd-check sd-indent">

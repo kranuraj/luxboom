@@ -1,8 +1,8 @@
 // One small monogram per indicator (LB, PA, RS, LV), drawn as an outlined rounded square in the
 // chart's icon style. Used in the Indicators menu and on the right strip.
-export type IndicatorId = "boom" | "pac" | "cp" | "brsi" | "avwap" | "rs" | "rsi" | "vol";
+export type IndicatorId = "boom" | "pac" | "cp" | "avwap" | "rs" | "rsi" | "vol";
 
-const LETTERS: Record<IndicatorId, string> = { boom: "LB", pac: "PA", cp: "CP", brsi: "BR", avwap: "AV", rs: "RS", rsi: "RSI", vol: "LV" };
+const LETTERS: Record<IndicatorId, string> = { boom: "LB", pac: "PA", cp: "CP", avwap: "AV", rs: "RS", rsi: "RSI", vol: "LV" };
 
 export function IndicatorIcon({ id, size = 16 }: { id: IndicatorId; size?: number }) {
   return (
