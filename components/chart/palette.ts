@@ -85,10 +85,8 @@ export function palette(theme: ChartTheme) {
     crossBear: "rgb(255,23,68)",
     rsNewHigh: "rgba(76,175,80,0.4)",
     rsBefore: "rgba(76,175,80,0.6)",
-    // Better RSI
-    brsiLine: dark ? "#e0b44a" : "#c28a00",
-    brsiOb: "#7fd3ff",
-    brsiOs: "#ff9e9e",
+    // LuxBoom momentum mark: light, so it never competes with the Green and Red Dots
+    momentum: dark ? "rgba(125,185,255,0.75)" : "rgba(80,150,240,0.55)",
     // Candle patterns
     cpEngulf: "#089981",
     cpEngulfBear: "#f23645",

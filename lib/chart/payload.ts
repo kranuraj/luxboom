@@ -32,6 +32,8 @@ export interface ChartPayload {
     volKey: string[];
     /** [bar, letter, up]. */
     ayq: [number, "A" | "Y" | "Q", boolean][];
+    /** Momentum ▲: bars where RSI (14) first goes above 70. */
+    momentum: number[];
     channel: { from: number; to: number; start: number; end: number; sd: number } | null;
   };
   /** Price action: structure breaks, order blocks, equal highs / lows, swing range, fair value gaps. */
@@ -52,9 +54,6 @@ export interface ChartPayload {
     table: { ts: Num; ms: Num; market: Num; stock: Num; newHigh: boolean; beforePrice: boolean };
   } | null;
   rsi: { rsi: Num[]; ma: Num[] };
-  /** Better RSI: the RSI 50 line, zones per candle ("o" overbought, "u" oversold, " " neither) and
-   *  whether price is above RSI 50 on each timeframe (null: no data for it, e.g. intraday for stocks). */
-  brsi: { level: Num[]; zone: string; mtf: { tf: string; above: boolean | null }[] };
   vol: {
     sma: Num[];
     /** Column colour per bar: u(p) d(own) l(ow) p(ocket) y (dry) w (lowest). */

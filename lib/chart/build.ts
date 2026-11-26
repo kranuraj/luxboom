@@ -9,7 +9,6 @@ import { alignBenchmark, luxrs } from "./luxrs";
 import { luxvol, volStats } from "./luxvol";
 import { patterns } from "./patterns";
 import { rsi } from "./rsi";
-import { betterRsi } from "./betterrsi";
 import type { ChartPayload, Exchange, Num } from "./payload";
 import { dayToTime, type Candles, type Timeframe } from "./types";
 import { toMonthly, toWeekly } from "./weekly";
@@ -72,15 +71,6 @@ export function buildPayload(
 
   const vol = luxvol(chart);
   const r14 = rsi(chart);
-  const br = betterRsi(chart);
-  // Stocks have daily candles only: the intraday rows stay empty (Markets fill them, lib/chart/markets.ts).
-  const brMtf = [
-    { tf: "1H", above: null },
-    { tf: "4H", above: null },
-    { tf: "12H", above: null },
-    { tf: "D", above: betterRsi(infoDaily).above },
-    { tf: "W", above: betterRsi(toWeekly(infoDaily)).above },
-  ];
   const keyCode = (k: string | null) => (k ? k.slice(0, 1).toUpperCase() + (k.endsWith("Up") ? "u" : "d") : "");
 
   return {
@@ -98,6 +88,8 @@ export function buildPayload(
       volKey: boom.volumeKey.map(keyCode),
       ayq: boom.ayq.flatMap((m, i) => (m ? [[i, m, boom.barUp[i]] as [number, "A" | "Y" | "Q", boolean]] : [])),
       channel: boom.channel,
+      // Momentum: the first day RSI (14) goes above 70; strength that has often carried on for weeks.
+      momentum: r14.rsi.flatMap((v, i) => (i > 0 && v > 70 && !(r14.rsi[i - 1] > 70) ? [i] : [])),
     },
     pac: pac(chart),
     cp: patterns(chart),
@@ -105,7 +97,6 @@ export function buildPayload(
     info: infoValues(infoDaily, chart, boom),
     rs,
     rsi: { rsi: line(r14.rsi), ma: line(r14.ma) },
-    brsi: { level: line(br.level), zone: br.zone.map((z) => z || " ").join(""), mtf: brMtf },
     vol: {
       sma: line(vol.sma),
       color: vol.color.map((c) => VOL_CODE[c]).join(""),
