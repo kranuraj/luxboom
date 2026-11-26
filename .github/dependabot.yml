@@ -1,4 +1,5 @@
-# Monthly checks for security fixes (security alerts still arrive straight away) in the site's and the scanner's packages.
+# Monthly checks for updates in the site's and the scanner's packages; security fixes still arrive when
+# published, but grouped into one update per package type (fewer GitHub runs).
 version: 2
 updates:
   - package-ecosystem: npm
@@ -8,6 +9,9 @@ updates:
     groups:
       all:
         patterns: ["*"]
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
   - package-ecosystem: pip
     directory: /scanner
     schedule: { interval: monthly }
@@ -15,9 +19,15 @@ updates:
     groups:
       all:
         patterns: ["*"]
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
     groups:
       all:
+        patterns: ["*"]
+      security:
+        applies-to: security-updates
         patterns: ["*"]

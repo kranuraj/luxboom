@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { buildPayload } from "./build";
 import { BINANCE_INTERVAL, MARKET_NAMES, MARKET_PAIRS } from "./market-pairs";
 import type { ChartPayload } from "./payload";
@@ -36,7 +37,13 @@ async function klines(pair: string, interval: string, limit = 1000): Promise<Can
   return c;
 }
 
-export async function loadMarket(symbol: MarketSymbol, tf: Timeframe): Promise<ChartPayload | null> {
+/**
+ * The finished chart (candles and indicators) for one coin and timeframe, shared by every member for
+ * 60 seconds: the server works it out at most once a minute however many people are watching.
+ */
+export const loadMarket = unstable_cache(async (symbol: MarketSymbol, tf: Timeframe) => buildMarket(symbol, tf), ["market-chart"], { revalidate: 60 });
+
+async function buildMarket(symbol: MarketSymbol, tf: Timeframe): Promise<ChartPayload | null> {
   const m = MARKETS[symbol];
   try {
     const daily = await klines(m.pair, "1d");
@@ -47,7 +54,8 @@ export async function loadMarket(symbol: MarketSymbol, tf: Timeframe): Promise<C
     payload.vol.stats = { ...payload.vol.stats, turnoverCr: null, turnoverChange: null };
     return { ...payload, history: "all" };
   } catch (e) {
+    // Not cached: thrown errors aren't kept, so the next request tries Binance again.
     console.error("loadMarket:", (e as Error).message);
-    return null;
+    throw e;
   }
 }

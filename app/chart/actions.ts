@@ -67,6 +67,6 @@ async function marketData(symbol: string, tfIn: string): Promise<{ ok: true; pay
     const { data } = await (await createClient()).auth.getClaims();
     if (!data?.claims?.sub) return { ok: false, reason: "off" };
   }
-  const payload = await loadMarket(symbol, tf);
+  const payload = await loadMarket(symbol, tf).catch(() => null);
   return payload ? { ok: true, payload } : { ok: false, reason: "none" };
 }

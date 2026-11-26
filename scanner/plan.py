@@ -90,6 +90,46 @@ def already_fresh(exchanges: list[str]) -> dict[str, str]:
     return skip
 
 
+def slot_time_ist() -> str | None:
+    """The IST time this backup run was meant for ("09:33"), from its cron line ("3 4 * * 1-5" is UTC)."""
+    cron = os.environ.get("BACKUP_CRON", "").split()
+    if len(cron) < 2 or not (cron[0].isdigit() and cron[1].isdigit()):
+        return None
+    t = datetime(2000, 1, 1, int(cron[1]), int(cron[0]), tzinfo=timezone.utc).astimezone(IST)
+    return t.strftime("%H:%M")
+
+
+def covered_since(exchanges: list[str], since: str) -> dict[str, str]:
+    """Exchanges scanned today at or after `since` (IST, less a few minutes' slack): the on-time run for
+    this slot (started by Supabase) already happened, so GitHub's late backup has nothing to do."""
+    url = os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/feed_meta?select=exchange,updated_at"
+    key = os.environ["SUPABASE_SERVICE_KEY"]
+    req = urllib.request.Request(url, headers={"apikey": key, "Authorization": f"Bearer {key}"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            rows = json.load(r)
+    except Exception as e:  # noqa: BLE001  (unreadable: scan, as a backup should)
+        print(f"::warning::Couldn't read when each exchange was last scanned ({e}); scanning as a backup.")
+        return {}
+    now = datetime.now(IST)
+    h, m = map(int, since.split(":"))
+    start = now.replace(hour=h, minute=m, second=0, microsecond=0) - timedelta(minutes=10)
+    if now < start:  # fired after midnight for yesterday's slot
+        start -= timedelta(days=1)
+    done: dict[str, str] = {}
+    for row in rows:
+        ex = row.get("exchange")
+        if ex not in exchanges or not row.get("updated_at"):
+            continue
+        try:
+            updated = datetime.fromisoformat(row["updated_at"].replace("Z", "+00:00")).astimezone(IST)
+        except ValueError:
+            continue
+        if updated >= start:
+            done[ex] = f"the {since} IST scan already ran on time (at {updated:%H:%M})"
+    return done
+
+
 def official_done() -> bool:
     """NSE was re-scanned this evening (7:30 pm IST or later) on the official prices."""
     url = os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/feed_meta?exchange=eq.NSE&select=updated_at,status"
@@ -141,6 +181,15 @@ def main() -> int:
         scan = on if len(on) == 2 else []
     else:
         scan = on
+
+    # GitHub's own timer is only a backup for the runs Supabase starts on time (and it often fires
+    # hours late): it scans only what its slot's on-time run missed.
+    since = slot_time_ist() if os.environ.get("BACKUP") == "true" else None
+    if scan and since:
+        done = covered_since(scan, since)
+        for ex, why in done.items():
+            print(f"::notice::{ex} not scanned (backup run): {why}.")
+        scan = [ex for ex in scan if ex not in done]
 
     # Scheduled runs with nothing new skip those exchanges, before installing or downloading anything.
     if scan and os.environ.get("AUTOMATIC") == "true":
