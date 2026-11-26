@@ -67,7 +67,7 @@ test("top toolbar: daily, weekly and monthly candles, chart types, and coming-so
   await expect(bar.getByRole("radio", { name: "Line" })).toHaveAttribute("aria-checked", "true");
   await bar.getByRole("radio", { name: "Candles", exact: true }).click();
 
-  for (const name of ["4h: coming soon", "Alert: coming soon", "Replay: coming soon"]) {
+  for (const name of ["4h: coming soon", "Alert: coming soon"]) {
     await bar.getByRole("button", { name }).click({ force: true });
     await expect(bar.getByRole("button", { name })).toHaveAttribute("aria-disabled", "true");
   }
@@ -544,4 +544,27 @@ test("LuxRS: compare with another index, Nifty 500 by default, kept with the set
   await expect(pick).toHaveValue("^CRSLDX");
   await pick.selectOption({ label: "Nifty 50" });
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").rsBench)).toBe("^NSEI");
+});
+
+test("bar replay: pick a bar, step forward, play, and back to today", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Replay", exact: true }).click();
+  const pick = page.getByTestId("replay-select");
+  const box = (await pick.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.45, box.y + 200, { steps: 3 });
+  await page.mouse.click(box.x + box.width * 0.45, box.y + 200);
+  const bar = page.getByRole("toolbar", { name: "Replay controls" });
+  const date = page.locator(".rp-date");
+  await expect(date).toBeVisible();
+  const first = await date.innerText();
+  // The chart now ends on the replayed bar: no candles from after it.
+  await expect(page.getByText(/^Daily · /)).toContainText(first);
+  await bar.getByRole("button", { name: "Forward one bar" }).click();
+  await expect(date).not.toHaveText(first);
+  const second = await date.innerText();
+  await bar.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(date).not.toHaveText(second, { timeout: 8000 });
+  await page.keyboard.press("Escape");
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByText(/^Daily · /)).toContainText("23 Nov 2026");
 });

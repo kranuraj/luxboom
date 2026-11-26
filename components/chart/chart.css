@@ -2842,3 +2842,111 @@ label.sd-row.sd-check {
   font: inherit;
   font-size: 14px;
 }
+
+/* ── Bar replay ── */
+.rp-select {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  cursor: col-resize;
+}
+.rp-cut {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1.5px solid #2962ff;
+  pointer-events: none;
+}
+.rp-future {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  pointer-events: none;
+}
+.rp-hint {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #131722;
+  color: #fff;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.rp-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 44px;
+  z-index: 30;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.16);
+}
+.rp-bar button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.rp-bar button:hover:not(:disabled) {
+  background: var(--chip);
+}
+.rp-bar button[aria-pressed="true"] {
+  background: color-mix(in srgb, #2962ff 14%, transparent);
+  color: #2962ff;
+}
+.rp-bar button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.rp-speed {
+  height: 32px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rp-speed:hover {
+  background: var(--chip);
+}
+.rp-date {
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rp-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 3px;
+  background: var(--rule);
+}
+@media (max-width: 720px) {
+  .rp-bar {
+    bottom: 12px;
+  }
+}

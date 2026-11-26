@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, Copy, Download, RotateCcw, Settings, ChartColumnBig, ChartColumnStacked, ChartLine, AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
+import { Bookmark, Copy, Download, Pause, Play, Scissors, StepForward, RotateCcw, Settings, ChartColumnBig, ChartColumnStacked, ChartLine, AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -12,7 +12,7 @@ import type { Timeframe } from "@/lib/chart/types";
 import { cache, loadMe, type Me } from "@/lib/client-data";
 import { readList, saveList, type ChartList } from "@/lib/chart/list";
 import { addRecent, tabForList } from "@/lib/chart/search-data";
-import { chartData } from "@/app/chart/actions";
+import { chartData, chartReplay } from "@/app/chart/actions";
 import { saveChartDefaultStyles } from "@/app/admin/actions";
 import { chartUrl } from "@/lib/chart/url";
 import { ColorPicker, SizePicker, WidthPicker } from "./ColorPicker";
@@ -184,6 +184,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const tfHere = (new URLSearchParams(window.location.search).get("tf") ?? "D").toUpperCase();
     const here = m ? `${m[1].toUpperCase()}:${decodeURIComponent(m[2]).toUpperCase()}:${tfHere === "W" || tfHere === "M" ? tfHere : "D"}` : null;
     if (here && here !== `${fromPage.exchange}:${fromPage.symbol}:${fromPage.tf}`) return;
+    if (replayFull.current) return; // a replay is showing its own bars
     setPayload(fromPage);
   }, [fromPage]);
   const router = useRouter();
@@ -191,6 +192,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const boxRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<Chart | null>(null);
   const payloadRef = useRef(payload);
+  /** Bar replay: the whole chart while a replay shows only the bars up to the replayed one. */
+  const replayFull = useRef<ChartPayload | null>(null);
   const ids = useRef(new Set<string>());
   const pendingId = useRef<string | null>(null);
   const saveTimer = useRef<number | null>(null);
@@ -327,7 +330,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const want = prefs.rsBench;
     const p = payloadRef.current;
     const key = `${p.exchange}:${p.symbol}:${p.tf}:${want}`;
-    if (demo || !want || p.benchmark === want || !p.benchmark || benchTried.current.has(key)) return;
+    if (demo || replayFull.current || !want || p.benchmark === want || !p.benchmark || benchTried.current.has(key)) return;
     benchTried.current.add(key);
     startTransition(async () => {
       const res = await chartData(p.exchange, p.symbol, p.tf, fullKey.current === `${p.exchange}:${p.symbol}:${p.tf}`, want).catch(() => null);
@@ -367,7 +370,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   // ── Drawings: save (debounced) ──
   const serialize = useCallback((): SavedDrawing[] => {
     const chart = chartRef.current;
-    const p = payloadRef.current;
+    // In a replay the chart holds only the bars so far (the same bars, from the start): drawings
+    // are placed against the whole chart.
+    const p = replayFull.current ?? payloadRef.current;
     if (!chart) return [];
     const lastIdx = p.candles.time.length - 1;
     const lastT = p.candles.time[lastIdx];
@@ -378,6 +383,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       const points = o.points.map((pt) => {
         const v = Number(pt.value);
         if (typeof pt.timestamp === "number") return { t: pt.timestamp, v };
+        if (typeof pt.dataIndex === "number" && pt.dataIndex >= 0 && pt.dataIndex <= lastIdx) return { t: p.candles.time[pt.dataIndex], v };
         const ahead = Math.max(1, Math.round((pt.dataIndex ?? lastIdx + 1) - lastIdx));
         return { t: lastT, v, a: ahead };
       });
@@ -810,7 +816,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const check = () => {
       const p = payloadRef.current;
       const key = `${p.exchange}:${p.symbol}:${p.tf}`;
-      if (busy || p.history !== "more" || fullKey.current === key) return;
+      if (busy || replayFull.current || p.history !== "more" || fullKey.current === key) return;
       if (chart.getVisibleRange().from > 2) return;
       busy = true;
       setLoadingOlder(true);
@@ -842,7 +848,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     // up when it's shown again.
     let last = Date.now();
     const refresh = () => {
-      if (document.hidden || Date.now() - last < REFRESH_MS - 1000) return;
+      if (document.hidden || replayFull.current || Date.now() - last < REFRESH_MS - 1000) return;
       last = Date.now();
       const p = payloadRef.current;
       startTransition(async () => {
@@ -1193,7 +1199,24 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         redo();
         return;
       }
-      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !mod && !e.altKey) {
+      // Replay keys, as on TradingView: Shift+→ one bar forward, Shift+↓ play / pause, Escape ends.
+      const r = replayRef.current;
+      if (r && e.key === "Escape") {
+        e.preventDefault();
+        endReplay();
+        return;
+      }
+      if (r?.phase === "on" && e.shiftKey && e.key === "ArrowRight") {
+        e.preventDefault();
+        if (!r.playing) replayTo(r.at + 1, false);
+        return;
+      }
+      if (r?.phase === "on" && e.shiftKey && e.key === "ArrowDown") {
+        e.preventDefault();
+        setReplay({ ...r, playing: !r.playing });
+        return;
+      }
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !mod && !e.altKey && !e.shiftKey) {
         // Up / down: the previous or next stock in the open side panel (else the list it came from).
         const src = sidePanel && !compact && panelList.current?.items.length ? panelList.current : list ? { name: list.name, items: list.items } : null;
         if (src && src.items.length) {
@@ -1296,6 +1319,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
    */
   const switchSeq = useRef(0);
   const switchTo = (ex: string, sym: string, nextTf: Timeframe) => {
+    // Another stock or timeframe ends a replay.
+    if (replayFull.current) endReplay(false);
     const url = chartUrl(ex, sym, nextTf);
     const seq = ++switchSeq.current;
     startTransition(async () => {
@@ -1342,6 +1367,80 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const l = saveList(name, items);
     if (l) setList(l);
     goTo(item);
+  };
+
+  // ── Bar replay, as on TradingView: Replay → pick a bar → play or step forward, every indicator
+  //    worked out on the bars so far only (the server builds each step; nothing peeks ahead). ──
+  type Replay = { phase: "select" } | { phase: "on"; at: number; playing: boolean };
+  const [replay, setReplay] = useState<Replay | null>(null);
+  const replayRef = useRef(replay);
+  replayRef.current = replay;
+  const [replaySpeed, setReplaySpeed] = useState(1);
+  const [selectX, setSelectX] = useState<number | null>(null);
+  const replaySeq = useRef(0);
+  const startReplay = () => {
+    setMenu(null);
+    cancelPending();
+    setTool(null);
+    setSelectX(null);
+    // Pick from all the bars (a replay already running shows the whole chart again to pick from).
+    if (replayFull.current) setPayload(replayFull.current);
+    else replayFull.current = payloadRef.current;
+    replaySeq.current++;
+    setReplay({ phase: "select" });
+  };
+  function endReplay(restore = true) {
+    const full = replayFull.current;
+    replayFull.current = null;
+    replaySeq.current++;
+    setReplay(null);
+    setSelectX(null);
+    if (restore && full) {
+      setPayload(full);
+      window.setTimeout(() => chartRef.current?.scrollToRealTime(200), 50);
+    }
+  }
+  /** Shows the chart as it stood when bar `at` closed (`at` counts from the chart's first bar). */
+  const replayTo = (at: number, playing: boolean) => {
+    const full = replayFull.current;
+    if (!full) return;
+    const t = full.candles.time;
+    if (at >= t.length - 1) {
+      endReplay();
+      toast("Replay reached the latest bar");
+      return;
+    }
+    const seq = ++replaySeq.current;
+    startTransition(async () => {
+      const res = await chartReplay(full.exchange, full.symbol, full.tf, t[at + 1], fullKey.current === `${full.exchange}:${full.symbol}:${full.tf}`, prefsRef.current.rsBench).catch(() => null);
+      if (seq !== replaySeq.current || !replayFull.current) return;
+      if (!res?.ok) {
+        toast(res?.reason === "limited" ? "That's a lot of replay for one hour. Please try again later." : "Couldn't load that bar", { tone: "error" });
+        setReplay((r) => (r?.phase === "on" ? { ...r, playing: false } : r));
+        return;
+      }
+      setPayload(res.payload);
+      setReplay({ phase: "on", at, playing });
+    });
+  };
+  // Playing: the next bar once this one is on screen, at the chosen speed (bars per second).
+  useEffect(() => {
+    if (replay?.phase !== "on" || !replay.playing) return;
+    const id = window.setTimeout(() => replayTo(replay.at + 1, true), Math.max(50, 1000 / replaySpeed));
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [replay, replaySpeed]);
+  /** The bar under x (px across the chart), from the whole chart; the replay starts there. */
+  const pickReplayBar = (x: number) => {
+    const chart = chartRef.current;
+    const full = replayFull.current;
+    const main = chart?.getSize("candle_pane", DomPosition.Main);
+    if (!chart || !full || !main) return;
+    const [pt] = chart.convertFromPixel([{ x: x - main.left, y: 10 }], { paneId: "candle_pane" }) as { dataIndex?: number }[];
+    const n = full.candles.time.length;
+    const at = Math.max(20, Math.min(n - 2, Math.round(pt?.dataIndex ?? n - 2)));
+    setSelectX(null);
+    replayTo(at, false);
   };
 
   // ── Header actions ──
@@ -1782,7 +1881,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             <AlarmClockPlus size={18} strokeWidth={1.8} aria-hidden="true" />
             <span>Alert</span>
           </button>
-          <button type="button" className="tb-btn tb-wide tb-soon" aria-disabled="true" data-tip="Coming soon" aria-label="Replay: coming soon">
+          <button type="button" className="tb-btn tb-wide" aria-pressed={replay !== null} data-tip="Bar replay" aria-label="Replay" onClick={() => (replay ? endReplay() : startReplay())}>
             <Rewind size={18} strokeWidth={1.8} aria-hidden="true" />
             <span>Replay</span>
           </button>
@@ -1883,6 +1982,57 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             aria-label={`${symbol} ${TF_NAME[tf].toLowerCase()} chart${shownIndicators.length ? ` with ${shownIndicators.join(", ")}` : ""}`}
           />
           <canvas ref={demoRef} className="ct-demo" aria-hidden="true" hidden={cursorMode !== "demo"} />
+          {replay?.phase === "select" && (
+            <div
+              className="rp-select"
+              data-testid="replay-select"
+              onMouseMove={(e) => setSelectX(e.clientX - e.currentTarget.getBoundingClientRect().left)}
+              onMouseLeave={() => setSelectX(null)}
+              onClick={(e) => pickReplayBar(e.clientX - e.currentTarget.getBoundingClientRect().left)}
+            >
+              {selectX !== null && (
+                <>
+                  <span className="rp-cut" style={{ left: selectX }} aria-hidden="true" />
+                  <span className="rp-future" style={{ left: selectX }} aria-hidden="true" />
+                </>
+              )}
+              <span className="rp-hint" role="status">
+                {compact ? "Tap" : "Click"} a bar to start the replay from there
+              </span>
+            </div>
+          )}
+          {replay && (
+            <div className="rp-bar" role="toolbar" aria-label="Replay controls">
+              <button type="button" aria-label="Select bar" title="Select bar" aria-pressed={replay.phase === "select"} onClick={startReplay}>
+                <Scissors size={17} strokeWidth={1.8} aria-hidden="true" />
+              </button>
+              <span className="rp-sep" aria-hidden="true" />
+              <button
+                type="button"
+                aria-label={replay.phase === "on" && replay.playing ? "Pause" : "Play"}
+                title={replay.phase === "on" && replay.playing ? "Pause (Shift+↓)" : "Play (Shift+↓)"}
+                disabled={replay.phase !== "on"}
+                onClick={() => replay.phase === "on" && setReplay({ ...replay, playing: !replay.playing })}
+              >
+                {replay.phase === "on" && replay.playing ? <Pause size={17} strokeWidth={1.8} aria-hidden="true" /> : <Play size={17} strokeWidth={1.8} aria-hidden="true" />}
+              </button>
+              <button type="button" aria-label="Forward one bar" title="Forward one bar (Shift+→)" disabled={replay.phase !== "on" || replay.playing} onClick={() => replay.phase === "on" && replayTo(replay.at + 1, false)}>
+                <StepForward size={17} strokeWidth={1.8} aria-hidden="true" />
+              </button>
+              <select className="rp-speed" aria-label="Replay speed" value={replaySpeed} onChange={(e) => setReplaySpeed(Number(e.target.value))}>
+                {REPLAY_SPEEDS.map((v) => (
+                  <option key={v} value={v}>
+                    {v}x
+                  </option>
+                ))}
+              </select>
+              {replay.phase === "on" && <span className="rp-date">{fmtDate(candles.time[last])}</span>}
+              <span className="rp-sep" aria-hidden="true" />
+              <button type="button" aria-label="Exit replay" title="Exit replay (Esc)" onClick={() => endReplay()}>
+                <X size={17} strokeWidth={1.8} aria-hidden="true" />
+              </button>
+            </div>
+          )}
           {scales.map((sc) => (
             <div
               key={sc.id}
@@ -2099,6 +2249,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                 <button type="button" onClick={() => setMenu("indicators")}>
                   <Layers size={18} strokeWidth={1.8} aria-hidden="true" />
                   <span>Indicators</span>
+                </button>
+                <button type="button" onClick={() => { setMenu(null); if (replay) endReplay(); else startReplay(); }}>
+                  <Rewind size={18} strokeWidth={1.8} aria-hidden="true" />
+                  <span>{replay ? "Exit replay" : "Bar replay"}</span>
                 </button>
                 <button type="button" onClick={() => { setMenu(null); setSettingsOpen(true); }}>
                   <Settings size={18} strokeWidth={1.8} aria-hidden="true" />
@@ -2405,6 +2559,9 @@ const WM_POS: [WatermarkPos, string][] = [
 ];
 
 /** Chart type icons: just the shapes (no axes). */
+/** Replay speeds in bars per second, as TradingView offers them. */
+const REPLAY_SPEEDS = [0.5, 1, 2, 3, 5];
+
 /** An index's name ("Nifty 50") from its symbol. */
 function benchName(sym: string | null): string {
   return CHART_RS_BENCHMARKS.find((b) => b.symbol === sym)?.name ?? (sym ?? "").replace(/^\^/, "");
