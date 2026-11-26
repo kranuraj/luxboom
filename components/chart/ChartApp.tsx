@@ -39,7 +39,7 @@ import "./chart.css";
 type Props = { payload: ChartPayload; demo: boolean; savedSettings?: Record<string, string> | null; /** The admin's default colours. */ defaultStyles?: unknown };
 
 const GROUP = "drawings";
-const PANES = { rs: "lux_rs", vol: "lux_vol" };
+const PANES = { rs: "lux_rs", rsi: "lux_rsi", vol: "lux_vol" };
 const HEIGHTS_KEY = "lb_chart_heights";
 const TOOL_ORDER_KEY = "lb_tool_order";
 const CURSOR_KEY = "lb_cursor";
@@ -102,11 +102,11 @@ function saveHeight(id: string, height: number) {
 const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
-type Panels = { boom: boolean; pac: boolean; avwap: boolean; rs: boolean; vol: boolean };
+type Panels = { boom: boolean; pac: boolean; avwap: boolean; rs: boolean; rsi: boolean; vol: boolean };
 type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string };
-const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, avwap: false, rs: true, vol: true }, styles: EMPTY_STYLES };
-const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", avwap: "Anchored VWAP", rs: "LuxRS", vol: "LuxVol" };
-const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", pac: "Price action", avwap: "Anchored VWAP", rs: "LuxRS V05.02", vol: "LuxVol V03" };
+const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, avwap: false, rs: true, rsi: false, vol: true }, styles: EMPTY_STYLES };
+const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", avwap: "Anchored VWAP", rs: "LuxRS", rsi: "RSI", vol: "LuxVol" };
+const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", pac: "Price action", avwap: "Anchored VWAP", rs: "LuxRS V05.02", rsi: "RSI 14", vol: "LuxVol V03" };
 /** A panel's style fields, grouped in order. */
 function groupsOf(p: Panel): [string, StyleField[]][] {
   const out: [string, StyleField[]][] = [];
@@ -726,6 +726,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     sync("LUXRS", PANES.rs, prefs.panels.rs && Boolean(payload.rs), saved[PANES.rs] ?? Math.round(h * (compact ? 0.2 : 0.22)), {
       lines: [{ color: pal.rsWeakBull }, { color: pal.rsFast }, { color: pal.rsSlow }],
     });
+    sync("LUXRSI", PANES.rsi, prefs.panels.rsi, saved[PANES.rsi] ?? Math.round(h * (compact ? 0.16 : 0.18)), {
+      lines: [{ color: pal.rsiLine }, { color: pal.rsiMa }],
+    });
     sync("LUXVOL", PANES.vol, prefs.panels.vol, saved[PANES.vol] ?? Math.round(h * (compact ? 0.16 : 0.18)), {
       lines: [{ color: pal.volUp }, { color: pal.volSma }],
     });
@@ -746,7 +749,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const ink = AXIS_INK[theme];
     const raf = requestAnimationFrame(() => {
       if (!box) return;
-      boldEveryOtherPrice(chart, box, ["candle_pane", PANES.rs, PANES.vol], () => ink);
+      boldEveryOtherPrice(chart, box, ["candle_pane", PANES.rs, PANES.rsi, PANES.vol], () => ink);
       chart.resize();
     });
     return () => cancelAnimationFrame(raf);
@@ -1520,6 +1523,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     prefs.panels.pac && "Price action",
     prefs.panels.avwap && "Anchored VWAP",
     prefs.panels.rs && payload.rs && "LuxRS",
+    prefs.panels.rsi && "RSI",
     prefs.panels.vol && "LuxVol",
   ].filter(Boolean) as string[];
   const toolLabel = ALL_TOOLS.find((t) => t.id === tool)?.label;
@@ -1762,6 +1766,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     { id: "pac", label: "Price action", on: prefs.panels.pac, toggle: () => panel("pac") },
     { id: "avwap", label: "Anchored VWAP", on: prefs.panels.avwap, toggle: () => panel("avwap") },
     { id: "rs", label: "LuxRS", on: prefs.panels.rs && Boolean(payload.rs), disabled: !payload.rs, toggle: () => panel("rs") },
+    { id: "rsi", label: "RSI", on: prefs.panels.rsi, toggle: () => panel("rsi") },
     { id: "vol", label: "LuxVol", on: prefs.panels.vol, toggle: () => panel("vol") },
   ];
   const indicatorItems = (
@@ -1793,6 +1798,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                     LuxRS V05.02{payload.benchmark ? ` · vs ${benchName(payload.benchmark)}` : ""}
                   </Check>
                   <StyleButton name="LuxRS" onClick={() => openStyles("rs")} />
+                </div>
+                <div className="ct-ind-row">
+                  <Check on={prefs.panels.rsi} onClick={() => panel("rsi")} strong>
+                    <IndicatorIcon id="rsi" />
+                    RSI 14
+                  </Check>
+                  <StyleButton name="RSI" onClick={() => openStyles("rsi")} />
                 </div>
                 <div className="ct-ind-row">
                   <Check on={prefs.panels.vol} onClick={() => panel("vol")} strong>

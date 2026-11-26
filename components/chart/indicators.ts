@@ -857,6 +857,76 @@ function drawVol({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxi
   return true;
 }
 
+function drawRsi({ ctx, indicator, visibleRange, bounding, xAxis, yAxis }: IndicatorDrawParams): boolean {
+  const ext = indicator.extendData as Extend | undefined;
+  if (!ext) return true;
+  const { p, pal, compact } = ext;
+  const { rsi: r, ma } = p.rsi;
+  const { from, to } = visibleRange;
+  const x = (i: number) => xAxis.convertToPixel(i);
+  const y = (v: number) => yAxis.convertToPixel(v);
+  const w = bounding.width;
+  ctx.fillStyle = pal.rsiBand;
+  ctx.fillRect(0, y(70), w, y(30) - y(70));
+  ctx.strokeStyle = pal.rsiLevel;
+  ctx.lineWidth = 1;
+  for (const lvl of [70, 50, 30]) {
+    ctx.setLineDash(lvl === 50 ? [1, 3] : [4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(0, Math.round(y(lvl)) + 0.5);
+    ctx.lineTo(w, Math.round(y(lvl)) + 0.5);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // Overbought / oversold: shade between the line and the level it crossed.
+  for (const [lvl, above, color] of [[70, true, pal.rsiOver], [30, false, pal.rsiUnder]] as const) {
+    ctx.save();
+    ctx.beginPath();
+    if (above) ctx.rect(0, 0, w, y(lvl));
+    else ctx.rect(0, y(lvl), w, bounding.height - y(lvl));
+    ctx.clip();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    let open = false;
+    let start = 0;
+    let last = 0;
+    const close = () => {
+      if (!open) return;
+      ctx.lineTo(last, y(lvl));
+      ctx.lineTo(start, y(lvl));
+      ctx.closePath();
+      open = false;
+    };
+    for (let i = Math.max(from - 1, 0); i < Math.min(to + 1, r.length); i++) {
+      const v = r[i];
+      if (v === null) {
+        close();
+        continue;
+      }
+      if (!open) {
+        ctx.moveTo(x(i), y(lvl));
+        start = x(i);
+        open = true;
+      }
+      ctx.lineTo(x(i), y(v));
+      last = x(i);
+    }
+    close();
+    ctx.fill();
+    ctx.restore();
+  }
+  strokeSeries(ctx, ma, from, to, x, y, pal.rsiMa, lw(ext, "rsiMa"));
+  strokeSeries(ctx, r, from, to, x, y, pal.rsiLine, lw(ext, "rsiLine"));
+  let lastI = Math.min(to, r.length) - 1;
+  while (lastI >= 0 && r[lastI] === null) lastI--;
+  if (lastI >= 0) {
+    const v = r[lastI] as number;
+    const cells: Cell[] = [{ label: "RSI 14", value: v.toFixed(1), color: v >= 70 ? pal.bear : v <= 30 ? pal.bull : pal.rsiLine }];
+    drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
+  }
+  return true;
+}
+
 // ── Registration ─────────────────────────────────────────────────────────────
 
 const get = (ind: { extendData: unknown }) => ind.extendData as Extend | undefined;
@@ -978,6 +1048,24 @@ export function registerLuxIndicators() {
       return data.map((_, i) => ({ rs: r?.rs[i] ?? undefined, fast: r?.fast[i] ?? undefined, slow: r?.slow[i] ?? undefined }));
     },
     draw: drawRs,
+  });
+
+  registerIndicator({
+    name: "LUXRSI",
+    shortName: "RSI",
+    precision: 2,
+    minValue: 0,
+    maxValue: 100,
+    calcParams: [0],
+    figures: [
+      { key: "rsi", title: "RSI 14: ", type: "line" },
+      { key: "ma", title: "MA 14: ", type: "line" },
+    ],
+    calc: (data: KLineData[], ind) => {
+      const r = get(ind)?.p.rsi;
+      return data.map((_, i) => ({ rsi: r?.rsi[i] ?? undefined, ma: r?.ma[i] ?? undefined }));
+    },
+    draw: drawRsi,
   });
 
   registerIndicator({

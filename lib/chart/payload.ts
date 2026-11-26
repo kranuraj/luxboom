@@ -49,6 +49,7 @@ export interface ChartPayload {
     beforePrice: number[];
     table: { ts: Num; ms: Num; market: Num; stock: Num; newHigh: boolean; beforePrice: boolean };
   } | null;
+  rsi: { rsi: Num[]; ma: Num[] };
   vol: {
     sma: Num[];
     /** Column colour per bar: u(p) d(own) l(ow) p(ocket) y (dry) w (lowest). */

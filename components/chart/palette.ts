@@ -85,6 +85,13 @@ export function palette(theme: ChartTheme) {
     crossBear: "rgb(255,23,68)",
     rsNewHigh: "rgba(76,175,80,0.4)",
     rsBefore: "rgba(76,175,80,0.6)",
+    // RSI
+    rsiLine: "#7e57c2",
+    rsiMa: "#f7a600",
+    rsiBand: dark ? "rgba(126,87,194,0.10)" : "rgba(126,87,194,0.08)",
+    rsiLevel: dark ? "#787b86" : "#9598a1",
+    rsiOver: "rgba(242,54,69,0.18)",
+    rsiUnder: "rgba(8,153,129,0.18)",
     // LuxVol
     volUp: "rgb(76,175,80)",
     volDown: "rgb(255,82,82)",
