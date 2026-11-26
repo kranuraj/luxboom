@@ -721,7 +721,7 @@ function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis
     ctx.fillStyle = pal.muted;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("LuxRS needs a year of trading history", bounding.width / 2, bounding.height / 2 + 10);
+    ctx.fillText("LuxRS starts after 20 trading days", bounding.width / 2, bounding.height / 2 + 10);
   }
 
   // Trend background: above 20 bullish, below −20 bearish.
