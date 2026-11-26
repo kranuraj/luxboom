@@ -1,22 +1,17 @@
-// A page opened before a new version went live calls buttons (server actions) and code files the new
-// version no longer has. The fix is simply to load the page again; at most once a minute, so a real
-// fault can't cause a reload loop.
-const STALE = /Server Action|older or newer deployment|ChunkLoadError|Loading chunk|dynamically imported module/i;
+// A page opened before a new version went live calls buttons (server actions) the new version no longer
+// has. Only that exact error reloads the page, at most once every 10 minutes, and never when the browser
+// can't remember the last reload (so a reload loop is impossible).
+const STALE = /Failed to find Server Action|Server Action .* was not found|older or newer deployment/i;
 
-export function isStale(e: unknown): boolean {
-  const msg = e instanceof Error ? `${e.name} ${e.message}` : String(e ?? "");
-  return STALE.test(msg);
-}
-
-/** Reloads onto the new version if this error came from an old page. True if it is reloading. */
 export function reloadIfStale(e: unknown): boolean {
-  if (!isStale(e)) return false;
+  const msg = e instanceof Error ? e.message : String(e ?? "");
+  if (!STALE.test(msg)) return false;
   try {
     const last = Number(sessionStorage.getItem("lb_stale_reload") ?? 0);
-    if (Date.now() - last < 60_000) return false;
+    if (Date.now() - last < 10 * 60_000) return false;
     sessionStorage.setItem("lb_stale_reload", String(Date.now()));
   } catch {
-    // no storage: reload anyway
+    return false;
   }
   window.location.reload();
   return true;
