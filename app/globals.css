@@ -561,6 +561,31 @@ input {
   }
 }
 
+/* Larger screens: "LuxChart" before Help, pushed to the right end of the tab row. */
+.chart-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chart-link:hover { background: var(--chip); }
+.chart-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.chart-link + .nav-search + .help-link { margin-left: 14px; }
+@media (max-width: 759px) {
+  .chart-link { display: none; }
+}
+
 .help-link:hover {
   color: var(--ink);
   text-decoration: underline;

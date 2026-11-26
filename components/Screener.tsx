@@ -455,6 +455,7 @@ export function Screener({
             </button>
           ))}
         </div>
+        <ChartShortcut exchange={exchange ?? "NSE"} fallback={rows[0]?.symbol ?? null} web />
         <ChartShortcut exchange={exchange ?? "NSE"} fallback={rows[0]?.symbol ?? null} />
         <Link className="help-link" href="/help" aria-label="Help" title="Help">
           <CircleHelp size={16} strokeWidth={1.75} aria-hidden="true" />
