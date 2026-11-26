@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { infoValues, luxboom } from "./luxboom";
 import { pac } from "./pac";
+import { avwap } from "./avwap";
 import { CHART_RS_BENCHMARKS } from "@/lib/rs";
 import { alignBenchmark, luxrs } from "./luxrs";
 import { luxvol, volStats } from "./luxvol";
@@ -84,6 +85,7 @@ export function buildPayload(
       channel: boom.channel,
     },
     pac: pac(chart),
+    avwap: avwap(chart, at(boom.breakout), at(boom.greenDot)),
     info: infoValues(daily, chart, boom),
     rs,
     vol: {

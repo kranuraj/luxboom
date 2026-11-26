@@ -28,6 +28,11 @@ export interface BoomOptions {
   pacExtremes: boolean;
   pacFvg: boolean;
   pacPoints: boolean;
+  /** Anchored VWAP lines. */
+  avwapBreakout: boolean;
+  avwapDot: boolean;
+  avwapHigh: boolean;
+  avwapLow: boolean;
   table: boolean;
   /** Which rows the info table shows. */
   tableRows: TableRows;
@@ -71,6 +76,10 @@ export const DEFAULT_BOOM: BoomOptions = {
   pacExtremes: true,
   pacFvg: false,
   pacPoints: false,
+  avwapBreakout: true,
+  avwapDot: false,
+  avwapHigh: true,
+  avwapLow: true,
   table: true,
   tableRows: { adr: true, rsi: true, from52: true, high52: false, ema10: false },
   watermark: true,
@@ -892,6 +901,64 @@ export function registerLuxIndicators() {
       const y = (v: number) => yAxis.convertToPixel(v);
       drawPacZones(ctx, ext.p.pac, ext.boom, ext.pal, x, y, bounding.width, ext.compact);
       drawPacLines(ctx, ext.p.pac, ext.boom, ext.pal, x, y, bounding.width, ext.compact);
+      return true;
+    },
+  });
+
+  // Anchored VWAP: its own indicator on the candles.
+  registerIndicator({
+    name: "LUXAVWAP",
+    shortName: "Anchored VWAP",
+    series: IndicatorSeries.Price,
+    precision: 2,
+    calcParams: [0],
+    figures: [],
+    calc: (data: KLineData[]) => data.map(() => ({})),
+    draw: ({ ctx, indicator, bounding, visibleRange, xAxis, yAxis }: IndicatorDrawParams) => {
+      const ext = indicator.extendData as Extend | undefined;
+      if (!ext?.p.avwap) return true;
+      const o = ext.boom;
+      const x = (i: number) => xAxis.convertToPixel(i);
+      const y = (v: number) => yAxis.convertToPixel(v);
+      const show: Record<string, [boolean, string, string]> = {
+        breakout: [o.avwapBreakout, ext.pal.avwapBreakout, "VWAP · Breakout"],
+        dot: [o.avwapDot, ext.pal.avwapDot, "VWAP · Green Dot"],
+        high: [o.avwapHigh, ext.pal.avwapHigh, "VWAP · Swing high"],
+        low: [o.avwapLow, ext.pal.avwapLow, "VWAP · Swing low"],
+      };
+      const width = (id: string) => ext.styles.widths[id] ?? 1.5;
+      for (const ln of ext.p.avwap) {
+        const [on, color, name] = show[ln.kind];
+        if (!on) continue;
+        const start = Math.max(ln.from, visibleRange.from - 1);
+        const end = Math.min(ln.from + ln.values.length - 1, visibleRange.to + 1);
+        if (start > end) continue;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width(`avwap${ln.kind[0].toUpperCase()}${ln.kind.slice(1)}`);
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        for (let i = start; i <= end; i++) {
+          const px = x(i);
+          const py = y(ln.values[i - ln.from]);
+          if (i === start) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        // The anchor: a small dot where the line starts.
+        if (ln.from >= visibleRange.from && ln.from <= visibleRange.to) {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(x(ln.from), y(ln.values[0]), 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Its name and price at the right, level with the line's end.
+        const last = ln.values[ln.values.length - 1];
+        ctx.font = `500 ${ext.compact ? 9 : 10}px ${FONT}`;
+        ctx.textAlign = "right";
+        ctx.textBaseline = "bottom";
+        ctx.fillStyle = color;
+        ctx.fillText(`${name} ${last.toLocaleString("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`, bounding.width - 6, y(last) - 2);
+      }
       return true;
     },
   });

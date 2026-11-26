@@ -49,6 +49,10 @@ export function palette(theme: ChartTheme) {
     ayqDown: dark ? "#f2717a" : "#B22833",
     channelLine: dark ? "rgba(150,150,150,0.8)" : "rgba(184,184,184,0.8)",
     // Price action.
+    avwapBreakout: "#9c27b0",
+    avwapDot: "#089981",
+    avwapHigh: "#f23645",
+    avwapLow: "#2962ff",
     pacBull: "#089981",
     pacBear: "#f23645",
     pacObBull: "#08998124",
