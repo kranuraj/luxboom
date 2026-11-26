@@ -11,7 +11,7 @@ export function palette(theme: ChartTheme) {
     muted: dark ? "#8c939f" : "#626a78",
     grid: dark ? "#1d2027" : "#f0f2f5",
     rule: dark ? "#272b33" : "#e6e8ec",
-    tableBg: dark ? "rgba(24,27,33,0.92)" : "rgba(255,255,255,0.92)",
+    tableBg: dark ? "#0f1115" : "#ffffff", // solid, so lines and candles behind never show through
     /** Table labels (ADR, RSI, TS…): plain black / light grey; values carry the colours. */
     label: dark ? "#d1d4dc" : "#131722",
     /** The scanner's ADR bands (lib/adr.ts), as text colours. */
