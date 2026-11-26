@@ -2,7 +2,7 @@
 // Anything not changed follows the theme's palette.
 import type { Palette } from "./palette";
 
-export type Panel = "boom" | "pac" | "rs" | "vol";
+export type Panel = "boom" | "pac" | "cp" | "rs" | "vol";
 
 /**
  * One editable part of an indicator: a palette colour, a thickness when it is a line, the group it
@@ -50,6 +50,14 @@ export const STYLE_FIELDS: Record<Panel, StyleField[]> = {
     { id: "pacDiscount", label: "Discount zone", color: "pacDiscount", group: "Premium / discount" },
     { id: "pacFvgBull", label: "Fair value gaps: bullish", color: "pacFvgBull", group: "Fair value gaps", toggle: "pacFvg" },
     { id: "pacFvgBear", label: "Fair value gaps: bearish", color: "pacFvgBear", group: "Fair value gaps" },
+  ],
+  cp: [
+    { id: "cpEngulf", label: "Engulfing (E)", color: "cpEngulf", group: "Patterns", toggle: "cpEngulf" },
+    { id: "cpHammer", label: "Hammer (H)", color: "cpHammer", group: "Patterns", toggle: "cpHammer" },
+    { id: "cpInside", label: "Inside bar (IB box)", color: "cpInside", group: "Patterns", toggle: "cpInside" },
+    { id: "cpEngulfBear", label: "Bearish engulfing", color: "cpEngulfBear", group: "Bearish colours" },
+    { id: "cpHammerBear", label: "Shooting star (bearish hammer)", color: "cpHammerBear", group: "Bearish colours" },
+    { id: "cpInsideFill", label: "Inside bar fill", color: "cpInsideFill", group: "Bearish colours" },
   ],
   rs: [
     { id: "rs", label: "RS line", color: "rsWeakBull", width: 2, group: "RS line" },

@@ -27,6 +27,16 @@ export interface BoomOptions {
   pacZones: boolean;
   pacExtremes: boolean;
   pacFvg: boolean;
+  /** Candle patterns. */
+  cpEngulf: boolean;
+  cpHammer: boolean;
+  cpInside: boolean;
+  cpBreak: boolean;
+  cpBoth: boolean;
+  cpContext: boolean;
+  cpTiny: boolean;
+  /** Bars from the right edge (0: all). */
+  cpLast: number;
   pacPoints: boolean;
   table: boolean;
   /** Which rows the info table shows. */
@@ -70,6 +80,14 @@ export const DEFAULT_BOOM: BoomOptions = {
   pacZones: true,
   pacExtremes: true,
   pacFvg: false,
+  cpEngulf: true,
+  cpHammer: true,
+  cpInside: true,
+  cpBreak: true,
+  cpBoth: false,
+  cpContext: true,
+  cpTiny: true,
+  cpLast: 60,
   pacPoints: false,
   table: true,
   tableRows: { adr: true, rsi: true, from52: true, high52: false, ema10: false },
@@ -848,6 +866,68 @@ function drawVol({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxi
   return true;
 }
 
+function drawCp(ctx: CanvasRenderingContext2D, ext: Extend, from: number, to: number, x: Px, y: Px, gap: number) {
+  const { p, pal, boom: o, compact } = ext;
+  const cp = p.cp;
+  const n = p.candles.close.length;
+  const first = o.cpLast > 0 ? n - o.cpLast : 0;
+  const { high, low } = p.candles;
+  const show = (i: number, bull: boolean, inCtx: boolean, tiny: boolean) =>
+    i >= first && i >= from - 1 && i <= to && (bull || o.cpBoth) && (!o.cpContext || inCtx) && (!o.cpTiny || !tiny);
+  const size = compact ? 9 : 10;
+  ctx.font = `700 ${size}px ${FONT}`;
+  ctx.textAlign = "center";
+  // Stack marks on the same bar so E and H never sit on top of each other.
+  const stack = new Map<string, number>();
+  const mark = (i: number, bull: boolean, label: string, color: string) => {
+    const key = `${i}${bull}`;
+    const k = stack.get(key) ?? 0;
+    stack.set(key, k + 1);
+    const step = size + 10;
+    const cx = x(i);
+    const base = bull ? y(low[i]) + 6 + k * step : y(high[i]) - 6 - k * step;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    if (bull) {
+      ctx.moveTo(cx, base);
+      ctx.lineTo(cx - 4, base + 6);
+      ctx.lineTo(cx + 4, base + 6);
+    } else {
+      ctx.moveTo(cx, base);
+      ctx.lineTo(cx - 4, base - 6);
+      ctx.lineTo(cx + 4, base - 6);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.textBaseline = bull ? "top" : "bottom";
+    ctx.fillText(label, cx, bull ? base + 7 : base - 7);
+  };
+  if (o.cpInside) {
+    for (const [m, last, brk, up] of cp.inside) {
+      const end = Math.max(last, m);
+      if (end < first || m > to || end < from - 1) continue;
+      const w = Math.max(gap, 3);
+      const left = x(m) - w / 2 - 1;
+      const right = x(end) + w / 2 + 1;
+      const top = y(high[m]);
+      const bottom = y(low[m]);
+      ctx.fillStyle = pal.cpInsideFill;
+      ctx.fillRect(left, top, right - left, bottom - top);
+      ctx.strokeStyle = pal.cpInside;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 2]);
+      ctx.strokeRect(Math.round(left) + 0.5, Math.round(top) + 0.5, Math.round(right - left), Math.round(bottom - top));
+      ctx.setLineDash([]);
+      ctx.fillStyle = pal.cpInside;
+      ctx.textBaseline = "bottom";
+      ctx.fillText("IB", (left + right) / 2, top - 3);
+      if (o.cpBreak && brk >= 0 && brk >= first && (up || o.cpBoth)) mark(brk, up, up ? "IB↑" : "IB↓", pal.cpInside);
+    }
+  }
+  if (o.cpEngulf) for (const [i, bull, c, t] of cp.engulf) if (show(i, bull, c, t)) mark(i, bull, "E", bull ? pal.cpEngulf : pal.cpEngulfBear);
+  if (o.cpHammer) for (const [i, bull, c, t] of cp.hammer) if (show(i, bull, c, t)) mark(i, bull, bull ? "H" : "S", bull ? pal.cpHammer : pal.cpHammerBear);
+}
+
 // ── Registration ─────────────────────────────────────────────────────────────
 
 const get = (ind: { extendData: unknown }) => ind.extendData as Extend | undefined;
@@ -892,6 +972,23 @@ export function registerLuxIndicators() {
       const y = (v: number) => yAxis.convertToPixel(v);
       drawPacZones(ctx, ext.p.pac, ext.boom, ext.pal, x, y, bounding.width, ext.compact);
       drawPacLines(ctx, ext.p.pac, ext.boom, ext.pal, x, y, bounding.width, ext.compact);
+      return true;
+    },
+  });
+
+  // Candle patterns: E / H marks under (bullish) or over (bearish) the candle, and inside-bar boxes.
+  registerIndicator({
+    name: "LUXCP",
+    shortName: "Candle patterns",
+    series: IndicatorSeries.Price,
+    precision: 2,
+    calcParams: [0],
+    figures: [],
+    calc: (data: KLineData[]) => data.map(() => ({})),
+    draw: ({ ctx, indicator, visibleRange, xAxis, yAxis, barSpace }: IndicatorDrawParams) => {
+      const ext = indicator.extendData as Extend | undefined;
+      if (!ext?.p.cp) return true;
+      drawCp(ctx, ext, visibleRange.from, visibleRange.to, (i) => xAxis.convertToPixel(i), (v) => yAxis.convertToPixel(v), barSpace.gapBar);
       return true;
     },
   });

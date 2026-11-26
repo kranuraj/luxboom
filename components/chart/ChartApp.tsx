@@ -102,11 +102,11 @@ function saveHeight(id: string, height: number) {
 const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
-type Panels = { boom: boolean; pac: boolean; rs: boolean; vol: boolean };
+type Panels = { boom: boolean; pac: boolean; cp: boolean; rs: boolean; vol: boolean };
 type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string };
-const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, rs: true, vol: true }, styles: EMPTY_STYLES };
-const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", rs: "LuxRS", vol: "LuxVol" };
-const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", pac: "Price action", rs: "LuxRS V05.02", vol: "LuxVol V03" };
+const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, cp: false, rs: true, vol: true }, styles: EMPTY_STYLES };
+const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", cp: "Candle patterns", rs: "LuxRS", vol: "LuxVol" };
+const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", pac: "Price action", cp: "Candle patterns", rs: "LuxRS V05.02", vol: "LuxVol V03" };
 /** A panel's style fields, grouped in order. */
 function groupsOf(p: Panel): [string, StyleField[]][] {
   const out: [string, StyleField[]][] = [];
@@ -721,6 +721,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const TABLE_GAP = { top: compact ? 40 : 34, bottom: 0.1 };
     sync("LUXBOOM", "candle_pane", prefs.panels.boom, 0, { lines: pal.ema.map((color) => ({ color, size: 1 })) });
     sync("LUXPAC", "candle_pane", prefs.panels.pac, 0);
+    sync("LUXCP", "candle_pane", prefs.panels.cp, 0);
     const saved = readHeights();
     sync("LUXRS", PANES.rs, prefs.panels.rs && Boolean(payload.rs), saved[PANES.rs] ?? Math.round(h * (compact ? 0.2 : 0.22)), {
       lines: [{ color: pal.rsWeakBull }, { color: pal.rsFast }, { color: pal.rsSlow }],
@@ -1517,6 +1518,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const shownIndicators = [
     prefs.panels.boom && "LuxBoom",
     prefs.panels.pac && "Price action",
+    prefs.panels.cp && "Candle patterns",
     prefs.panels.rs && payload.rs && "LuxRS",
     prefs.panels.vol && "LuxVol",
   ].filter(Boolean) as string[];
@@ -1758,6 +1760,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const indicatorSwitches: IndicatorSwitch[] = [
     { id: "boom", label: "LuxBoom", on: prefs.panels.boom, toggle: () => panel("boom") },
     { id: "pac", label: "Price action", on: prefs.panels.pac, toggle: () => panel("pac") },
+    { id: "cp", label: "Candle patterns", on: prefs.panels.cp, toggle: () => panel("cp") },
     { id: "rs", label: "LuxRS", on: prefs.panels.rs && Boolean(payload.rs), disabled: !payload.rs, toggle: () => panel("rs") },
     { id: "vol", label: "LuxVol", on: prefs.panels.vol, toggle: () => panel("vol") },
   ];
@@ -1776,6 +1779,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                     Price action
                   </Check>
                   <StyleButton name="Price action" onClick={() => openStyles("pac")} />
+                </div>
+                <div className="ct-ind-row">
+                  <Check on={prefs.panels.cp} onClick={() => panel("cp")} strong>
+                    <IndicatorIcon id="cp" />
+                    Candle patterns
+                  </Check>
+                  <StyleButton name="Candle patterns" onClick={() => openStyles("cp")} />
                 </div>
                 <div className="ct-ind-row">
                   <Check on={prefs.panels.rs} onClick={() => panel("rs")} strong disabled={!payload.rs}>
@@ -2519,6 +2529,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                           ))}
                         </>
                       )}
+                      {styleOf === "cp" && group === "Patterns" && (
+                        <label className="sd-row sd-check sd-indent">
+                          <input type="checkbox" checked={prefs.boom.cpBreak} disabled={!prefs.boom.cpInside} onChange={() => boomOpt("cpBreak")} />
+                          Mark the inside-bar breakout (IB↑)
+                        </label>
+                      )}
                       {styleOf === "boom" && group === "Deviation channel" && (
                         <label className="sd-row sd-check sd-indent">
                           <input type="checkbox" checked={prefs.boom.channelExtend} disabled={!prefs.boom.channel} onChange={() => boomOpt("channelExtend")} />
@@ -2527,6 +2543,40 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                       )}
                     </section>
                   ))}
+                  {styleOf === "cp" && (
+                    <section className="sd-group">
+                      <h3>Show</h3>
+                      <div className="sd-row cs-row">
+                        <span className="sd-label">Direction</span>
+                        <div className="cs-seg" role="radiogroup" aria-label="Pattern direction">
+                          {([false, true] as const).map((both) => (
+                            <button key={String(both)} type="button" role="radio" aria-checked={prefs.boom.cpBoth === both} onClick={() => prefs.boom.cpBoth !== both && boomOpt("cpBoth")}>
+                              {both ? "Both" : "Bullish"}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <label className="sd-row sd-check">
+                        <input type="checkbox" checked={prefs.boom.cpContext} onChange={() => boomOpt("cpContext")} />
+                        Only in context (at a pullback low / rally high)
+                      </label>
+                      <label className="sd-row sd-check">
+                        <input type="checkbox" checked={prefs.boom.cpTiny} onChange={() => boomOpt("cpTiny")} />
+                        Ignore tiny candles
+                      </label>
+                      <div className="sd-row cs-row">
+                        <span className="sd-label">On the last</span>
+                        <div className="cs-seg" role="radiogroup" aria-label="Show patterns on the last bars">
+                          {[30, 60, 120, 0].map((v) => (
+                            <button key={v} type="button" role="radio" aria-checked={prefs.boom.cpLast === v} onClick={() => changePrefs({ ...prefs, boom: { ...prefs.boom, cpLast: v } })}>
+                              {v ? v : "All"}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <p className="sd-note">E engulfing: control flips. H hammer: buyers defend a level (S, its bearish mirror). IB inside bar: compression before expansion; IB↑ marks the breakout.</p>
+                    </section>
+                  )}
                   {styleOf === "rs" && (
                     <section className="sd-group">
                       <h3>Compare with</h3>

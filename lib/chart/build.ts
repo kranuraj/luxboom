@@ -6,6 +6,7 @@ import { pac } from "./pac";
 import { CHART_RS_BENCHMARKS } from "@/lib/rs";
 import { alignBenchmark, luxrs } from "./luxrs";
 import { luxvol, volStats } from "./luxvol";
+import { patterns } from "./patterns";
 import type { ChartPayload, Exchange, Num } from "./payload";
 import { dayToTime, type Candles, type Timeframe } from "./types";
 import { toMonthly, toWeekly } from "./weekly";
@@ -84,6 +85,7 @@ export function buildPayload(
       channel: boom.channel,
     },
     pac: pac(chart),
+    cp: patterns(chart),
     info: infoValues(daily, chart, boom),
     rs,
     vol: {

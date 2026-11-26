@@ -81,6 +81,13 @@ export function palette(theme: ChartTheme) {
     crossBear: "rgb(255,23,68)",
     rsNewHigh: "rgba(76,175,80,0.4)",
     rsBefore: "rgba(76,175,80,0.6)",
+    // Candle patterns
+    cpEngulf: "#089981",
+    cpEngulfBear: "#f23645",
+    cpHammer: "#2962ff",
+    cpHammerBear: "#e040fb",
+    cpInside: "#ff9800",
+    cpInsideFill: "rgba(255,152,0,0.12)",
     // LuxVol
     volUp: "rgb(76,175,80)",
     volDown: "rgb(255,82,82)",
