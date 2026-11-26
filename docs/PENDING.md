@@ -6,6 +6,8 @@ they confirm them.
 
 ## Needed now
 
+- [ ] **Speed:** add `ACCESS_COOKIE_SECRET` in Vercel (see below) — without it every page load and chart action makes three database calls; with it, most make none.
+- [x] Run `supabase/member-access.sql` in the Supabase SQL editor (the page guard's three database calls become one; works without it, just slower).
 - [x] Full chart history (`chart-history` branch): run `supabase/chart-history.sql` in the Supabase SQL editor,
       merge, then GitHub → Actions → **Chart history** → Run workflow three times: NSE / all, then BSE / all, then
       INDEX / all (the NSE run takes up to about an hour, once). After that a short weekly run keeps it up to date.
