@@ -7,7 +7,7 @@ they confirm them.
 ## Needed now
 
 - [x] Terms v7 and the updated Privacy notice (`terms-v7` branch): run `supabase/security-retention.sql` in the Supabase SQL editor (deletes security / usage log entries after 12 months, as the notice now says), (done: scheduled job 8). Then say "merge". After the deploy, members are asked to agree to version 7 on their next visit.
-- [ ] **Sign-in never refused (critical):** run `supabase/device-newest-wins.sql` in the Supabase SQL editor. Up to 3 devices stay signed in; a sign-in on a new device always works and signs out the least recently used one, so no member is locked out as a "third device" again.
+- [x] **Sign-in never refused (critical, done 26 Nov):** run `supabase/device-newest-wins.sql` in the Supabase SQL editor. Up to 3 devices stay signed in; a sign-in on a new device always works and signs out the least recently used one, so no member is locked out as a "third device" again.
 - [x] **Sign-in lockouts (urgent, done 26 Nov):** run `supabase/device-heal.sql` in the Supabase SQL editor. Members whose device cookie was lost (cleared browsing data, cleaner apps, new browser profile) were being refused as a "third device" on their own computer. After it runs, the same browser on the same system takes its old slot back, and a device unused for 30 days frees its slot. The last query in the file lists the members refused in the past week and their devices.
 - [ ] Re-run **Chart history** for **INDEX** (all): the earlier run failed on the "^" in index symbols, which is now fixed on main. BSE run still to do as well.
 - [ ] **Speed:** add `ACCESS_COOKIE_SECRET` in Vercel (see below) — without it every page load and chart action makes three database calls; with it, most make none.
