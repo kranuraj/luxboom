@@ -3,10 +3,12 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { infoValues, luxboom } from "./luxboom";
 import { pac } from "./pac";
+import { avwap } from "./avwap";
 import { CHART_RS_BENCHMARKS } from "@/lib/rs";
 import { alignBenchmark, luxrs } from "./luxrs";
 import { luxvol, volStats } from "./luxvol";
 import { patterns } from "./patterns";
+import { rsi } from "./rsi";
 import type { ChartPayload, Exchange, Num } from "./payload";
 import { dayToTime, type Candles, type Timeframe } from "./types";
 import { toMonthly, toWeekly } from "./weekly";
@@ -66,6 +68,7 @@ export function buildPayload(
   }
 
   const vol = luxvol(chart);
+  const r14 = rsi(chart);
   const keyCode = (k: string | null) => (k ? k.slice(0, 1).toUpperCase() + (k.endsWith("Up") ? "u" : "d") : "");
 
   return {
@@ -86,8 +89,10 @@ export function buildPayload(
     },
     pac: pac(chart),
     cp: patterns(chart),
+    avwap: avwap(chart, at(boom.breakout), at(boom.greenDot)),
     info: infoValues(daily, chart, boom),
     rs,
+    rsi: { rsi: line(r14.rsi), ma: line(r14.ma) },
     vol: {
       sma: line(vol.sma),
       color: vol.color.map((c) => VOL_CODE[c]).join(""),

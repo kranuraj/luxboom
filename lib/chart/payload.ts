@@ -36,6 +36,8 @@ export interface ChartPayload {
   /** Price action: structure breaks, order blocks, equal highs / lows, swing range, fair value gaps. */
   pac: import("./pac").Pac | null;
   cp: import("./patterns").Patterns;
+  /** Anchored VWAPs from the latest GD Breakout, Green Dot, swing high and swing low. */
+  avwap: import("./avwap").AvwapLine[];
   info: { adr: Num; rsi: Num; fromHigh52: Num; high52: Num; ema10Dist: Num };
   rs: {
     rs: Num[];
@@ -48,6 +50,7 @@ export interface ChartPayload {
     beforePrice: number[];
     table: { ts: Num; ms: Num; market: Num; stock: Num; newHigh: boolean; beforePrice: boolean };
   } | null;
+  rsi: { rsi: Num[]; ma: Num[] };
   vol: {
     sma: Num[];
     /** Column colour per bar: u(p) d(own) l(ow) p(ocket) y (dry) w (lowest). */

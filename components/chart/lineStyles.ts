@@ -2,7 +2,7 @@
 // Anything not changed follows the theme's palette.
 import type { Palette } from "./palette";
 
-export type Panel = "boom" | "pac" | "cp" | "rs" | "vol";
+export type Panel = "boom" | "pac" | "cp" | "avwap" | "rs" | "rsi" | "vol";
 
 /**
  * One editable part of an indicator: a palette colour, a thickness when it is a line, the group it
@@ -36,6 +36,12 @@ export const STYLE_FIELDS: Record<Panel, StyleField[]> = {
     { id: "channelLine", label: "Channel lines", color: "channelLine", group: "Deviation channel", toggle: "channel" },
     { id: "channelOuter", label: "Outer fill", color: "channelOuter", group: "Deviation channel" },
     { id: "channelInner", label: "Inner fill", color: "channelInner", group: "Deviation channel" },
+  ],
+  avwap: [
+    { id: "avwapBreakout", label: "From the latest GD Breakout", color: "avwapBreakout", width: 1.5, group: "Anchors", toggle: "avwapBreakout" },
+    { id: "avwapDot", label: "From the latest Green Dot", color: "avwapDot", width: 1.5, group: "Anchors", toggle: "avwapDot" },
+    { id: "avwapHigh", label: "From the latest swing high", color: "avwapHigh", width: 1.5, group: "Anchors", toggle: "avwapHigh" },
+    { id: "avwapLow", label: "From the latest swing low", color: "avwapLow", width: 1.5, group: "Anchors", toggle: "avwapLow" },
   ],
   pac: [
     { id: "pacBull", label: "Bullish structure (BOS / CHoCH)", color: "pacBull", group: "Structure (BOS / CHoCH)" },
@@ -76,6 +82,14 @@ export const STYLE_FIELDS: Record<Panel, StyleField[]> = {
     { id: "rsBefore", label: "RS new high before price", color: "rsBefore", width: 2, dot: true, group: "Marks" },
     { id: "crossBull", label: "Bullish cross", color: "crossBull", group: "Marks" },
     { id: "crossBear", label: "Bearish cross", color: "crossBear", group: "Marks" },
+  ],
+  rsi: [
+    { id: "rsiLine", label: "RSI 14", color: "rsiLine", width: 2, group: "Lines" },
+    { id: "rsiMa", label: "Average (14)", color: "rsiMa", width: 1, group: "Lines" },
+    { id: "rsiLevel", label: "70 / 50 / 30 levels", color: "rsiLevel", group: "Zones" },
+    { id: "rsiBand", label: "30–70 band", color: "rsiBand", group: "Zones" },
+    { id: "rsiOver", label: "Overbought fill", color: "rsiOver", group: "Zones" },
+    { id: "rsiUnder", label: "Oversold fill", color: "rsiUnder", group: "Zones" },
   ],
   vol: [
     { id: "volUp", label: "Up volume", color: "volUp", group: "Volume bars" },

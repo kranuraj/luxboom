@@ -98,3 +98,12 @@ they confirm them.
 - [ ] Supabase → Settings → API → Max rows: 1000 (caps how much one request can download).
 - [ ] GitHub → Settings → Code security: turn on Dependabot alerts, secret scanning and push protection.
 - [x] Decide on purging the old readable signal engine from git history (rewrites history; needs your explicit OK).
+
+## Future ideas (from the indicator research, not started)
+
+- [ ] Market breadth: share of NSE stocks above their 50 / 200-day average, new highs minus new lows (cheap: the scan has the data); also a market filter for signals.
+- [ ] Relative Rotation Graph for themes / sectors (Leading, Weakening, Lagging, Improving from RS-Ratio and RS-Momentum).
+- [ ] Auto chart patterns (zigzag-based, as Trendoscope's open-source work) and divergence-based support / resistance.
+- [ ] Volatility-adaptive (ATR) trailing stop as an exit guide for GD Breakout signals.
+- [ ] LuxLead (leadership breakout: market filter, near 52-week high with RS near its high, tight base, breakout on volume) — concept only; backtest stopped on request.
+

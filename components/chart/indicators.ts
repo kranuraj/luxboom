@@ -38,6 +38,11 @@ export interface BoomOptions {
   /** Bars from the right edge (0: all). */
   cpLast: number;
   pacPoints: boolean;
+  /** Anchored VWAP lines. */
+  avwapBreakout: boolean;
+  avwapDot: boolean;
+  avwapHigh: boolean;
+  avwapLow: boolean;
   table: boolean;
   /** Which rows the info table shows. */
   tableRows: TableRows;
@@ -89,6 +94,10 @@ export const DEFAULT_BOOM: BoomOptions = {
   cpTiny: true,
   cpLast: 60,
   pacPoints: false,
+  avwapBreakout: true,
+  avwapDot: false,
+  avwapHigh: true,
+  avwapLow: true,
   table: true,
   tableRows: { adr: true, rsi: true, from52: true, high52: false, ema10: false },
   watermark: true,
@@ -928,6 +937,76 @@ function drawCp(ctx: CanvasRenderingContext2D, ext: Extend, from: number, to: nu
   if (o.cpHammer) for (const [i, bull, c, t] of cp.hammer) if (show(i, bull, c, t)) mark(i, bull, bull ? "H" : "S", bull ? pal.cpHammer : pal.cpHammerBear);
 }
 
+function drawRsi({ ctx, indicator, visibleRange, bounding, xAxis, yAxis }: IndicatorDrawParams): boolean {
+  const ext = indicator.extendData as Extend | undefined;
+  if (!ext) return true;
+  const { p, pal, compact } = ext;
+  const { rsi: r, ma } = p.rsi;
+  const { from, to } = visibleRange;
+  const x = (i: number) => xAxis.convertToPixel(i);
+  const y = (v: number) => yAxis.convertToPixel(v);
+  const w = bounding.width;
+  ctx.fillStyle = pal.rsiBand;
+  ctx.fillRect(0, y(70), w, y(30) - y(70));
+  ctx.strokeStyle = pal.rsiLevel;
+  ctx.lineWidth = 1;
+  for (const lvl of [70, 50, 30]) {
+    ctx.setLineDash(lvl === 50 ? [1, 3] : [4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(0, Math.round(y(lvl)) + 0.5);
+    ctx.lineTo(w, Math.round(y(lvl)) + 0.5);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // Overbought / oversold: shade between the line and the level it crossed.
+  for (const [lvl, above, color] of [[70, true, pal.rsiOver], [30, false, pal.rsiUnder]] as const) {
+    ctx.save();
+    ctx.beginPath();
+    if (above) ctx.rect(0, 0, w, y(lvl));
+    else ctx.rect(0, y(lvl), w, bounding.height - y(lvl));
+    ctx.clip();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    let open = false;
+    let start = 0;
+    let last = 0;
+    const close = () => {
+      if (!open) return;
+      ctx.lineTo(last, y(lvl));
+      ctx.lineTo(start, y(lvl));
+      ctx.closePath();
+      open = false;
+    };
+    for (let i = Math.max(from - 1, 0); i < Math.min(to + 1, r.length); i++) {
+      const v = r[i];
+      if (v === null) {
+        close();
+        continue;
+      }
+      if (!open) {
+        ctx.moveTo(x(i), y(lvl));
+        start = x(i);
+        open = true;
+      }
+      ctx.lineTo(x(i), y(v));
+      last = x(i);
+    }
+    close();
+    ctx.fill();
+    ctx.restore();
+  }
+  strokeSeries(ctx, ma, from, to, x, y, pal.rsiMa, lw(ext, "rsiMa"));
+  strokeSeries(ctx, r, from, to, x, y, pal.rsiLine, lw(ext, "rsiLine"));
+  let lastI = Math.min(to, r.length) - 1;
+  while (lastI >= 0 && r[lastI] === null) lastI--;
+  if (lastI >= 0) {
+    const v = r[lastI] as number;
+    const cells: Cell[] = [{ label: "RSI 14", value: v.toFixed(1), color: v >= 70 ? pal.bear : v <= 30 ? pal.bull : pal.rsiLine }];
+    drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
+  }
+  return true;
+}
+
 // ── Registration ─────────────────────────────────────────────────────────────
 
 const get = (ind: { extendData: unknown }) => ind.extendData as Extend | undefined;
@@ -976,6 +1055,64 @@ export function registerLuxIndicators() {
     },
   });
 
+  // Anchored VWAP: its own indicator on the candles.
+  registerIndicator({
+    name: "LUXAVWAP",
+    shortName: "Anchored VWAP",
+    series: IndicatorSeries.Price,
+    precision: 2,
+    calcParams: [0],
+    figures: [],
+    calc: (data: KLineData[]) => data.map(() => ({})),
+    draw: ({ ctx, indicator, bounding, visibleRange, xAxis, yAxis }: IndicatorDrawParams) => {
+      const ext = indicator.extendData as Extend | undefined;
+      if (!ext?.p.avwap) return true;
+      const o = ext.boom;
+      const x = (i: number) => xAxis.convertToPixel(i);
+      const y = (v: number) => yAxis.convertToPixel(v);
+      const show: Record<string, [boolean, string, string]> = {
+        breakout: [o.avwapBreakout, ext.pal.avwapBreakout, "VWAP · Breakout"],
+        dot: [o.avwapDot, ext.pal.avwapDot, "VWAP · Green Dot"],
+        high: [o.avwapHigh, ext.pal.avwapHigh, "VWAP · Swing high"],
+        low: [o.avwapLow, ext.pal.avwapLow, "VWAP · Swing low"],
+      };
+      const width = (id: string) => ext.styles.widths[id] ?? 1.5;
+      for (const ln of ext.p.avwap) {
+        const [on, color, name] = show[ln.kind];
+        if (!on) continue;
+        const start = Math.max(ln.from, visibleRange.from - 1);
+        const end = Math.min(ln.from + ln.values.length - 1, visibleRange.to + 1);
+        if (start > end) continue;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width(`avwap${ln.kind[0].toUpperCase()}${ln.kind.slice(1)}`);
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        for (let i = start; i <= end; i++) {
+          const px = x(i);
+          const py = y(ln.values[i - ln.from]);
+          if (i === start) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        // The anchor: a small dot where the line starts.
+        if (ln.from >= visibleRange.from && ln.from <= visibleRange.to) {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(x(ln.from), y(ln.values[0]), 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Its name and price at the right, level with the line's end.
+        const last = ln.values[ln.values.length - 1];
+        ctx.font = `500 ${ext.compact ? 9 : 10}px ${FONT}`;
+        ctx.textAlign = "right";
+        ctx.textBaseline = "bottom";
+        ctx.fillStyle = color;
+        ctx.fillText(`${name} ${last.toLocaleString("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`, bounding.width - 6, y(last) - 2);
+      }
+      return true;
+    },
+  });
+
   // Candle patterns: E / H marks under (bullish) or over (bearish) the candle, and inside-bar boxes.
   registerIndicator({
     name: "LUXCP",
@@ -1008,6 +1145,24 @@ export function registerLuxIndicators() {
       return data.map((_, i) => ({ rs: r?.rs[i] ?? undefined, fast: r?.fast[i] ?? undefined, slow: r?.slow[i] ?? undefined }));
     },
     draw: drawRs,
+  });
+
+  registerIndicator({
+    name: "LUXRSI",
+    shortName: "RSI",
+    precision: 2,
+    minValue: 0,
+    maxValue: 100,
+    calcParams: [0],
+    figures: [
+      { key: "rsi", title: "RSI 14: ", type: "line" },
+      { key: "ma", title: "MA 14: ", type: "line" },
+    ],
+    calc: (data: KLineData[], ind) => {
+      const r = get(ind)?.p.rsi;
+      return data.map((_, i) => ({ rsi: r?.rsi[i] ?? undefined, ma: r?.ma[i] ?? undefined }));
+    },
+    draw: drawRsi,
   });
 
   registerIndicator({
