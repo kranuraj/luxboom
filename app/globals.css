@@ -4116,3 +4116,14 @@ html { scrollbar-gutter: stable; }
   line-height: 1;
   box-shadow: inset 0 0 0 1px var(--rule);
 }
+/* A logo: on white in both themes (company logos are drawn for a light background), cropped round. */
+.stock-logo.has-img {
+  overflow: hidden;
+  background: #fff;
+}
+.stock-logo.has-img img {
+  display: block;
+  width: 78%;
+  height: 78%;
+  object-fit: contain;
+}
