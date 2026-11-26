@@ -159,7 +159,7 @@ const periodOf = (day: string) => Number(day.slice(0, 4)) * 10 + Math.floor((Num
 
 /** A stock's years before its stored quarters (supabase/chart-history.sql), or nothing. */
 async function olderYears(supabase: Awaited<ReturnType<typeof import("@/lib/supabase/server").createClient>>, exchange: string, symbol: string): Promise<Row | null> {
-  const { data, error } = await supabase.storage.from("chart-history").download(`${exchange}/${symbol}.json.gz`);
+  const { data, error } = await supabase.storage.from("chart-history").download(`${exchange}/${symbol.replace("^", "_IDX_")}.json.gz`) // Storage refuses "^" (index symbols);
   if (error || !data) return null;
   try {
     const { gunzipSync } = await import("node:zlib");

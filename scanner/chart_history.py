@@ -31,6 +31,11 @@ URL = os.environ["SUPABASE_URL"].rstrip("/")
 KEY = os.environ["SUPABASE_SERVICE_KEY"]
 HEAD = {"apikey": KEY, "Authorization": f"Bearer {KEY}"}
 BUCKET = "chart-history"
+
+
+def key(sym: str) -> str:
+    """Storage refuses "^" in names, so index symbols (^CRSLDX) are stored as _IDX_CRSLDX."""
+    return sym.replace("^", "_IDX_")
 SUFFIX = {"NSE": ".NS", "BSE": ".BO", "INDEX": ""}
 EPOCH = date(1970, 1, 1)
 BATCH = 40
@@ -88,7 +93,7 @@ def existing(exchange: str) -> set[str]:
         )
         r.raise_for_status()
         page = r.json()
-        out.update(o["name"].removesuffix(".json.gz") for o in page if o.get("name", "").endswith(".json.gz"))
+        out.update(o["name"].removesuffix(".json.gz").replace("_IDX_", "^") for o in page if o.get("name", "").endswith(".json.gz"))
         if len(page) < 1000:
             return out
         offset += 1000
@@ -141,7 +146,7 @@ def upload(exchange: str, sym: str, df: pd.DataFrame) -> None:
         body["volume"].append(num(row.Volume))
     data = gzip.compress(json.dumps(body, separators=(",", ":")).encode(), compresslevel=9)
     r = requests.post(
-        f"{URL}/storage/v1/object/{BUCKET}/{exchange}/{sym}.json.gz",
+        f"{URL}/storage/v1/object/{BUCKET}/{exchange}/{key(sym)}.json.gz",
         headers={**HEAD, "Content-Type": "application/octet-stream", "x-upsert": "true", "Cache-Control": "max-age=86400"},
         data=data,
         timeout=60,
