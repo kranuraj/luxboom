@@ -122,7 +122,7 @@ function useSearchLists(demo: boolean, exchange: string) {
 const same = (a: WatchItem, b: WatchItem) => a.exchange === b.exchange && a.symbol === b.symbol;
 
 /** One of the screener's lists, as it is today. */
-function TabPanel({ demo, exchange, tab, current, onGo, onList }: { demo: boolean; exchange: string; tab: Exclude<SearchTab, "all">; current: WatchItem; onGo: Go; onList?: Props["onList"] }) {
+export function TabPanel({ demo, exchange, tab, current, onGo, onList }: { demo: boolean; exchange: string; tab: Exclude<SearchTab, "all">; current: WatchItem; onGo: Go; onList?: Props["onList"] }) {
   const lists = useSearchLists(demo, exchange);
   const items = lists?.[tab] ?? null;
   const label = PANELS.find((p) => p.id === tab)!.label;
