@@ -916,7 +916,8 @@ function drawCp(ctx: CanvasRenderingContext2D, ext: Extend, from: number, to: nu
       const end = Math.max(last, m);
       if (end < first || m > to || end < from - 1) continue;
       // Bullish only: inside bars in an uptrend (compression before the next leg up).
-      if (!o.cpBoth && !rising) continue;
+      // ...and only active (not yet broken) or successful (broken upward): a break down removes it.
+      if (!o.cpBoth && (!rising || (brk >= 0 && !up))) continue;
       const w = Math.max(gap, 3);
       const left = x(m) - w / 2 - 1;
       const right = x(end) + w / 2 + 1;

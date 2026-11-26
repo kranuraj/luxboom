@@ -2596,7 +2596,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                           ))}
                         </div>
                       </div>
-                      <p className="sd-note">E engulfing: control flips. H hammer: buyers defend a level (S, its bearish mirror). IB inside bar in an uptrend (close above the 20-day average, 20 above 50): compression before expansion; IB↑ marks the breakout. "Both" also shows inside bars in downtrends.</p>
+                      <p className="sd-note">E engulfing: control flips. H hammer: buyers defend a level (S, its bearish mirror). IB inside bar in an uptrend (close above the 20-day average, 20 above 50): compression before expansion; IB↑ marks the breakout; a close below the box removes it. "Both" also shows inside bars in downtrends.</p>
                     </section>
                   )}
                   {styleOf === "rs" && (
