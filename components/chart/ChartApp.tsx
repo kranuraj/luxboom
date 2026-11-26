@@ -1862,7 +1862,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
   return (
     <div className="chart-page" data-chart-theme={theme}>
-      <CopyGuard active={!demo && Boolean(me) && !me?.isAdmin} label={me?.viewer?.email ?? me?.viewer?.name ?? "LuxBoom member"} />
+      <CopyGuard active={!demo && Boolean(me) && !me?.isAdmin} />
       <header className="ct-head">
         <Link href="/" className="ct-back" aria-label="Back to the screener" onClick={(e) => {
           if (window.history.length > 1) {
@@ -2693,7 +2693,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                 <h3>Watermark</h3>
                 <div className="sd-row">
                   <label className="sd-label sd-check">
-                    <input type="checkbox" checked={prefs.boom.watermark} onChange={() => boomOpt("watermark")} />
+                    <input type="checkbox" checked={prefs.boom.symbolMark} onChange={() => boomOpt("symbolMark")} />
                     Ticker and timeframe
                   </label>
                   <ColorPicker
@@ -2707,7 +2707,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                   <span className="sd-label">Position</span>
                   <div className="cs-seg" role="radiogroup" aria-label="Watermark position">
                     {WM_POS.map(([v, label]) => (
-                      <button key={v} type="button" role="radio" aria-checked={prefs.boom.watermarkPos === v} aria-label={label} title={label} disabled={!prefs.boom.watermark} onClick={() => changePrefs({ ...prefs, boom: { ...prefs.boom, watermarkPos: v } })}>
+                      <button key={v} type="button" role="radio" aria-checked={prefs.boom.watermarkPos === v} aria-label={label} title={label} disabled={!prefs.boom.symbolMark} onClick={() => changePrefs({ ...prefs, boom: { ...prefs.boom, watermarkPos: v } })}>
                         <span className={`cs-pos cs-pos-${v}`} aria-hidden="true" />
                       </button>
                     ))}
@@ -2717,7 +2717,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                   <span className="sd-label">Size</span>
                   <div className="cs-seg" role="radiogroup" aria-label="Watermark size">
                     {(["S", "M", "L", "XL"] as const).map((label, k) => (
-                      <button key={label} type="button" role="radio" aria-checked={prefs.boom.watermarkSize === k + 1} disabled={!prefs.boom.watermark} onClick={() => changePrefs({ ...prefs, boom: { ...prefs.boom, watermarkSize: k + 1 } })}>
+                      <button key={label} type="button" role="radio" aria-checked={prefs.boom.watermarkSize === k + 1} disabled={!prefs.boom.symbolMark} onClick={() => changePrefs({ ...prefs, boom: { ...prefs.boom, watermarkSize: k + 1 } })}>
                         {label}
                       </button>
                     ))}

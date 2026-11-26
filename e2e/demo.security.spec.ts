@@ -63,10 +63,10 @@ test("AI crawlers and scripted clients are refused; preview bots and browsers ar
   expect(browser.headers()["x-robots-tag"]).toContain("noai");
 });
 
-test("members can't select, copy, right-click or print; a watermark carries their name", async ({ page }) => {
+test("members can't select, copy, right-click or print; no on-screen watermark", async ({ page }) => {
   await page.goto("/?guard=1");
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
-  await expect(page.locator(".guard-watermark")).toHaveCount(1);
+  await expect(page.locator(".guard-watermark")).toHaveCount(0);
   expect(await page.evaluate(() => getComputedStyle(document.body).userSelect)).toBe("none");
   // Copy and right-click events are cancelled.
   const cancelled = await page.evaluate(() => {

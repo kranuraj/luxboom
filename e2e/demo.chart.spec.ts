@@ -318,13 +318,14 @@ test("chart settings: watermark on / off with its own colour, and reset back to 
   await page.getByRole("button", { name: "Chart settings" }).click();
   const panel = page.getByRole("dialog", { name: "Chart settings" });
   const box = panel.getByRole("checkbox", { name: "Ticker and timeframe" });
-  await expect(box).toBeChecked();
-  await box.uncheck();
+  // Off by default; a member can switch it on, and it stays on.
+  await expect(box).not.toBeChecked();
+  await box.check();
   const prefs = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom ?? {});
-  expect((await prefs()).watermark).toBe(false);
+  expect((await prefs()).symbolMark).toBe(true);
   await page.reload();
   await expect(chart(page).locator("canvas").first()).toBeVisible();
-  expect((await prefs()).watermark).toBe(false);
+  expect((await prefs()).symbolMark).toBe(true);
 
   // Reset: a second tap confirms; everything goes back to the defaults.
   await page.getByRole("button", { name: "Chart settings" }).click();
@@ -455,6 +456,7 @@ test("the brush stays on for stroke after stroke; other tools are picked each ti
 test("watermark: position (corners or centre) and size, kept with the settings", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Chart settings" }).click();
+  await page.getByRole("checkbox", { name: "Ticker and timeframe" }).check();
   await page.getByRole("radiogroup", { name: "Watermark position" }).getByRole("radio", { name: "Bottom right" }).click();
   await page.getByRole("radiogroup", { name: "Watermark size" }).getByRole("radio", { name: "M" }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom)).toMatchObject({ watermarkPos: "br", watermarkSize: 2 });

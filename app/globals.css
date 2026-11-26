@@ -3464,17 +3464,7 @@ html.guarded [contenteditable="true"] {
 html.guarded img,
 html.guarded svg { -webkit-user-drag: none; }
 
-.guard-watermark {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  pointer-events: none;
-  background-repeat: repeat;
-  opacity: 0.04;
-}
-@media (prefers-color-scheme: dark) {
-  .guard-watermark { filter: invert(1); }
-}
+
 .guard-devtools {
   position: fixed;
   inset: 0;

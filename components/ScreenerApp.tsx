@@ -212,7 +212,7 @@ export function ScreenerApp(props: Props) {
     <>
       <InstallPrompt demo={demo} />
       <PinnedHead />
-      <CopyGuard active={demo ? guardPreview() : Boolean(me) && !me?.isAdmin} label={me?.viewer?.email ?? me?.viewer?.name ?? "LuxBoom member"} />
+      <CopyGuard active={demo ? guardPreview() : Boolean(me) && !me?.isAdmin} />
       <TopBar
         exchange={exchange}
         onExchange={switchTo}

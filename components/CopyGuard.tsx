@@ -1,13 +1,11 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { reportGuard } from "@/app/actions";
 
 type Props = {
   /** On for members; admins and the demo are left alone. */
   active: boolean;
-  /** Shown faintly across the page, so a leaked screenshot names the account it came from. */
-  label: string;
 };
 
 // Keys that copy, select everything, save, print or open the page source / developer tools.
@@ -35,10 +33,10 @@ function inField(target: EventTarget | null) {
 
 /**
  * Members can't select, copy, right-click, drag, save or print the page; attempts go to the
- * security log. A faint watermark carries their username. Determined users can still get round
+ * security log. Determined users can still get round
  * a web page's limits; this stops casual copying and makes leaks traceable.
  */
-export function CopyGuard({ active, label }: Props) {
+export function CopyGuard({ active }: Props) {
 
   useEffect(() => {
     if (!active) return;
@@ -114,17 +112,6 @@ export function CopyGuard({ active, label }: Props) {
     };
   }, [active]);
 
-  // The watermark: the username and date, tiled at a slant, nearly invisible on screen.
-  const pattern = useMemo(() => {
-    const text = `${label} · ${new Date().toISOString().slice(0, 10)}`.replace(/[<>&"]/g, "");
-    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='320' height='180'><text x='10' y='100' transform='rotate(-24 160 90)' font-family='sans-serif' font-size='14' fill='black'>${text}</text></svg>`;
-    return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
-  }, [label]);
-
-  if (!active) return null;
-  return (
-    <>
-      <div className="guard-watermark" aria-hidden="true" style={{ backgroundImage: pattern }} />
-    </>
-  );
+  // No on-screen watermark (removed at the owner's request: it made the pages look messy).
+  return null;
 }

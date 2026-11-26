@@ -52,7 +52,8 @@ export interface BoomOptions {
   /** Which rows the info table shows. */
   tableRows: TableRows;
   /** The ticker and timeframe, large and faint behind the candles (TradingView's symbol watermark). */
-  watermark: boolean;
+  /** Off by default (owner, 26 Nov 2026). A new name, so settings saved with the old "on" start off too. */
+  symbolMark: boolean;
   /** Its colour with opacity (#rrggbbaa); empty = the theme's text colour, very faint. */
   watermarkColor: string;
   /** Where it sits: a corner or the centre. */
@@ -108,7 +109,7 @@ export const DEFAULT_BOOM: BoomOptions = {
   avwapLow: true,
   table: true,
   tableRows: { adr: true, rsi: true, from52: true, high52: false, ema10: false },
-  watermark: true,
+  symbolMark: false,
   watermarkColor: "",
   watermarkPos: "c",
   watermarkSize: 4,
@@ -547,7 +548,7 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
   const inView = (i: number) => i >= from - 1 && i <= to;
 
   // Watermark: the ticker and timeframe, large and very faint in the middle, behind everything.
-  if (o.watermark) {
+  if (o.symbolMark) {
     const label = `${p.symbol} · 1${p.tf}`;
     const scale = [0.35, 0.55, 0.75, 1][Math.max(1, Math.min(4, Math.round(o.watermarkSize ?? 4))) - 1];
     let size = Math.max(12, Math.min(72, Math.max(22, bounding.width / 7)) * scale);
