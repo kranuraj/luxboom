@@ -25,7 +25,7 @@ test("candle patterns: engulfing, hammer and inside bar with breakout", () => {
   );
   expect(p.engulf.map((m) => [m[0], m[1]])).toContainEqual([1, true]);
   expect(p.hammer.map((m) => [m[0], m[1]])).toContainEqual([2, true]);
-  expect(p.inside).toContainEqual([3, 5, 6, true]);
+  expect(p.inside).toContainEqual([3, 5, 6, true, false]);
 });
 
 test("candle patterns: found on real stocks, all within range", () => {

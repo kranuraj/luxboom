@@ -912,9 +912,11 @@ function drawCp(ctx: CanvasRenderingContext2D, ext: Extend, from: number, to: nu
     ctx.fillText(label, cx, bull ? base + 7 : base - 7);
   };
   if (o.cpInside) {
-    for (const [m, last, brk, up] of cp.inside) {
+    for (const [m, last, brk, up, rising] of cp.inside) {
       const end = Math.max(last, m);
       if (end < first || m > to || end < from - 1) continue;
+      // Bullish only: inside bars in an uptrend (compression before the next leg up).
+      if (!o.cpBoth && !rising) continue;
       const w = Math.max(gap, 3);
       const left = x(m) - w / 2 - 1;
       const right = x(end) + w / 2 + 1;
