@@ -2,7 +2,7 @@ name: Scan NSE and BSE
 
 on:
   # Started on time by Supabase (supabase/scan-trigger.sql) with the slot as an input; by hand it scans
-  # every exchange that is on. GitHub's own schedule below is a backup: it often runs late or not at all.
+  # every exchange that is on. Supabase also starts a slot again if it was missed (supabase/scan-backup.sql).
   workflow_dispatch:
     inputs:
       slot:
@@ -14,16 +14,9 @@ on:
         description: "Started by the schedule (skips market holidays)"
         type: boolean
         default: false
-  schedule:
-    # Times are UTC (IST − 5:30), Monday to Friday. Each run starts ~25 minutes before members are
-    # told to expect fresh data (lib/schedule.ts); scanner/plan.py decides what a run scans.
-    # Keep all three in step.
-    - cron: "3 4 * * 1-5"     # 09:33 IST → by 10:00, one exchange on (single)
-    - cron: "3 6 * * 1-5"     # 11:33 IST → by 12:00, one exchange on (single)
-    - cron: "2 7 * * 1-5"     # 12:32 IST → by 13:00, both exchanges on (both)
-    - cron: "3 8 * * 1-5"     # 13:33 IST → by 14:00, one exchange on (single)
-    - cron: "45 10 * * 1-5"   # 16:15 IST → by 16:45, after the close, always (confirmed)
-    - cron: "3 14 * * 1-5"    # 19:33 IST → NSE again on NSE's official end-of-day prices (official)
+  # No GitHub timer: Supabase starts every slot on time (supabase/scan-trigger.sql) and starts it again
+  # about 30 minutes later only if it was missed (supabase/scan-backup.sql). GitHub's own timer fired
+  # hours late and cost a run every time. Slot times: scan-trigger.sql, plan.py and lib/schedule.ts.
 
 # The scan only needs to read this repository. Secrets are given only to the steps that use them,
 # never to `pip install`, so package install code can't read them.
