@@ -27,6 +27,9 @@ export interface BoomOptions {
   pacZones: boolean;
   pacExtremes: boolean;
   pacFvg: boolean;
+  /** LuxBoom's signal lines, apart from the dots. */
+  greenLine: boolean;
+  redLine: boolean;
   /** Order blocks shown on each side (nearest to the last price first). */
   pacObCount: number;
   /** Candle patterns. */
@@ -87,6 +90,8 @@ export const DEFAULT_BOOM: BoomOptions = {
   pacZones: true,
   pacExtremes: true,
   pacFvg: false,
+  greenLine: true,
+  redLine: true,
   pacObCount: 2,
   cpEngulf: true,
   cpHammer: true,
@@ -659,8 +664,8 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
 
   // Signal lines: the latest Green Dot's high and Red Dot's low, extended right.
   if (o.signals) {
-    for (const [lineAt, color, id] of [[b.greenLine, pal.greenLine, "greenLine"], [b.redLine, pal.redLine, "redLine"]] as const) {
-      if (!lineAt) continue;
+    for (const [lineAt, color, id, lineOn] of [[b.greenLine, pal.greenLine, "greenLine", o.greenLine], [b.redLine, pal.redLine, "redLine", o.redLine]] as const) {
+      if (!lineAt || !lineOn) continue;
       ctx.lineWidth = lw(ext, id);
       const yy = Math.round(y(lineAt.price)) + 0.5;
       ctx.strokeStyle = color;
