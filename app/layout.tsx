@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { TermsGate } from "@/components/TermsGate";
+import { TERMS_HEADER } from "@/lib/terms-default";
+import { getCurrentTerms } from "@/lib/terms-store";
 import "./globals.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { AppCheck } from "@/components/AppCheck";
@@ -39,10 +42,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Light / dark / system, picked on the profile page and kept in a cookie, so the page arrives in it.
   const saved = (await cookies()).get("lb_theme")?.value;
   const theme = saved === "dark" || saved === "system" ? saved : "light";
+  // Newer Terms of use: a pop-up over the page the member is on, never a sign-out or a trip elsewhere.
+  const terms = (await headers()).get(TERMS_HEADER) === "1" ? await getCurrentTerms() : null;
   return (
     <html lang="en-IN" data-theme={theme}>
       <body>
         {children}
+        {terms && <TermsGate terms={terms} updated stay />}
         <ServiceWorker />
         <AppCheck />
         <ChartPicker />

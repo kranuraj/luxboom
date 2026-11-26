@@ -5,7 +5,7 @@ import { supabaseAnonKey, supabaseUrl } from "@/lib/config";
 import { todayIST } from "@/lib/dates";
 import { deviceLabel } from "@/lib/device-label";
 import { isTempPassword } from "@/lib/members";
-import { DEFAULT_TERMS_VERSION } from "@/lib/terms-default";
+import { DEFAULT_TERMS_VERSION, TERMS_HEADER } from "@/lib/terms-default";
 import { REMEMBER_COOKIE, withRemember } from "@/lib/remember";
 
 const PUBLIC_PATHS = ["/login", "/auth", "/terms", "/privacy", "/help", "/robots.txt", "/manifest.webmanifest", "/sw.js"];
@@ -13,7 +13,7 @@ export const ACCESS_COOKIE = "lb_access";
 // How long a member's approval state is remembered before it is checked again.
 const ACCESS_TTL_MS = 2 * 60 * 1000;
 
-type Access = { u: string; s?: string; approved: boolean; admin: boolean; needsProfile: boolean; t: number };
+type Access = { u: string; s?: string; approved: boolean; admin: boolean; needsProfile: boolean; /** A newer Terms of use to agree to (a pop-up over the page, not a trip to /welcome). */ needsTerms?: boolean; t: number };
 
 // The cached access state is signed so it can't be edited in the browser. Its own secret when set,
 // otherwise the server key. Without either (local development) nothing is cached and every visit
@@ -55,10 +55,12 @@ async function writeAccess(response: NextResponse, access: Access) {
 }
 
 // Refreshes the session cookie and routes members by access state:
-// signed out → /login, missing details, terms not agreed or a temporary password → /welcome,
+// signed out → /login, missing details or a temporary password → /welcome, newer Terms → a pop-up over the page,
 // waiting for approval or past the expiry date → /pending, admin pages → admins only.
 // This is navigation only; the database's security rules decide what each person can actually read or change.
 export async function updateSession(request: NextRequest, requestHeaders: Headers) {
+  // Only this file says a member must agree to new Terms; a browser can't ask for the pop-up itself.
+  requestHeaders.delete(TERMS_HEADER);
   let response = NextResponse.next({ request: { headers: requestHeaders } });
   const remember = request.cookies.get(REMEMBER_COOKIE)?.value !== "0";
 
@@ -193,14 +195,14 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
         Boolean(profile?.is_admin) ||
         (profile?.status === "approved" && (!profile.expires_at || profile.expires_at >= todayIST())),
       admin: Boolean(profile?.is_admin),
-      // Set-up is needed for a missing username or terms not yet agreed (once the column exists).
-      needsProfile:
-        (hasDetailColumns && !profile?.tradingview_username) ||
-        Boolean(profile && "terms_version" in profile && (profile.terms_version ?? 0) < termsVersion),
+      // Set-up (/welcome) is needed for a missing username. New Terms are agreed in a pop-up over
+      // whatever page the member is on, so an update never looks like being signed out.
+      needsProfile: hasDetailColumns && !profile?.tradingview_username,
+      needsTerms: Boolean(profile && "terms_version" in profile && (profile.terms_version ?? 0) < termsVersion),
       t: Date.now(),
     };
     // Only a settled, approved state is remembered; anything else is checked again next time.
-    if (access.approved && !access.needsProfile) await writeAccess(response, access);
+    if (access.approved && !access.needsProfile && !access.needsTerms) await writeAccess(response, access);
   }
 
   const { approved, admin } = access;
@@ -216,6 +218,13 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
   if (approved && path.startsWith("/pending")) return redirect("/");
   if (path.startsWith("/admin") && !admin) return redirect("/");
 
+  if (approved && access.needsTerms && !isPublic && !onWelcome) {
+    // The page loads as usual, with the Terms pop-up over it (app/layout.tsx). Agreeing reloads the page.
+    requestHeaders.set(TERMS_HEADER, "1");
+    const res = NextResponse.next({ request: { headers: requestHeaders } });
+    response.cookies.getAll().forEach((c) => res.cookies.set(c));
+    return res;
+  }
   return response;
 }
 
