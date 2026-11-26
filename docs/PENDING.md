@@ -6,7 +6,7 @@ they confirm them.
 
 ## Needed now
 
-- [ ] Terms v7 and the updated Privacy notice (`terms-v7` branch): run `supabase/security-retention.sql` in the Supabase SQL editor (deletes security / usage log entries after 12 months, as the notice now says), then say "merge". After the deploy, members are asked to agree to version 7 on their next visit.
+- [x] Terms v7 and the updated Privacy notice (`terms-v7` branch): run `supabase/security-retention.sql` in the Supabase SQL editor (deletes security / usage log entries after 12 months, as the notice now says), (done: scheduled job 8). Then say "merge". After the deploy, members are asked to agree to version 7 on their next visit.
 - [ ] **Speed:** add `ACCESS_COOKIE_SECRET` in Vercel (see below) — without it every page load and chart action makes three database calls; with it, most make none.
 - [x] Run `supabase/member-access.sql` in the Supabase SQL editor (the page guard's three database calls become one; works without it, just slower).
 - [x] Full chart history (`chart-history` branch): run `supabase/chart-history.sql` in the Supabase SQL editor,
