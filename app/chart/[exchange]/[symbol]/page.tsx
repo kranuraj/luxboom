@@ -20,7 +20,10 @@ export default async function ChartPage({ params, searchParams }: { params: Prom
   if ((exchange !== "NSE" && exchange !== "BSE") || !SYMBOL_RE.test(symbol)) notFound();
   const tfParam = (await searchParams).tf?.toUpperCase();
   const tf = tfParam === "W" ? "W" : tfParam === "M" ? "M" : "D";
-  const access = isDemo ? "ok" : await chartAccess();
+  // The access check and the member's settings at the same time (both are needed for a member's chart).
+  const [access, savedSettings, defaultStyles] = isDemo
+    ? (["ok", null, null] as const)
+    : await Promise.all([chartAccess(), loadChartSettings().catch(() => null), loadChartDefaultStyles().catch(() => null)]);
   if (access !== "ok") {
     return (
       <div className="chart-empty">
@@ -39,7 +42,6 @@ export default async function ChartPage({ params, searchParams }: { params: Prom
     );
   }
   // The member's settings first: they say which index LuxRS compares against.
-  const savedSettings = isDemo ? null : await loadChartSettings().catch(() => null);
   let compareWith: string | undefined;
   try {
     compareWith = (JSON.parse(savedSettings?.lb_chart_prefs ?? "null") as { rsBench?: string } | null)?.rsBench;
@@ -60,6 +62,5 @@ export default async function ChartPage({ params, searchParams }: { params: Prom
     );
   }
   // One chart for every stock: switching swaps the candles in place (no rebuild), as TradingView does.
-  const defaultStyles = isDemo ? null : await loadChartDefaultStyles().catch(() => null);
   return <ChartApp defaultStyles={defaultStyles} payload={payload} demo={isDemo} savedSettings={savedSettings} />;
 }
