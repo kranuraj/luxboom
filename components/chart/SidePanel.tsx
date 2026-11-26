@@ -69,7 +69,12 @@ export function SidePanel({ demo, exchange, current, open, onOpen, onGo, onList,
     <div className="sp">
       {open && (
         <aside className="sp-panel" aria-label={PANELS.find((p) => p.id === open)?.label}>
-          {open === "watch" ? <WatchPanel demo={demo} exchange={exchange} current={current} onGo={onGo} onList={onList} /> : <TabPanel demo={demo} exchange={exchange} tab={open} current={current} onGo={onGo} onList={onList} />}
+          {open === "watch" ? (
+            <>
+              <WatchPanel demo={demo} exchange={exchange} current={current} onGo={onGo} onList={onList} />
+              <MarketsGroup current={current} onGo={onGo} />
+            </>
+          ) : <TabPanel demo={demo} exchange={exchange} tab={open} current={current} onGo={onGo} onList={onList} />}
         </aside>
       )}
       <nav className="sp-rail" aria-label="Stock lists">
@@ -351,5 +356,33 @@ export function WatchPanel({ demo, exchange, current, onGo, onList }: { demo: bo
         </p>
       )}
     </>
+  );
+}
+
+/** Markets: Bitcoin and gold, live (Binance's public prices, in US dollars), under the watch list. */
+const MARKET_ITEMS: (WatchItem & { label: string; name: string })[] = [
+  { exchange: "MKT", symbol: "BTC", label: "BTC/USD", name: "Bitcoin" },
+  { exchange: "MKT", symbol: "XAU", label: "XAU/USD", name: "Gold (via PAXG)" },
+];
+
+export function MarketsGroup({ current, onGo }: { current: WatchItem; onGo: Go }) {
+  return (
+    <section className="sp-markets" aria-label="Markets">
+      <h3 className="sp-sub">
+        Markets <span className="sp-live">Live</span>
+      </h3>
+      <ul className="sp-list">
+        {MARKET_ITEMS.map((i) => (
+          <li key={i.symbol} className="sp-row" aria-current={same(i, current) ? "true" : undefined}>
+            <button type="button" className="sp-go" onClick={() => onGo(i, "Markets", MARKET_ITEMS)}>
+              <StockLogo symbol={i.symbol} />
+              <span className="sp-sym" title={`${i.name} · ${i.label}`}>
+                {i.label}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

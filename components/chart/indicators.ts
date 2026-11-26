@@ -728,7 +728,7 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     if (o.tableRows.rsi && info.rsi !== null) cells.push({ label: "RSI", value: info.rsi.toFixed(2), color: rsiColor(info.rsi, pal) });
     if (o.tableRows.from52 && info.fromHigh52 !== null) cells.push({ label: "52W High", value: pct(info.fromHigh52), color: pal.neutral });
     if (o.tableRows.high52 && info.high52 !== null)
-      cells.push({ label: "52W High", value: `₹${info.high52.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`, color: pal.neutral });
+      cells.push({ label: "52W High", value: `${ext.p.exchange === "MKT" ? "$" : "₹"}${info.high52.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`, color: pal.neutral });
     if (o.tableRows.ema10 && info.ema10Dist !== null)
       cells.push({ label: "From EMA 10 –", value: pct(info.ema10Dist), color: info.ema10Dist >= 0 ? pal.bull : pal.bear });
     const rows = oneRow(cells);
@@ -887,7 +887,7 @@ function drawVol({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxi
       color: ud === null ? pal.neutral : ud >= 1.2 ? pal.bull : ud <= 0.8 ? pal.bear : pal.neutral,
     },
   ];
-  drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
+  drawTable(ctx, oneRow(p.exchange === "MKT" ? cells.slice(1) : cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
   return true;
 }
 

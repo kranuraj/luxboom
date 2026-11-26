@@ -1,0 +1,53 @@
+import "server-only";
+import { buildPayload } from "./build";
+import { BINANCE_INTERVAL, MARKET_NAMES, MARKET_PAIRS } from "./market-pairs";
+import type { ChartPayload } from "./payload";
+import { isIntraday, type Candles, type Timeframe } from "./types";
+
+// Markets: Bitcoin and gold, live from Binance's free public market data (no key, no account).
+// Nothing is stored: candles come from Binance, the indicators are worked out here as for stocks, and
+// the server's shared cache keeps each answer for 60 seconds, so Binance is asked at most once a minute
+// per coin and timeframe however many members are watching. The live candle itself moves in each
+// browser, straight from Binance's stream (components/chart/ChartApp.tsx).
+
+// PAXG: one token per troy ounce of gold; it follows XAU/USD closely (no free live XAU/USD feed exists).
+export const MARKETS = {
+  BTC: { pair: MARKET_PAIRS.BTC, name: MARKET_NAMES.BTC },
+  XAU: { pair: MARKET_PAIRS.XAU, name: MARKET_NAMES.XAU },
+} as const;
+export type MarketSymbol = keyof typeof MARKETS;
+export const isMarket = (s: string): s is MarketSymbol => s in MARKETS;
+
+const BASE = "https://data-api.binance.vision/api/v3/klines";
+
+async function klines(pair: string, interval: string, limit = 1000): Promise<Candles> {
+  const res = await fetch(`${BASE}?symbol=${pair}&interval=${interval}&limit=${limit}`, { next: { revalidate: 60 } });
+  if (!res.ok) throw new Error(`Binance ${res.status}`);
+  const rows = (await res.json()) as [number, string, string, string, string, string][];
+  const c: Candles = { time: [], open: [], high: [], low: [], close: [], volume: [] };
+  for (const r of rows) {
+    c.time.push(r[0]);
+    c.open.push(Number(r[1]));
+    c.high.push(Number(r[2]));
+    c.low.push(Number(r[3]));
+    c.close.push(Number(r[4]));
+    c.volume.push(Number(r[5]));
+  }
+  return c;
+}
+
+export async function loadMarket(symbol: MarketSymbol, tf: Timeframe): Promise<ChartPayload | null> {
+  const m = MARKETS[symbol];
+  try {
+    const daily = await klines(m.pair, "1d");
+    const candles = isIntraday(tf) ? await klines(m.pair, BINANCE_INTERVAL[tf]) : daily;
+    if (!candles.time.length) return null;
+    const payload = buildPayload({ exchange: "MKT", symbol, name: m.name, updatedAt: new Date().toISOString(), benchmark: null }, candles, null, tf, daily);
+    // Turnover in crore rupees means nothing for a US-dollar market.
+    payload.vol.stats = { ...payload.vol.stats, turnoverCr: null, turnoverChange: null };
+    return { ...payload, history: "all" };
+  } catch (e) {
+    console.error("loadMarket:", (e as Error).message);
+    return null;
+  }
+}

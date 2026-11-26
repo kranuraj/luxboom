@@ -1,7 +1,8 @@
 // What the chart page receives: candles plus the indicators' finished results. No indicator logic.
 import type { Timeframe } from "./types";
 
-export type Exchange = "NSE" | "BSE";
+/** MKT: Markets (Bitcoin and gold), live from Binance, never stored. */
+export type Exchange = "NSE" | "BSE" | "MKT";
 
 /** Number arrays travel with null for missing values. */
 export type Num = number | null;

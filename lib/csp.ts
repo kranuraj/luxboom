@@ -13,7 +13,7 @@ export function contentSecurityPolicy(nonce: string) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
-    `connect-src 'self' ${supabaseUrl} ${supabaseUrl.replace(/^https:/, "wss:")}`.trim(),
+    `connect-src 'self' ${supabaseUrl} ${supabaseUrl.replace(/^https:/, "wss:")} wss://data-stream.binance.vision`.trim(),
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",

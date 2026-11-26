@@ -17,6 +17,7 @@ export default async function ChartPage({ params, searchParams }: { params: Prom
   const p = await params;
   const exchange = p.exchange.toUpperCase();
   const symbol = decodeURIComponent(p.symbol).toUpperCase();
+  if (exchange === "MKT") return marketPage(symbol, (await searchParams).tf);
   if ((exchange !== "NSE" && exchange !== "BSE") || !SYMBOL_RE.test(symbol)) notFound();
   const tfParam = (await searchParams).tf?.toUpperCase();
   const tf = tfParam === "W" ? "W" : tfParam === "M" ? "M" : "D";
@@ -63,4 +64,30 @@ export default async function ChartPage({ params, searchParams }: { params: Prom
   }
   // One chart for every stock: switching swaps the candles in place (no rebuild), as TradingView does.
   return <ChartApp defaultStyles={defaultStyles} payload={payload} demo={isDemo} savedSettings={savedSettings} />;
+}
+
+/** Markets (Bitcoin, gold): live from Binance, nothing stored; 15-minute candles to start with. */
+async function marketPage(symbol: string, tfParam?: string) {
+  const { isMarket, loadMarket } = await import("@/lib/chart/markets");
+  const { isIntraday } = await import("@/lib/chart/types");
+  if (!isMarket(symbol)) notFound();
+  const t = tfParam?.toUpperCase() ?? "";
+  const tf = isIntraday(t) || t === "D" || t === "W" || t === "M" ? t : "15";
+  const [payload, savedSettings, defaultStyles] = await Promise.all([
+    loadMarket(symbol, tf),
+    isDemo ? null : loadChartSettings().catch(() => null),
+    isDemo ? null : loadChartDefaultStyles().catch(() => null),
+  ]);
+  if (!payload) {
+    return (
+      <div className="chart-empty">
+        <h1>{symbol}</h1>
+        <p>Couldn&apos;t reach the price feed just now. Please try again in a minute.</p>
+        <Link className="button primary" href="/">
+          Back to the screener
+        </Link>
+      </div>
+    );
+  }
+  return <ChartApp payload={payload} demo={isDemo} savedSettings={savedSettings} defaultStyles={defaultStyles} />;
 }
