@@ -1,6 +1,6 @@
 "use client";
 
-import { Blend, Bookmark, Check, ChevronDown, Circle, Diamond, GripVertical, ListPlus, Pencil, Plus, Trash2, Undo2, X } from "lucide-react";
+import { Blend, Bookmark, Check, Coins, ChevronDown, Circle, Diamond, GripVertical, ListPlus, Pencil, Plus, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StockLogo } from "@/components/StockLogo";
 import { toast } from "@/lib/toast";
@@ -27,7 +27,7 @@ import {
 // The chart's right side, as on TradingView: a strip of icons on the far right (the watch list, then
 // the screener's lists) and, beside it, the panel of the one picked. Click a stock to switch to it.
 
-export type PanelId = "watch" | Exclude<SearchTab, "all">;
+export type PanelId = "watch" | "markets" | Exclude<SearchTab, "all">;
 type Go = (item: WatchItem, listName: string, items: WatchItem[]) => void;
 
 export const PANELS: { id: PanelId; label: string }[] = [
@@ -36,6 +36,7 @@ export const PANELS: { id: PanelId; label: string }[] = [
   { id: "gdb", label: "GD Breakout" },
   { id: "rt", label: "RT" },
   { id: "rs", label: "RS" },
+  { id: "markets", label: "Markets" },
 ];
 
 /** The same plain line icons as the screener's tabs; a bookmark for the watch list. */
@@ -45,6 +46,7 @@ export function PanelIcon({ id, size = 18 }: { id: PanelId; size?: number }) {
   if (id === "gd") return <Circle {...p} size={size - 1} />;
   if (id === "gdb") return <Diamond {...p} />;
   if (id === "rt") return <Undo2 {...p} className="retest-icon" />;
+  if (id === "markets") return <Coins {...p} />;
   return <Blend {...p} />;
 }
 
@@ -70,10 +72,9 @@ export function SidePanel({ demo, exchange, current, open, onOpen, onGo, onList,
       {open && (
         <aside className="sp-panel" aria-label={PANELS.find((p) => p.id === open)?.label}>
           {open === "watch" ? (
-            <>
-              <WatchPanel demo={demo} exchange={exchange} current={current} onGo={onGo} onList={onList} />
-              <MarketsGroup current={current} onGo={onGo} />
-            </>
+            <WatchPanel demo={demo} exchange={exchange} current={current} onGo={onGo} onList={onList} />
+          ) : open === "markets" ? (
+            <MarketsGroup current={current} onGo={onGo} />
           ) : <TabPanel demo={demo} exchange={exchange} tab={open} current={current} onGo={onGo} onList={onList} />}
         </aside>
       )}
@@ -367,10 +368,12 @@ const MARKET_ITEMS: (WatchItem & { label: string; name: string })[] = [
 
 export function MarketsGroup({ current, onGo }: { current: WatchItem; onGo: Go }) {
   return (
-    <section className="sp-markets" aria-label="Markets">
-      <h3 className="sp-sub">
-        Markets <span className="sp-live">Live</span>
-      </h3>
+    <>
+      <header className="sp-head">
+        <h2 className="sp-title">
+          Markets <span className="sp-live">Live</span>
+        </h2>
+      </header>
       <ul className="sp-list">
         {MARKET_ITEMS.map((i) => (
           <li key={i.symbol} className="sp-row" aria-current={same(i, current) ? "true" : undefined}>
@@ -383,6 +386,7 @@ export function MarketsGroup({ current, onGo }: { current: WatchItem; onGo: Go }
           </li>
         ))}
       </ul>
-    </section>
+      <p className="sp-note">Prices from Binance, in US dollars. Gold follows XAU/USD through PAXG.</p>
+    </>
   );
 }

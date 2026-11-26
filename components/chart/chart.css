@@ -3115,32 +3115,23 @@ label.sd-row.sd-check {
   white-space: nowrap;
 }
 
-/* Markets (Bitcoin, gold) under the watch list: always in view at the bottom of the panel. */
-.sp-markets {
-  flex: none;
-  border-top: 1px solid var(--rule);
-}
-.sp-markets .sp-list {
-  flex: none;
-  overflow: visible;
-}
-.sp-sub {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  padding: 8px 12px 4px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
+/* Markets (Bitcoin, gold): its own panel on the right strip. */
 .sp-live {
+  margin-left: 6px;
   padding: 1px 5px;
   border-radius: 4px;
   background: color-mix(in srgb, #089981 14%, transparent);
   color: #089981;
   font-size: 10px;
+  font-weight: 600;
   letter-spacing: 0.02em;
+  text-transform: uppercase;
+  vertical-align: 2px;
+}
+.sp-note {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--ink-3);
 }
