@@ -20,7 +20,7 @@ import { ToolIcon, type CursorMode } from "./icons";
 import { applySavedSettings, initSettingsSync, markSettingsChanged, resetSettings } from "@/lib/chart/settings-sync";
 import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel, type StyleField } from "./lineStyles";
 import { EmojiPicker } from "./EmojiPicker";
-import { PANELS, SidePanel, WatchPanel, type IndicatorSwitch, type PanelId } from "./SidePanel";
+import { PanelIcon, PANELS, SidePanel, TabPanel, WatchPanel, type IndicatorSwitch, type PanelId } from "./SidePanel";
 import { StockLogo } from "@/components/StockLogo";
 import { IndicatorIcon } from "./IndicatorIcon";
 import { toast } from "@/lib/toast";
@@ -214,7 +214,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [selected, setSelected] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
   selectedRef.current = selected;
-  const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | "watch" | "snap" | null>(null);
+  const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | "watch" | "snap" | "tab" | null>(null);
+  /** Phones: which of the screener's lists the list sheet shows. */
+  const [phoneTab, setPhoneTab] = useState<Exclude<PanelId, "watch">>("gdb");
   const [list, setList] = useState<ChartList | null>(null);
   const [textEdit, setTextEdit] = useState<{ id: string; value: string; fresh: boolean; original?: string } | null>(null);
   /** Where the in-place text editor sits (over the text's point) and how it looks. */
@@ -1378,6 +1380,39 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [replaySpeed, setReplaySpeed] = useState(1);
   const [selectX, setSelectX] = useState<number | null>(null);
   const replaySeq = useRef(0);
+  /** The bar the replay started from (index in the whole chart), marked with a line. */
+  const replayStart = useRef<number | null>(null);
+  const [startX, setStartX] = useState<number | null>(null);
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart || replay?.phase !== "on" || replayStart.current === null) {
+      setStartX(null);
+      return;
+    }
+    const place = () => {
+      const main = chart.getSize("candle_pane", DomPosition.Main);
+      const px = chart.convertToPixel({ dataIndex: replayStart.current! }, { paneId: "candle_pane" }) as { x?: number };
+      setStartX(main && typeof px.x === "number" ? main.left + px.x : null);
+    };
+    const run = () => requestAnimationFrame(place);
+    run();
+    chart.subscribeAction(ActionType.OnVisibleRangeChange, run);
+    chart.subscribeAction(ActionType.OnPaneDrag, run);
+    return () => {
+      chart.unsubscribeAction(ActionType.OnVisibleRangeChange, run);
+      chart.unsubscribeAction(ActionType.OnPaneDrag, run);
+    };
+  }, [replay?.phase, payload]);
+  /** Pick mode: the date of the bar under the cursor. */
+  const barDateAt = (x: number): string | null => {
+    const chart = chartRef.current;
+    const full = replayFull.current;
+    const main = chart?.getSize("candle_pane", DomPosition.Main);
+    if (!chart || !full || !main) return null;
+    const [pt] = chart.convertFromPixel([{ x: x - main.left, y: 10 }], { paneId: "candle_pane" }) as { dataIndex?: number }[];
+    const i = pt?.dataIndex;
+    return typeof i === "number" && i >= 0 && i < full.candles.time.length ? fmtDate(full.candles.time[i]) : null;
+  };
   const startReplay = () => {
     setMenu(null);
     cancelPending();
@@ -1440,6 +1475,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const n = full.candles.time.length;
     const at = Math.max(20, Math.min(n - 2, Math.round(pt?.dataIndex ?? n - 2)));
     setSelectX(null);
+    replayStart.current = at;
     replayTo(at, false);
   };
 
@@ -1982,6 +2018,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             aria-label={`${symbol} ${TF_NAME[tf].toLowerCase()} chart${shownIndicators.length ? ` with ${shownIndicators.join(", ")}` : ""}`}
           />
           <canvas ref={demoRef} className="ct-demo" aria-hidden="true" hidden={cursorMode !== "demo"} />
+          {replay?.phase === "on" && startX !== null && replayStart.current !== null && replayFull.current && (
+            <span className="rp-start" style={{ left: startX, height: "calc(100% - 26px)" }} aria-hidden="true">
+              <span className="rp-start-tag">Replay from {fmtDate(replayFull.current.candles.time[replayStart.current])}</span>
+            </span>
+          )}
           {replay?.phase === "select" && (
             <div
               className="rp-select"
@@ -1992,7 +2033,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             >
               {selectX !== null && (
                 <>
-                  <span className="rp-cut" style={{ left: selectX }} aria-hidden="true" />
+                  <span className="rp-cut" style={{ left: selectX }} aria-hidden="true">
+                    {barDateAt(selectX) && <span className="rp-cut-tag">{barDateAt(selectX)}</span>}
+                  </span>
                   <span className="rp-future" style={{ left: selectX }} aria-hidden="true" />
                 </>
               )}
@@ -2190,13 +2233,155 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         </div>
       </nav>
 
-      {(menu === "draw" || menu === "dockMore" || menu === "list" || menu === "tf" || menu === "watch" || (menu === "indicators" && compact)) && (
+      {menu === "dockMore" && (
+        // Phones: everything the desktop toolbar and sidebars offer, in one full-screen menu.
+        <div className="mm" role="dialog" aria-modal="true" aria-label="More">
+          <header className="mm-head">
+            <div className="mm-title">
+              <strong>{symbol}</strong>
+              <span className="mm-info">
+                {TF_NAME[tf]} · {fmtDate(candles.time[last])}
+                {updated && ` · updated ${updated}`}
+                {saveState === "saving" && " · Saving…"}
+                {saveState === "saved" && " · Drawings saved"}
+              </span>
+            </div>
+            <button type="button" className="mm-close" aria-label="Close menu" onClick={() => setMenu(null)}>
+              <X size={20} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </header>
+          <div className="mm-body">
+            <section className="mm-sec">
+              <h3>Chart</h3>
+              <div className="mm-row">
+                <span>Timeframe</span>
+                <div className="cs-seg" role="radiogroup" aria-label="Timeframe">
+                  {(["D", "W", "M"] as const).map((v) => (
+                    <button key={v} type="button" role="radio" aria-checked={tf === v} onClick={() => { setMenu(null); setTf(v); }}>
+                      1{v}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="mm-row">
+                <span>Chart type</span>
+                <div className="cs-seg" role="radiogroup" aria-label="Chart type">
+                  {KINDS.map(([k, label]) => (
+                    <button key={k} type="button" role="radio" aria-checked={kind === k} aria-label={label} title={label} onClick={() => pickKind(k)}>
+                      <KindIcon kind={k} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+            <section className="mm-sec">
+              <h3>Indicators</h3>
+              {indicatorSwitches.map((i) => (
+                <div key={i.id} className="mm-row">
+                  <span className="mm-label">
+                    <IndicatorIcon id={i.id} size={20} />
+                    {i.label}
+                  </span>
+                  <span className="mm-actions">
+                    <button type="button" className="mm-icon" aria-label={`${i.label} settings`} onClick={() => { setMenu(null); setStyleOf(i.id as Panel); }}>
+                      <Settings2 size={17} strokeWidth={1.8} aria-hidden="true" />
+                    </button>
+                    <button type="button" role="switch" className="db-toggle" aria-checked={i.on} aria-label={i.label} disabled={i.disabled} onClick={i.toggle}>
+                      <span aria-hidden="true" />
+                    </button>
+                  </span>
+                </div>
+              ))}
+            </section>
+            <section className="mm-sec">
+              <h3>Lists</h3>
+              <button type="button" className="mm-item" onClick={() => setMenu("watch")}>
+                <PanelIcon id="watch" size={19} />
+                <span>Watch list</span>
+                <ChevronRight size={17} strokeWidth={1.8} aria-hidden="true" className="mm-go" />
+              </button>
+              {PANELS.filter((p) => p.id !== "watch").map((p) => (
+                <button key={p.id} type="button" className="mm-item" onClick={() => { setPhoneTab(p.id as Exclude<PanelId, "watch">); setMenu("tab"); }}>
+                  <PanelIcon id={p.id} size={19} />
+                  <span>{p.label} today</span>
+                  <ChevronRight size={17} strokeWidth={1.8} aria-hidden="true" className="mm-go" />
+                </button>
+              ))}
+            </section>
+            <section className="mm-sec">
+              <h3>Tools</h3>
+              <button type="button" className="mm-item" onClick={() => { setMenu(null); if (replay) endReplay(); else startReplay(); }}>
+                <Rewind size={19} strokeWidth={1.8} aria-hidden="true" />
+                <span>{replay ? "Exit bar replay" : "Bar replay"}</span>
+              </button>
+              <button type="button" className="mm-item" onClick={() => { setMenu(null); snapshot("copy"); }}>
+                <Copy size={19} strokeWidth={1.8} aria-hidden="true" />
+                <span>Copy chart image</span>
+              </button>
+              <button type="button" className="mm-item" onClick={() => { setMenu(null); snapshot("download"); }}>
+                <Download size={19} strokeWidth={1.8} aria-hidden="true" />
+                <span>Download chart image</span>
+              </button>
+              <button type="button" className="mm-item" disabled={!canRedo} onClick={redo}>
+                <Redo2 size={19} strokeWidth={1.8} aria-hidden="true" />
+                <span>Redo</span>
+              </button>
+            </section>
+            <section className="mm-sec">
+              <h3>Drawings</h3>
+              <div className="mm-row">
+                <span className="mm-label">
+                  <Magnet size={19} strokeWidth={1.8} aria-hidden="true" />
+                  Magnet: snap to prices
+                </span>
+                <button type="button" role="switch" className="db-toggle" aria-checked={magnet} aria-label="Magnet" onClick={toggleMagnet}>
+                  <span aria-hidden="true" />
+                </button>
+              </div>
+              <div className="mm-row">
+                <span className="mm-label">
+                  <Eye size={19} strokeWidth={1.8} aria-hidden="true" />
+                  Show drawings
+                </span>
+                <button type="button" role="switch" className="db-toggle" aria-checked={!hidden} aria-label="Show drawings" onClick={toggleHidden}>
+                  <span aria-hidden="true" />
+                </button>
+              </div>
+              <button type="button" className={confirmClear ? "mm-item danger" : "mm-item"} onClick={clearAll}>
+                <Trash2 size={19} strokeWidth={1.8} aria-hidden="true" />
+                <span>{confirmClear ? "Tap again to clear all drawings" : "Clear all drawings"}</span>
+              </button>
+            </section>
+            <section className="mm-sec">
+              <h3>Appearance</h3>
+              <div className="mm-row">
+                <span>Theme</span>
+                <div className="cs-seg" role="radiogroup" aria-label="Theme">
+                  {(["light", "dark"] as const).map((t) => (
+                    <button key={t} type="button" role="radio" aria-checked={theme === t} onClick={() => theme !== t && flipTheme()}>
+                      {t === "light" ? <Sun size={15} strokeWidth={1.9} aria-hidden="true" /> : <Moon size={15} strokeWidth={1.9} aria-hidden="true" />}
+                      {t === "light" ? "Light" : "Dark"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <button type="button" className="mm-item" onClick={() => { setMenu(null); setSettingsOpen(true); }}>
+                <Settings size={19} strokeWidth={1.8} aria-hidden="true" />
+                <span>Chart settings</span>
+                <ChevronRight size={17} strokeWidth={1.8} aria-hidden="true" className="mm-go" />
+              </button>
+            </section>
+          </div>
+        </div>
+      )}
+
+      {(menu === "draw" || menu === "list" || menu === "tf" || menu === "watch" || menu === "tab" || (menu === "indicators" && compact)) && (
         <div className="ct-sheet-back" onClick={() => setMenu(null)}>
           <div
-            className={menu === "watch" ? "ct-sheet ct-sheet-top" : "ct-sheet"}
+            className={menu === "watch" || menu === "tab" ? "ct-sheet ct-sheet-top" : "ct-sheet"}
             role="dialog"
             aria-label={
-              menu === "draw" ? "Drawing tools" : menu === "watch" ? "Watch list" : menu === "list" ? (list?.name ?? "Stocks") : menu === "tf" ? "Timeframe" : menu === "indicators" ? "Indicators" : "More"
+              menu === "draw" ? "Drawing tools" : menu === "watch" ? "Watch list" : menu === "tab" ? (PANELS.find((p) => p.id === phoneTab)?.label ?? "List") : menu === "list" ? (list?.name ?? "Stocks") : menu === "tf" ? "Timeframe" : menu === "indicators" ? "Indicators" : "More"
             }
             onClick={(e) => e.stopPropagation()}
           >
@@ -2229,48 +2414,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               </div>
             )}
             {menu === "indicators" && compact && <div className="ct-ind-sheet">{indicatorItems}</div>}
-            {menu === "dockMore" && (
-              <div className="ct-sheet-list">
-                {/* Phones: the chart's status line (hidden under the chart there) lives here. */}
-                <p className="ct-sheet-info">
-                  {TF_NAME[tf]} · {fmtDate(candles.time[last])}
-                  {updated && ` · updated ${updated}`}
-                  {saveState === "saving" && " · Saving…"}
-                  {saveState === "saved" && " · Drawings saved"}
-                </p>
-<p className="ct-sheet-sub">Chart type</p>
-                {KINDS.map(([k, label]) => (
-                  <button key={k} type="button" aria-pressed={kind === k} onClick={() => { pickKind(k); setMenu(null); }}>
-                    <KindIcon kind={k} />
-                    <span>{label}</span>
-                    {kind === k && <span className="ct-sheet-state">✓</span>}
-                  </button>
-                ))}
-                <button type="button" onClick={() => setMenu("indicators")}>
-                  <Layers size={18} strokeWidth={1.8} aria-hidden="true" />
-                  <span>Indicators</span>
-                </button>
-                <button type="button" onClick={() => { setMenu(null); if (replay) endReplay(); else startReplay(); }}>
-                  <Rewind size={18} strokeWidth={1.8} aria-hidden="true" />
-                  <span>{replay ? "Exit replay" : "Bar replay"}</span>
-                </button>
-                <button type="button" onClick={() => { setMenu(null); setSettingsOpen(true); }}>
-                  <Settings size={18} strokeWidth={1.8} aria-hidden="true" />
-                  <span>Chart settings</span>
-                </button>
-                <button type="button" aria-pressed={magnet} onClick={toggleMagnet}>
-                  <Magnet size={18} strokeWidth={1.8} aria-hidden="true" />
-                  <span>Magnet: snap to prices</span>
-                  <span className="ct-sheet-state">{magnet ? "On" : "Off"}</span>
-                </button>
-                <button type="button" onClick={() => { toggleHidden(); setMenu(null); }}>
-                  {hidden ? <EyeOff size={18} strokeWidth={1.8} aria-hidden="true" /> : <Eye size={18} strokeWidth={1.8} aria-hidden="true" />}
-                  <span>{hidden ? "Show drawings" : "Hide drawings"}</span>
-                </button>
-                <button type="button" className={confirmClear ? "danger" : ""} onClick={clearAll}>
-                  <Trash2 size={18} strokeWidth={1.8} aria-hidden="true" />
-                  <span>{confirmClear ? "Tap again to clear all drawings" : "Clear all drawings"}</span>
-                </button>
+            {menu === "tab" && (
+              <div className="ct-sheet-watch">
+                <TabPanel demo={demo} exchange={exchange} tab={phoneTab} current={{ exchange, symbol }} onGo={goFromList} />
               </div>
             )}
             {menu === "watch" && (

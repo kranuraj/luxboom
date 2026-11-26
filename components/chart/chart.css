@@ -2950,3 +2950,167 @@ label.sd-row.sd-check {
     bottom: 12px;
   }
 }
+
+/* ── Phones: the full-screen ⋯ menu, in sections with light dividers ── */
+.mm {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  animation: mm-in 160ms ease-out;
+}
+@keyframes mm-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+.mm-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(10px + env(safe-area-inset-top)) 12px 10px 20px;
+  border-bottom: 1px solid var(--rule);
+}
+.mm-title {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.mm-title strong {
+  font-size: 18px;
+  font-weight: 700;
+}
+.mm-info {
+  overflow: hidden;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mm-close {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--chip);
+  color: var(--ink);
+}
+.mm-body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 0 calc(24px + env(safe-area-inset-bottom));
+}
+.mm-sec {
+  padding: 14px 20px 8px;
+  border-bottom: 1px solid var(--rule);
+}
+.mm-sec:last-child {
+  border-bottom: 0;
+}
+.mm-sec h3 {
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.mm-row,
+.mm-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 50px;
+  font-size: 15.5px;
+  color: var(--ink);
+}
+.mm-row {
+  justify-content: space-between;
+}
+.mm-row + .mm-row,
+.mm-item + .mm-item,
+.mm-row + .mm-item,
+.mm-item + .mm-row {
+  border-top: 1px solid color-mix(in srgb, var(--rule) 60%, transparent);
+}
+.mm-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mm-label svg,
+.mm-item > svg:first-child {
+  flex: none;
+  color: var(--ink-2);
+}
+.mm-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mm-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-2);
+}
+.mm-item {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 15.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.mm-item span {
+  flex: 1;
+}
+.mm-item:disabled {
+  opacity: 0.4;
+}
+.mm-item.danger {
+  color: var(--danger, #dc2626);
+}
+.mm-go {
+  color: var(--ink-3);
+}
+.mm .cs-seg button {
+  min-width: 44px;
+  justify-content: center;
+}
+
+/* ── Bar replay: where the replay started ── */
+.rp-start {
+  position: absolute;
+  top: 0;
+  z-index: 6;
+  width: 0;
+  border-left: 1.5px dashed #2962ff;
+  pointer-events: none;
+}
+.rp-start-tag,
+.rp-cut-tag {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: #2962ff;
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
