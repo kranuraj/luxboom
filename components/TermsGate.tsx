@@ -25,6 +25,17 @@ export function TermsGate({ terms, updated, stay = false }: { terms: Terms; upda
     if (el && el.scrollTop + el.clientHeight >= el.scrollHeight - 8) setReadToEnd(true);
   };
 
+  // Also unlock when the end of the text comes into view, however it got there (rounding on zoomed or
+  // high-density screens can leave scrollTop a few pixels short of the bottom).
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = end.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setReadToEnd(true), { root: body.current });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   useEffect(() => {
     check(); // a tall screen may show everything without scrolling
     document.body.style.overflow = "hidden";
@@ -86,6 +97,7 @@ export function TermsGate({ terms, updated, stay = false }: { terms: Terms; upda
         </div>
         <div className="terms-gate-body terms" ref={body} onScroll={check} tabIndex={0} aria-label="Terms of use text">
           <TermsContent terms={terms} withContents={false} />
+          <div ref={end} aria-hidden="true" style={{ height: 1 }} />
         </div>
         <div className="terms-gate-actions">
           {error && (
