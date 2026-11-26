@@ -15,6 +15,8 @@ import { isIntraday, type Candles, type Timeframe } from "./types";
 export const MARKETS = {
   BTC: { pair: MARKET_PAIRS.BTC, name: MARKET_NAMES.BTC },
   BTCUSDT: { pair: MARKET_PAIRS.BTCUSDT, name: MARKET_NAMES.BTCUSDT },
+  ETHUSDT: { pair: MARKET_PAIRS.ETHUSDT, name: MARKET_NAMES.ETHUSDT },
+  EURUSDT: { pair: MARKET_PAIRS.EURUSDT, name: MARKET_NAMES.EURUSDT },
   XAU: { pair: MARKET_PAIRS.XAU, name: MARKET_NAMES.XAU },
 } as const;
 export type MarketSymbol = keyof typeof MARKETS;

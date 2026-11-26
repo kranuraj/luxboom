@@ -364,7 +364,9 @@ export function WatchPanel({ demo, exchange, current, onGo, onList }: { demo: bo
 const MARKET_ITEMS: (WatchItem & { label: string; name: string })[] = [
   { exchange: "MKT", symbol: "BTC", label: "BTC/USD", name: "Bitcoin (via USDC)" },
   { exchange: "MKT", symbol: "BTCUSDT", label: "BTC/USDT", name: "Bitcoin in Tether" },
+  { exchange: "MKT", symbol: "ETHUSDT", label: "ETH/USDT", name: "Ethereum" },
   { exchange: "MKT", symbol: "XAU", label: "XAU/USD", name: "Gold (via PAXG)" },
+  { exchange: "MKT", symbol: "EURUSDT", label: "EUR/USDT", name: "Euro in Tether" },
 ];
 
 export function MarketsGroup({ current, onGo }: { current: WatchItem; onGo: Go }) {

@@ -168,7 +168,10 @@ function resolvedTheme(): ChartTheme {
   return "light";
 }
 
-const price = (v: number) => v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Decimal places for prices: 2 for stocks; Markets by size (EUR/USDT at 1.0985 needs 4). Set per payload. */
+const decimals = { n: 2 };
+const decimalsFor = (market: boolean, last: number) => (!market || !Number.isFinite(last) ? 2 : last < 1 ? 5 : last < 10 ? 4 : 2);
+const price = (v: number) => v.toLocaleString("en-IN", { minimumFractionDigits: decimals.n, maximumFractionDigits: decimals.n });
 const fmtDate = (t: number, withYear = true) =>
   new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
 /** Intraday candles (Markets): the time in IST too. Read by the chart's date formatter, set per payload. */
@@ -306,6 +309,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   /** The phone's timeframe wheel: 1D / 1W / 1M for stocks, 15m / 1h… for Markets. */
   const tfWheel = (v: Timeframe) => (market ? TF_SHORT[v] : `1${v}`);
   intradayNow.on = isIntraday(tf);
+  decimals.n = decimalsFor(market, candles.close[candles.close.length - 1]);
   const last = candles.close.length - 1;
   // The candle under the crosshair (pressing or hovering), shown in the header as TradingView does.
   const [hover, setHover] = useState<{ k: KLineData; prev: number | null } | null>(null);
@@ -694,6 +698,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     }
     payloadRef.current = payload;
     lastKey.current = key;
+    chart.setPriceVolumePrecision(decimals.n, 0);
     chart.applyNewData(toData(payload, kind === "ha"));
     if (keepView.current && !switched) {
       const { to, added } = keepView.current;
