@@ -2591,13 +2591,16 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             {menu === "indicators" && compact && <div className="ct-ind-sheet">{indicatorItems}</div>}
             {menu === "tab" && (
               <div className="ct-sheet-watch">
-                <TabPanel demo={demo} exchange={exchange} tab={phoneTab} current={{ exchange, symbol }} onGo={goFromList} />
+                {phoneTab === "markets" ? (
+                  <MarketsGroup current={{ exchange, symbol }} onGo={goFromList} />
+                ) : (
+                  <TabPanel demo={demo} exchange={exchange} tab={phoneTab} current={{ exchange, symbol }} onGo={goFromList} />
+                )}
               </div>
             )}
             {menu === "watch" && (
               <div className="ct-sheet-watch">
                 <WatchPanel demo={demo} exchange={exchange} current={{ exchange, symbol }} onGo={goFromList} />
-                <MarketsGroup current={{ exchange, symbol }} onGo={goFromList} />
               </div>
             )}
             {menu === "list" && list && (
