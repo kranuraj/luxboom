@@ -13,8 +13,8 @@ import type { Candles } from "./types";
 
 /** [bar, bullish, in context, tiny] */
 export type CpMark = [number, boolean, boolean, boolean];
-/** [mother bar, last inside bar, breakout bar or -1, breakout up] */
-export type CpBox = [number, number, number, boolean];
+/** [mother bar, last inside bar, breakout bar or -1, breakout up, in an uptrend] */
+export type CpBox = [number, number, number, boolean, boolean];
 export type Patterns = { engulf: CpMark[]; hammer: CpMark[]; inside: CpBox[] };
 
 const LOOK = 10;
@@ -66,6 +66,20 @@ export function patterns(c: Candles): Patterns {
     else if (body <= 0.35 * r && upper >= 2 * Math.max(body, r * 0.05) && lower <= 0.15 * r) hammer.push(mark(i, false));
   }
 
+  // Uptrend at the mother bar: its close above the 20-bar average, and the 20 above the 50.
+  const sma = (len: number) => {
+    const out: number[] = new Array(n).fill(NaN);
+    let s = 0;
+    for (let i = 0; i < n; i++) {
+      s += cl[i];
+      if (i >= len) s -= cl[i - len];
+      if (i >= len - 1) out[i] = s / len;
+    }
+    return out;
+  };
+  const s20 = sma(20);
+  const s50 = sma(50);
+  const uptrend = (i: number) => cl[i] > s20[i] && s20[i] > s50[i];
   const inside: CpBox[] = [];
   for (let m = 0; m < n - 1; ) {
     let last = m;
@@ -81,7 +95,7 @@ export function patterns(c: Candles): Patterns {
       else if (cl[k] < l[m]) [brk, up] = [k, false];
       if (brk >= 0) break;
     }
-    inside.push([m, last, brk, up]);
+    inside.push([m, last, brk, up, uptrend(m)]);
     m = last + 1;
   }
   return { engulf, hammer, inside };
