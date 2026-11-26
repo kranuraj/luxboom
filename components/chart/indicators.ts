@@ -691,11 +691,6 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     const rows = oneRow(cells);
     if (rows.length) drawTable(ctx, rows, compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact), 0, compact);
   }
-  ctx.font = `${compact ? 10 : 12}px ${FONT}`;
-  ctx.textAlign = "right";
-  ctx.textBaseline = "bottom";
-  ctx.fillStyle = pal.watermark;
-  ctx.fillText("©LuxBro", bounding.width - 8, bounding.height - 6);
   return true;
 }
 
