@@ -6,7 +6,7 @@ import type { Candles } from "./types";
 //  Hammer: a long lower wick under a small body near the top (buyers defend a level); its
 //    mirror, a long upper wick under a small body near the bottom, is the bearish one.
 //  Inside bar: one or more bars inside a "mother" bar's range (compression), and the first close
-//    beyond the mother's range within 10 bars (the breakout).
+//    beyond the mother's range (the breakout, or a break down that invalidates it).
 // Each mark says whether it came "in context" (a bullish pattern at the lowest low of the last
 // 10 bars, a bearish one at the highest high) and whether the candle is tiny (range under half
 // of the 14-bar average range).
@@ -18,7 +18,6 @@ export type CpBox = [number, number, number, boolean, boolean];
 export type Patterns = { engulf: CpMark[]; hammer: CpMark[]; inside: CpBox[] };
 
 const LOOK = 10;
-const BREAK_WITHIN = 10;
 
 export function patterns(c: Candles): Patterns {
   const { open: o, high: h, low: l, close: cl } = c;
@@ -90,7 +89,8 @@ export function patterns(c: Candles): Patterns {
     }
     let brk = -1;
     let up = false;
-    for (let k = last + 1; k < Math.min(n, last + 1 + BREAK_WITHIN); k++) {
+    // The first close beyond the mother's range, however late: up is a success, down invalidates it.
+    for (let k = last + 1; k < n; k++) {
       if (cl[k] > h[m]) [brk, up] = [k, true];
       else if (cl[k] < l[m]) [brk, up] = [k, false];
       if (brk >= 0) break;

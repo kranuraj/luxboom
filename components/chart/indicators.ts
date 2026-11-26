@@ -27,6 +27,8 @@ export interface BoomOptions {
   pacZones: boolean;
   pacExtremes: boolean;
   pacFvg: boolean;
+  /** Order blocks shown on each side (nearest to the last price first). */
+  pacObCount: number;
   /** Candle patterns. */
   cpEngulf: boolean;
   cpHammer: boolean;
@@ -85,6 +87,7 @@ export const DEFAULT_BOOM: BoomOptions = {
   pacZones: true,
   pacExtremes: true,
   pacFvg: false,
+  pacObCount: 2,
   cpEngulf: true,
   cpHammer: true,
   cpInside: true,
@@ -356,7 +359,14 @@ function tag(ctx: CanvasRenderingContext2D, text: string, cx: number, cy: number
 }
 
 /** Zones behind the candles: premium / equilibrium / discount, order blocks, fair value gaps. */
-function drawPacZones(ctx: CanvasRenderingContext2D, a: Pac, o: BoomOptions, pal: Palette, x: Px, y: Px, right: number, compact: boolean) {
+/** The `count` order blocks on each side nearest the last price (distance to the block's near edge). */
+function nearest(list: PacOb[], last: number, count: number): PacOb[] {
+  const dist = (b: PacOb) => (last > b[1] ? last - b[1] : last < b[2] ? b[2] - last : 0);
+  const pick = (up: boolean) => list.filter((b) => b[3] === up).sort((p, q) => dist(p) - dist(q)).slice(0, Math.max(0, count));
+  return [...pick(true), ...pick(false)].sort((p, q) => p[0] - q[0]);
+}
+
+function drawPacZones(ctx: CanvasRenderingContext2D, a: Pac, o: BoomOptions, pal: Palette, x: Px, y: Px, right: number, compact: boolean, last: number) {
   if (o.pacZones && a.range) {
     const { from, top, bottom } = a.range;
     const x1 = x(from);
@@ -428,8 +438,8 @@ function drawPacZones(ctx: CanvasRenderingContext2D, a: Pac, o: BoomOptions, pal
   };
   if (o.pacFvg) boxes(a.fvg, pal.pacFvgBull, pal.pacFvgBear);
   // Order blocks from the internal structure (as LuxAlgo shows them); swing ones on request.
-  if (o.pacIob) boxes(a.swingOb, pal.pacIobBull, pal.pacIobBear);
-  if (o.pacOb) boxes(a.internalOb, pal.pacObBull, pal.pacObBear);
+  if (o.pacIob) boxes(nearest(a.swingOb, last, o.pacObCount), pal.pacIobBull, pal.pacIobBear);
+  if (o.pacOb) boxes(nearest(a.internalOb, last, o.pacObCount), pal.pacObBull, pal.pacObBear);
 
   // The zones' names: faint, pinned to the right edge, moved left of an order block's figure that
   // sits on the same line.
@@ -916,7 +926,8 @@ function drawCp(ctx: CanvasRenderingContext2D, ext: Extend, from: number, to: nu
       const end = Math.max(last, m);
       if (end < first || m > to || end < from - 1) continue;
       // Bullish only: inside bars in an uptrend (compression before the next leg up).
-      if (!o.cpBoth && !rising) continue;
+      // ...and only active (not yet broken) or successful (broken upward): a break down removes it.
+      if (!o.cpBoth && (!rising || (brk >= 0 && !up))) continue;
       const w = Math.max(gap, 3);
       const left = x(m) - w / 2 - 1;
       const right = x(end) + w / 2 + 1;
@@ -1051,7 +1062,7 @@ export function registerLuxIndicators() {
       if (!ext?.p.pac) return true;
       const x = (i: number) => xAxis.convertToPixel(i);
       const y = (v: number) => yAxis.convertToPixel(v);
-      drawPacZones(ctx, ext.p.pac, ext.boom, ext.pal, x, y, bounding.width, ext.compact);
+      drawPacZones(ctx, ext.p.pac, ext.boom, ext.pal, x, y, bounding.width, ext.compact, ext.p.candles.close[ext.p.candles.close.length - 1]);
       drawPacLines(ctx, ext.p.pac, ext.boom, ext.pal, x, y, bounding.width, ext.compact);
       return true;
     },

@@ -2551,6 +2551,18 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                           ))}
                         </>
                       )}
+                      {styleOf === "pac" && group === "Order blocks" && (
+                        <div className="sd-row cs-row">
+                          <span className="sd-label">Show on each side</span>
+                          <div className="cs-seg" role="radiogroup" aria-label="Order blocks on each side">
+                            {[1, 2, 3, 5].map((v) => (
+                              <button key={v} type="button" role="radio" aria-checked={prefs.boom.pacObCount === v} onClick={() => changePrefs({ ...prefs, boom: { ...prefs.boom, pacObCount: v } })}>
+                                {v}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       {styleOf === "cp" && group === "Patterns" && (
                         <label className="sd-row sd-check sd-indent">
                           <input type="checkbox" checked={prefs.boom.cpBreak} disabled={!prefs.boom.cpInside} onChange={() => boomOpt("cpBreak")} />
@@ -2596,7 +2608,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                           ))}
                         </div>
                       </div>
-                      <p className="sd-note">E engulfing: control flips. H hammer: buyers defend a level (S, its bearish mirror). IB inside bar in an uptrend (close above the 20-day average, 20 above 50): compression before expansion; IB↑ marks the breakout. "Both" also shows inside bars in downtrends.</p>
+                      <p className="sd-note">E engulfing: control flips. H hammer: buyers defend a level (S, its bearish mirror). IB inside bar in an uptrend (close above the 20-day average, 20 above 50): compression before expansion; IB↑ marks the breakout; a close below the box removes it. "Both" also shows inside bars in downtrends.</p>
                     </section>
                   )}
                   {styleOf === "rs" && (

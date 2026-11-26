@@ -42,7 +42,8 @@ export const PAC_INTERNAL = 5;
 const EQ_LEN = 3;
 const EQ_THRESHOLD = 0.1;
 /** Only the latest few order blocks are shown, so the chart stays clean. */
-const KEEP_OB = 3;
+/** Up to 5 per side are sent; the member picks how many show (2 by default, the nearest to price). */
+const KEEP_OB = 5;
 /** Candles wider than this many average ranges are left out when picking an order block's candle
  *  (a news spike makes a poor zone); gaps wider than it aren't fair value gaps. */
 const WIDE = 2;

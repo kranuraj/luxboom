@@ -1,6 +1,6 @@
 // Price action's order blocks checked against a bar-by-bar copy of the reference script's volumetric
 // order-block logic (internal pivots of 5, crossover breaks, the lowest-low / highest-high candle
-// strictly between pivot and break, that candle's volume, close-through mitigation, the latest 3 per
+// strictly between pivot and break, that candle's volume, close-through mitigation, the latest 5 per
 // side). The copy takes our two deliberate improvements as options, so the test shows that everything
 // else gives exactly the same blocks and numbers, and how often each improvement changes the result.
 import { expect, test } from "@playwright/test";
@@ -67,7 +67,7 @@ function reference(c: Candles, opts: { trueOverlap: boolean; flatTops: boolean }
     for (let i = bull.length - 1; i >= 0; i--) if (c.close[t] < bull[i].bottom) bull.splice(i, 1);
     for (let i = bear.length - 1; i >= 0; i--) if (c.close[t] > bear[i].top) bear.splice(i, 1);
   }
-  return [...bull.slice(0, 3), ...bear.slice(0, 3)].sort((a, b) => a.from - b.from);
+  return [...bull.slice(0, 5), ...bear.slice(0, 5)].sort((a, b) => a.from - b.from);
 }
 
 const fixtures = loadFixtures();
