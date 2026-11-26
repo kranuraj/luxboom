@@ -300,6 +300,18 @@ const pct = (v: Num, digits = 2) => (v === null ? "—" : `${v.toFixed(digits)}%
 
 type Px = (i: number) => number;
 
+/** Whole-number shares of `vols` that add up to 100 (largest remainders get the leftover points). */
+export function sharePct(vols: number[], k: number): number {
+  const total = vols.reduce((a, v) => a + v, 0);
+  if (total <= 0 || k < 0) return 0;
+  const raw = vols.map((v) => (v / total) * 100);
+  const floor = raw.map(Math.floor);
+  let left = 100 - floor.reduce((a, v) => a + v, 0);
+  const order = raw.map((r, i) => [r - floor[i], i] as const).sort((a, b) => b[0] - a[0]);
+  for (const [, i] of order) if (left-- > 0) floor[i]++;
+  return floor[k];
+}
+
 /** 10.386M, 286.299K: volume as on the order blocks. */
 const volM = (v: number) => (v >= 1e9 ? `${(v / 1e9).toFixed(3)}B` : v >= 1e6 ? `${(v / 1e6).toFixed(3)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(3)}K` : String(Math.round(v)));
 
@@ -350,9 +362,9 @@ function drawPacZones(ctx: CanvasRenderingContext2D, a: Pac, o: BoomOptions, pal
         const [, , , , vol, buy] = b as PacOb;
         const solid = c.slice(0, 7);
         const mid = Math.round(y1 + h / 2) + 0.5;
-        const vols0 = list.map((o) => (o.length === 6 ? (o as PacOb)[4] : 0));
-        const total0 = vols0.reduce((acc, v) => acc + v, 0);
-        const label = `${volM(vol)} (${total0 > 0 ? Math.round((vol / total0) * 100) : 0}%)`;
+        // Its share of the blocks on the same side, rounded so each side adds up to 100%.
+        const side = list.filter((o) => o[3] === up && o.length === 6).map((o) => (o as PacOb)[4]);
+        const label = `${volM(vol)} (${sharePct(side, side.indexOf(vol))}%)`;
         ctx.font = `500 ${compact ? 10 : 11}px ${FONT}`;
         const textLeft = right - 6 - ctx.measureText(label).width;
         taken.push({ y: mid, left: textLeft });
@@ -388,8 +400,9 @@ function drawPacZones(ctx: CanvasRenderingContext2D, a: Pac, o: BoomOptions, pal
     }
   };
   if (o.pacFvg) boxes(a.fvg, pal.pacFvgBull, pal.pacFvgBear);
-  if (o.pacIob) boxes(a.internalOb, pal.pacIobBull, pal.pacIobBear);
-  if (o.pacOb) boxes(a.swingOb, pal.pacObBull, pal.pacObBear);
+  // Order blocks from the internal structure (as LuxAlgo shows them); swing ones on request.
+  if (o.pacIob) boxes(a.swingOb, pal.pacIobBull, pal.pacIobBear);
+  if (o.pacOb) boxes(a.internalOb, pal.pacObBull, pal.pacObBear);
 
   // The zones' names: faint, pinned to the right edge, moved left of an order block's figure that
   // sits on the same line.
@@ -678,11 +691,6 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     const rows = oneRow(cells);
     if (rows.length) drawTable(ctx, rows, compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact), 0, compact);
   }
-  ctx.font = `${compact ? 10 : 12}px ${FONT}`;
-  ctx.textAlign = "right";
-  ctx.textBaseline = "bottom";
-  ctx.fillStyle = pal.watermark;
-  ctx.fillText("©LuxBro", bounding.width - 8, bounding.height - 6);
   return true;
 }
 
@@ -713,7 +721,7 @@ function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis
     ctx.fillStyle = pal.muted;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("LuxRS needs a year of trading history", bounding.width / 2, bounding.height / 2 + 10);
+    ctx.fillText("LuxRS starts after 20 trading days", bounding.width / 2, bounding.height / 2 + 10);
   }
 
   // Trend background: above 20 bullish, below −20 bearish.

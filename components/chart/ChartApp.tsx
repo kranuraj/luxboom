@@ -175,7 +175,17 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   });
   // The stock on screen: from the page, then swapped in place when switching stock or timeframe.
   const [payload, setPayload] = useState(fromPage);
-  useEffect(() => setPayload(fromPage), [fromPage]);
+  // The page's data replaces the chart's only when it is for the stock and timeframe in the address
+  // bar. After an in-place switch Next.js still knows the page as the stock it first opened, and it
+  // re-renders that one now and then (say, when a request refreshes the sign-in cookie): taking those
+  // would jump back to the first stock, or back to 1D.
+  useEffect(() => {
+    const m = /^\/chart\/([^/]+)\/([^/?#]+)/.exec(window.location.pathname);
+    const tfHere = (new URLSearchParams(window.location.search).get("tf") ?? "D").toUpperCase();
+    const here = m ? `${m[1].toUpperCase()}:${decodeURIComponent(m[2]).toUpperCase()}:${tfHere === "W" || tfHere === "M" ? tfHere : "D"}` : null;
+    if (here && here !== `${fromPage.exchange}:${fromPage.symbol}:${fromPage.tf}`) return;
+    setPayload(fromPage);
+  }, [fromPage]);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const boxRef = useRef<HTMLDivElement>(null);
@@ -1573,6 +1583,14 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       ctx.font = `${Math.round(12 * k)}px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif`;
       const who = me?.viewer?.email ?? me?.viewer?.name ?? "";
       ctx.fillText(`LuxBoom${who ? ` · ${who}` : ""}`, c.width - 10 * k, band / 2);
+      // A small mark on the picture itself (the live chart doesn't carry one): bottom right, just
+      // left of the price scale.
+      ctx.font = `600 ${Math.round(12 * k)}px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif`;
+      ctx.textBaseline = "bottom";
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = pal.muted;
+      ctx.fillText("©LuxBro", c.width - 80 * k, c.height - 34 * k);
+      ctx.globalAlpha = 1;
       resolve(c);
       };
       img.src = src;

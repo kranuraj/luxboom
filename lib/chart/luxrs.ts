@@ -79,16 +79,32 @@ export function alignBenchmark(time: number[], benchTime: number[], benchClose: 
   return out;
 }
 
+/** Young listings: below `min` bars nothing; until a full window, the highest since the first bar
+ *  (what a 52-week high is for a stock not yet a year old); after that the usual rolling high. */
+const YOUNG_MIN = 20;
+function highestSinceListing(s: Series, len: number): Series {
+  const roll = highest(s, len);
+  let max = NaN;
+  return s.map((v, i) => {
+    if (!Number.isNaN(v)) max = Number.isNaN(max) ? v : Math.max(max, v);
+    if (i >= len - 1) return roll[i];
+    return i >= YOUNG_MIN - 1 ? max : NaN;
+  });
+}
+
 /** `year`: bars in a year (252 daily, 52 weekly). `bench` is aligned to the stock's bars. */
 export function luxrs(c: Candles, bench: Series, year = 252): LuxRsResult {
   const close = c.close;
   const n = close.length;
 
   const baseRs = close.map((cl, i) => (bench[i] !== 0 ? cl / bench[i] : NaN));
-  const highest52 = highest(close, year);
+  // A stock under a year old is measured against its highest since listing (from its 20th bar);
+  // older stocks exactly as the scanner does it.
+  const hi = n < year ? highestSinceListing : highest;
+  const highest52 = hi(close, year);
   const rs = baseRs.map((b, i) => (highest52[i] !== 0 ? b * (close[i] / highest52[i]) : NaN));
-  const prevRsHigh = highest(shift(rs), year);
-  const prevPriceHigh = highest(shift(close), year);
+  const prevRsHigh = hi(shift(rs), year);
+  const prevPriceHigh = hi(shift(close), year);
   const rsNewHigh = rs.map((v, i) => !Number.isNaN(v) && !Number.isNaN(prevRsHigh[i]) && v > prevRsHigh[i]);
   const priceNewHigh = close.map((cl, i) => !Number.isNaN(prevPriceHigh[i]) && cl > prevPriceHigh[i]);
   const rsBeforePrice = rsNewHigh.map((v, i) => v && !priceNewHigh[i]);

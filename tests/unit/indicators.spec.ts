@@ -74,6 +74,10 @@ for (const f of fixtures) {
       const bench = alignBenchmark(daily.time, f.benchmark!.date.map(dayToTime), f.benchmark!.close.map((v) => v ?? NaN));
       const r = luxrs(daily, bench);
       const offset = daily.close.length - f.rs!.length;
+      // Under a year of history the chart measures against the high since listing (the scanner
+      // shows no RS new highs then): the line must be there from the 20th bar; flags aren't compared.
+      const young = daily.close.length < 252;
+      if (young) expect(r.rs.slice(19).every((v) => Number.isFinite(v))).toBe(true);
       const mismatches: string[] = [];
       f.rs!.forEach((row, k) => {
         const i = offset + k;
@@ -81,7 +85,8 @@ for (const f of fixtures) {
         if (!near(r.trend[i], row.ts)) mismatches.push(`${row.day} ts ${r.trend[i]} vs ${row.ts}`);
         if (!near(r.momentum[i], row.ms)) mismatches.push(`${row.day} ms ${r.momentum[i]} vs ${row.ms}`);
         for (const [key, mine] of [
-          ["rs_nh", r.rsNewHigh[i]], ["rs_before", r.rsBeforePrice[i]], ["bg", r.bullBackground[i]],
+          ...(young ? [] : ([["rs_nh", r.rsNewHigh[i]], ["rs_before", r.rsBeforePrice[i]]] as const)),
+          ["bg", r.bullBackground[i]],
           ["bg_started", r.bullBackgroundStarted[i]], ["trend_up", r.trendUp[i]], ["strong_bull", r.strongBull[i]],
         ] as const) {
           if (mine !== row[key]) mismatches.push(`${row.day} ${key} ${mine} vs ${row[key]}`);
