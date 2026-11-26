@@ -69,10 +69,12 @@ function pivots(c: Candles, len: number) {
   for (let i = len; i < n - len; i++) {
     let hi = true;
     let lo = true;
+    // Strictly above the bars before it and not below those after it: on a flat top of equal highs
+    // the first bar is the pivot (LuxAlgo's strict test drops flat tops altogether).
     for (let k = i - len; k <= i + len && (hi || lo); k++) {
       if (k === i) continue;
-      if (c.high[k] >= c.high[i]) hi = false;
-      if (c.low[k] <= c.low[i]) lo = false;
+      if (k < i ? c.high[k] >= c.high[i] : c.high[k] > c.high[i]) hi = false;
+      if (k < i ? c.low[k] <= c.low[i] : c.low[k] < c.low[i]) lo = false;
     }
     if (hi) highs.push({ at: i, known: i + len });
     if (lo) lows.push({ at: i, known: i + len });
@@ -91,9 +93,9 @@ function structure(c: Candles, len: number, range: number[], skip?: { highs: Set
     const top = c.high[k];
     const bottom = c.low[k];
     const prev = [...obs].reverse().find((o) => o.live && o[3] === up);
-    // As LuxAlgo checks it: a bullish block whose bottom is below the previous one's top (a bearish
-    // block whose top is above the previous one's bottom).
-    if (prev && (up ? bottom < prev[1] : top > prev[2])) return;
+    // Hidden when it really overlaps the previous block on its side. (LuxAlgo checks one edge only,
+    // which also hides a new block lying wholly beyond the previous one.)
+    if (prev && bottom < prev[1] && top > prev[2]) return;
     obs.push(Object.assign([k, top, bottom, up, vol(k), 50] as PacOb, { live: true }));
   };
   const n = c.close.length;
@@ -130,7 +132,8 @@ function structure(c: Candles, len: number, range: number[], skip?: { highs: Set
       trend = 1;
       // Bullish order block: the lowest candle between the swing high and the break.
       let k = -1;
-      for (let j = hi.at + 1; j < t; j++) if (k < 0 || c.low[j] < c.low[k]) k = j;
+      // On a tie the later candle, nearer the break (as LuxAlgo picks it).
+      for (let j = hi.at + 1; j < t; j++) if (k < 0 || c.low[j] <= c.low[k]) k = j;
       if (k >= 0) addOb(k, true);
     } else if (hi && !hi.done && c.close[t] > hi.price) hi.done = true;
     if (lo && !lo.done && c.close[t] < lo.price && highsSeen > 1 && !(skip?.lows.has(lo.at))) {
@@ -138,7 +141,7 @@ function structure(c: Candles, len: number, range: number[], skip?: { highs: Set
       breaks.push([lo.at, t, lo.price, trend === 1, false]);
       trend = -1;
       let k = -1;
-      for (let j = lo.at + 1; j < t; j++) if (k < 0 || c.high[j] > c.high[k]) k = j;
+      for (let j = lo.at + 1; j < t; j++) if (k < 0 || c.high[j] >= c.high[k]) k = j;
       if (k >= 0) addOb(k, false);
     } else if (lo && !lo.done && c.close[t] < lo.price) lo.done = true;
   }

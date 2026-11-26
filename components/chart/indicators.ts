@@ -300,6 +300,18 @@ const pct = (v: Num, digits = 2) => (v === null ? "—" : `${v.toFixed(digits)}%
 
 type Px = (i: number) => number;
 
+/** Whole-number shares of `vols` that add up to 100 (largest remainders get the leftover points). */
+export function sharePct(vols: number[], k: number): number {
+  const total = vols.reduce((a, v) => a + v, 0);
+  if (total <= 0 || k < 0) return 0;
+  const raw = vols.map((v) => (v / total) * 100);
+  const floor = raw.map(Math.floor);
+  let left = 100 - floor.reduce((a, v) => a + v, 0);
+  const order = raw.map((r, i) => [r - floor[i], i] as const).sort((a, b) => b[0] - a[0]);
+  for (const [, i] of order) if (left-- > 0) floor[i]++;
+  return floor[k];
+}
+
 /** 10.386M, 286.299K: volume as on the order blocks. */
 const volM = (v: number) => (v >= 1e9 ? `${(v / 1e9).toFixed(3)}B` : v >= 1e6 ? `${(v / 1e6).toFixed(3)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(3)}K` : String(Math.round(v)));
 
@@ -350,10 +362,9 @@ function drawPacZones(ctx: CanvasRenderingContext2D, a: Pac, o: BoomOptions, pal
         const [, , , , vol, buy] = b as PacOb;
         const solid = c.slice(0, 7);
         const mid = Math.round(y1 + h / 2) + 0.5;
-        // Its share of the blocks on the same side (bullish or bearish), rounded down, as LuxAlgo does.
+        // Its share of the blocks on the same side, rounded so each side adds up to 100%.
         const side = list.filter((o) => o[3] === up && o.length === 6).map((o) => (o as PacOb)[4]);
-        const total0 = side.reduce((acc, v) => acc + v, 0);
-        const label = `${volM(vol)} (${total0 > 0 ? Math.floor((vol / total0) * 100) : 0}%)`;
+        const label = `${volM(vol)} (${sharePct(side, side.indexOf(vol))}%)`;
         ctx.font = `500 ${compact ? 10 : 11}px ${FONT}`;
         const textLeft = right - 6 - ctx.measureText(label).width;
         taken.push({ y: mid, left: textLeft });
