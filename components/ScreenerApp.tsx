@@ -1,5 +1,6 @@
 "use client";
 
+import { termsOutdated } from "@/lib/terms-check";
 import { Info } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Screener } from "@/components/Screener";
@@ -60,8 +61,8 @@ export function ScreenerApp(props: Props) {
     if (cache.me) return Promise.resolve(cache.me);
     meRef.current ??= loadMe(demo).then(
       (m) => {
-        // New terms published: agree first (the set-up page shows them).
-        if (m.termsOutdated) window.location.assign("/welcome");
+        // New terms published: agreed in the pop-up over this page.
+        if (m.termsOutdated) termsOutdated();
         cache.me = m;
         setChartLinks(m.chartLinks);
         setMe(m);

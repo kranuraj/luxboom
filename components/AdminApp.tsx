@@ -1,5 +1,6 @@
 "use client";
 
+import { termsOutdated } from "@/lib/terms-check";
 import Link from "next/link";
 import { ArrowLeft, ChartCandlestick, ChevronLeft, ChevronRight, Globe, History, Info, Layers, TrendingUp } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -64,7 +65,7 @@ export function AdminApp({ demo }: { demo: boolean }) {
 
   const refreshMe = useCallback(async () => {
     const m = await loadMe(demo);
-    if (m.termsOutdated) window.location.assign("/welcome");
+    if (m.termsOutdated) termsOutdated();
     cache.me = m;
     setMe(m);
   }, [demo]);

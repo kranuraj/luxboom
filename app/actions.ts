@@ -82,6 +82,11 @@ const GUARD_KINDS = new Set(["copy", "cut", "right-click", "select-all", "save",
  * Records a blocked copy, right-click, print or developer-tools attempt in the security log.
  * At most 20 entries per member an hour, so a held key can't flood the log. Admins aren't logged.
  */
+/** Forgets the remembered access check, so the next page load sees newly published Terms. */
+export async function forgetAccess(): Promise<void> {
+  (await cookies()).delete("lb_access");
+}
+
 export async function reportGuard(kind: string): Promise<void> {
   if (isDemo || !GUARD_KINDS.has(kind)) return;
   try {
