@@ -13,6 +13,13 @@ import { cache, loadMe, type Me } from "@/lib/client-data";
 import { readList, saveList, type ChartList } from "@/lib/chart/list";
 import { addRecent, tabForList } from "@/lib/chart/search-data";
 import { chartData, chartReplay } from "@/app/chart/actions";
+import { reloadIfStale } from "@/lib/stale";
+
+/** A failed chart request: reload onto the new version if this page is from before an update. */
+const staleOrNull = (e: unknown) => {
+  reloadIfStale(e);
+  return null;
+};
 import { saveChartDefaultStyles } from "@/app/admin/actions";
 import { chartUrl } from "@/lib/chart/url";
 import { ColorPicker, SizePicker, WidthPicker } from "./ColorPicker";
@@ -335,7 +342,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     if (demo || replayFull.current || !want || p.benchmark === want || !p.benchmark || benchTried.current.has(key)) return;
     benchTried.current.add(key);
     startTransition(async () => {
-      const res = await chartData(p.exchange, p.symbol, p.tf, fullKey.current === `${p.exchange}:${p.symbol}:${p.tf}`, want).catch(() => null);
+      const res = await chartData(p.exchange, p.symbol, p.tf, fullKey.current === `${p.exchange}:${p.symbol}:${p.tf}`, want).catch(staleOrNull);
       const now = payloadRef.current;
       if (res?.ok && now.exchange === p.exchange && now.symbol === p.symbol && now.tf === p.tf) setPayload(res.payload);
     });
@@ -352,7 +359,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     }
     const p = payloadRef.current;
     startTransition(async () => {
-      const res = await chartData(p.exchange, p.symbol, p.tf, fullKey.current === `${p.exchange}:${p.symbol}:${p.tf}`, choice.symbol).catch(() => null);
+      const res = await chartData(p.exchange, p.symbol, p.tf, fullKey.current === `${p.exchange}:${p.symbol}:${p.tf}`, choice.symbol).catch(staleOrNull);
       const now = payloadRef.current;
       if (!res?.ok || now.exchange !== p.exchange || now.symbol !== p.symbol) return;
       setPayload(res.payload);
@@ -828,7 +835,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       busy = true;
       setLoadingOlder(true);
       startTransition(async () => {
-        const res = await chartData(p.exchange, p.symbol, p.tf, true, prefsRef.current.rsBench).catch(() => null);
+        const res = await chartData(p.exchange, p.symbol, p.tf, true, prefsRef.current.rsBench).catch(staleOrNull);
         busy = false;
         setLoadingOlder(false);
         const now = payloadRef.current;
@@ -860,7 +867,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       const p = payloadRef.current;
       startTransition(async () => {
         // Keeps the whole history if it was loaded.
-        const res = await chartData(p.exchange, p.symbol, p.tf, fullKey.current === `${p.exchange}:${p.symbol}:${p.tf}`, prefsRef.current.rsBench).catch(() => null);
+        const res = await chartData(p.exchange, p.symbol, p.tf, fullKey.current === `${p.exchange}:${p.symbol}:${p.tf}`, prefsRef.current.rsBench).catch(staleOrNull);
         const now = payloadRef.current;
         if (res?.ok && now.exchange === p.exchange && now.symbol === p.symbol && now.tf === p.tf) setPayload(res.payload);
       });
@@ -1331,7 +1338,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const url = chartUrl(ex, sym, nextTf);
     const seq = ++switchSeq.current;
     startTransition(async () => {
-      const res = await chartData(ex, sym, nextTf, false, prefsRef.current.rsBench).catch(() => null);
+      const res = await chartData(ex, sym, nextTf, false, prefsRef.current.rsBench).catch(staleOrNull);
       if (seq !== switchSeq.current) return; // a newer switch won
       if (res?.ok) {
         setPayload(res.payload);
@@ -1452,7 +1459,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     }
     const seq = ++replaySeq.current;
     startTransition(async () => {
-      const res = await chartReplay(full.exchange, full.symbol, full.tf, t[at + 1], fullKey.current === `${full.exchange}:${full.symbol}:${full.tf}`, prefsRef.current.rsBench).catch(() => null);
+      const res = await chartReplay(full.exchange, full.symbol, full.tf, t[at + 1], fullKey.current === `${full.exchange}:${full.symbol}:${full.tf}`, prefsRef.current.rsBench).catch(staleOrNull);
       if (seq !== replaySeq.current || !replayFull.current) return;
       if (!res?.ok) {
         toast(res?.reason === "limited" ? "That's a lot of replay for one hour. Please try again later." : "Couldn't load that bar", { tone: "error" });

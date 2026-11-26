@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { reportGuard } from "@/app/actions";
 
 type Props = {
@@ -39,7 +39,6 @@ function inField(target: EventTarget | null) {
  * a web page's limits; this stops casual copying and makes leaks traceable.
  */
 export function CopyGuard({ active, label }: Props) {
-  const [devtools, setDevtools] = useState(false);
 
   useEffect(() => {
     if (!active) return;
@@ -87,16 +86,9 @@ export function CopyGuard({ active, label }: Props) {
       if (e.key === "PrintScreen") void navigator.clipboard?.writeText("").catch(() => {});
     };
 
-    // Developer tools docked to the window shrink the page well below the window's size.
-    // Only on desktop browsers, where this check is reliable.
-    const desktop = window.matchMedia("(pointer: fine)").matches;
-    const check = () => {
-      if (!desktop) return;
-      const open = window.outerWidth - window.innerWidth > 200 || window.outerHeight - window.innerHeight > 240;
-      setDevtools(open);
-      if (open) report("devtools");
-    };
-    const timer = window.setInterval(check, 1500);
+    // No guessing whether developer tools are open from the window's size: page zoom, display scaling and
+    // browser side panels (Edge sidebar, Copilot, Chrome's side panel) look the same, and members were
+    // locked out by mistake. The F12 / Ctrl+Shift+I shortcuts are still blocked above.
 
     document.addEventListener("copy", onCopy, true);
     document.addEventListener("cut", onCut, true);
@@ -107,12 +99,9 @@ export function CopyGuard({ active, label }: Props) {
     window.addEventListener("beforeprint", onPrint);
     document.addEventListener("keyup", onShot, true);
     document.addEventListener("keydown", onShot, true);
-    window.addEventListener("resize", check);
-    check();
 
     return () => {
       root.classList.remove("guarded");
-      window.clearInterval(timer);
       document.removeEventListener("copy", onCopy, true);
       document.removeEventListener("cut", onCut, true);
       document.removeEventListener("contextmenu", onMenu, true);
@@ -122,7 +111,6 @@ export function CopyGuard({ active, label }: Props) {
       window.removeEventListener("beforeprint", onPrint);
       document.removeEventListener("keyup", onShot, true);
       document.removeEventListener("keydown", onShot, true);
-      window.removeEventListener("resize", check);
     };
   }, [active]);
 
@@ -137,11 +125,6 @@ export function CopyGuard({ active, label }: Props) {
   return (
     <>
       <div className="guard-watermark" aria-hidden="true" style={{ backgroundImage: pattern }} />
-      {devtools && (
-        <div className="guard-devtools" role="alertdialog" aria-modal="true" aria-label="Developer tools are open">
-          <p>Close the developer tools to keep using LuxBoom.</p>
-        </div>
-      )}
     </>
   );
 }

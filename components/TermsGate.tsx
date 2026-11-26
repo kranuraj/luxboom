@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { acceptTerms, declineTerms, type TermsAnswer } from "@/app/welcome/actions";
+import { reloadIfStale } from "@/lib/stale";
 import { TermsContent, type Terms } from "@/components/TermsContent";
 import { useModalFocus } from "@/lib/use-modal-focus";
 
@@ -70,7 +71,9 @@ export function TermsGate({ terms, updated, stay = false }: { terms: Terms; upda
       // Over a page: reload it, now with their data. On /welcome: a full load lets the server send them on.
       if (stay) window.location.reload();
       else window.location.assign("/welcome");
-    } catch {
+    } catch (e) {
+      // A page from before an update: load the new version (the member agrees again there).
+      if (reloadIfStale(e)) return;
       setPending(null);
       setError("Something went wrong. Check your connection and try again.");
     }

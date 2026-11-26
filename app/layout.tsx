@@ -6,6 +6,7 @@ import { getCurrentTerms } from "@/lib/terms-store";
 import "./globals.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { AppCheck } from "@/components/AppCheck";
+import { StaleReload } from "@/components/StaleReload";
 import { ChartPicker } from "@/components/ChartPicker";
 import { Toaster } from "@/components/Toaster";
 
@@ -51,6 +52,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {terms && <TermsGate terms={terms} updated stay />}
         <ServiceWorker />
         <AppCheck />
+        <StaleReload />
         <ChartPicker />
         <Toaster />
       </body>
