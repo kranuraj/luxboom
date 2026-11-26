@@ -53,6 +53,10 @@ async function buildMarket(symbol: MarketSymbol, tf: Timeframe): Promise<ChartPa
     const candles = isIntraday(tf) ? await klines(m.pair, BINANCE_INTERVAL[tf]) : daily;
     if (!candles.time.length) return null;
     const payload = buildPayload({ exchange: "MKT", symbol, name: m.name, updatedAt: new Date().toISOString(), benchmark: null }, candles, null, tf, daily);
+    // Better RSI's table: every timeframe from Binance (stocks have daily only).
+    const { betterRsi } = await import("./betterrsi");
+    const frames = await Promise.all((["1h", "4h", "12h", "1d", "1w"] as const).map((iv) => klines(m.pair, iv, 200).catch(() => null)));
+    payload.brsi.mtf = ["1H", "4H", "12H", "D", "W"].map((label, k) => ({ tf: label, above: frames[k] ? betterRsi(frames[k]).above : null }));
     // Turnover in crore rupees means nothing for a US-dollar market.
     payload.vol.stats = { ...payload.vol.stats, turnoverCr: null, turnoverChange: null };
     return { ...payload, history: "all" };
