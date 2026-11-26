@@ -1,6 +1,6 @@
 # Stock logos (scanner/logos.py): every NSE stock's company icon, collected with open internet access
 # and committed back to the "logos" branch only (never main). Push to "logos" to run it; the owner
-# merges the result. Re-run every few months for new listings and changed logos.
+# merges the result. Re-run every few months (any change to this file or the collector starts it).
 name: Stock logos
 
 on:
