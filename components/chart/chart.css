@@ -2566,8 +2566,8 @@ label.sd-row.sd-check {
 }
 .sp-sym {
   flex: none;
-  font-size: 14px;
-  font-weight: 650;
+  font-size: 12px;
+  font-weight: 600;
 }
 .sp-tag {
   overflow: hidden;
@@ -2782,10 +2782,10 @@ label.sd-row.sd-check {
 
 /* Ticker only, as on TradingView's watch list: shorter rows. */
 .sp-row {
-  min-height: 40px;
+  min-height: 34px;
 }
 .sp-go {
-  height: 40px;
+  height: 34px;
 }
 .sp-go .sp-sym {
   overflow: hidden;
