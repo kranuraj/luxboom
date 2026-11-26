@@ -191,7 +191,74 @@ function alignOlder(older: Row, stored: Row[]) {
  * `full`: the whole history (older stored quarters and the stock's history file), for when a member
  * scrolls back past the usual three years. The indicators are worked out over everything shown.
  */
+type ChartInputs = {
+  info: { exchange: Exchange; symbol: string; name: string | null; updatedAt: string | null; benchmark: string | null };
+  daily: Candles;
+  bench: { time: number[]; close: number[] } | null;
+  history: "more" | "all";
+};
+
+/** Replay steps: members while LuxChart is on (admins always), with a generous allowance counted in
+ *  this server's memory (a step is not a chart view, and isn't logged). */
+const replaySteps = new Map<string, number[]>();
+export const REPLAY_STEPS_PER_HOUR = 3000;
+export async function replayAccess(): Promise<"ok" | "off" | "limited"> {
+  const { createClient } = await import("@/lib/supabase/server");
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return "off";
+  const [{ data: on, error }, { data: me }] = await Promise.all([
+    supabase.rpc("luxchart_on"),
+    supabase.from("profiles").select("is_admin").eq("id", auth.user.id).maybeSingle(),
+  ]);
+  if ((me as { is_admin?: boolean } | null)?.is_admin) return "ok";
+  if (!error && on === false) return "off";
+  const now = Date.now();
+  const steps = (replaySteps.get(auth.user.id) ?? []).filter((t) => now - t < 3_600_000);
+  if (steps.length >= REPLAY_STEPS_PER_HOUR) return "limited";
+  steps.push(now);
+  replaySteps.set(auth.user.id, steps);
+  return "ok";
+}
+
 export async function loadChart(exchange: Exchange, symbol: string, tf: Timeframe, full = false, compareWith?: string): Promise<ChartPayload | null> {
+  const i = await chartInputs(exchange, symbol, full, compareWith);
+  return i ? { ...buildPayload(i.info, i.daily, i.bench, tf), history: i.history } : null;
+}
+
+// ── Replay: every indicator worked out on the candles up to the replayed bar only ──
+
+/** A replay steps bar by bar: the stock's candles are kept here for a while instead of being read
+ *  again on every step (only after the member's access is checked). */
+const replayCache = new Map<string, { at: number; inputs: ChartInputs }>();
+const REPLAY_TTL_MS = 10 * 60 * 1000;
+
+/** The chart as it stood when the bar before `until` (epoch ms, exclusive) closed. */
+export async function loadReplay(exchange: Exchange, symbol: string, tf: Timeframe, until: number, full = false, compareWith?: string): Promise<ChartPayload | null> {
+  const key = `${exchange}:${symbol}:${full ? "all" : "win"}:${compareWith ?? ""}`;
+  let hit = replayCache.get(key);
+  if (!hit || Date.now() - hit.at > REPLAY_TTL_MS) {
+    const inputs = await chartInputs(exchange, symbol, full, compareWith);
+    if (!inputs) return null;
+    hit = { at: Date.now(), inputs };
+    replayCache.set(key, hit);
+    if (replayCache.size > 200) replayCache.delete(replayCache.keys().next().value!);
+  }
+  return replayPayload(hit.inputs, tf, until);
+}
+
+/** The inputs cut at `until` (exclusive) and the indicators built on just those candles. */
+function replayPayload(i: ChartInputs, tf: Timeframe, until: number): ChartPayload | null {
+  const d = i.daily;
+  const n = d.time.findIndex((t) => t >= until);
+  const end = n < 0 ? d.time.length : n;
+  if (end < 2) return null;
+  const cut = <T,>(a: T[]) => a.slice(0, end);
+  const daily: Candles = { time: cut(d.time), open: cut(d.open), high: cut(d.high), low: cut(d.low), close: cut(d.close), volume: cut(d.volume) };
+  return { ...buildPayload(i.info, daily, i.bench, tf), history: i.history };
+}
+
+async function chartInputs(exchange: Exchange, symbol: string, full = false, compareWith?: string): Promise<ChartInputs | null> {
   const { createClient } = await import("@/lib/supabase/server");
   const supabase = await createClient();
   const cols = "period, days, open, high, low, close, volume";
@@ -261,16 +328,15 @@ export async function loadChart(exchange: Exchange, symbol: string, tf: Timefram
     const { data: r } = await supabase.from("rs_daily").select("name").eq("exchange", exchange).eq("symbol", symbol).limit(1).maybeSingle();
     name = (r as { name?: string } | null)?.name ?? null;
   }
-  const payload = buildPayload({ exchange, symbol, name, updatedAt: meta?.updated_at ?? null, benchmark }, daily, bench, tf);
   // Older years exist when the stock's candles reach back to the window's first quarter.
   const reachesStart = first > 0 && (rows as { period: number }[])[0].period <= first;
-  return { ...payload, history: full ? "all" : reachesStart ? "more" : "all" };
+  return { info: { exchange, symbol, name, updatedAt: meta?.updated_at ?? null, benchmark }, daily, bench, history: full ? "all" : reachesStart ? "more" : "all" };
 }
 
 // ── Demo mode ────────────────────────────────────────────────────────────────
 
 /** Demo: real candles from the test fixtures where there are some, otherwise a made-up series. */
-export function demoChart(exchange: Exchange, symbol: string, tf: Timeframe, full = false): ChartPayload {
+export function demoChart(exchange: Exchange, symbol: string, tf: Timeframe, full = false, until?: number): ChartPayload {
   const file = path.join(process.cwd(), "tests", "fixtures", "charts", `${symbol}.json`);
   type Fixture = {
     candles: { date: string[]; open: number[]; high: number[]; low: number[]; close: number[]; volume: number[] };
@@ -290,6 +356,12 @@ export function demoChart(exchange: Exchange, symbol: string, tf: Timeframe, ful
     ({ daily, bench } = madeUp(symbol));
   }
   if (full) ({ daily, bench } = withOlder(symbol, daily, bench));
+  if (until !== undefined) {
+    const n = daily.time.findIndex((t) => t >= until);
+    const end = Math.max(2, n < 0 ? daily.time.length : n);
+    const cut = <T,>(a: T[]) => a.slice(0, end);
+    daily = { time: cut(daily.time), open: cut(daily.open), high: cut(daily.high), low: cut(daily.low), close: cut(daily.close), volume: cut(daily.volume) };
+  }
   const last = new Date(daily.time[daily.time.length - 1]);
   const payload = buildPayload(
     { exchange, symbol, name: `${symbol} (sample)`, updatedAt: new Date(last.getTime() + 14 * 3_600_000).toISOString(), benchmark },

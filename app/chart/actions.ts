@@ -1,6 +1,6 @@
 "use server";
 
-import { chartAccess, demoChart, loadChart, SYMBOL_RE } from "@/lib/chart/build";
+import { chartAccess, demoChart, loadChart, loadReplay, replayAccess, SYMBOL_RE } from "@/lib/chart/build";
 import type { ChartPayload } from "@/lib/chart/payload";
 import { isDemo } from "@/lib/config";
 
@@ -25,5 +25,29 @@ export async function chartData(
   const access = await chartAccess();
   if (access !== "ok") return { ok: false, reason: access };
   const payload = await loadChart(exchange, symbol, tf, full === true, typeof compareWith === "string" ? compareWith : undefined);
+  return payload ? { ok: true, payload } : { ok: false, reason: "none" };
+}
+
+/**
+ * Bar replay: the chart as it stood when the bar before `until` (epoch ms) closed, every indicator
+ * worked out on those candles only (no peeking ahead). Same access rules as the chart, with its own
+ * allowance (a replay steps through many bars).
+ */
+export async function chartReplay(
+  exchangeIn: string,
+  symbolIn: string,
+  tfIn: string,
+  until: number,
+  full = false,
+  compareWith?: string,
+): Promise<{ ok: true; payload: ChartPayload } | { ok: false; reason: "off" | "limited" | "none" | "bad" }> {
+  const exchange = String(exchangeIn).toUpperCase();
+  const symbol = String(symbolIn).toUpperCase();
+  const tf = tfIn === "W" ? "W" : tfIn === "M" ? "M" : "D";
+  if ((exchange !== "NSE" && exchange !== "BSE") || !SYMBOL_RE.test(symbol) || !Number.isFinite(until)) return { ok: false, reason: "bad" };
+  if (isDemo) return { ok: true, payload: demoChart(exchange, symbol, tf, full === true, until) };
+  const access = await replayAccess();
+  if (access !== "ok") return { ok: false, reason: access };
+  const payload = await loadReplay(exchange, symbol, tf, until, full === true, typeof compareWith === "string" ? compareWith : undefined);
   return payload ? { ok: true, payload } : { ok: false, reason: "none" };
 }
