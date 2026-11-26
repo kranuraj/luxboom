@@ -58,6 +58,9 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           AUTOMATIC: ${{ github.event_name == 'schedule' || inputs.automatic == true }}
+          # GitHub's timer is the backup: it scans only if this slot's on-time run (from Supabase) didn't happen.
+          BACKUP: ${{ github.event_name == 'schedule' }}
+          BACKUP_CRON: ${{ github.event.schedule }}
           SLOT: ${{ inputs.slot || github.event.schedule == '3 4 * * 1-5' && 'single' || github.event.schedule == '3 6 * * 1-5' && 'single' || github.event.schedule == '3 8 * * 1-5' && 'single' || github.event.schedule == '3 14 * * 1-5' && 'official' || github.event.schedule == '2 7 * * 1-5' && 'both' || 'always' }}
         run: python plan.py
       # The installed packages are kept between runs (same Python, same requirements): most runs
