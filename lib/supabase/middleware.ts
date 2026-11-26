@@ -112,12 +112,32 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
       active_session?: string | null;
       active_sessions?: string[] | null;
     };
-    // "*" keeps this to one query whichever optional columns the database has so far.
-    const [{ data: row, error }, { data: latest }] = await Promise.all([
-      supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
-      // The latest published Terms of use; before the terms table exists, the built-in version.
-      supabase.from("terms_documents").select("version").order("version", { ascending: false }).limit(1).maybeSingle(),
-    ]);
+    // One call for the profile, the latest Terms version and whether this session is alive
+    // (supabase/member-access.sql); before that's run, the three separate reads as before.
+    let row: unknown = null;
+    let error: unknown = null;
+    let latest: { version?: number } | null = null;
+    let aliveKnown: boolean | null = null;
+    const one = await supabase.rpc("member_access");
+    if (!one.error) {
+      const v = (one.data ?? null) as (Record<string, unknown> & { latest_terms?: number | null; alive?: boolean }) | null;
+      if (v) {
+        const { latest_terms, alive, ...profileRow } = v;
+        row = profileRow;
+        latest = { version: latest_terms ?? undefined };
+        aliveKnown = alive === true ? true : alive === false ? false : null;
+      }
+    } else {
+      // "*" keeps this to one query whichever optional columns the database has so far.
+      const [p, t] = await Promise.all([
+        supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
+        // The latest published Terms of use; before the terms table exists, the built-in version.
+        supabase.from("terms_documents").select("version").order("version", { ascending: false }).limit(1).maybeSingle(),
+      ]);
+      row = p.data;
+      error = p.error;
+      latest = t.data as { version?: number } | null;
+    }
     // A newer built-in version is stored on its first use, so it counts as current already.
     const termsVersion = Math.max((latest?.version as number | undefined) ?? 0, DEFAULT_TERMS_VERSION);
     if (error) {
@@ -132,8 +152,11 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
     // (SQL not run yet, a network blip), the member stays signed in; the database still guards the data.
     let ended = false;
     if (profile && !profile.is_admin) {
-      const { data: alive, error: aliveError } = await supabase.rpc("session_alive");
-      ended = !aliveError && alive === false;
+      if (aliveKnown !== null) ended = aliveKnown === false;
+      else {
+        const { data: alive, error: aliveError } = await supabase.rpc("session_alive");
+        ended = !aliveError && alive === false;
+      }
     }
     if (ended) {
       await supabase.auth.signOut({ scope: "local" });
