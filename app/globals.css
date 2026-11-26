@@ -2863,7 +2863,7 @@ input {
 .terms-gate {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  z-index: 5000; /* over every page it can now appear on (chart menus, phone bars) */
   display: flex;
   align-items: center;
   justify-content: center;

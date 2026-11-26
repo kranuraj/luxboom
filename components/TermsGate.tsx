@@ -9,7 +9,8 @@ import { useModalFocus } from "@/lib/use-modal-focus";
  * The first-sign-in agreement: the whole Terms of use in a pop-up that can't be dismissed.
  * "I agree" unlocks only after scrolling to the end; "I don't agree" signs out at once.
  */
-export function TermsGate({ terms, updated }: { terms: Terms; updated: boolean }) {
+/** `stay`: shown over the page the member is on (new Terms); agreeing reloads that page. */
+export function TermsGate({ terms, updated, stay = false }: { terms: Terms; updated: boolean; stay?: boolean }) {
   const body = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   // Focus starts on the text and Tab stays inside the pop-up.
@@ -55,8 +56,9 @@ export function TermsGate({ terms, updated }: { terms: Terms; updated: boolean }
         setError(result.message);
         return;
       }
-      // A full page load lets the server send them on (a temporary password, or the screener).
-      window.location.assign("/welcome");
+      // Over a page: reload it, now with their data. On /welcome: a full load lets the server send them on.
+      if (stay) window.location.reload();
+      else window.location.assign("/welcome");
     } catch {
       setPending(null);
       setError("Something went wrong. Check your connection and try again.");

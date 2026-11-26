@@ -1,3 +1,6 @@
+/** Set by the middleware (never by the browser) when a member must agree to newer Terms: app/layout.tsx shows the pop-up. */
+export const TERMS_HEADER = "x-lb-terms";
+
 // The built-in terms (version 7: LuxChart, its tools and member content added). Published versions live in the database and are
 // edited in Admin → Terms; this text is stored as its version when nothing as new is stored yet.
 //
