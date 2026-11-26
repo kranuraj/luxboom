@@ -134,7 +134,7 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
       );
       return;
     }
-    // Registers this device; a member stays signed in on at most 2 devices (the oldest other session ends).
+    // Registers this device; a member stays signed in on at most 3 devices (the least recently used is signed out).
     type Claim = { ok: boolean; message?: string; retry?: boolean };
     const fallback = (): Claim => ({ ok: true });
     let claim: Claim = await claimSession(username, false).catch(fallback);

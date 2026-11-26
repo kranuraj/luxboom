@@ -39,7 +39,7 @@ These providers process data only to run LuxBoom for us, under their own securit
 
 ## 5. Cookies
 
-LuxBoom uses essential cookies only: to keep you signed in, to remember a quick access check for a few minutes, to recognise your device for the two-device limit, and to remember whether you ticked "Remember me". There are no advertising, analytics or tracking cookies.
+LuxBoom uses essential cookies only: to keep you signed in, to remember a quick access check for a few minutes, to recognise your device for the limit on how many devices can be signed in at once, and to remember whether you ticked "Remember me". There are no advertising, analytics or tracking cookies.
 
 LuxBoom also keeps a few things in your browser's own storage, on your device only: your chart settings and recent stocks (so the page opens the way you left it), drawings while you are using the demo, and a copy of the screener's lists between market scans, so pages load faster. The copy of the lists is removed when you sign out; the rest you can clear from your browser's settings at any time.
 
