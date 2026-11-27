@@ -34,6 +34,8 @@ export interface BoomOptions {
   momentum: boolean;
   /** Order blocks shown on each side (nearest to the last price first). */
   pacObCount: number;
+  /** Fair value gaps shown: the latest N (the server keeps 8). */
+  pacFvgCount: number;
   /** Candle patterns. */
   cpEngulf: boolean;
   cpHammer: boolean;
@@ -97,6 +99,7 @@ export const DEFAULT_BOOM: BoomOptions = {
   redLine: true,
   momentum: true,
   pacObCount: 2,
+  pacFvgCount: 8,
   cpEngulf: true,
   cpHammer: true,
   cpInside: true,
@@ -445,7 +448,7 @@ function drawPacZones(ctx: CanvasRenderingContext2D, a: Pac, o: BoomOptions, pal
       }
     }
   };
-  if (o.pacFvg) boxes(a.fvg, pal.pacFvgBull, pal.pacFvgBear);
+  if (o.pacFvg) boxes(a.fvg.slice(-Math.max(1, o.pacFvgCount ?? 8)), pal.pacFvgBull, pal.pacFvgBear);
   // Order blocks from the internal structure (as LuxAlgo shows them); swing ones on request.
   if (o.pacIob) boxes(nearest(a.swingOb, last, o.pacObCount), pal.pacIobBull, pal.pacIobBear);
   if (o.pacOb) boxes(nearest(a.internalOb, last, o.pacObCount), pal.pacObBull, pal.pacObBear);
