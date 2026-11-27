@@ -2182,7 +2182,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               aria-expanded={menu === "pick"}
               title="Change stock"
               aria-label={`${symbol} ${exchange}, change stock`}
+              // Phones: the name is just a title; the ticker in the bottom bar opens the search.
+              tabIndex={compact ? -1 : undefined}
               onClick={() => {
+                if (compact) return;
                 setMenu(menu === "pick" ? null : "pick");
               }}
             >
@@ -2545,8 +2548,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             symbol={payload.symbol}
             listName={list?.name ?? null}
             onGo={goTo}
-            onOpenList={() => setMenu(menu === "list" ? null : "list")}
-            listOpen={menu === "list"}
+            // A tap on the ticker opens the search (TradingView's app); a swipe still steps through the list.
+            onOpenList={() => setMenu(menu === "pick" ? null : "pick")}
+            listOpen={menu === "pick"}
+            openLabel="Search stocks"
+            alwaysOpen
           />
           {/* The timeframe as a second wheel, like TradingView's app: swipe it, or tap for the list. */}
           <StockWheel
@@ -2567,8 +2573,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           <button type="button" className="ct-dock-btn" aria-label="Drawing tools" aria-pressed={tool !== null} aria-expanded={menu === "draw"} onClick={() => setMenu(menu === "draw" ? null : "draw")}>
             <Pencil size={21} strokeWidth={1.8} aria-hidden="true" />
           </button>
-          <button type="button" className="ct-dock-btn" aria-label="Watch list" aria-expanded={menu === "watch"} onClick={() => setMenu(menu === "watch" ? null : "watch")}>
-            <Bookmark size={21} strokeWidth={1.8} aria-hidden="true" />
+          <button type="button" className="ct-dock-btn" aria-label="Copy chart" title="Copy chart" onClick={() => snapshot("copy")}>
+            <Copy size={21} strokeWidth={1.8} aria-hidden="true" />
           </button>
           <button type="button" className="ct-dock-btn" aria-label="Undo" disabled={!canUndo} onClick={undo}>
             <Undo2 size={21} strokeWidth={1.8} aria-hidden="true" />
@@ -2599,16 +2605,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           <div className="mm-body">
             <section className="mm-sec">
               <h3>Chart</h3>
-              <div className="mm-row">
-                <span>Timeframe</span>
-                <div className="cs-seg" role="radiogroup" aria-label="Timeframe">
-                  {tfs.map((v) => (
-                    <button key={v} type="button" role="radio" aria-checked={tf === v} onClick={() => { setMenu(null); setTf(v); }}>
-                      {market ? TF_SHORT[v] : `1${v}`}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              {/* The timeframe: tap it in the bottom bar (its own small sheet). */}
               <div className="mm-row">
                 <span>Chart type</span>
                 <div className="cs-seg" role="radiogroup" aria-label="Chart type">

@@ -8,7 +8,8 @@ import { DEFAULT_RS_FILTERS } from "@/lib/rs";
 import { fetchRs } from "@/lib/rs-query";
 import type { Exchange } from "@/lib/types";
 
-export type SearchItem = { exchange: string; symbol: string; name: string; tag?: string };
+/** `price`: latest price; `pct`: the day's change in % (from the RS list, when the stock is ranked). */
+export type SearchItem = { exchange: string; symbol: string; name: string; tag?: string; price?: number; pct?: number };
 export type SearchTab = "all" | "gd" | "gdb" | "rt" | "rs";
 export type SearchLists = Record<SearchTab, SearchItem[]>;
 
@@ -71,7 +72,14 @@ async function build(demo: boolean, exchange: Exchange): Promise<SearchLists> {
     ...rsItems,
     ...(everyone.status === "fulfilled" ? everyone.value.rows : []).map((r) => ({ exchange: r.exchange, symbol: r.symbol, name: r.name })),
   ]);
-  return { all, gd, gdb, rt: rtItems, rs: rsItems };
+  // Latest price and the day's change for every ranked stock, shown on the right of each row.
+  const quotes = new Map<string, { price: number; pct: number | undefined }>();
+  for (const r of everyone.status === "fulfilled" ? everyone.value.rows : []) {
+    const price = r.ltp ?? r.close;
+    if (price != null) quotes.set(`${r.exchange}:${r.symbol}`, { price, pct: r.dayChange ?? undefined });
+  }
+  const priced = (items: SearchItem[]) => items.map((i) => ({ ...i, ...quotes.get(`${i.exchange}:${i.symbol}`) }));
+  return { all: priced(all), gd: priced(gd), gdb: priced(gdb), rt: priced(rtItems), rs: priced(rsItems) };
 }
 
 function uniq(items: SearchItem[]): SearchItem[] {

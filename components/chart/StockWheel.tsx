@@ -16,6 +16,8 @@ type Props = {
   onGo: (item: ChartListItem) => void;
   onOpenList: () => void;
   listOpen: boolean;
+  /** The tap works without a list too (the stock wheel opens the search). */
+  alwaysOpen?: boolean;
   /** What the rows are, for screen readers ("stock", "timeframe"). */
   noun?: string;
   /** Widest the wheel may be (CSS length); longer names fade out on the right. */
@@ -29,7 +31,7 @@ type Props = {
  * The footer's stock picker, like TradingView's: the names follow the finger while swiping, the
  * one in the middle grows and the others fade, and on release it settles on the next stock.
  */
-export function StockWheel({ items, at, symbol, listName, onGo, onOpenList, listOpen, noun = "stock", maxWidth = "40vw", className, openLabel = "Show the list" }: Props) {
+export function StockWheel({ items, at, symbol, listName, onGo, onOpenList, listOpen, alwaysOpen = false, noun = "stock", maxWidth = "40vw", className, openLabel = "Show the list" }: Props) {
   const [offset, setOffset] = useState(0);
   const [settling, setSettling] = useState(false);
   const start = useRef<{ y: number; t: number } | null>(null);
@@ -127,8 +129,8 @@ export function StockWheel({ items, at, symbol, listName, onGo, onOpenList, list
               style={style}
               aria-haspopup="dialog"
               aria-expanded={listOpen}
-              aria-label={listName ? `${symbol}, ${at + 1} of ${items.length} in ${listName}. ${openLabel}` : symbol}
-              disabled={!listName}
+              aria-label={listName ? `${symbol}, ${at + 1} of ${items.length} in ${listName}. ${openLabel}` : alwaysOpen ? `${symbol}. ${openLabel}` : symbol}
+              disabled={!listName && !alwaysOpen}
               onClick={() => !moved.current && onOpenList()}
             >
               {item.symbol}
