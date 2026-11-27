@@ -90,6 +90,10 @@ they confirm them.
 - [x] Optional: drop the unused Performance table in Supabase (SQL editor: `drop table if exists public.perf_feed;`).
 - [x] Delete merged branches on GitHub (done; `weekly` merged, delete it too).
 - [ ] Yearly reminder: renew the GitHub token the Supabase scheduler uses.
+- [ ] Security audit (27 Nov 2026), small code fixes for later (ask Claude):
+  - Compare the access-cookie signature in constant time (lib/supabase/middleware.ts).
+  - Gold/BTC chart data: use the same full member check as stock charts (app/chart/actions.ts marketData).
+  - (Owner) set ACCESS_COOKIE_SECRET in Vercel - already listed above.
 
 ## Security hardening (owner settings)
 
