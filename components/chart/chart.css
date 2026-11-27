@@ -3200,3 +3200,14 @@ label.sd-row.sd-check {
 @media (prefers-reduced-motion: reduce) {
   .ct-sheet.ct-sheet-full { animation: none; }
 }
+
+/* Phones: the stock name at the top is a plain title (the bottom ticker opens the search). */
+@media (max-width: 720px) {
+  .ct-pick-btn {
+    pointer-events: none;
+    cursor: default;
+  }
+  .ct-pick-caret {
+    display: none;
+  }
+}

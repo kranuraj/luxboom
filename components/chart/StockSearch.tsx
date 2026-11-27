@@ -1,5 +1,6 @@
 "use client";
 
+import { activeList, useWatchlists } from "@/lib/watchlist";
 import { hasLogo, StockLogo } from "@/components/StockLogo";
 import { Clock3, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -38,7 +39,10 @@ function Avatar({ symbol }: { symbol: string }) {
  */
 export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose }: Props) {
   const [q, setQ] = useState("");
-  const [tab, setTab] = useState<SearchTab>(startTab);
+  // "watch": the member's watch list, first among the tabs as on TradingView's app.
+  const [tab, setTab] = useState<SearchTab | "watch">(startTab);
+  const ws = useWatchlists(demo);
+  const watchList = activeList(ws);
   const [lists, setLists] = useState<SearchLists | null>(null);
   const [failed, setFailed] = useState(false);
   const [active, setActive] = useState(0);
@@ -61,7 +65,8 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose 
   const query = q.trim().toUpperCase();
   // Sections to show: suggestions on an empty "All", otherwise one list of matches.
   const sections = useMemo((): { title: string | null; items: SearchItem[] }[] => {
-    const source = lists ? lists[tab] : [];
+    const named = (i: { exchange: string; symbol: string }): SearchItem => lists?.all.find((a) => a.symbol === i.symbol && a.exchange === i.exchange) ?? { exchange: i.exchange, symbol: i.symbol, name: "" };
+    const source = tab === "watch" ? (watchList?.items ?? []).map(named) : lists ? lists[tab] : [];
     if (tab === "all" && !query) {
       const out: { title: string | null; items: SearchItem[] }[] = [];
       if (recent.length) out.push({ title: "Recently viewed", items: recent.map((r) => lists?.all.find((a) => a.symbol === r.symbol) ?? r) });
@@ -73,7 +78,7 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose 
     // A ticker typed in full that isn't listed can still be opened.
     const typed = query && SYMBOL_RE.test(query) && !found.some((i) => i.symbol === query) ? [{ exchange, symbol: query, name: "Open this symbol" }] : [];
     return [{ title: null, items: [...found, ...typed] }];
-  }, [lists, tab, query, recent, exchange]);
+  }, [lists, tab, query, recent, exchange, watchList]);
   const flat = sections.flatMap((s) => s.items);
 
   useEffect(() => setActive(0), [tab, query]);
@@ -89,9 +94,9 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose 
   }, [active]);
 
   const pick = (item: SearchItem) => {
-    const items = lists ? lists[tab] : [];
-    const label = SEARCH_TABS.find((t) => t.id === tab)?.label ?? "All";
-    onPick(item, tab !== "all" && items.some((i) => i.symbol === item.symbol) ? { tab, label, items } : null);
+    const items = tab === "watch" ? (watchList?.items ?? []).map((i) => ({ exchange: i.exchange, symbol: i.symbol, name: "" })) : lists ? lists[tab] : [];
+    const label = tab === "watch" ? (watchList?.name ?? "Watchlist") : (SEARCH_TABS.find((t) => t.id === tab)?.label ?? "All");
+    onPick(item, tab !== "all" && items.some((i) => i.symbol === item.symbol) ? { tab: tab === "watch" ? "all" : tab, label, items } : null);
   };
 
   const onKey = (e: React.KeyboardEvent) => {
@@ -136,6 +141,10 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose 
           </button>
         </div>
         <div className="ss-tabs" role="tablist" aria-label="Lists">
+          <button type="button" role="tab" aria-selected={tab === "watch"} onClick={() => setTab("watch")}>
+            Watchlist
+            <span className="ss-count">{watchList?.items.length ?? 0}</span>
+          </button>
           {SEARCH_TABS.map((t) => (
             <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
               {t.label}
