@@ -300,7 +300,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       chart.setPaneOptions({ id: "candle_pane", minHeight: 0 });
       chart.setPaneOptions({ id, height: total - subs.length });
     }
-    toast("Full screen. Double-tap (or double-click) again to bring the other panels back.");
   };
   const selectedRef = useRef<string | null>(null);
   selectedRef.current = selected;
