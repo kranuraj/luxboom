@@ -40,7 +40,7 @@ import { attachMousePan, attachPinch, attachTimeAxis, attachTouchPriceScale, MIN
 import { DEFAULT_BOOM, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
 import { AXIS_INK, chartStyles, palette, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
-import { ALL_TOOLS, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
+import { ALL_TOOLS, rectHandles, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
 import { DrawingBar } from "./DrawingBar";
 import "./chart.css";
 
@@ -542,10 +542,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       },
       onSelected: (e) => {
         setSelected(e.overlay.id);
+        // A rectangle shows its 8 resize handles while selected.
+        if (e.overlay.name === "rect") chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), handles: true } });
         return false;
       },
       onDeselected: (e) => {
         setSelected((s) => (s === e.overlay.id ? null : s));
+        if (e.overlay.name === "rect") chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), handles: false } });
         return false;
       },
       onDoubleClick: (e) => {
@@ -1242,6 +1245,107 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Rectangle handles (TradingView's): press on one of the 8 squares of the selected rectangle and drag.
+  // Corners move both sides that meet there; the left / right handles only the width; the top / bottom
+  // handles only the height. The press is taken before KLineCharts sees it (it would move the whole box).
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    type Pt = { x: number; y: number };
+    let rs: { id: string; handle: number; a: Pt; b: Pt } | null = null;
+    const main = () => chartRef.current?.getSize("candle_pane", DomPosition.Main) ?? null;
+    const local = (cx: number, cy: number) => {
+      const r = box.getBoundingClientRect();
+      return { x: cx - r.left, y: cy - r.top };
+    };
+    const corners = (id: string) => {
+      const chart = chartRef.current;
+      const m = main();
+      const o = chart?.getOverlayById(id);
+      if (!chart || !m || !o || o.name !== "rect" || o.lock || o.points.length < 2) return null;
+      const px = chart.convertToPixel(o.points as never, { paneId: "candle_pane" }) as { x?: number; y?: number }[];
+      if (px.some((q) => typeof q.x !== "number" || typeof q.y !== "number")) return null;
+      return [{ x: px[0].x! + m.left, y: px[0].y! + m.top }, { x: px[1].x! + m.left, y: px[1].y! + m.top }] as [Pt, Pt];
+    };
+    const start = (cx: number, cy: number) => {
+      const id = selectedRef.current;
+      if (!id || toolRef.current) return false;
+      const c = corners(id);
+      if (!c) return false;
+      const p = local(cx, cy);
+      const touch = matchMedia("(pointer: coarse)").matches ? 14 : 7;
+      const handle = rectHandles(c[0], c[1]).findIndex((h) => Math.abs(h.x - p.x) <= touch && Math.abs(h.y - p.y) <= touch);
+      if (handle < 0) return false;
+      const x0 = Math.min(c[0].x, c[1].x), x1 = Math.max(c[0].x, c[1].x), y0 = Math.min(c[0].y, c[1].y), y1 = Math.max(c[0].y, c[1].y);
+      rs = { id, handle, a: { x: x0, y: y0 }, b: { x: x1, y: y1 } };
+      return true;
+    };
+    const move = (cx: number, cy: number) => {
+      const chart = chartRef.current;
+      const m = main();
+      if (!rs || !chart || !m) return;
+      const p = local(cx, cy);
+      let { a, b } = rs;
+      // handles: 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right, 4 left, 5 right, 6 top, 7 bottom
+      const left = [0, 2, 4].includes(rs.handle), right = [1, 3, 5].includes(rs.handle);
+      const top = [0, 1, 6].includes(rs.handle), bottom = [2, 3, 7].includes(rs.handle);
+      a = { x: left ? p.x : a.x, y: top ? p.y : a.y };
+      b = { x: right ? p.x : b.x, y: bottom ? p.y : b.y };
+      const pts = chart.convertFromPixel([{ x: a.x - m.left, y: a.y - m.top }, { x: b.x - m.left, y: b.y - m.top }], { paneId: "candle_pane" }) as { timestamp?: number; dataIndex?: number; value?: number }[];
+      if (pts.some((q) => typeof q.value !== "number")) return;
+      const points = pts.map((q) => (typeof q.timestamp === "number" ? { timestamp: q.timestamp, value: q.value! } : { dataIndex: q.dataIndex, value: q.value! }));
+      chart.overrideOverlay({ id: rs.id, points });
+    };
+    const end = () => {
+      if (!rs) return false;
+      rs = null;
+      scheduleSave();
+      return true;
+    };
+    const onDown = (e: MouseEvent) => {
+      if (e.button === 0 && start(e.clientX, e.clientY)) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    };
+    const onMove = (e: MouseEvent) => {
+      if (rs) {
+        move(e.clientX, e.clientY);
+        e.stopPropagation();
+      }
+    };
+    const onUp = (e: MouseEvent) => {
+      if (end()) e.stopPropagation();
+    };
+    const onTStart = (e: TouchEvent) => {
+      if (e.touches.length === 1 && start(e.touches[0].clientX, e.touches[0].clientY)) e.stopPropagation();
+    };
+    const onTMove = (e: TouchEvent) => {
+      if (rs && e.touches.length === 1) {
+        move(e.touches[0].clientX, e.touches[0].clientY);
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    };
+    const onTEnd = (e: TouchEvent) => {
+      if (end()) e.stopPropagation();
+    };
+    box.addEventListener("mousedown", onDown, true);
+    window.addEventListener("mousemove", onMove, true);
+    window.addEventListener("mouseup", onUp, true);
+    box.addEventListener("touchstart", onTStart, { capture: true, passive: true });
+    box.addEventListener("touchmove", onTMove, { capture: true, passive: false });
+    box.addEventListener("touchend", onTEnd, true);
+    return () => {
+      box.removeEventListener("mousedown", onDown, true);
+      window.removeEventListener("mousemove", onMove, true);
+      window.removeEventListener("mouseup", onUp, true);
+      box.removeEventListener("touchstart", onTStart, true);
+      box.removeEventListener("touchmove", onTMove, true);
+      box.removeEventListener("touchend", onTEnd, true);
+    };
+  }, [scheduleSave]);
 
   const removeSelected = useCallback(() => {
     const chart = chartRef.current;
