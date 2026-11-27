@@ -202,7 +202,7 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose 
                       <span className="ss-main">
                         <strong>{i.symbol}</strong>
                         <span className="ss-name">
-                          {i.name}
+                          <span className="ss-co">{i.name}</span>
                           {i.tag && <span className="ss-tag">{i.tag}</span>}
                         </span>
                       </span>

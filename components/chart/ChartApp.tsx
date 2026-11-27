@@ -2605,16 +2605,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           <div className="mm-body">
             <section className="mm-sec">
               <h3>Chart</h3>
-              <div className="mm-row">
-                <span>Timeframe</span>
-                <div className="cs-seg" role="radiogroup" aria-label="Timeframe">
-                  {tfs.map((v) => (
-                    <button key={v} type="button" role="radio" aria-checked={tf === v} onClick={() => { setMenu(null); setTf(v); }}>
-                      {market ? TF_SHORT[v] : `1${v}`}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              {/* The timeframe: tap it in the bottom bar (its own small sheet). */}
               <div className="mm-row">
                 <span>Chart type</span>
                 <div className="cs-seg" role="radiogroup" aria-label="Chart type">

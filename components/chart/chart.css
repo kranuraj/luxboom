@@ -1934,16 +1934,21 @@ label.sd-row.sd-check {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* The company name gives way (…) before the signal chip, which stays whole beside it. */
+.ss-co {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .ss-tag {
   flex: none;
-  padding: 1px 6px;
+  padding: 1px 5px;
   border-radius: 4px;
   background: var(--chip);
   color: var(--ink-2);
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.5;
 }
 .ss-ex {
   flex: none;
@@ -3280,10 +3285,4 @@ label.sd-row.sd-check {
 }
 @media (prefers-reduced-motion: reduce) {
   .ss { animation: none; }
-}
-@media (max-width: 720px) {
-  /* Phones: the company name only next to a price (the signal tag doesn't fit). */
-  .ss-row:has(.ss-quote) .ss-tag {
-    display: none;
-  }
 }
