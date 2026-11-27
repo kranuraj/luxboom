@@ -1,7 +1,7 @@
 import LOGOS from "@/lib/logos.json";
 
-// Stocks with a collected logo (scanner/logos.py: the company's own site icon, 48x48 WebP, 1-3 KB,
-// served with the site, nothing in the database). Every other stock keeps its letter mark.
+// Stocks with a logo file (public/logos/NSE/<SYMBOL>.webp, 48x48, about 0.5 KB each, served with the
+// site, nothing in the database). Every other stock keeps its letter mark.
 const HAS_LOGO = new Set<string>(LOGOS as string[]);
 
 /** A stock's round mark beside its name (chart, watch list, side lists): its logo when we have one,
