@@ -3,6 +3,7 @@ import LOGOS from "@/lib/logos.json";
 // Stocks with a logo file (public/logos/NSE/<SYMBOL>.webp, 48x48, about 0.5 KB each, served with the
 // site, nothing in the database). Every other stock keeps its letter mark.
 const HAS_LOGO = new Set<string>(LOGOS as string[]);
+export const hasLogo = (symbol: string) => HAS_LOGO.has(symbol);
 
 /** A stock's round mark beside its name (chart, watch list, side lists): its logo when we have one,
  *  otherwise its first letter on a soft circle, as TradingView shows stocks without a logo. */

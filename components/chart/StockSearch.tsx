@@ -1,5 +1,6 @@
 "use client";
 
+import { hasLogo, StockLogo } from "@/components/StockLogo";
 import { Clock3, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { loadSearchLists, readRecent, SEARCH_TABS, searchItems, type SearchItem, type SearchLists, type SearchTab } from "@/lib/chart/search-data";
@@ -18,8 +19,9 @@ type Props = {
 
 const SYMBOL_RE = /^[A-Z0-9&._-]{1,40}$/;
 
-/** A letter in a soft colour per stock, standing in for a logo. */
+/** The stock's logo, or a letter in a soft colour per stock when there's none. */
 function Avatar({ symbol }: { symbol: string }) {
+  if (hasLogo(symbol)) return <StockLogo symbol={symbol} size={40} />;
   let h = 0;
   for (const ch of symbol) h = (h * 31 + ch.charCodeAt(0)) % 360;
   return (
