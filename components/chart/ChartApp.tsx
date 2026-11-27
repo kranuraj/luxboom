@@ -36,7 +36,7 @@ import { CHART_RS_BENCHMARKS } from "@/lib/rs";
 import { WatchStar } from "@/components/WatchStar";
 import { StockSearch } from "./StockSearch";
 import { StockWheel } from "./StockWheel";
-import { attachMousePan, attachPinch, attachTimeAxis, attachTouchPriceScale, MIN_PANE } from "./touchScale";
+import { attachMousePan, attachPinch, attachTimeAxis, attachDragScrolls, attachTouchPriceScale, MIN_PANE } from "./touchScale";
 import { DEFAULT_BOOM, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
 import { AXIS_INK, chartStyles, palette, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
@@ -653,6 +653,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     });
     if (!chart) return;
     chartRef.current = chart;
+    // Tests only (the demo build): which candles are on screen.
+    if (demo) (window as unknown as { __lbChart?: Chart }).__lbChart = chart;
     chart.setPriceVolumePrecision(2, 0);
     const onCross = (d?: { dataIndex?: number; kLineData?: KLineData }) => {
       const list = chart.getDataList();
@@ -694,12 +696,14 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     };
     box.addEventListener("mouseup", onPointerUp);
     const detachTime = attachTimeAxis(chart, box);
+    const detachDrag = attachDragScrolls(chart, box);
     const detachPinch = attachPinch(chart, box);
     const detachMousePan = attachMousePan(chart, box, shownPanes, () => pendingId.current !== null || selectedRef.current !== null);
     return () => {
       chart.unsubscribeAction(ActionType.OnCrosshairChange, onCross);
       detachTouch();
       detachTime();
+      detachDrag();
       detachPinch();
       detachMousePan();
       box.removeEventListener("mouseup", onPointerUp);

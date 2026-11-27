@@ -266,3 +266,22 @@ test("phone chart: watch list button in the top bar lists the starred stocks", a
   const sheet = page.getByRole("dialog", { name: "Watch list" });
   await expect(sheet.getByRole("button", { name: /^RELIANCE/ })).toBeVisible();
 });
+
+test("phones: a drag right after a tap scrolls the chart (not just the crosshair and its date)", async ({ page, context }) => {
+  await page.goto("/chart/NSE/RELIANCE");
+  await expect(page.getByTestId("chart").locator("canvas").first()).toBeVisible();
+  await page.waitForFunction(() => Boolean((window as unknown as { __lbChart?: unknown }).__lbChart));
+  const cdp = await context.newCDPSession(page);
+  const r = (await page.getByTestId("chart").boundingBox())!;
+  const x = Math.round(r.x + r.width * 0.45);
+  const y = Math.round(r.y + r.height * 0.35);
+  const first = () => page.evaluate(() => (window as unknown as { __lbChart: { getVisibleRange(): { realFrom: number } } }).__lbChart.getVisibleRange().realFrom);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.waitForTimeout(600);
+  const before = await first();
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  for (let k = 1; k <= 10; k++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + 15 * k, y }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect.poll(first).toBeLessThan(before - 3);
+});
