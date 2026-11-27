@@ -12,6 +12,7 @@ import { isIntraday, type Timeframe } from "@/lib/chart/types";
 import { BINANCE_INTERVAL, MARKET_NAMES, MARKET_PAIRS, MARKET_STREAM } from "@/lib/chart/market-pairs";
 import { cache, loadMe, type Me } from "@/lib/client-data";
 import { readList, saveList, type ChartList } from "@/lib/chart/list";
+import { loadSearchLists } from "@/lib/chart/search-data";
 import { addRecent, tabForList } from "@/lib/chart/search-data";
 import { chartData, chartReplay } from "@/app/chart/actions";
 import { reloadIfStale } from "@/lib/stale";
@@ -1623,6 +1624,30 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   // Every chart opened goes to the search's "Recently viewed".
   useEffect(() => addRecent({ exchange: payload.exchange, symbol: payload.symbol, name: payload.name ?? payload.symbol }), [payload.exchange, payload.symbol, payload.name]);
   const at = list ? list.items.findIndex((i) => i.exchange === payload.exchange && i.symbol === payload.symbol) : -1;
+  // No list to step through (opened from search's All, a link or a bookmark): take the first of the
+  // screener's lists that has this stock, else every ranked stock, so the wheel always swipes.
+  useEffect(() => {
+    if (at >= 0 || market) return;
+    let live = true;
+    void loadSearchLists(demo, listExchange)
+      .then((l) => {
+        if (!live) return;
+        const has = (items: { symbol: string }[]) => items.some((i) => i.symbol === symbol);
+        const pickL = ([["GD Breakout", l.gdb], ["GD", l.gd], ["RT", l.rt], ["RS", l.rs]] as const).find(([, items]) => has(items));
+        const [name, items] = pickL ?? (["All stocks", l.all] as const);
+        if (!has(items)) return;
+        // A saved list holds up to 500: the 500 around this stock.
+        const k = items.findIndex((i) => i.symbol === symbol);
+        const from = Math.max(0, Math.min(k - 250, items.length - 500));
+        const saved = saveList(name, items.slice(from, from + 500).map((i) => ({ exchange: i.exchange as "NSE" | "BSE", symbol: i.symbol })));
+        if (saved) setList(saved);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [symbol, at, market]);
   /**
    * Another stock or timeframe in the same chart, as TradingView does it: the candles are swapped in
    * place (no page change, the zoom stays) and the address bar follows. Back still returns to the
@@ -2567,6 +2592,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             listOpen={menu === "pick"}
             openLabel="Search stocks"
             alwaysOpen
+            maxWidth="32vw"
           />
           {/* The timeframe as a second wheel, like TradingView's app: swipe it, or tap for the list. */}
           <StockWheel

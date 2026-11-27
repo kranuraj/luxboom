@@ -3286,3 +3286,37 @@ label.sd-row.sd-check {
 @media (prefers-reduced-motion: reduce) {
   .ss { animation: none; }
 }
+
+/* Phones: the bottom bar laid out so nothing overlaps on narrow screens: stock and timeframe on the
+   left (the stock name fades out past a third of the width), the four buttons pushed to the right. */
+@media (max-width: 720px) {
+  .ct-dock-left {
+    gap: 12px;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .ct-dock-actions {
+    flex: none;
+    gap: 2px;
+    margin-left: auto;
+  }
+  .ct-dock-actions .ct-dock-btn {
+    width: 42px;
+    height: 44px;
+  }
+}
+@media (max-width: 360px) {
+  .ct-dock {
+    padding-left: max(10px, calc(env(safe-area-inset-left) + 6px));
+    padding-right: 4px;
+  }
+  .ct-dock-left {
+    gap: 8px;
+  }
+  .ct-dock-left .ct-wheel:first-child {
+    max-width: 27vw;
+  }
+  .ct-dock-actions .ct-dock-btn {
+    width: 36px;
+  }
+}
