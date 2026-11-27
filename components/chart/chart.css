@@ -3211,3 +3211,79 @@ label.sd-row.sd-check {
     display: none;
   }
 }
+
+/* Stock search, as in TradingView's app: search field and a round close button side by side, chips
+   with icons, and each row's latest price with the day's change on the right. */
+.ss-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 16px 0;
+}
+.ss-top .ss-bar {
+  flex: 1;
+  margin: 0;
+}
+.ss-top .ss-close {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+}
+.ss-tabs button svg {
+  flex: none;
+  margin-right: 2px;
+}
+.ss-quote {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.ss-price {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.ss-chg {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+.ss-chg.up {
+  color: #089981;
+}
+.ss-chg.down {
+  color: #f23645;
+}
+@media (max-width: 720px) {
+  /* A sheet up from the bottom, the page dimmed above it. */
+  .ss-back {
+    align-items: flex-end;
+  }
+  .ss {
+    height: calc(100% - 28px - env(safe-area-inset-top));
+    border-radius: 20px 20px 0 0;
+    animation: ss-up 200ms var(--ease-out, ease-out);
+  }
+  .ss-top {
+    margin: 14px 12px 0;
+  }
+  .ss-top .ss-bar {
+    margin: 0;
+  }
+}
+@keyframes ss-up {
+  from { transform: translateY(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ss { animation: none; }
+}
+@media (max-width: 720px) {
+  /* Phones: the company name only next to a price (the signal tag doesn't fit). */
+  .ss-row:has(.ss-quote) .ss-tag {
+    display: none;
+  }
+}

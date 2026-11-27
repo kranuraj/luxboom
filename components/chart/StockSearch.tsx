@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelIcon } from "./SidePanel";
 import { activeList, useWatchlists } from "@/lib/watchlist";
 import { hasLogo, StockLogo } from "@/components/StockLogo";
 import { Clock3, Search, X } from "lucide-react";
@@ -19,6 +20,14 @@ type Props = {
 };
 
 const SYMBOL_RE = /^[A-Z0-9&._-]{1,40}$/;
+
+/** "+1.95 +8.16%": the day's move in rupees and in %, worked back from the price and the %. */
+function fmtChange(price: number, pct: number): string {
+  const prev = price / (1 + pct / 100);
+  const abs = price - prev;
+  const sign = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "");
+  return `${sign(abs)}${Math.abs(abs).toFixed(2)} ${sign(pct)}${Math.abs(pct).toFixed(2)}%`;
+}
 
 /** The stock's logo, or a letter in a soft colour per stock when there's none. */
 function Avatar({ symbol }: { symbol: string }) {
@@ -119,6 +128,7 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose 
   return (
     <div className="ss-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={onKey}>
       <div className="ss" role="dialog" aria-modal="true" aria-label="Search stocks">
+        <div className="ss-top">
         <div className="ss-bar">
           <Search size={20} strokeWidth={1.8} aria-hidden="true" />
           <input
@@ -136,17 +146,20 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose 
               Clear
             </button>
           )}
-          <button type="button" className="ss-close" aria-label="Close search" onClick={onClose}>
-            <X size={20} strokeWidth={1.8} aria-hidden="true" />
-          </button>
+        </div>
+        <button type="button" className="ss-close" aria-label="Close search" onClick={onClose}>
+          <X size={20} strokeWidth={1.8} aria-hidden="true" />
+        </button>
         </div>
         <div className="ss-tabs" role="tablist" aria-label="Lists">
           <button type="button" role="tab" aria-selected={tab === "watch"} onClick={() => setTab("watch")}>
+            <PanelIcon id="watch" size={15} />
             Watchlist
             <span className="ss-count">{watchList?.items.length ?? 0}</span>
           </button>
           {SEARCH_TABS.map((t) => (
             <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
+              {t.id !== "all" && <PanelIcon id={t.id} size={15} />}
               {t.label}
               {lists && t.id !== "all" && <span className="ss-count">{lists[t.id].length}</span>}
             </button>
@@ -193,7 +206,18 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose 
                           {i.tag && <span className="ss-tag">{i.tag}</span>}
                         </span>
                       </span>
-                      <span className="ss-ex">{i.exchange}</span>
+                      {typeof i.price === "number" ? (
+                        <span className="ss-quote">
+                          <span className="ss-price">{i.price.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                          {typeof i.pct === "number" && (
+                            <span className={i.pct > 0 ? "ss-chg up" : i.pct < 0 ? "ss-chg down" : "ss-chg"}>
+                              {fmtChange(i.price, i.pct)}
+                            </span>
+                          )}
+                        </span>
+                      ) : (
+                        <span className="ss-ex">{i.exchange}</span>
+                      )}
                     </button>
                   );
                 })}
