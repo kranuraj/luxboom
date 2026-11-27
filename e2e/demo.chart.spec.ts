@@ -570,3 +570,23 @@ test("bar replay: pick a bar, step forward, play, and back to today", async ({ p
   await expect(bar).toHaveCount(0);
   await expect(page.getByText(/^Daily · /)).toContainText("23 Nov 2026");
 });
+
+test("switching stocks in place survives the page refreshing itself (no jump back to the first chart)", async ({ page }) => {
+  await open(page);
+  await page.locator(".sp-rail").getByRole("button", { name: "GD Breakout" }).click();
+  const rows = page.locator(".sp-panel .sp-row .sp-go");
+  await rows.nth(0).click();
+  await expect(page).not.toHaveURL(/RELIANCE/);
+  const first = page.url();
+  await rows.nth(1).click();
+  await expect(page).not.toHaveURL(first);
+  const there = new URL(page.url()).pathname;
+  // Next.js re-renders the page now and then on the live site (a renewed sign-in cookie, say).
+  await page.evaluate(() => (window as unknown as { next: { router: { refresh(): void } } }).next.router.refresh());
+  await page.waitForTimeout(2500);
+  expect(new URL(page.url()).pathname).toBe(there);
+  await expect(page).toHaveTitle(new RegExp(`^${there.split("/").pop()} ·`));
+  // Back still leaves the chart for the page before it, not through every stock.
+  await page.goBack();
+  await expect(page).not.toHaveURL(/\/chart\//);
+});

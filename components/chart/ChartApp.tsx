@@ -1478,7 +1478,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       if (seq !== switchSeq.current) return; // a newer switch won
       if (res?.ok) {
         setPayload(res.payload);
-        window.history.replaceState(window.history.state, "", url);
+        // No state of our own: Next.js then takes the new address as the page's. Passing its own state
+        // (window.history.state) made it ignore the change, and its next refresh (say, a renewed sign-in
+        // cookie) put the first chart's address back, and the first chart with it.
+        window.history.replaceState(null, "", url);
         document.title = `${sym} · Chart · LuxBoom`;
       } else {
         // Not available here (no candles yet, the hourly limit…): the page says why.
