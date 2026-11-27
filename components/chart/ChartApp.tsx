@@ -243,6 +243,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   }, [fromPage]);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // The screener, loaded ahead in the background: the back button then opens it at once.
+  useEffect(() => {
+    const t = window.setTimeout(() => router.prefetch("/"), 1500);
+    return () => window.clearTimeout(t);
+  }, [router]);
   const boxRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<Chart | null>(null);
   const payloadRef = useRef(payload);
@@ -2165,8 +2170,17 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     <div className="chart-page" data-chart-theme={theme}>
       <CopyGuard active={!demo && Boolean(me) && !me?.isAdmin} />
       <header className="ct-head">
-        <Link href="/" className="ct-back" aria-label="Back to the screener" onClick={(e) => {
-          if (window.history.length > 1) {
+        <Link href="/" prefetch className="ct-back" aria-label="Back to the screener" onClick={(e) => {
+          // Back in history only when the page before was the screener (it then shows from memory);
+          // otherwise (a new tab, a bookmark, another site) straight to the screener, loaded ahead.
+          let fromScreener = false;
+          try {
+            const ref = document.referrer ? new URL(document.referrer) : null;
+            fromScreener = Boolean(ref && ref.origin === window.location.origin && !ref.pathname.startsWith("/chart"));
+          } catch {
+            fromScreener = false;
+          }
+          if (window.history.length > 1 && fromScreener) {
             e.preventDefault();
             router.back();
           }
