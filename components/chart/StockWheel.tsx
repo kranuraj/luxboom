@@ -116,7 +116,9 @@ export function StockWheel({ items, at, symbol, listName, onGo, onOpenList, list
         const t = Math.min(1, Math.abs(y) / ROW);
         const style: React.CSSProperties = {
           // Same size on every row (as TradingView's): the middle one bright, the others dimmer.
-          transform: `translateY(${y}px)`,
+          // translate3d + will-change: the glide runs on the graphics chip (smooth on phones).
+          transform: `translate3d(0, ${y}px, 0)`,
+          willChange: "transform, opacity",
           opacity: Math.max(0, 1 - 0.6 * t - (Math.abs(y) > ROW ? 0.4 * (Math.abs(y) / ROW - 1) : 0)),
           transition: settling ? `transform ${SETTLE_MS}ms cubic-bezier(.2,.8,.2,1), opacity ${SETTLE_MS}ms` : "none",
         };
