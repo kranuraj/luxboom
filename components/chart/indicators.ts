@@ -745,7 +745,16 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     }
   }
 
-  // Info table and watermark.
+  // The info table is its own layer (LUXTABLE), drawn above every other indicator.
+  return true;
+}
+
+/** LuxBoom's info table on its own layer (LUXTABLE, zLevel above the other indicators): its solid
+ *  background is never drawn over by Price action, Anchored VWAP or candle-pattern marks. */
+function drawInfoTable({ ctx, indicator, bounding }: IndicatorDrawParams): boolean {
+  const ext = indicator.extendData as Extend | undefined;
+  if (!ext) return true;
+  const { p, pal, boom: o, compact } = ext;
   if (o.table) {
     const info = p.info;
     const cells: Cell[] = [];
@@ -1077,6 +1086,17 @@ export function registerLuxIndicators() {
     // the channel is far away (those lines are drawn by drawBoom and may run off the panel's edge).
     calc: (data: KLineData[]) => data.map(() => ({})),
     draw: drawBoom,
+  });
+
+  registerIndicator({
+    name: "LUXTABLE",
+    shortName: "LuxBoom table",
+    series: IndicatorSeries.Price,
+    precision: 2,
+    calcParams: [0],
+    figures: [],
+    calc: (data: KLineData[]) => data.map(() => ({})),
+    draw: drawInfoTable,
   });
 
   // Price action: its own indicator on the candles (on and off apart from LuxBoom).
