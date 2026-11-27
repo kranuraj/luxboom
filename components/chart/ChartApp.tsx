@@ -266,6 +266,36 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [magnet, setMagnet] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  // One panel full screen (double-tap / double-click inside it), and the sizes to go back to.
+  const maxRef = useRef<{ id: string; heights: Record<string, number> } | null>(null);
+  const restorePanes = () => {
+    const chart = chartRef.current;
+    const m = maxRef.current;
+    maxRef.current = null;
+    if (!chart || !m) return;
+    chart.setPaneOptions({ id: "candle_pane", minHeight: 30 });
+    for (const [id, h] of Object.entries(m.heights)) if (chart.getSize(id)) chart.setPaneOptions({ id, minHeight: 60, height: h });
+  };
+  const toggleMaxRef = useRef<(id: string) => void>(() => {});
+  toggleMaxRef.current = (id: string) => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    if (maxRef.current) {
+      restorePanes();
+      return;
+    }
+    const subs = Object.values(PANES).filter((p) => chart.getSize(p));
+    if (!subs.length) return;
+    const heights = Object.fromEntries(subs.map((p) => [p, chart.getSize(p)!.height]));
+    const total = (chart.getSize("candle_pane")?.height ?? 0) + Object.values(heights).reduce((a, b) => a + b, 0);
+    maxRef.current = { id, heights };
+    for (const p of subs) if (p !== id) chart.setPaneOptions({ id: p, minHeight: 0, height: 1 });
+    if (id !== "candle_pane") {
+      chart.setPaneOptions({ id: "candle_pane", minHeight: 0 });
+      chart.setPaneOptions({ id, height: total - subs.length });
+    }
+    toast("Full screen. Double-tap (or double-click) again to bring the other panels back.");
+  };
   const selectedRef = useRef<string | null>(null);
   selectedRef.current = selected;
   const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | "watch" | "snap" | "tab" | null>(null);
@@ -638,7 +668,22 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     ro.observe(box);
     // Phones: drag the price scale / move candles up and down, as on TradingView.
     const shownPanes = () => ["candle_pane", ...Object.values(PANES).filter((id) => chart.getSize(id))];
-    const detachTouch = attachTouchPriceScale(chart, box, shownPanes, () => pendingId.current !== null || selectedRef.current !== null, saveHeight);
+    const detachTouch = attachTouchPriceScale(chart, box, shownPanes, () => pendingId.current !== null || selectedRef.current !== null, saveHeight, (id) => toggleMaxRef.current(id));
+    // Desktop: a double-click inside a panel (not while drawing or with a drawing selected) does the same.
+    const onDbl = (e: MouseEvent) => {
+      if (toolRef.current || pendingId.current || selectedRef.current) return;
+      const r = box.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      for (const id of shownPanes()) {
+        const m = chart.getSize(id, DomPosition.Main);
+        if (m && x >= m.left && x <= m.left + m.width && y >= m.top && y <= m.top + m.height) {
+          toggleMaxRef.current(id);
+          return;
+        }
+      }
+    };
+    box.addEventListener("dblclick", onDbl);
     // Desktop: KLineCharts resizes panels by dragging their borders itself; remember the result.
     const onPointerUp = () => {
       const saved = readHeights();
@@ -658,6 +703,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       detachPinch();
       detachMousePan();
       box.removeEventListener("mouseup", onPointerUp);
+      box.removeEventListener("dblclick", onDbl);
       ro.disconnect();
       dispose(box);
       chartRef.current = null;
@@ -773,6 +819,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     chart.setStyles({ crosshair: { show: cursorMode === "cross" } });
     const pal = ext.pal;
     const version = [Date.now()];
+    // Switching panels while one is full screen: first put the sizes back.
+    if (maxRef.current) restorePanes();
     const sync = (name: string, paneId: string, on: boolean, height: number, styles?: object) => {
       const existing = chart.getIndicatorByPaneId(paneId, name);
       if (!on) {

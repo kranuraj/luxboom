@@ -36,6 +36,8 @@ export function attachTouchPriceScale(
   busy: () => boolean,
   /** After a panel was resized: its id and new height. */
   onResized: (id: string, height: number) => void,
+  /** A double tap inside a panel (not on its price scale): make it fill the chart, or back. */
+  onDoubleTapPane?: (id: string) => void,
 ): () => void {
   const c = chart as Internal;
   const axisOf = (id: string) => c.getDrawPaneById?.(id)?.getAxisComponent() ?? null;
@@ -46,6 +48,25 @@ export function attachTouchPriceScale(
     | { kind: "border"; upper: string; lower: string; startY: number; upperH: number; lowerH: number };
   let drag: Drag | null = null;
   let lastTap = { pane: "", at: 0 };
+  let lastBodyTap = { pane: "", at: 0, x: 0, y: 0 };
+  // As in TradingView's app: the first tap on a border selects it (a light-blue bar), then it drags.
+  // A tap anywhere else lets it go.
+  let picked: { upper: string; lower: string } | null = null;
+  const bar = document.createElement("div");
+  bar.className = "ct-divider-pick";
+  bar.setAttribute("aria-hidden", "true");
+  bar.hidden = true;
+  box.appendChild(bar);
+  const placeBar = () => {
+    const lower = picked ? c.getSize(picked.lower, DomPosition.Root) : null;
+    if (!picked || !lower) {
+      bar.hidden = true;
+      return;
+    }
+    bar.hidden = false;
+    bar.style.top = `${lower.top}px`;
+    bar.style.width = `${lower.width}px`;
+  };
 
   const local = (t: Touch) => {
     const r = box.getBoundingClientRect();
@@ -73,11 +94,20 @@ export function attachTouchPriceScale(
       const lower = c.getSize(ids[k], DomPosition.Root);
       const upper = c.getSize(ids[k - 1], DomPosition.Root);
       if (lower && upper && Math.abs(p.y - lower.top) <= BORDER_GRAB && p.x <= lower.left + lower.width) {
-        drag = { kind: "border", upper: ids[k - 1], lower: ids[k], startY: p.y, upperH: upper.height, lowerH: lower.height };
         e.preventDefault();
         e.stopPropagation();
+        if (picked?.upper === ids[k - 1] && picked.lower === ids[k]) {
+          drag = { kind: "border", upper: ids[k - 1], lower: ids[k], startY: p.y, upperH: upper.height, lowerH: lower.height };
+        } else {
+          picked = { upper: ids[k - 1], lower: ids[k] };
+          placeBar();
+        }
         return;
       }
+    }
+    if (picked) {
+      picked = null;
+      placeBar();
     }
 
     for (const id of ids) {
@@ -97,6 +127,14 @@ export function attachTouchPriceScale(
         lastTap = { pane: id, at: e.timeStamp };
         drag = { kind: "scale", pane: id, startY: p.y, start: { ...y.getRange() } };
       } else if (!busy() && inside(p, c.getSize(id, DomPosition.Main))) {
+        // A double tap in the panel: it fills the chart (again: back to how it was).
+        if (onDoubleTapPane && lastBodyTap.pane === id && e.timeStamp - lastBodyTap.at < DOUBLE_TAP_MS && Math.hypot(p.x - lastBodyTap.x, p.y - lastBodyTap.y) < 30) {
+          lastBodyTap = { pane: "", at: 0, x: 0, y: 0 };
+          onDoubleTapPane(id);
+          e.preventDefault();
+          return;
+        }
+        lastBodyTap = { pane: id, at: e.timeStamp, x: p.x, y: p.y };
         // Like TradingView: the chart moves up / down straight away (auto-fit turns off; A brings it back).
         drag = { kind: "pan", pane: id, startY: p.y, startX: p.x, start: { ...y.getRange() }, engaged: !y.getAutoCalcTickFlag() };
       }
@@ -119,6 +157,7 @@ export function attachTouchPriceScale(
         chart.setPaneOptions({ id: drag.upper, height: total - lower });
         chart.setPaneOptions({ id: drag.lower, height: lower });
       }
+      placeBar();
       e.preventDefault();
       e.stopPropagation();
       return;
@@ -166,6 +205,7 @@ export function attachTouchPriceScale(
   box.addEventListener("touchend", onEnd, { capture: true });
   box.addEventListener("touchcancel", onEnd, { capture: true });
   return () => {
+    bar.remove();
     box.removeEventListener("touchstart", onStart, { capture: true });
     box.removeEventListener("touchmove", onMove, { capture: true });
     box.removeEventListener("touchend", onEnd, { capture: true });
