@@ -259,7 +259,11 @@ export function attachTimeAxis(chart: Chart, box: HTMLElement): () => void {
     window.addEventListener("mouseup", onUp);
   };
   const onTouchStart = (e: TouchEvent) => {
-    if (e.touches.length !== 1 || !onAxis(e.touches[0].clientX, e.touches[0].clientY)) return;
+    // Any other touch (a second finger, or one elsewhere) ends an axis drag, so it can't stay on.
+    if (e.touches.length !== 1 || !onAxis(e.touches[0].clientX, e.touches[0].clientY)) {
+      end();
+      return;
+    }
     e.stopPropagation();
     e.preventDefault();
     begin(e.touches[0].clientX);
@@ -276,11 +280,15 @@ export function attachTimeAxis(chart: Chart, box: HTMLElement): () => void {
   box.addEventListener("touchstart", onTouchStart, { capture: true, passive: false });
   box.addEventListener("touchmove", onTouchMove, { capture: true, passive: false });
   box.addEventListener("touchend", onTouchEnd, { capture: true });
+  // The phone can take a touch over (a system swipe, a call): without this the next drag anywhere
+  // kept zooming the dates while the candles didn't follow.
+  box.addEventListener("touchcancel", onTouchEnd, { capture: true });
   return () => {
     box.removeEventListener("mousedown", onMouseDown, { capture: true });
     box.removeEventListener("touchstart", onTouchStart, { capture: true });
     box.removeEventListener("touchmove", onTouchMove, { capture: true });
     box.removeEventListener("touchend", onTouchEnd, { capture: true });
+    box.removeEventListener("touchcancel", onTouchEnd, { capture: true });
   };
 }
 
@@ -453,4 +461,24 @@ export function attachMousePan(chart: Chart, box: HTMLElement, panes: () => stri
     window.removeEventListener("mousemove", onMove, { capture: true });
     window.removeEventListener("mouseup", onUp, { capture: true });
   };
+}
+
+/**
+ * As in TradingView's app, a drag always scrolls the chart. KLineCharts remembers where the last tap
+ * was and, when the next touch lands within 10 px of it, moves the crosshair (and the date at the
+ * bottom) instead of the chart, which looked like the dates moving on their own. A long press still
+ * gives the crosshair to drag: the library sets it during the press, after this has run.
+ */
+export function attachDragScrolls(chart: Chart, box: HTMLElement): () => void {
+  type Ev = { _touchCoordinate: unknown; _touchCancelCrosshair: boolean };
+  const onStart = (e: TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    const ev = (chart as unknown as { _chartEvent?: Ev })._chartEvent;
+    if (ev && ev._touchCoordinate) {
+      ev._touchCoordinate = null;
+      (chart as WithStore).getChartStore?.().getTooltipStore().setCrosshair();
+    }
+  };
+  box.addEventListener("touchstart", onStart, { capture: true, passive: true });
+  return () => box.removeEventListener("touchstart", onStart, { capture: true });
 }
