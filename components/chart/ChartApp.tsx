@@ -832,7 +832,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         return;
       }
       if (existing) chart.overrideIndicator({ name, extendData: ext, calcParams: version, styles }, paneId);
-      else if (paneId === "candle_pane") chart.createIndicator({ name, extendData: ext, calcParams: version, styles }, true, { id: paneId });
+      else if (paneId === "candle_pane") chart.createIndicator({ name, extendData: ext, calcParams: version, styles, ...(name === "LUXTABLE" ? { zLevel: 50 } : {}) }, true, { id: paneId });
       else chart.createIndicator({ name, extendData: ext, calcParams: version, styles }, false, { id: paneId, height, minHeight: 60, gap: TABLE_GAP });
       // Room at the top for the panel's table, so the lines and dots start below it.
       if (paneId !== "candle_pane") chart.setPaneOptions({ id: paneId, gap: TABLE_GAP });
@@ -844,6 +844,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     sync("LUXPAC", "candle_pane", prefs.panels.pac, 0);
     sync("LUXCP", "candle_pane", prefs.panels.cp, 0);
     sync("LUXAVWAP", "candle_pane", prefs.panels.avwap, 0);
+    // LuxBoom's info table: its own layer, above every other indicator on the candles.
+    sync("LUXTABLE", "candle_pane", prefs.panels.boom && prefs.boom.table, 0);
     const saved = readHeights();
     sync("LUXRS", PANES.rs, prefs.panels.rs && Boolean(payload.rs), saved[PANES.rs] ?? Math.round(h * (compact ? 0.2 : 0.22)), {
       lines: [{ color: pal.rsWeakBull }, { color: pal.rsFast }, { color: pal.rsSlow }],
