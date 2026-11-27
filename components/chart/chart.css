@@ -2632,29 +2632,73 @@ label.sd-row.sd-check {
   }
 }
 
-/* Chart name: its star. Phones: a watch list button in the top bar. */
+/* Chart name: its star (desktop). Phones: the star sits at the top right instead, and the watch
+   list opens from the bottom bar as a full-page sheet. */
 .ct-watch-star {
   flex: none;
   opacity: 1;
 }
-.ct-watch-btn {
+.ct-watch-top {
   display: none;
 }
 @media (max-width: 720px) {
-  .ct-watch-btn {
+  .ct-title .ct-watch-star,
+  h1 .ct-watch-star {
+    display: none;
+  }
+  .ct-watch-top {
     display: grid;
     place-items: center;
     flex: none;
     width: 40px;
     height: 40px;
     margin-left: auto;
+  }
+  .ct-watch-top .watch-star {
+    opacity: 1;
+  }
+  .ct-sheet.ct-sheet-full {
+    position: fixed;
+    top: calc(8px + env(safe-area-inset-top));
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    max-height: none;
+    overflow: hidden;
+    padding: 0 0 env(safe-area-inset-bottom);
+    border-width: 1px 0 0;
+    border-radius: 16px 16px 0 0;
+    animation: ct-sheet-up 200ms var(--ease-out, ease-out);
+  }
+  .ct-sheet-full .ct-sheet-watch {
+    position: relative;
+    flex: 1;
+  }
+  .ct-sheet-full .sp-list {
+    flex: 1;
+    overflow-y: auto;
+  }
+  .ct-sheet-full .sp-go {
+    height: 52px;
+  }
+  .ct-sheet-close {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
     border: 0;
     border-radius: 10px;
     background: none;
-    color: var(--ink);
+    color: var(--ink-2);
   }
-  .ct-watch-btn[aria-expanded="true"] {
-    background: var(--chip);
+  .ct-sheet-full .sp-head {
+    padding-right: 52px;
   }
   .ct-sheet.ct-sheet-top {
     top: calc(60px + env(safe-area-inset-top));
@@ -3147,4 +3191,12 @@ label.sd-row.sd-check {
   background: rgba(41, 98, 255, 0.45);
   box-shadow: 0 0 0 3px rgba(41, 98, 255, 0.15);
   pointer-events: none;
+}
+
+@keyframes ct-sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-sheet.ct-sheet-full { animation: none; }
 }

@@ -2214,10 +2214,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             />
           )}
         </div>
-        {/* Phones: the watch list from the top bar. */}
-        <button type="button" className="ct-watch-btn" aria-label="Watch list" aria-expanded={menu === "watch"} onClick={() => setMenu(menu === "watch" ? null : "watch")}>
-          <Bookmark size={21} strokeWidth={1.8} aria-hidden="true" />
-        </button>
+        {/* Phones: the star (add to / remove from the watch list) at the top right; the list itself is in the bottom bar. */}
+        {!market && (
+          <span className="ct-watch-top">
+            <WatchStar demo={demo} exchange={exchange} symbol={symbol} size={21} className="watch-star" />
+          </span>
+        )}
         <div className="ct-actions tb" role="toolbar" aria-label="Chart toolbar">
           {/* TradingView's top toolbar. Phones keep the footer, with these in its menus. */}
           <div className="tb-group" role="radiogroup" aria-label="Timeframe">
@@ -2565,6 +2567,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           <button type="button" className="ct-dock-btn" aria-label="Drawing tools" aria-pressed={tool !== null} aria-expanded={menu === "draw"} onClick={() => setMenu(menu === "draw" ? null : "draw")}>
             <Pencil size={21} strokeWidth={1.8} aria-hidden="true" />
           </button>
+          <button type="button" className="ct-dock-btn" aria-label="Watch list" aria-expanded={menu === "watch"} onClick={() => setMenu(menu === "watch" ? null : "watch")}>
+            <Bookmark size={21} strokeWidth={1.8} aria-hidden="true" />
+          </button>
           <button type="button" className="ct-dock-btn" aria-label="Undo" disabled={!canUndo} onClick={undo}>
             <Undo2 size={21} strokeWidth={1.8} aria-hidden="true" />
           </button>
@@ -2694,18 +2699,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               </button>
             </section>
             <section className="mm-sec">
-              <h3>Appearance</h3>
-              <div className="mm-row">
-                <span>Theme</span>
-                <div className="cs-seg" role="radiogroup" aria-label="Theme">
-                  {(["light", "dark"] as const).map((t) => (
-                    <button key={t} type="button" role="radio" aria-checked={theme === t} onClick={() => theme !== t && flipTheme()}>
-                      {t === "light" ? <Sun size={15} strokeWidth={1.9} aria-hidden="true" /> : <Moon size={15} strokeWidth={1.9} aria-hidden="true" />}
-                      {t === "light" ? "Light" : "Dark"}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <h3>Settings</h3>
+              {/* The theme is in Chart settings (it was here too). */}
               <button type="button" className="mm-item" onClick={() => { setMenu(null); setSettingsOpen(true); }}>
                 <Settings size={19} strokeWidth={1.8} aria-hidden="true" />
                 <span>Chart settings</span>
@@ -2719,7 +2714,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       {(menu === "draw" || menu === "list" || menu === "tf" || menu === "watch" || menu === "tab" || (menu === "indicators" && compact)) && (
         <div className="ct-sheet-back" onClick={() => setMenu(null)}>
           <div
-            className={menu === "watch" || menu === "tab" ? "ct-sheet ct-sheet-top" : "ct-sheet"}
+            className={menu === "watch" ? "ct-sheet ct-sheet-full" : menu === "tab" ? "ct-sheet ct-sheet-top" : "ct-sheet"}
             role="dialog"
             aria-label={
               menu === "draw" ? "Drawing tools" : menu === "watch" ? "Watch list" : menu === "tab" ? (PANELS.find((p) => p.id === phoneTab)?.label ?? "List") : menu === "list" ? (list?.name ?? "Stocks") : menu === "tf" ? "Timeframe" : menu === "indicators" ? "Indicators" : "More"
@@ -2768,7 +2763,18 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             )}
             {menu === "watch" && (
               <div className="ct-sheet-watch">
-                <WatchPanel demo={demo} exchange={listExchange} current={{ exchange, symbol }} onGo={goFromList} />
+                <button type="button" className="ct-sheet-close" aria-label="Close watch list" onClick={() => setMenu(null)}>
+                  <X size={20} strokeWidth={2} aria-hidden="true" />
+                </button>
+                <WatchPanel
+                  demo={demo}
+                  exchange={listExchange}
+                  current={{ exchange, symbol }}
+                  onGo={(item, name, items) => {
+                    setMenu(null);
+                    goFromList(item, name, items);
+                  }}
+                />
               </div>
             )}
             {menu === "list" && list && (
