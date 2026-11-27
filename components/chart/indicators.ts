@@ -247,8 +247,13 @@ function drawTable(
     const T = Math.round(ry) + 0.5;
     const R = L + Math.round(rowW);
     const B = T + Math.round(rowH);
+    // Solid to the whole pixel and right up to the panel's edge on that side: no 1 px seam where lines
+    // or drawings behind could show through (the outline below stays on the half pixel, crisp).
     ctx.fillStyle = pal.tableBg;
-    ctx.fillRect(L, T, R - L, B - T);
+    const fx0 = corner.endsWith("left") ? 0 : Math.floor(L - 0.5);
+    const fx1 = corner.endsWith("left") ? Math.ceil(R + 0.5) : width;
+    const fy0 = Math.floor(T - 0.5);
+    ctx.fillRect(fx0, fy0, fx1 - fx0, Math.ceil(B + 0.5) - fy0);
     // Edges that touch the panel's edge are left out: the panel's own divider (or the price scale's
     // line) is already there, so the two would read as one thick line.
     ctx.strokeStyle = pal.tableRule;

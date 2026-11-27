@@ -2062,16 +2062,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       ctx.textAlign = "right";
       ctx.fillStyle = pal.muted;
       ctx.font = `${Math.round(12 * k)}px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif`;
-      const who = me?.viewer?.email ?? me?.viewer?.name ?? "";
-      ctx.fillText(`LuxBoom${who ? ` · ${who}` : ""}`, c.width - 10 * k, band / 2);
-      // A small mark on the picture itself (the live chart doesn't carry one): bottom right, just
-      // left of the price scale.
-      ctx.font = `600 ${Math.round(12 * k)}px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif`;
-      ctx.textBaseline = "bottom";
-      ctx.globalAlpha = 0.55;
-      ctx.fillStyle = pal.muted;
-      ctx.fillText("©LuxBro", c.width - 80 * k, c.height - 34 * k);
-      ctx.globalAlpha = 1;
+      // No watermark and no username on the picture (owner, 27 Nov 2026).
+      ctx.fillText("LuxBoom", c.width - 10 * k, band / 2);
       resolve(c);
       };
       img.src = src;
