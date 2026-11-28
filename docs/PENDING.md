@@ -114,7 +114,9 @@ they confirm them.
 - **LuxChart split view (desktop only)**, planned for 29 Nov. Two icons in the chart's top header: single view (as now)
   and split view. Split view shows the same stock twice, weekly on the left and daily on the right, with a
   button to swap sides. The crosshair moves together in both: hovering a bar in one view marks the same date
-  in the other. Indicators, notes, drawings and annotations show in both views.
+  in the other. Indicators, notes, drawings and annotations show in both views. Confirmed 28 Nov: full chart
+  page only (not the screener grid), and a line drawn on one side appears on the other straight away
+  (drawings are already stored per stock, not per timeframe, so both sides share them).
 
 ## Future ideas (from the indicator research, not started)
 
