@@ -29,7 +29,7 @@ export function ProfileForm({ action, name, tradingview, email, submitLabel, dis
         <div className="field">
           <label htmlFor="tradingview">Username</label>
           <input id="tradingview" name="tradingview" type="text" value={tradingview} readOnly aria-describedby="tradingview-hint" />
-          <span className="field-hint" id="tradingview-hint">Your login. Ask the LuxBoom team to change it.</span>
+          <span className="field-hint" id="tradingview-hint">Your login. Contact the admin to change it.</span>
         </div>
       ) : (
         <div className="field">

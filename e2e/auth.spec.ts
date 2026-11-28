@@ -103,7 +103,7 @@ test.describe("sign in", () => {
     await page.getByLabel("Username or email").fill("someone");
     await page.getByLabel("Password", { exact: true }).fill("whatever-123");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.locator("form").getByRole("alert")).toHaveText("Sign-in with a password is switched off right now. Message the LuxBoom team on TradingView.");
+    await expect(page.locator("form").getByRole("alert")).toHaveText("Sign-in with a password is switched off right now. Please contact the admin.");
   });
 
   test("remember me keeps the sign-in for months", async ({ page, context }) => {
