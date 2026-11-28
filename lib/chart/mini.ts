@@ -1,6 +1,9 @@
 // The screener's mini charts: the last few months of candles and LuxBoom's finished marks only.
 import type { ChartPayload, Num } from "./payload";
 
+/** What a mini chart needs from the chart's data: candles and LuxBoom only. */
+export type MiniSource = Pick<ChartPayload, "exchange" | "symbol" | "candles"> & { boom: Pick<ChartPayload["boom"], "ema" | "greenDots" | "redDots" | "breakouts"> };
+
 export const MINI_BARS = 120;
 /** Stocks per request (one access check, one count towards the hourly chart limit). */
 export const MINI_BATCH = 12;
@@ -23,7 +26,7 @@ export interface MiniChart {
 
 const r = (v: number) => Math.round(v * 100) / 100;
 
-export function toMini(p: ChartPayload, bars = MINI_BARS): MiniChart {
+export function toMini(p: MiniSource, bars = MINI_BARS): MiniChart {
   const n = p.candles.close.length;
   const from = Math.max(0, n - bars);
   const cut = (a: number[]) => a.slice(from).map(r);
