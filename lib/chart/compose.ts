@@ -1,3 +1,4 @@
+import "server-only";
 // Candles in, the chart's finished results out: pure functions, used only by the server (build.ts) and
 // the unit tests. The browser never receives this file.
 import { infoValues, luxboom } from "./luxboom";

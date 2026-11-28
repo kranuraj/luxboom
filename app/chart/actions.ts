@@ -105,7 +105,7 @@ export async function miniCharts(
     if (access !== "ok") return { ok: false, reason: access };
   }
   const loaded = await Promise.all(
-    symbols.map((s) => (isDemo ? Promise.resolve(demoChart(exchange, s, tf)) : loadMini(exchange, s, tf).catch(() => null))),
+    symbols.map((s) => (isDemo ? Promise.resolve(toMini(demoChart(exchange, s, tf))) : loadMini(exchange, s, tf).catch(() => null))),
   );
-  return { ok: true, charts: loaded.filter((p): p is NonNullable<typeof p> => !!p).map((p) => toMini(p)) };
+  return { ok: true, charts: loaded.filter((p): p is MiniChart => !!p) };
 }

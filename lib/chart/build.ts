@@ -3,8 +3,11 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { CHART_RS_BENCHMARKS } from "@/lib/rs";
 import type { ChartPayload, Exchange, Num } from "./payload";
+import { unstable_cache } from "next/cache";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { dayToTime, type Candles, type Timeframe } from "./types";
 import { buildPayload, miniFrom } from "./compose";
+import { toMini } from "./mini";
 export { buildPayload, miniFrom };
 
 // ── Loading ──────────────────────────────────────────────────────────────────
@@ -67,7 +70,7 @@ export async function chartAccess(): Promise<"ok" | "off" | "limited"> {
 const periodOf = (day: string) => Number(day.slice(0, 4)) * 10 + Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1;
 
 /** A stock's years before its stored quarters (supabase/chart-history.sql), or nothing. */
-async function olderYears(supabase: Awaited<ReturnType<typeof import("@/lib/supabase/server").createClient>>, exchange: string, symbol: string): Promise<Row | null> {
+async function olderYears(supabase: SupabaseClient, exchange: string, symbol: string): Promise<Row | null> {
   const { data, error } = await supabase.storage.from("chart-history").download(`${exchange}/${symbol.replace("^", "_IDX_")}.json.gz`) // Storage refuses "^" (index symbols);
   if (error || !data) return null;
   try {
@@ -142,16 +145,75 @@ export async function replayAccess(): Promise<"ok" | "off" | "limited"> {
 
 /** The screener's mini charts: the same candles and LuxBoom as the chart, without the rest (RS, price
  *  action, patterns, volume), which a mini chart never shows. */
-export async function loadMini(exchange: Exchange, symbol: string, tf: Timeframe): Promise<import("./mini").MiniSource | null> {
+export async function loadMini(exchange: Exchange, symbol: string, tf: Timeframe): Promise<import("./mini").MiniChart | null> {
+  const scan = await scanStamp(exchange);
+  if (scan) {
+    try {
+      return await cachedMini(exchange, symbol, tf, scan);
+    } catch (e) {
+      console.error("chart cache:", e);
+    }
+  }
   const i = await chartInputs(exchange, symbol, false);
-  return i ? miniFrom(exchange, i.info.symbol, i.daily, tf) : null;
+  return i ? toMini(miniFrom(exchange, i.info.symbol, i.daily, tf)) : null;
 }
 
-
 export async function loadChart(exchange: Exchange, symbol: string, tf: Timeframe, full = false, compareWith?: string): Promise<ChartPayload | null> {
+  // The usual chart (not the whole history): the same for every member until the next scan.
+  const scan = full ? null : await scanStamp(exchange);
+  if (scan) {
+    try {
+      return await cachedChart(exchange, symbol, tf, compareWith ?? "", scan);
+    } catch (e) {
+      console.error("chart cache:", e);
+    }
+  }
   const i = await chartInputs(exchange, symbol, full, compareWith);
   return i ? { ...buildPayload(i.info, i.daily, i.bench, tf), history: i.history } : null;
 }
+
+// ── Chart cache: each finished chart built once per stock per scan, shared by all members ──
+//
+// Every chart open used to read about three years of candles and work out every indicator again, though
+// the result is the same for every member until the next scan. Now the finished chart is kept in
+// Vercel's shared cache, keyed by stock, timeframe, LuxRS index and the scan's time (so a new scan starts
+// fresh). Only after the member's own checks: the page and the server actions check access first, and
+// scanStamp() reads the scan time with the member's own session, which the database allows members only
+// (chart_meta: is_member(), LuxChart on). If that read fails, nothing comes from the cache.
+
+/** The scan's time for this exchange, read as the member (null: not allowed, or not known). */
+async function scanStamp(exchange: Exchange): Promise<string | null> {
+  const { createClient } = await import("@/lib/supabase/server");
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("chart_meta").select("updated_at").eq("exchange", exchange).maybeSingle();
+  if (error || !data?.updated_at) return null;
+  return String(data.updated_at);
+}
+
+/** The server key's client, only ever used for these shared, already-permitted chart reads. */
+async function cacheClient(): Promise<SupabaseClient> {
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  return createAdminClient() as unknown as SupabaseClient;
+}
+
+// The scan time is part of the key, so a new scan means new entries; the old ones age out after a day.
+const cachedChart = unstable_cache(
+  async (exchange: Exchange, symbol: string, tf: Timeframe, compareWith: string, _scan: string): Promise<ChartPayload | null> => {
+    const i = await chartInputs(exchange, symbol, false, compareWith || undefined, await cacheClient());
+    return i ? { ...buildPayload(i.info, i.daily, i.bench, tf), history: i.history } : null;
+  },
+  ["chart-v1"],
+  { revalidate: 86_400 },
+);
+
+const cachedMini = unstable_cache(
+  async (exchange: Exchange, symbol: string, tf: Timeframe, _scan: string): Promise<import("./mini").MiniChart | null> => {
+    const i = await chartInputs(exchange, symbol, false, undefined, await cacheClient());
+    return i ? toMini(miniFrom(exchange, i.info.symbol, i.daily, tf)) : null;
+  },
+  ["chart-mini-v1"],
+  { revalidate: 86_400 },
+);
 
 // ── Replay: every indicator worked out on the candles up to the replayed bar only ──
 
@@ -185,9 +247,8 @@ function replayPayload(i: ChartInputs, tf: Timeframe, until: number): ChartPaylo
   return { ...buildPayload(i.info, daily, i.bench, tf), history: i.history };
 }
 
-async function chartInputs(exchange: Exchange, symbol: string, full = false, compareWith?: string): Promise<ChartInputs | null> {
-  const { createClient } = await import("@/lib/supabase/server");
-  const supabase = await createClient();
+async function chartInputs(exchange: Exchange, symbol: string, full = false, compareWith?: string, client?: SupabaseClient): Promise<ChartInputs | null> {
+  const supabase: SupabaseClient = client ?? ((await (await import("@/lib/supabase/server")).createClient()) as unknown as SupabaseClient);
   const cols = "period, days, open, high, low, close, volume";
   const { data: meta } = await supabase.from("chart_meta").select("window_start, benchmark, updated_at").eq("exchange", exchange).maybeSingle();
   const first = meta?.window_start ? periodOf(meta.window_start) : 0;

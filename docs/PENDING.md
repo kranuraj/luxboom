@@ -114,8 +114,9 @@ they confirm them.
 - [x] Independent full product review (29 Nov): report in `docs/review-2026-11-29.md`. Its to-do items:
   1. [ ] **Owner decision:** when LuxBoom becomes paid, Vercel Pro and Supabase Pro are required (Hobby is
      non-commercial; free plans can't carry 10 lakh members). See the review, section 2.
-  2. [ ] **Build next (Claude, free):** cache each finished chart once per stock per scan instead of per
-     member (cuts database calls and server CPU per chart open by about 90%).
+  2. [x] Chart cache (built 29 Nov, on `next`): each finished chart (and mini chart) is built once per stock
+     per scan and shared by all members. After the merge, check Vercel → Usage → Data Cache / ISR reads now
+     and then (free plan allowance).
   3. [ ] Build (Claude, free): hourly chart limit without a database row per chart open.
   4. [ ] Build (Claude, free): screener feed as static files per scan.
   5. [ ] Run `supabase/login-failed-index.sql` in the Supabase SQL editor (faster failed-sign-in checks;
