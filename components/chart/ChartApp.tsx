@@ -37,8 +37,8 @@ import { CHART_RS_BENCHMARKS } from "@/lib/rs";
 import { WatchStar } from "@/components/WatchStar";
 import { StockSearch } from "./StockSearch";
 import { StockWheel } from "./StockWheel";
-import { attachMousePan, attachPinch, attachTimeAxis, attachDragScrolls, attachTouchPriceScale, MIN_PANE } from "./touchScale";
-import { DEFAULT_BOOM, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
+import { attachMousePan, attachPinch, attachTimeAxis, attachDragScrolls, attachTouchPriceScale, MIN_PANE, tapHidesCrosshair } from "./touchScale";
+import { DEFAULT_BOOM, MARK_SHAPES, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
 import { AXIS_INK, chartStyles, palette, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
 import { ALL_TOOLS, rectHandles, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
@@ -675,6 +675,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     ro.observe(box);
     // Phones: drag the price scale / move candles up and down, as on TradingView.
     const shownPanes = () => ["candle_pane", ...Object.values(PANES).filter((id) => chart.getSize(id))];
+    tapHidesCrosshair(chart);
     const detachTouch = attachTouchPriceScale(chart, box, shownPanes, () => pendingId.current !== null || selectedRef.current !== null, saveHeight, (id) => toggleMaxRef.current(id));
     // Desktop: a double-click inside a panel (not while drawing or with a drawing selected) does the same.
     const onDbl = (e: MouseEvent) => {
@@ -2930,6 +2931,30 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                           Mark the inside-bar breakout (IB↑)
                         </label>
                       )}
+                      {styleOf === "boom" && group === "Signals" && (
+                        <>
+                          <div className="sd-row cs-row">
+                            <span className="sd-label">Momentum shape</span>
+                            <div className="cs-seg" role="radiogroup" aria-label="Momentum mark shape">
+                              {MARK_SHAPES.map(({ id, label }) => (
+                                <button key={id} type="button" role="radio" aria-checked={(prefs.boom.momentumShape ?? "triangle") === id} aria-label={label} title={label} onClick={() => changePrefs({ ...prefs, boom: { ...prefs.boom, momentumShape: id } })}>
+                                  <ShapeIcon shape={id} />
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="sd-row cs-row">
+                            <span className="sd-label">Mark size</span>
+                            <div className="cs-seg" role="radiogroup" aria-label="Mark size">
+                              {[1, 2, 3].map((n) => (
+                                <button key={n} type="button" role="radio" aria-checked={(prefs.boom.markSize ?? 1) === n} onClick={() => changePrefs({ ...prefs, boom: { ...prefs.boom, markSize: n } })}>
+                                  {n}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </>
+                      )}
                       {styleOf === "boom" && group === "Deviation channel" && (
                         <label className="sd-row sd-check sd-indent">
                           <input type="checkbox" checked={prefs.boom.channelExtend} disabled={!prefs.boom.channel} onChange={() => boomOpt("channelExtend")} />
@@ -3191,4 +3216,22 @@ function KindIcon({ kind, size = 18 }: { kind: Kind; size?: number }) {
       <rect x="13.5" y="9" width="5" height="6" rx="1" />
     </svg>
   );
+}
+
+/** A small picture of a Momentum mark shape, drawn the same way as on the chart. */
+function ShapeIcon({ shape }: { shape: (typeof MARK_SHAPES)[number]["id"] }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current;
+    const ctx = cv?.getContext("2d");
+    if (!cv || !ctx) return;
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = 16 * dpr;
+    cv.height = 16 * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, 16, 16);
+    ctx.fillStyle = getComputedStyle(cv).color;
+    drawMarkShape(ctx, shape, 8, 14, 6);
+  }, [shape]);
+  return <canvas ref={ref} aria-hidden="true" style={{ width: 16, height: 16, display: "block" }} />;
 }
