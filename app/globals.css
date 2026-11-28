@@ -4299,13 +4299,14 @@ html { scrollbar-gutter: stable; }
 @media (max-width: 360px) { .mini-grid { grid-template-columns: minmax(0, 1fr); } }
 .mini-card { background: var(--bg); border: 1px solid var(--rule); border-radius: var(--radius); padding: 8px 10px 6px; cursor: pointer; min-width: 0; }
 .mini-card:hover { border-color: var(--rule-strong); }
-.mini-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.mini-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; min-width: 0; }
 .mini-head .symbol { font-weight: 650; color: var(--ink); text-decoration: none; }
 .mini-note { font-size: 11px; color: var(--ink-3); white-space: nowrap; }
 .mini-price { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-2); white-space: nowrap; }
 .mini-price .up { color: var(--green); }
 .mini-price .down { color: var(--danger); }
 .mini-name { font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 599px) { .mini-note { display: none; } .mini-price { margin-left: 0; flex-basis: 100%; } }
 .mini-plot { height: 150px; margin-top: 4px; position: relative; display: flex; align-items: center; justify-content: center; }
 @media (min-width: 900px) { .mini-plot { height: 180px; } }
 .mini-plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }

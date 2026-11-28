@@ -140,7 +140,6 @@ function draw(cv: HTMLCanvasElement, m: MiniChart) {
     lo = Math.min(lo, m.l[i]);
     hi = Math.max(hi, m.h[i]);
   }
-  for (const s of m.ema) for (const v of s) if (v != null) (lo = Math.min(lo, v)), (hi = Math.max(hi, v));
   const pad = (hi - lo) * 0.08 || 1;
   lo -= pad;
   hi += pad;
@@ -161,6 +160,10 @@ function draw(cv: HTMLCanvasElement, m: MiniChart) {
     const top = y(Math.max(m.o[i], m.c[i]));
     g.fillRect(cx - body / 2, top, body, Math.max(1, y(Math.min(m.o[i], m.c[i])) - top));
   }
+  g.save();
+  g.beginPath();
+  g.rect(0, 0, w, h);
+  g.clip();
   m.ema.forEach((s, k) => {
     g.strokeStyle = EMA[k];
     g.lineWidth = 1.2;
@@ -173,6 +176,7 @@ function draw(cv: HTMLCanvasElement, m: MiniChart) {
     });
     g.stroke();
   });
+  g.restore();
   const dot = (i: number, v: number, color: string) => {
     g.fillStyle = color;
     g.beginPath();

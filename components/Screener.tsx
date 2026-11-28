@@ -10,6 +10,7 @@ import { ChartShortcut } from "@/components/ChartShortcut";
 import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
+import { MiniChartGrid, useViewMode, ViewToggle } from "@/components/MiniChartGrid";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TimeframeSelect } from "@/components/TimeframeSelect";
 import { TableLoader } from "@/components/TableLoader";
@@ -152,6 +153,7 @@ export function Screener({
   // GD Breakout opens first, unless the address names another tab.
   const [tab, setTab] = useState<Tab>(() => tabFromUrl(showThemes, showRs));
   const [query, setQuery] = useState("");
+  const [view, setView] = useViewMode();
   const [stackedOnly, setStackedOnly] = useState(false);
   const [ipoOnly, setIpoOnly] = useState(false);
   // FnO: only NSE stocks with futures & options (list loaded when first switched on).
@@ -514,6 +516,7 @@ export function Screener({
 
         <div className="chips" role="group" aria-label="Filters" ref={chipsRef}>
           {onTimeframe && <TimeframeSelect value={timeframe} onChange={onTimeframe} />}
+          <ViewToggle view={view} onChange={setView} />
           <button
             type="button"
             className="chip"
@@ -620,6 +623,11 @@ export function Screener({
               </button>
             )}
           </div>
+        ) : view === "grid" ? (
+          <>
+            <MiniChartGrid tf={timeframe === "W" ? "W" : "D"} label="Stock charts" items={filtered.map((r) => ({ exchange: r.exchange, symbol: r.symbol, name: r.name, note: dayLabel(r.date, today) }))} />
+            <SiteFooter className="box-footer" />
+          </>
         ) : (
           <div className="table-frame" data-scrolled={edges.scrolled} data-end={edges.end}>
             <div className="table-scroll" ref={scroller} onScroll={measure}>
