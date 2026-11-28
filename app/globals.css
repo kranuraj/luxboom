@@ -4171,3 +4171,32 @@ html { scrollbar-gutter: stable; }
   height: 100%;
   object-fit: cover;
 }
+
+/* Expired membership: a clear but calm notice on the account status page. */
+.access-ended {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 14px 0 12px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: left;
+}
+.access-ended > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--danger);
+}
+.access-ended strong {
+  display: block;
+  margin-bottom: 2px;
+  font-weight: 650;
+}
+.access-ended span {
+  color: var(--ink-2);
+}
