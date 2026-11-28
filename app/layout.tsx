@@ -8,6 +8,8 @@ import { ServiceWorker } from "@/components/ServiceWorker";
 import { AppCheck } from "@/components/AppCheck";
 import { ChartPicker } from "@/components/ChartPicker";
 import { Toaster } from "@/components/Toaster";
+import { ExpiryReminder } from "@/components/ExpiryReminder";
+import { isDemo } from "@/lib/config";
 
 // Every page is rendered per request so it can carry that request's script nonce (see lib/csp.ts).
 export const dynamic = "force-dynamic";
@@ -53,6 +55,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <AppCheck />
         <ChartPicker />
         <Toaster />
+        {/* A few days before a member's access ends: a small, closable reminder (at most once a day, three times). */}
+        {!isDemo && !terms && <ExpiryReminder />}
       </body>
     </html>
   );
