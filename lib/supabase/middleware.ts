@@ -27,13 +27,21 @@ async function sign(payload: string) {
   return btoa(String.fromCharCode(...new Uint8Array(mac))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+/** Compares two signatures in constant time (how long it takes says nothing about where they differ). */
+function sameText(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 async function readAccess(request: NextRequest, userId: string, sessionId?: string): Promise<Access | null> {
   if (!SECRET) return null;
   try {
     const raw = request.cookies.get(ACCESS_COOKIE)?.value;
     if (!raw) return null;
     const [payload, mac] = decodeURIComponent(raw).split(".");
-    if (!payload || !mac || mac !== (await sign(payload))) return null;
+    if (!payload || !mac || !sameText(mac, await sign(payload))) return null;
     const a = JSON.parse(atob(payload)) as Access;
     const age = Date.now() - a.t;
     return a.u === userId && a.s === sessionId && age >= 0 && age < ACCESS_TTL_MS ? a : null;
