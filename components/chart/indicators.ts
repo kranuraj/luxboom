@@ -953,7 +953,9 @@ function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis
     { label: "RS NH", value: t.newHigh ? "✓" : "—", color: t.newHigh ? pal.bull : pal.neutral },
     { label: "RS > P", value: t.beforePrice ? "✓" : "—", color: t.beforePrice ? pal.bull : pal.neutral },
   ];
-  needRoom("LUXRS", drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact), 0, compact) + 10);
+  // Below the table: the lines, plus the biggest round mark drawn on them (a mark sits centred on the line).
+  const markRoom = Math.max(markR("rsNewHigh", 2.8), markR("rsBefore", 4.4));
+  needRoom("LUXRS", drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact), 0, compact) + markRoom + 10);
   return true;
 }
 

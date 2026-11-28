@@ -9,7 +9,7 @@ they confirm them.
 - [x] Terms v7 and the updated Privacy notice (`terms-v7` branch): run `supabase/security-retention.sql` in the Supabase SQL editor (deletes security / usage log entries after 12 months, as the notice now says), (done: scheduled job 8). Then say "merge". After the deploy, members are asked to agree to version 7 on their next visit.
 - [ ] **Oracle Cloud (reminder 3 Dec):** an Always Free server as a GitHub self-hosted runner (unlimited scan minutes) and, later, the live 15-minute-delayed data service for members. First check with NSE or a licensed data vendor whether showing delayed NSE prices to members needs a licence.
 - [x] **Scan backup in Supabase (done 26 Nov, jobs up to 14):** run `supabase/scan-backup.sql` in the Supabase SQL editor **before** merging the change that removes GitHub's own scan timer. Supabase then re-starts a slot about 30 minutes later only if it was missed.
-- [ ] **URGENT, GitHub Actions stopped (26 Nov, from about 4:15 pm IST):** scans and every other workflow are refused with "recent account payments have failed or your spending limit needs to be increased". Check github.com → Settings → Billing and plans: the month's included minutes used up (they reset at the start of the next billing cycle) or a failed payment. Then re-run "Scan NSE and BSE" and the "Stock logos" workflow (push to the logos branch).
+- [x] **(Resolved: scans running again since 27 Nov after the owner added credit.) GitHub Actions stopped (26 Nov, from about 4:15 pm IST):** scans and every other workflow are refused with "recent account payments have failed or your spending limit needs to be increased". Check github.com → Settings → Billing and plans: the month's included minutes used up (they reset at the start of the next billing cycle) or a failed payment. Then re-run "Scan NSE and BSE" and the "Stock logos" workflow (push to the logos branch).
 - [x] **Sign-in never refused (critical, done 26 Nov):** run `supabase/device-newest-wins.sql` in the Supabase SQL editor. Up to 3 devices stay signed in; a sign-in on a new device always works and signs out the least recently used one, so no member is locked out as a "third device" again.
 - [x] **Sign-in lockouts (urgent, done 26 Nov):** run `supabase/device-heal.sql` in the Supabase SQL editor. Members whose device cookie was lost (cleared browsing data, cleaner apps, new browser profile) were being refused as a "third device" on their own computer. After it runs, the same browser on the same system takes its old slot back, and a device unused for 30 days frees its slot. The last query in the file lists the members refused in the past week and their devices.
 - [ ] Re-run **Chart history** for **INDEX** (all): the earlier run failed on the "^" in index symbols, which is now fixed on main. BSE run still to do as well.
@@ -90,8 +90,8 @@ they confirm them.
 - [x] Delete merged branches on GitHub (done; `weekly` merged, delete it too).
 - [ ] Yearly reminder: renew the GitHub token the Supabase scheduler uses.
 - [ ] Security audit (27 Nov 2026), small code fixes for later (ask Claude):
-  - Compare the access-cookie signature in constant time (lib/supabase/middleware.ts).
-  - Gold/BTC chart data: use the same full member check as stock charts (app/chart/actions.ts marketData).
+  - [x] Compare the access-cookie signature in constant time (lib/supabase/middleware.ts). Done 28 Nov.
+  - [x] Gold/BTC chart data: use the same full member check as stock charts (app/chart/actions.ts marketData). Done 28 Nov.
   - [x] (Owner) set ACCESS_COOKIE_SECRET in Vercel (done 28 Nov).
 
 ## Security hardening (owner settings)
