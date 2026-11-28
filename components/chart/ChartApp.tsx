@@ -270,12 +270,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const selfId = useRef(Math.random().toString(36).slice(2));
   // This page's own split (desktop): on / off and which side the other timeframe sits, remembered.
   const [split, setSplit] = useState(false);
-  const [otherLeft, setOtherLeft] = useState(true);
+  const [otherLeft, setOtherLeft] = useState(false);
   const [splitId] = useState(() => Math.random().toString(36).slice(2, 12));
   useEffect(() => {
     if (splitPaneId() || !window.matchMedia("(min-width: 900px)").matches) return;
     setSplit(readLocal("lb_chart_split") === "on");
-    setOtherLeft(readLocal("lb_chart_split_side") !== "right");
+    setOtherLeft(readLocal("lb_chart_split_side") === "left");
   }, []);
   /** The split's other chart: weekly beside daily, daily beside weekly or monthly. */
   const otherTf: Timeframe = payload.tf === "D" ? "W" : "D";
