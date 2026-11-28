@@ -18,7 +18,7 @@ concurrency:
 jobs:
   logos:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -31,7 +31,7 @@ jobs:
       - name: NSE's list of equities
         run: curl -sSf -A "Mozilla/5.0" -o /tmp/equity.csv https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv
       - name: Collect logos
-        run: python scanner/logos.py /tmp/equity.csv --yahoo --direct
+        run: python scanner/logos.py /tmp/equity.csv --yahoo --direct --missing-only
       - name: Commit to the logos branch
         run: |
           git config user.name "github-actions[bot]"

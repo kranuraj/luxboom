@@ -7,15 +7,17 @@ they confirm them.
 ## Needed now
 
 - [x] Terms v7 and the updated Privacy notice (`terms-v7` branch): run `supabase/security-retention.sql` in the Supabase SQL editor (deletes security / usage log entries after 12 months, as the notice now says), (done: scheduled job 8). Then say "merge". After the deploy, members are asked to agree to version 7 on their next visit.
+- [ ] **Oracle Cloud (reminder 3 Dec):** an Always Free server as a GitHub self-hosted runner (unlimited scan minutes) and, later, the live 15-minute-delayed data service for members. First check with NSE or a licensed data vendor whether showing delayed NSE prices to members needs a licence.
+- [x] **Scan backup in Supabase (done 26 Nov, jobs up to 14):** run `supabase/scan-backup.sql` in the Supabase SQL editor **before** merging the change that removes GitHub's own scan timer. Supabase then re-starts a slot about 30 minutes later only if it was missed.
+- [x] **(Resolved: scans running again since 27 Nov after the owner added credit.) GitHub Actions stopped (26 Nov, from about 4:15 pm IST):** scans and every other workflow are refused with "recent account payments have failed or your spending limit needs to be increased". Check github.com → Settings → Billing and plans: the month's included minutes used up (they reset at the start of the next billing cycle) or a failed payment. Then re-run "Scan NSE and BSE" and the "Stock logos" workflow (push to the logos branch).
 - [x] **Sign-in never refused (critical, done 26 Nov):** run `supabase/device-newest-wins.sql` in the Supabase SQL editor. Up to 3 devices stay signed in; a sign-in on a new device always works and signs out the least recently used one, so no member is locked out as a "third device" again.
 - [x] **Sign-in lockouts (urgent, done 26 Nov):** run `supabase/device-heal.sql` in the Supabase SQL editor. Members whose device cookie was lost (cleared browsing data, cleaner apps, new browser profile) were being refused as a "third device" on their own computer. After it runs, the same browser on the same system takes its old slot back, and a device unused for 30 days frees its slot. The last query in the file lists the members refused in the past week and their devices.
 - [ ] Re-run **Chart history** for **INDEX** (all): the earlier run failed on the "^" in index symbols, which is now fixed on main. BSE run still to do as well.
-- [ ] **Speed:** add `ACCESS_COOKIE_SECRET` in Vercel (see below) — without it every page load and chart action makes three database calls; with it, most make none.
 - [x] Run `supabase/member-access.sql` in the Supabase SQL editor (the page guard's three database calls become one; works without it, just slower).
 - [x] Full chart history (`chart-history` branch): run `supabase/chart-history.sql` in the Supabase SQL editor,
       merge, then GitHub → Actions → **Chart history** → Run workflow three times: NSE / all, then BSE / all, then
       INDEX / all (the NSE run takes up to about an hour, once). After that a short weekly run keeps it up to date.
-- [ ] Week of 2 Dec 2026: decide on stock logos for the chart and side panels (self-hosted logo files collected once from each company's own site icon, letter mark when missing). Claude to remind the owner.
+- [x] (Done: logos are live; 123 small stocks still missing, see below.) Week of 2 Dec 2026: decide on stock logos for the chart and side panels (self-hosted logo files collected once from each company's own site icon, letter mark when missing). Claude to remind the owner.
 - [x] Watch lists (`watchlist` branch): run `supabase/watchlists.sql` in the Supabase SQL editor (each member's own watch list, 50 stocks; admins any number of lists), then say "merge".
 - [x] Run `supabase/speed.sql` in the Supabase SQL editor (fixes "statement timeout" on loading).
 - [x] Check the `copy-guard` branch (members: no select / copy / right-click / print, faint username watermark, developer-tools warning; admins unaffected), then say "merge".
@@ -26,8 +28,9 @@ they confirm them.
 - [ ] Market mood calibration: once about two weeks of Tickertape MMI readings are in `docs/mmi-calibration.md`, compare them with LuxBoom's mood score and tune the scoring.
 - [x] Run in the Supabase SQL editor (starts the 7:30 pm NSE official-price scan on time): `select cron.schedule('luxboom-scan-1933', '3 14 * * 1-5', $$select public.start_scan('official')$$);`
 - [ ] GD Breakout check (`purple-check` branch): send TradingView daily candles (O/H/L/C) for APTUS, HALDYNGL and ARIS on 17–20 Nov, so the remaining one-day GD differences vs NSE prices can be explained.
-- [ ] Add `ACCESS_COOKIE_SECRET` in Vercel → luxboom-txfl → Settings → Environment Variables (Production), a long random value, then redeploy.
+- [x] Add `ACCESS_COOKIE_SECRET` in Vercel → luxboom-txfl → Settings → Environment Variables (Production), done 28 Nov. (Its own key for the access cookie; the cookie cache already worked with the server key, so no speed change.)
 - [ ] Turn on two-factor login for the admin account.
+- [ ] Missing logos: 123 small / recent NSE stocks have no logo (`docs/missing-logos.md`). Ask Claude to start the Stock logos workflow (now that Actions runs again), then merge its result.
 - [x] Run `supabase/devices.sql` (2 devices per member, one active session; admins exempt) and merge `devices`.
 - [x] Re-run just the `is_member` function at the end of `supabase/devices.sql` (switches the one-session check back on after the rollback).
 - [x] Run `supabase/security-log.sql` (Admin → Security log).
@@ -87,6 +90,10 @@ they confirm them.
 - [x] Optional: drop the unused Performance table in Supabase (SQL editor: `drop table if exists public.perf_feed;`).
 - [x] Delete merged branches on GitHub (done; `weekly` merged, delete it too).
 - [ ] Yearly reminder: renew the GitHub token the Supabase scheduler uses.
+- [x] Security audit (27 Nov 2026), small code fixes (done 28 Nov):
+  - [x] Compare the access-cookie signature in constant time (lib/supabase/middleware.ts). Done 28 Nov.
+  - [x] Gold/BTC chart data: use the same full member check as stock charts (app/chart/actions.ts marketData). Done 28 Nov.
+  - [x] (Owner) set ACCESS_COOKIE_SECRET in Vercel (done 28 Nov).
 
 ## Security hardening (owner settings)
 

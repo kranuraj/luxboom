@@ -5,15 +5,18 @@ import { Wordmark } from "@/components/Marks";
 import { SiteFooter } from "@/components/SiteFooter";
 import { isDemo } from "@/lib/config";
 import { LoginForm } from "./login-form";
+import { EndedNotice } from "./ended-notice";
 
 export const metadata = { title: "Sign in · LuxBoom" };
 
 const INDICATORS_URL = "https://www.tradingview.com/u/luxbro/#published-scripts";
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; password?: string }> }) {
-  const { error, password } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; password?: string; ended?: string }> }) {
+  const { error, password, ended } = await searchParams;
+  const endedOn = typeof ended === "string" && /^\d{4}-\d{2}-\d{2}$/.test(ended) ? ended : null;
   return (
     <div className="login">
+      {endedOn && !isDemo && <EndedNotice date={endedOn} />}
       <header className="login-top">
         <span className="wordmark">
           <Wordmark />

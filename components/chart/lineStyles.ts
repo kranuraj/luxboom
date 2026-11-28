@@ -23,6 +23,7 @@ export const STYLE_FIELDS: Record<Panel, StyleField[]> = {
     { id: "redLight", label: "Red Dot (light)", color: "redLight", group: "Signals" },
     { id: "greenLine", label: "Green signal line", color: "greenLine", width: 1, group: "Signals", toggle: "greenLine" },
     { id: "redLine", label: "Red signal line", color: "redLine", width: 1, group: "Signals", toggle: "redLine" },
+    { id: "momentum", label: "Momentum mark ▲", color: "momentum", group: "Signals", toggle: "momentum" },
     { id: "purple", label: "GD Breakout", color: "purple", group: "Signals", toggle: "breakout" },
     { id: "golden", label: "Golden Cross", color: "golden", group: "Signals", toggle: "golden" },
     { id: "vHu", label: "High volume up", color: "vol.Hu", group: "Volume candles", toggle: "volumeCandles" },

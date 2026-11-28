@@ -64,9 +64,22 @@ async function marketData(symbol: string, tfIn: string): Promise<{ ok: true; pay
   const tf = isIntraday(tfIn) || tfIn === "D" || tfIn === "W" || tfIn === "M" ? tfIn : "15";
   if (!isDemo) {
     const { createClient } = await import("@/lib/supabase/server");
-    const { data } = await (await createClient()).auth.getClaims();
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getClaims();
     if (!data?.claims?.sub) return { ok: false, reason: "off" };
+    // The same member check as stock charts (an approved, current member on their live session, and
+    // LuxChart switched on; admins always), without the hourly limit: a live market chart refreshes
+    // itself every minute. If the database can't answer, it stays as it was (signed in is enough).
+    const [{ data: member, error: memberError }, { data: on, error: onError }, { data: me }] = await Promise.all([
+      supabase.rpc("is_member"),
+      supabase.rpc("luxchart_on"),
+      supabase.from("profiles").select("is_admin").eq("id", data.claims.sub).maybeSingle(),
+    ]);
+    if (!(me as { is_admin?: boolean } | null)?.is_admin) {
+      if (!memberError && member === false) return { ok: false, reason: "off" };
+      if (!onError && on === false) return { ok: false, reason: "off" };
+    }
   }
-  const payload = await loadMarket(symbol, tf);
+  const payload = await loadMarket(symbol, tf).catch(() => null);
   return payload ? { ok: true, payload } : { ok: false, reason: "none" };
 }

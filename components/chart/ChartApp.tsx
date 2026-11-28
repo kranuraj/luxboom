@@ -12,9 +12,11 @@ import { isIntraday, type Timeframe } from "@/lib/chart/types";
 import { BINANCE_INTERVAL, MARKET_NAMES, MARKET_PAIRS, MARKET_STREAM } from "@/lib/chart/market-pairs";
 import { cache, loadMe, type Me } from "@/lib/client-data";
 import { readList, saveList, type ChartList } from "@/lib/chart/list";
+import { loadSearchLists } from "@/lib/chart/search-data";
 import { addRecent, tabForList } from "@/lib/chart/search-data";
 import { chartData, chartReplay } from "@/app/chart/actions";
 import { reloadIfStale } from "@/lib/stale";
+import { cachedChart, prefetchChart } from "@/lib/chart/chart-cache";
 
 /** A failed chart request: reload onto the new version if this page is from before an update. */
 const staleOrNull = (e: unknown) => {
@@ -35,12 +37,13 @@ import { toast } from "@/lib/toast";
 import { CHART_RS_BENCHMARKS } from "@/lib/rs";
 import { WatchStar } from "@/components/WatchStar";
 import { StockSearch } from "./StockSearch";
+import { preloadSearchLists } from "@/lib/chart/search-data";
 import { StockWheel } from "./StockWheel";
-import { attachMousePan, attachPinch, attachTimeAxis, attachTouchPriceScale, MIN_PANE } from "./touchScale";
-import { DEFAULT_BOOM, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
+import { attachMousePan, attachPinch, attachTimeAxis, attachDragScrolls, attachTouchPriceScale, MIN_PANE, tapHidesCrosshair, unstickChart } from "./touchScale";
+import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
 import { AXIS_INK, chartStyles, palette, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
-import { ALL_TOOLS, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
+import { ALL_TOOLS, rectHandles, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
 import { DrawingBar } from "./DrawingBar";
 import "./chart.css";
 
@@ -91,15 +94,18 @@ const TF_SHORT: Record<Timeframe, string> = { "1": "1m", "3": "3m", "5": "5m", "
 const TF_NAME: Record<Timeframe, string> = { "1": "1 minute", "3": "3 minutes", "5": "5 minutes", "15": "15 minutes", "60": "1 hour", "240": "4 hours", D: "Daily", W: "Weekly", M: "Monthly" };
 
 /** Panel heights the member dragged to (per device). */
+/** A saved panel height above this is a leftover of a full-screen panel (once saved by mistake): ignored. */
+const maxSaved = () => Math.max(160, Math.round((typeof window === "undefined" ? 900 : window.innerHeight) * 0.7));
 function readHeights(): Record<string, number> {
   try {
     const raw = JSON.parse(window.localStorage.getItem(HEIGHTS_KEY) ?? "{}") as Record<string, unknown>;
-    return Object.fromEntries(Object.entries(raw).filter(([k, v]) => Object.values(PANES).includes(k) && typeof v === "number" && v >= MIN_PANE && v <= 2000)) as Record<string, number>;
+    return Object.fromEntries(Object.entries(raw).filter(([k, v]) => Object.values(PANES).includes(k) && typeof v === "number" && v >= MIN_PANE && v <= maxSaved())) as Record<string, number>;
   } catch {
     return {};
   }
 }
 function saveHeight(id: string, height: number) {
+  if (height < MIN_PANE || height > maxSaved()) return;
   try {
     window.localStorage.setItem(HEIGHTS_KEY, JSON.stringify({ ...readHeights(), [id]: Math.round(height) })); markSettingsChanged();
   } catch {
@@ -168,7 +174,10 @@ function resolvedTheme(): ChartTheme {
   return "light";
 }
 
-const price = (v: number) => v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Decimal places for prices: 2 for stocks; Markets by size (EUR/USDT at 1.0985 needs 4). Set per payload. */
+const decimals = { n: 2 };
+const decimalsFor = (market: boolean, last: number) => (!market || !Number.isFinite(last) ? 2 : last < 1 ? 5 : last < 10 ? 4 : 2);
+const price = (v: number) => v.toLocaleString("en-IN", { minimumFractionDigits: decimals.n, maximumFractionDigits: decimals.n });
 const fmtDate = (t: number, withYear = true) =>
   new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
 /** Intraday candles (Markets): the time in IST too. Read by the chart's date formatter, set per payload. */
@@ -240,6 +249,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   }, [fromPage]);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // The screener, loaded ahead in the background: the back button then opens it at once.
+  useEffect(() => {
+    const t = window.setTimeout(() => router.prefetch("/"), 1500);
+    return () => window.clearTimeout(t);
+  }, [router]);
   const boxRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<Chart | null>(null);
   const payloadRef = useRef(payload);
@@ -254,6 +268,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const unplaced = useRef<SavedDrawing[]>([]);
 
   const [theme, setTheme] = useState<ChartTheme>("light");
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
   const [compact, setCompact] = useState(false);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const prefsRef = useRef(prefs);
@@ -263,6 +279,49 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [magnet, setMagnet] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  // One panel full screen (double-tap / double-click inside it), and the sizes to go back to.
+  const maxRef = useRef<{ id: string; heights: Record<string, number> } | null>(null);
+  const restorePanes = () => {
+    const chart = chartRef.current;
+    const m = maxRef.current;
+    maxRef.current = null;
+    if (!chart || !m) return;
+    chart.setPaneOptions({ id: "candle_pane", minHeight: 30 });
+    chart.setStyles({ separator: { color: palette(themeRef.current).rule } });
+    for (const [id, h] of Object.entries(m.heights)) if (chart.getSize(id)) chart.setPaneOptions({ id, minHeight: 60, height: h });
+    // Panels that were hidden come back drawn afresh (never frozen as they were left).
+    requestAnimationFrame(() => unstickChart(chart));
+  };
+  const toggleMaxRef = useRef<(id: string) => void>(() => {});
+  toggleMaxRef.current = (id: string) => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    if (maxRef.current) {
+      restorePanes();
+      return;
+    }
+    const subs = Object.values(PANES).filter((p) => chart.getSize(p));
+    if (!subs.length) return;
+    const heights = Object.fromEntries(subs.map((p) => [p, chart.getSize(p)!.height]));
+    const total = (chart.getSize("candle_pane")?.height ?? 0) + Object.values(heights).reduce((a, b) => a + b, 0);
+    maxRef.current = { id, heights };
+    // The other panels are hidden completely (no height at all), as on TradingView.
+    const c = chart as Chart & { getDrawPaneById(id: string): { setBounding(b: { height: number }): void } | null; adjustPaneViewport(h: boolean, w: boolean, u: boolean, y: boolean, f?: boolean): void };
+    for (const p of subs) {
+      if (p === id) continue;
+      chart.setPaneOptions({ id: p, minHeight: 0 });
+      // 1 px, never 0: a panel with no height can make the chart stop redrawing it for good.
+      c.getDrawPaneById(p)?.setBounding({ height: 1 });
+    }
+    if (id !== "candle_pane") {
+      chart.setPaneOptions({ id: "candle_pane", minHeight: 0 });
+      c.getDrawPaneById(id)?.setBounding({ height: total - subs.length }); // the candles keep 1 px too
+    }
+    // The hidden panels' borders would stack into one thick line: none while full screen.
+    chart.setStyles({ separator: { color: "transparent" } });
+    c.adjustPaneViewport(true, true, true, true, true);
+    requestAnimationFrame(() => unstickChart(chart));
+  };
   const selectedRef = useRef<string | null>(null);
   selectedRef.current = selected;
   const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | "watch" | "snap" | "tab" | null>(null);
@@ -301,9 +360,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   /** Markets (Bitcoin, gold): live from Binance, minutes and hours, nothing stored. */
   const market = exchange === "MKT";
   const tfs = market ? MARKET_TFS : STOCK_TFS;
+  /** The stock lists beside a Bitcoin or gold chart: NSE's (Markets have no GD / RT / RS lists). */
+  const listExchange = market ? "NSE" : exchange;
   /** The phone's timeframe wheel: 1D / 1W / 1M for stocks, 15m / 1h… for Markets. */
   const tfWheel = (v: Timeframe) => (market ? TF_SHORT[v] : `1${v}`);
   intradayNow.on = isIntraday(tf);
+  decimals.n = decimalsFor(market, candles.close[candles.close.length - 1]);
   const last = candles.close.length - 1;
   // The candle under the crosshair (pressing or hovering), shown in the header as TradingView does.
   const [hover, setHover] = useState<{ k: KLineData; prev: number | null } | null>(null);
@@ -536,10 +598,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       },
       onSelected: (e) => {
         setSelected(e.overlay.id);
+        // A rectangle shows its 8 resize handles while selected.
+        if (e.overlay.name === "rect") chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), handles: true } });
         return false;
       },
       onDeselected: (e) => {
         setSelected((s) => (s === e.overlay.id ? null : s));
+        if (e.overlay.name === "rect") chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), handles: false } });
         return false;
       },
       onDoubleClick: (e) => {
@@ -614,6 +679,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     });
     if (!chart) return;
     chartRef.current = chart;
+    // Tests only (the demo build): which candles are on screen.
+    if (demo) (window as unknown as { __lbChart?: Chart }).__lbChart = chart;
     chart.setPriceVolumePrecision(2, 0);
     const onCross = (d?: { dataIndex?: number; kLineData?: KLineData }) => {
       const list = chart.getDataList();
@@ -625,30 +692,89 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     };
     chart.subscribeAction(ActionType.OnCrosshairChange, onCross);
     chart.setOffsetRightDistance(narrow ? 40 : 80);
-    const ro = new ResizeObserver(() => chart.resize());
+    // Screen turned or resized: also release any panel the size change left behind.
+    let roRaf = 0;
+    const ro = new ResizeObserver(() => {
+      chart.resize();
+      cancelAnimationFrame(roRaf);
+      roRaf = requestAnimationFrame(() => unstickChart(chart));
+    });
     ro.observe(box);
     // Phones: drag the price scale / move candles up and down, as on TradingView.
-    const shownPanes = () => ["candle_pane", ...Object.values(PANES).filter((id) => chart.getSize(id))];
-    const detachTouch = attachTouchPriceScale(chart, box, shownPanes, () => pendingId.current !== null || selectedRef.current !== null, saveHeight);
+    // While one panel is full screen it is the only one (no borders to grab).
+    const shownPanes = () => (maxRef.current ? [maxRef.current.id] : ["candle_pane", ...Object.values(PANES).filter((id) => (chart.getSize(id)?.height ?? 0) > 1)]);
+    tapHidesCrosshair(chart);
+    // Desktop: resting the mouse on a stock in a list starts loading its chart, so the click opens it at once.
+    let hoverTimer = 0;
+    const onHover = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      window.clearTimeout(hoverTimer);
+      const el = (e.target as HTMLElement).closest?.("[data-chart]") as HTMLElement | null;
+      const want = el?.dataset.chart;
+      if (!want) return;
+      hoverTimer = window.setTimeout(() => {
+        const [ex, sym] = want.split(":");
+        const p = payloadRef.current;
+        if (ex === "MKT" || (ex === p.exchange && sym === p.symbol)) return;
+        prefetchChart(ex, sym, isIntraday(p.tf) ? "D" : p.tf, prefsRef.current.rsBench);
+      }, 150);
+    };
+    document.addEventListener("pointerover", onHover);
+    // A panel's table grew or shrank (two rows on a narrow screen, another stock): match its top gap.
+    onTableRoom(() => {
+      for (const [name, id] of [["LUXRS", PANES.rs], ["LUXVOL", PANES.vol], ["LUXRSI", PANES.rsi]] as const) {
+        if (tableRoom[name] && chart.getIndicatorByPaneId(id, name)) chart.setPaneOptions({ id, gap: { top: tableRoom[name], bottom: 0.1 } });
+      }
+    });
+    const detachTouch = attachTouchPriceScale(chart, box, shownPanes, () => pendingId.current !== null || selectedRef.current !== null, saveHeight, (id) => toggleMaxRef.current(id));
+    // Desktop: a double-click inside a panel (not while drawing or with a drawing selected) does the same.
+    const onDbl = (e: MouseEvent) => {
+      if (toolRef.current || pendingId.current || selectedRef.current) return;
+      const r = box.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      for (const id of shownPanes()) {
+        const m = chart.getSize(id, DomPosition.Main);
+        if (m && x >= m.left && x <= m.left + m.width && y >= m.top && y <= m.top + m.height) {
+          toggleMaxRef.current(id);
+          return;
+        }
+      }
+    };
+    box.addEventListener("dblclick", onDbl);
     // Desktop: KLineCharts resizes panels by dragging their borders itself; remember the result.
     const onPointerUp = () => {
+      // Never while a panel is full screen (a tap on a phone also sends a mouse "up").
+      if (maxRef.current) return;
       const saved = readHeights();
+      let moved = false;
       for (const id of Object.values(PANES)) {
         const h = chart.getSize(id)?.height;
-        if (h && Math.abs(h - (saved[id] ?? 0)) > 1) saveHeight(id, h);
+        if (h && Math.abs(h - (saved[id] ?? 0)) > 1) {
+          saveHeight(id, h);
+          moved = true;
+        }
       }
+      // After a border drag: every panel laid out and drawn again together (as after a phone drag).
+      if (moved) requestAnimationFrame(() => unstickChart(chart));
     };
     box.addEventListener("mouseup", onPointerUp);
     const detachTime = attachTimeAxis(chart, box);
+    const detachDrag = attachDragScrolls(chart, box);
     const detachPinch = attachPinch(chart, box);
     const detachMousePan = attachMousePan(chart, box, shownPanes, () => pendingId.current !== null || selectedRef.current !== null);
     return () => {
       chart.unsubscribeAction(ActionType.OnCrosshairChange, onCross);
+      onTableRoom(null);
+      document.removeEventListener("pointerover", onHover);
+      window.clearTimeout(hoverTimer);
       detachTouch();
       detachTime();
+      detachDrag();
       detachPinch();
       detachMousePan();
       box.removeEventListener("mouseup", onPointerUp);
+      box.removeEventListener("dblclick", onDbl);
       ro.disconnect();
       dispose(box);
       chartRef.current = null;
@@ -692,6 +818,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     }
     payloadRef.current = payload;
     lastKey.current = key;
+    chart.setPriceVolumePrecision(decimals.n, 0);
     chart.applyNewData(toData(payload, kind === "ha"));
     if (keepView.current && !switched) {
       const { to, added } = keepView.current;
@@ -763,6 +890,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     chart.setStyles({ crosshair: { show: cursorMode === "cross" } });
     const pal = ext.pal;
     const version = [Date.now()];
+    // Switching panels while one is full screen: first put the sizes back.
+    // A full-screen panel stays full screen through setting changes (L, A, colours…); only a double
+    // tap ends it, or a panel being switched on or off (checked below, once the panels are synced).
     const sync = (name: string, paneId: string, on: boolean, height: number, styles?: object) => {
       const existing = chart.getIndicatorByPaneId(paneId, name);
       if (!on) {
@@ -770,10 +900,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         return;
       }
       if (existing) chart.overrideIndicator({ name, extendData: ext, calcParams: version, styles }, paneId);
-      else if (paneId === "candle_pane") chart.createIndicator({ name, extendData: ext, calcParams: version, styles }, true, { id: paneId });
-      else chart.createIndicator({ name, extendData: ext, calcParams: version, styles }, false, { id: paneId, height, minHeight: 60, gap: TABLE_GAP });
-      // Room at the top for the panel's table, so the lines and dots start below it.
-      if (paneId !== "candle_pane") chart.setPaneOptions({ id: paneId, gap: TABLE_GAP });
+      else if (paneId === "candle_pane") chart.createIndicator({ name, extendData: ext, calcParams: version, styles, ...(name === "LUXTABLE" ? { zLevel: 50 } : {}) }, true, { id: paneId });
+      else chart.createIndicator({ name, extendData: ext, calcParams: version, styles }, false, { id: paneId, height, minHeight: 60, gap: { ...TABLE_GAP, top: tableRoom[name] ?? TABLE_GAP.top } });
+      // Room at the top for the panel's table (as tall as it draws), so the lines, bars and labels start below it.
+      if (paneId !== "candle_pane") chart.setPaneOptions({ id: paneId, gap: { ...TABLE_GAP, top: tableRoom[name] ?? TABLE_GAP.top } });
     };
     const h = boxRef.current?.clientHeight ?? 600;
     // Pixels (KLineCharts reads values of 1 or more as pixels): the table's row plus a little air.
@@ -782,6 +912,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     sync("LUXPAC", "candle_pane", prefs.panels.pac, 0);
     sync("LUXCP", "candle_pane", prefs.panels.cp, 0);
     sync("LUXAVWAP", "candle_pane", prefs.panels.avwap, 0);
+    // LuxBoom's info table: its own layer, above every other indicator on the candles.
+    sync("LUXTABLE", "candle_pane", prefs.panels.boom && prefs.boom.table, 0);
     const saved = readHeights();
     sync("LUXRS", PANES.rs, prefs.panels.rs && Boolean(payload.rs), saved[PANES.rs] ?? Math.round(h * (compact ? 0.2 : 0.22)), {
       lines: [{ color: pal.rsWeakBull }, { color: pal.rsFast }, { color: pal.rsSlow }],
@@ -802,6 +934,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       if (!axis) continue;
       axis.getType = () => (on ? "log" : "normal");
       if (id === PANES.vol) chart.overrideIndicator({ name: "LUXVOL", minValue: on ? 1 : 0 }, id);
+    }
+    if (maxRef.current) {
+      const shown = Object.values(PANES).filter((p) => chart.getSize(p)).sort().join();
+      if (shown !== Object.keys(maxRef.current.heights).sort().join() || !chart.getSize(maxRef.current.id)) restorePanes();
+      // Still full screen: the styles just set brought the hidden panels' borders back.
+      else chart.setStyles({ separator: { color: "transparent" } });
     }
     (chart as Chart & { adjustPaneViewport?(h: boolean, w: boolean, u: boolean, y: boolean, f?: boolean): void }).adjustPaneViewport?.(false, true, true, true, true);
     // TradingView-style price scales: every other step in bold (once the panels are laid out).
@@ -1236,6 +1374,107 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Rectangle handles (TradingView's): press on one of the 8 squares of the selected rectangle and drag.
+  // Corners move both sides that meet there; the left / right handles only the width; the top / bottom
+  // handles only the height. The press is taken before KLineCharts sees it (it would move the whole box).
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    type Pt = { x: number; y: number };
+    let rs: { id: string; handle: number; a: Pt; b: Pt } | null = null;
+    const main = () => chartRef.current?.getSize("candle_pane", DomPosition.Main) ?? null;
+    const local = (cx: number, cy: number) => {
+      const r = box.getBoundingClientRect();
+      return { x: cx - r.left, y: cy - r.top };
+    };
+    const corners = (id: string) => {
+      const chart = chartRef.current;
+      const m = main();
+      const o = chart?.getOverlayById(id);
+      if (!chart || !m || !o || o.name !== "rect" || o.lock || o.points.length < 2) return null;
+      const px = chart.convertToPixel(o.points as never, { paneId: "candle_pane" }) as { x?: number; y?: number }[];
+      if (px.some((q) => typeof q.x !== "number" || typeof q.y !== "number")) return null;
+      return [{ x: px[0].x! + m.left, y: px[0].y! + m.top }, { x: px[1].x! + m.left, y: px[1].y! + m.top }] as [Pt, Pt];
+    };
+    const start = (cx: number, cy: number) => {
+      const id = selectedRef.current;
+      if (!id || toolRef.current) return false;
+      const c = corners(id);
+      if (!c) return false;
+      const p = local(cx, cy);
+      const touch = matchMedia("(pointer: coarse)").matches ? 14 : 7;
+      const handle = rectHandles(c[0], c[1]).findIndex((h) => Math.abs(h.x - p.x) <= touch && Math.abs(h.y - p.y) <= touch);
+      if (handle < 0) return false;
+      const x0 = Math.min(c[0].x, c[1].x), x1 = Math.max(c[0].x, c[1].x), y0 = Math.min(c[0].y, c[1].y), y1 = Math.max(c[0].y, c[1].y);
+      rs = { id, handle, a: { x: x0, y: y0 }, b: { x: x1, y: y1 } };
+      return true;
+    };
+    const move = (cx: number, cy: number) => {
+      const chart = chartRef.current;
+      const m = main();
+      if (!rs || !chart || !m) return;
+      const p = local(cx, cy);
+      let { a, b } = rs;
+      // handles: 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right, 4 left, 5 right, 6 top, 7 bottom
+      const left = [0, 2, 4].includes(rs.handle), right = [1, 3, 5].includes(rs.handle);
+      const top = [0, 1, 6].includes(rs.handle), bottom = [2, 3, 7].includes(rs.handle);
+      a = { x: left ? p.x : a.x, y: top ? p.y : a.y };
+      b = { x: right ? p.x : b.x, y: bottom ? p.y : b.y };
+      const pts = chart.convertFromPixel([{ x: a.x - m.left, y: a.y - m.top }, { x: b.x - m.left, y: b.y - m.top }], { paneId: "candle_pane" }) as { timestamp?: number; dataIndex?: number; value?: number }[];
+      if (pts.some((q) => typeof q.value !== "number")) return;
+      const points = pts.map((q) => (typeof q.timestamp === "number" ? { timestamp: q.timestamp, value: q.value! } : { dataIndex: q.dataIndex, value: q.value! }));
+      chart.overrideOverlay({ id: rs.id, points });
+    };
+    const end = () => {
+      if (!rs) return false;
+      rs = null;
+      scheduleSave();
+      return true;
+    };
+    const onDown = (e: MouseEvent) => {
+      if (e.button === 0 && start(e.clientX, e.clientY)) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    };
+    const onMove = (e: MouseEvent) => {
+      if (rs) {
+        move(e.clientX, e.clientY);
+        e.stopPropagation();
+      }
+    };
+    const onUp = (e: MouseEvent) => {
+      if (end()) e.stopPropagation();
+    };
+    const onTStart = (e: TouchEvent) => {
+      if (e.touches.length === 1 && start(e.touches[0].clientX, e.touches[0].clientY)) e.stopPropagation();
+    };
+    const onTMove = (e: TouchEvent) => {
+      if (rs && e.touches.length === 1) {
+        move(e.touches[0].clientX, e.touches[0].clientY);
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    };
+    const onTEnd = (e: TouchEvent) => {
+      if (end()) e.stopPropagation();
+    };
+    box.addEventListener("mousedown", onDown, true);
+    window.addEventListener("mousemove", onMove, true);
+    window.addEventListener("mouseup", onUp, true);
+    box.addEventListener("touchstart", onTStart, { capture: true, passive: true });
+    box.addEventListener("touchmove", onTMove, { capture: true, passive: false });
+    box.addEventListener("touchend", onTEnd, true);
+    return () => {
+      box.removeEventListener("mousedown", onDown, true);
+      window.removeEventListener("mousemove", onMove, true);
+      window.removeEventListener("mouseup", onUp, true);
+      box.removeEventListener("touchstart", onTStart, true);
+      box.removeEventListener("touchmove", onTMove, true);
+      box.removeEventListener("touchend", onTEnd, true);
+    };
+  }, [scheduleSave]);
+
   const removeSelected = useCallback(() => {
     const chart = chartRef.current;
     if (chart && selected) {
@@ -1453,6 +1692,30 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   // Every chart opened goes to the search's "Recently viewed".
   useEffect(() => addRecent({ exchange: payload.exchange, symbol: payload.symbol, name: payload.name ?? payload.symbol }), [payload.exchange, payload.symbol, payload.name]);
   const at = list ? list.items.findIndex((i) => i.exchange === payload.exchange && i.symbol === payload.symbol) : -1;
+  // No list to step through (opened from search's All, a link or a bookmark): take the first of the
+  // screener's lists that has this stock, else every ranked stock, so the wheel always swipes.
+  useEffect(() => {
+    if (at >= 0 || market) return;
+    let live = true;
+    void loadSearchLists(demo, listExchange)
+      .then((l) => {
+        if (!live) return;
+        const has = (items: { symbol: string }[]) => items.some((i) => i.symbol === symbol);
+        const pickL = ([["GD Breakout", l.gdb], ["GD", l.gd], ["RT", l.rt], ["RS", l.rs]] as const).find(([, items]) => has(items));
+        const [name, items] = pickL ?? (["All stocks", l.all] as const);
+        if (!has(items)) return;
+        // A saved list holds up to 500: the 500 around this stock.
+        const k = items.findIndex((i) => i.symbol === symbol);
+        const from = Math.max(0, Math.min(k - 250, items.length - 500));
+        const saved = saveList(name, items.slice(from, from + 500).map((i) => ({ exchange: i.exchange as "NSE" | "BSE", symbol: i.symbol })));
+        if (saved) setList(saved);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [symbol, at, market]);
   /**
    * Another stock or timeframe in the same chart, as TradingView does it: the candles are swapped in
    * place (no page change, the zoom stays) and the address bar follows. Back still returns to the
@@ -1467,11 +1730,14 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const url = chartUrl(ex, sym, nextTf);
     const seq = ++switchSeq.current;
     startTransition(async () => {
-      const res = await chartData(ex, sym, nextTf, false, prefsRef.current.rsBench).catch(staleOrNull);
+      const res = await cachedChart(ex, sym, nextTf, prefsRef.current.rsBench).catch(staleOrNull);
       if (seq !== switchSeq.current) return; // a newer switch won
       if (res?.ok) {
         setPayload(res.payload);
-        window.history.replaceState(window.history.state, "", url);
+        // No state of our own: Next.js then takes the new address as the page's. Passing its own state
+        // (window.history.state) made it ignore the change, and its next refresh (say, a renewed sign-in
+        // cookie) put the first chart's address back, and the first chart with it.
+        window.history.replaceState(null, "", url);
         document.title = `${sym} · Chart · LuxBoom`;
       } else {
         // Not available here (no candles yet, the hourly limit…): the page says why.
@@ -1484,6 +1750,20 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     setMenu(null);
     switchTo(item.exchange, item.symbol, tf);
   };
+
+  // The stock search's lists load while the chart is being looked at, so the search opens with its
+  // stocks already there (once the chart itself has painted, so it never slows the chart).
+  useEffect(() => {
+    const ex = listExchange;
+    const run = () => preloadSearchLists(demo, ex);
+    const w = window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(run, { timeout: 2500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const t = window.setTimeout(run, 1200);
+    return () => window.clearTimeout(t);
+  }, [demo, exchange]);
 
   /** The right side's open panel (watch list or one of the screener's lists), or none. */
   const [sidePanel, setSidePanel] = useState<PanelId | null>(null);
@@ -1864,16 +2144,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       ctx.textAlign = "right";
       ctx.fillStyle = pal.muted;
       ctx.font = `${Math.round(12 * k)}px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif`;
-      const who = me?.viewer?.email ?? me?.viewer?.name ?? "";
-      ctx.fillText(`LuxBoom${who ? ` · ${who}` : ""}`, c.width - 10 * k, band / 2);
-      // A small mark on the picture itself (the live chart doesn't carry one): bottom right, just
-      // left of the price scale.
-      ctx.font = `600 ${Math.round(12 * k)}px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif`;
-      ctx.textBaseline = "bottom";
-      ctx.globalAlpha = 0.55;
-      ctx.fillStyle = pal.muted;
-      ctx.fillText("©LuxBro", c.width - 80 * k, c.height - 34 * k);
-      ctx.globalAlpha = 1;
+      // No watermark and no username on the picture (owner, 27 Nov 2026).
+      ctx.fillText("LuxBoom", c.width - 10 * k, band / 2);
       resolve(c);
       };
       img.src = src;
@@ -1997,8 +2269,17 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     <div className="chart-page" data-chart-theme={theme}>
       <CopyGuard active={!demo && Boolean(me) && !me?.isAdmin} />
       <header className="ct-head">
-        <Link href="/" className="ct-back" aria-label="Back to the screener" onClick={(e) => {
-          if (window.history.length > 1) {
+        <Link href="/" prefetch className="ct-back" aria-label="Back to the screener" onClick={(e) => {
+          // Back in history only when the page before was the screener (it then shows from memory);
+          // otherwise (a new tab, a bookmark, another site) straight to the screener, loaded ahead.
+          let fromScreener = false;
+          try {
+            const ref = document.referrer ? new URL(document.referrer) : null;
+            fromScreener = Boolean(ref && ref.origin === window.location.origin && !ref.pathname.startsWith("/chart"));
+          } catch {
+            fromScreener = false;
+          }
+          if (window.history.length > 1 && fromScreener) {
             e.preventDefault();
             router.back();
           }
@@ -2014,7 +2295,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               aria-expanded={menu === "pick"}
               title="Change stock"
               aria-label={`${symbol} ${exchange}, change stock`}
+              // Phones: the name is just a title; the ticker in the bottom bar opens the search.
+              tabIndex={compact ? -1 : undefined}
               onClick={() => {
+                if (compact) return;
                 setMenu(menu === "pick" ? null : "pick");
               }}
             >
@@ -2046,10 +2330,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             />
           )}
         </div>
-        {/* Phones: the watch list from the top bar. */}
-        <button type="button" className="ct-watch-btn" aria-label="Watch list" aria-expanded={menu === "watch"} onClick={() => setMenu(menu === "watch" ? null : "watch")}>
-          <Bookmark size={21} strokeWidth={1.8} aria-hidden="true" />
-        </button>
+        {/* Phones: the star (add to / remove from the watch list) at the top right; the list itself is in the bottom bar. */}
+        {!market && (
+          <span className="ct-watch-top">
+            <WatchStar demo={demo} exchange={exchange} symbol={symbol} size={21} className="watch-star" />
+          </span>
+        )}
         <div className="ct-actions tb" role="toolbar" aria-label="Chart toolbar">
           {/* TradingView's top toolbar. Phones keep the footer, with these in its menus. */}
           <div className="tb-group" role="radiogroup" aria-label="Timeframe">
@@ -2253,7 +2539,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             <div
               key={sc.id}
               className={activeScale === sc.id ? "ct-scale-btns shown" : "ct-scale-btns"}
-              style={{ left: sc.left, top: sc.top - 24, width: sc.width }}
+              style={{ left: sc.left, top: sc.top - (compact ? 21 : 24), width: sc.width }}
               onMouseEnter={() => setActiveScale(sc.id)}
             >
               <button
@@ -2362,7 +2648,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           </div>
         </div>
         {!compact && (
-          <SidePanel demo={demo} exchange={exchange} current={{ exchange, symbol }} open={sidePanel} onOpen={openSide} onGo={goFromList} onList={onPanelList} indicators={indicatorSwitches} />
+          <SidePanel demo={demo} exchange={listExchange} current={{ exchange, symbol }} open={sidePanel} onOpen={openSide} onGo={goFromList} onList={onPanelList} indicators={indicatorSwitches} />
         )}
       </div>
 
@@ -2375,8 +2661,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             symbol={payload.symbol}
             listName={list?.name ?? null}
             onGo={goTo}
-            onOpenList={() => setMenu(menu === "list" ? null : "list")}
-            listOpen={menu === "list"}
+            // A tap on the ticker opens the search (TradingView's app); a swipe still steps through the list.
+            onOpenList={() => setMenu(menu === "pick" ? null : "pick")}
+            listOpen={menu === "pick"}
+            openLabel="Search stocks"
+            alwaysOpen
+            maxWidth="32vw"
           />
           {/* The timeframe as a second wheel, like TradingView's app: swipe it, or tap for the list. */}
           <StockWheel
@@ -2396,6 +2686,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         <div className="ct-dock-actions">
           <button type="button" className="ct-dock-btn" aria-label="Drawing tools" aria-pressed={tool !== null} aria-expanded={menu === "draw"} onClick={() => setMenu(menu === "draw" ? null : "draw")}>
             <Pencil size={21} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+          <button type="button" className="ct-dock-btn" aria-label="Copy chart" title="Copy chart" onClick={() => snapshot("copy")}>
+            <Copy size={21} strokeWidth={1.8} aria-hidden="true" />
           </button>
           <button type="button" className="ct-dock-btn" aria-label="Undo" disabled={!canUndo} onClick={undo}>
             <Undo2 size={21} strokeWidth={1.8} aria-hidden="true" />
@@ -2426,16 +2719,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           <div className="mm-body">
             <section className="mm-sec">
               <h3>Chart</h3>
-              <div className="mm-row">
-                <span>Timeframe</span>
-                <div className="cs-seg" role="radiogroup" aria-label="Timeframe">
-                  {tfs.map((v) => (
-                    <button key={v} type="button" role="radio" aria-checked={tf === v} onClick={() => { setMenu(null); setTf(v); }}>
-                      {market ? TF_SHORT[v] : `1${v}`}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              {/* The timeframe: tap it in the bottom bar (its own small sheet). */}
               <div className="mm-row">
                 <span>Chart type</span>
                 <div className="cs-seg" role="radiogroup" aria-label="Chart type">
@@ -2526,18 +2810,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               </button>
             </section>
             <section className="mm-sec">
-              <h3>Appearance</h3>
-              <div className="mm-row">
-                <span>Theme</span>
-                <div className="cs-seg" role="radiogroup" aria-label="Theme">
-                  {(["light", "dark"] as const).map((t) => (
-                    <button key={t} type="button" role="radio" aria-checked={theme === t} onClick={() => theme !== t && flipTheme()}>
-                      {t === "light" ? <Sun size={15} strokeWidth={1.9} aria-hidden="true" /> : <Moon size={15} strokeWidth={1.9} aria-hidden="true" />}
-                      {t === "light" ? "Light" : "Dark"}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <h3>Settings</h3>
+              {/* The theme is in Chart settings (it was here too). */}
               <button type="button" className="mm-item" onClick={() => { setMenu(null); setSettingsOpen(true); }}>
                 <Settings size={19} strokeWidth={1.8} aria-hidden="true" />
                 <span>Chart settings</span>
@@ -2551,7 +2825,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       {(menu === "draw" || menu === "list" || menu === "tf" || menu === "watch" || menu === "tab" || (menu === "indicators" && compact)) && (
         <div className="ct-sheet-back" onClick={() => setMenu(null)}>
           <div
-            className={menu === "watch" || menu === "tab" ? "ct-sheet ct-sheet-top" : "ct-sheet"}
+            className={menu === "watch" ? "ct-sheet ct-sheet-full" : menu === "tab" ? "ct-sheet ct-sheet-top" : "ct-sheet"}
             role="dialog"
             aria-label={
               menu === "draw" ? "Drawing tools" : menu === "watch" ? "Watch list" : menu === "tab" ? (PANELS.find((p) => p.id === phoneTab)?.label ?? "List") : menu === "list" ? (list?.name ?? "Stocks") : menu === "tf" ? "Timeframe" : menu === "indicators" ? "Indicators" : "More"
@@ -2594,13 +2868,24 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                 {phoneTab === "markets" ? (
                   <MarketsGroup current={{ exchange, symbol }} onGo={goFromList} />
                 ) : (
-                  <TabPanel demo={demo} exchange={exchange} tab={phoneTab} current={{ exchange, symbol }} onGo={goFromList} />
+                  <TabPanel demo={demo} exchange={listExchange} tab={phoneTab} current={{ exchange, symbol }} onGo={goFromList} />
                 )}
               </div>
             )}
             {menu === "watch" && (
               <div className="ct-sheet-watch">
-                <WatchPanel demo={demo} exchange={exchange} current={{ exchange, symbol }} onGo={goFromList} />
+                <button type="button" className="ct-sheet-close" aria-label="Close watch list" onClick={() => setMenu(null)}>
+                  <X size={20} strokeWidth={2} aria-hidden="true" />
+                </button>
+                <WatchPanel
+                  demo={demo}
+                  exchange={listExchange}
+                  current={{ exchange, symbol }}
+                  onGo={(item, name, items) => {
+                    setMenu(null);
+                    goFromList(item, name, items);
+                  }}
+                />
               </div>
             )}
             {menu === "list" && list && (
@@ -2698,6 +2983,18 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                           ))}
                         </>
                       )}
+                      {styleOf === "pac" && group === "Fair value gaps" && (
+                        <div className="sd-row cs-row">
+                          <span className="sd-label">Show the latest</span>
+                          <div className="cs-seg" role="radiogroup" aria-label="Fair value gaps shown">
+                            {[1, 2, 3, 5, 8].map((v) => (
+                              <button key={v} type="button" role="radio" aria-checked={(prefs.boom.pacFvgCount ?? 8) === v} onClick={() => changePrefs({ ...prefs, boom: { ...prefs.boom, pacFvgCount: v } })}>
+                                {v}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       {styleOf === "pac" && group === "Order blocks" && (
                         <div className="sd-row cs-row">
                           <span className="sd-label">Show on each side</span>
@@ -2715,6 +3012,30 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                           <input type="checkbox" checked={prefs.boom.cpBreak} disabled={!prefs.boom.cpInside} onChange={() => boomOpt("cpBreak")} />
                           Mark the inside-bar breakout (IB↑)
                         </label>
+                      )}
+                      {styleOf === "boom" && group === "Signals" && (
+                        <>
+                          <div className="sd-row cs-row">
+                            <span className="sd-label">Momentum shape</span>
+                            <div className="cs-seg" role="radiogroup" aria-label="Momentum mark shape">
+                              {MARK_SHAPES.map(({ id, label }) => (
+                                <button key={id} type="button" role="radio" aria-checked={(prefs.boom.momentumShape ?? "triangle") === id} aria-label={label} title={label} onClick={() => changePrefs({ ...prefs, boom: { ...prefs.boom, momentumShape: id } })}>
+                                  <ShapeIcon shape={id} />
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="sd-row cs-row">
+                            <span className="sd-label">Mark size</span>
+                            <div className="cs-seg" role="radiogroup" aria-label="Mark size">
+                              {[1, 2, 3].map((n) => (
+                                <button key={n} type="button" role="radio" aria-checked={(prefs.boom.markSize ?? 1) === n} onClick={() => changePrefs({ ...prefs, boom: { ...prefs.boom, markSize: n } })}>
+                                  {n}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </>
                       )}
                       {styleOf === "boom" && group === "Deviation channel" && (
                         <label className="sd-row sd-check sd-indent">
@@ -2977,4 +3298,22 @@ function KindIcon({ kind, size = 18 }: { kind: Kind; size?: number }) {
       <rect x="13.5" y="9" width="5" height="6" rx="1" />
     </svg>
   );
+}
+
+/** A small picture of a Momentum mark shape, drawn the same way as on the chart. */
+function ShapeIcon({ shape }: { shape: (typeof MARK_SHAPES)[number]["id"] }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current;
+    const ctx = cv?.getContext("2d");
+    if (!cv || !ctx) return;
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = 16 * dpr;
+    cv.height = 16 * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, 16, 16);
+    ctx.fillStyle = getComputedStyle(cv).color;
+    drawMarkShape(ctx, shape, 8, 14, 6);
+  }, [shape]);
+  return <canvas ref={ref} aria-hidden="true" style={{ width: 16, height: 16, display: "block" }} />;
 }

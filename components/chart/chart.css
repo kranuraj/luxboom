@@ -1137,11 +1137,25 @@
 .ct-to-latest:hover {
   color: #2962ff;
 }
+/* Phones: the pair always fits inside the price scale (TradingView): the buttons narrow to share its
+   width rather than the scale growing. */
 @media (max-width: 720px) {
+  .ct-scale-btns {
+    gap: 2px;
+    padding: 0 2px;
+    box-sizing: border-box;
+  }
   .ct-scale-btns button {
-    width: 24px;
-    height: 24px;
-    font-size: 12px;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 20px;
+    width: auto;
+    height: 18px;
+    border-radius: 3px;
+    font-size: 10.5px;
+  }
+  .ct-scale-btns.shown::before {
+    inset: -2px 0;
   }
 }
 
@@ -1934,16 +1948,21 @@ label.sd-row.sd-check {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* The company name gives way (…) before the signal chip, which stays whole beside it. */
+.ss-co {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .ss-tag {
   flex: none;
-  padding: 1px 6px;
+  padding: 1px 5px;
   border-radius: 4px;
   background: var(--chip);
   color: var(--ink-2);
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.5;
 }
 .ss-ex {
   flex: none;
@@ -2632,29 +2651,73 @@ label.sd-row.sd-check {
   }
 }
 
-/* Chart name: its star. Phones: a watch list button in the top bar. */
+/* Chart name: its star (desktop). Phones: the star sits at the top right instead, and the watch
+   list opens from the bottom bar as a full-page sheet. */
 .ct-watch-star {
   flex: none;
   opacity: 1;
 }
-.ct-watch-btn {
+.ct-watch-top {
   display: none;
 }
 @media (max-width: 720px) {
-  .ct-watch-btn {
+  .ct-title .ct-watch-star,
+  h1 .ct-watch-star {
+    display: none;
+  }
+  .ct-watch-top {
     display: grid;
     place-items: center;
     flex: none;
     width: 40px;
     height: 40px;
     margin-left: auto;
+  }
+  .ct-watch-top .watch-star {
+    opacity: 1;
+  }
+  .ct-sheet.ct-sheet-full {
+    position: fixed;
+    top: calc(8px + env(safe-area-inset-top));
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    max-height: none;
+    overflow: hidden;
+    padding: 0 0 env(safe-area-inset-bottom);
+    border-width: 1px 0 0;
+    border-radius: 16px 16px 0 0;
+    animation: ct-sheet-up 200ms var(--ease-out, ease-out);
+  }
+  .ct-sheet-full .ct-sheet-watch {
+    position: relative;
+    flex: 1;
+  }
+  .ct-sheet-full .sp-list {
+    flex: 1;
+    overflow-y: auto;
+  }
+  .ct-sheet-full .sp-go {
+    height: 52px;
+  }
+  .ct-sheet-close {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
     border: 0;
     border-radius: 10px;
     background: none;
-    color: var(--ink);
+    color: var(--ink-2);
   }
-  .ct-watch-btn[aria-expanded="true"] {
-    background: var(--chip);
+  .ct-sheet-full .sp-head {
+    padding-right: 52px;
   }
   .ct-sheet.ct-sheet-top {
     top: calc(60px + env(safe-area-inset-top));
@@ -3134,4 +3197,147 @@ label.sd-row.sd-check {
   font-size: 11.5px;
   line-height: 1.4;
   color: var(--ink-3);
+}
+
+/* Phones: the panel border picked by a first tap (TradingView's app), ready to drag. */
+.ct-divider-pick {
+  position: absolute;
+  left: 0;
+  z-index: 6;
+  /* TradingView: a thin, solid blue line on the border, nothing around it. */
+  height: 2px;
+  margin-top: -1px;
+  background: #2962ff;
+  pointer-events: none;
+}
+
+@keyframes ct-sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-sheet.ct-sheet-full { animation: none; }
+}
+
+/* Phones: the stock name at the top is a plain title (the bottom ticker opens the search). */
+@media (max-width: 720px) {
+  .ct-pick-btn {
+    pointer-events: none;
+    cursor: default;
+  }
+  .ct-pick-caret {
+    display: none;
+  }
+}
+
+/* Stock search, as in TradingView's app: search field and a round close button side by side, chips
+   with icons, and each row's latest price with the day's change on the right. */
+.ss-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 16px 0;
+}
+.ss-top .ss-bar {
+  flex: 1;
+  margin: 0;
+}
+.ss-top .ss-close {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+}
+.ss-tabs button svg {
+  flex: none;
+  margin-right: 2px;
+}
+.ss-quote {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.ss-price {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.ss-chg {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+.ss-chg.up {
+  color: #089981;
+}
+.ss-chg.down {
+  color: #f23645;
+}
+@media (max-width: 720px) {
+  /* A sheet up from the bottom, the page dimmed above it. */
+  .ss-back {
+    align-items: flex-end;
+  }
+  .ss {
+    height: calc(100% - 28px - env(safe-area-inset-top));
+    border-radius: 20px 20px 0 0;
+    animation: ss-up 200ms var(--ease-out, ease-out);
+  }
+  .ss-top {
+    margin: 14px 12px 0;
+  }
+  .ss-top .ss-bar {
+    margin: 0;
+  }
+}
+@keyframes ss-up {
+  from { transform: translateY(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ss { animation: none; }
+}
+
+/* Phones: the bottom bar laid out so nothing overlaps on narrow screens: stock and timeframe on the
+   left (the stock name fades out past a third of the width), the four buttons pushed to the right. */
+@media (max-width: 720px) {
+  .ct-dock-left {
+    gap: 12px;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .ct-dock-actions {
+    flex: none;
+    gap: 2px;
+    margin-left: auto;
+  }
+  .ct-dock-actions .ct-dock-btn {
+    width: 42px;
+    height: 44px;
+  }
+}
+@media (max-width: 360px) {
+  .ct-dock {
+    padding-left: max(10px, calc(env(safe-area-inset-left) + 6px));
+    padding-right: 4px;
+  }
+  .ct-dock-left {
+    gap: 8px;
+  }
+  .ct-dock-left .ct-wheel:first-child {
+    max-width: 27vw;
+  }
+  .ct-dock-actions .ct-dock-btn {
+    width: 36px;
+  }
+}
+
+/* Phones: the desktop side strip never shows, not even for the first frame before the page knows
+   it is on a phone. */
+@media (max-width: 720px) {
+  .sp {
+    display: none;
+  }
 }

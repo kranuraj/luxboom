@@ -149,7 +149,7 @@ export function TabPanel({ demo, exchange, tab, current, onGo, onList }: { demo:
         <ul className="sp-list">
           {items.map((i) => (
             <li key={`${i.exchange}:${i.symbol}`} className="sp-row" aria-current={same(i, current) ? "true" : undefined}>
-              <button type="button" className="sp-go" ref={same(i, current) ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} onClick={() => onGo(i, label, items)}>
+              <button type="button" className="sp-go" data-chart={`${i.exchange}:${i.symbol}`} ref={same(i, current) ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} onClick={() => onGo(i, label, items)}>
                 <StockLogo symbol={i.symbol} />
                 <span className="sp-sym" title={i.tag ? `${i.name} · ${i.tag}` : i.name}>
                   {i.symbol}
@@ -338,7 +338,7 @@ export function WatchPanel({ demo, exchange, current, onGo, onList }: { demo: bo
               <span className="sp-grip" aria-hidden="true">
                 <GripVertical size={13} strokeWidth={1.8} />
               </span>
-              <button type="button" className="sp-go" ref={same(i, current) ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} onClick={() => onGo(i, list?.name ?? "Watch list", items)}>
+              <button type="button" className="sp-go" data-chart={`${i.exchange}:${i.symbol}`} ref={same(i, current) ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} onClick={() => onGo(i, list?.name ?? "Watch list", items)}>
                 <StockLogo symbol={i.symbol} />
                 <span className="sp-sym" title={names.get(`${i.exchange}:${i.symbol}`)}>
                   {i.symbol}
@@ -362,8 +362,11 @@ export function WatchPanel({ demo, exchange, current, onGo, onList }: { demo: bo
 
 /** Markets: Bitcoin and gold, live (Binance's public prices, in US dollars), under the watch list. */
 const MARKET_ITEMS: (WatchItem & { label: string; name: string })[] = [
-  { exchange: "MKT", symbol: "BTC", label: "BTC/USD", name: "Bitcoin" },
+  { exchange: "MKT", symbol: "BTC", label: "BTC/USD", name: "Bitcoin (via USDC)" },
+  { exchange: "MKT", symbol: "BTCUSDT", label: "BTC/USDT", name: "Bitcoin in Tether" },
+  { exchange: "MKT", symbol: "ETHUSDT", label: "ETH/USDT", name: "Ethereum" },
   { exchange: "MKT", symbol: "XAU", label: "XAU/USD", name: "Gold (via PAXG)" },
+  { exchange: "MKT", symbol: "EURUSDT", label: "EUR/USDT", name: "Euro in Tether" },
 ];
 
 export function MarketsGroup({ current, onGo }: { current: WatchItem; onGo: Go }) {
@@ -377,7 +380,7 @@ export function MarketsGroup({ current, onGo }: { current: WatchItem; onGo: Go }
       <ul className="sp-list">
         {MARKET_ITEMS.map((i) => (
           <li key={i.symbol} className="sp-row" aria-current={same(i, current) ? "true" : undefined}>
-            <button type="button" className="sp-go" onClick={() => onGo(i, "Markets", MARKET_ITEMS)}>
+            <button type="button" className="sp-go" data-chart={`${i.exchange}:${i.symbol}`} onClick={() => onGo(i, "Markets", MARKET_ITEMS)}>
               <StockLogo symbol={i.symbol} />
               <span className="sp-sym" title={`${i.name} · ${i.label}`}>
                 {i.label}
@@ -386,7 +389,7 @@ export function MarketsGroup({ current, onGo }: { current: WatchItem; onGo: Go }
           </li>
         ))}
       </ul>
-      <p className="sp-note">Prices from Binance, in US dollars. Gold follows XAU/USD through PAXG.</p>
+      <p className="sp-note">Prices from Binance. BTC/USD is priced in USDC (a US-dollar coin), BTC/USDT in Tether; gold follows XAU/USD through PAXG.</p>
     </>
   );
 }

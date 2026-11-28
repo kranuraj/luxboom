@@ -355,10 +355,58 @@ let proLoaded: Promise<boolean> | null = null;
 /** KLineCharts Pro registers its overlays with KLineCharts when it loads. */
 export function loadProOverlays(): Promise<boolean> {
   proLoaded ??= import("@klinecharts/pro").then(
-    () => true,
+    () => {
+      registerRect();
+      return true;
+    },
     () => false,
   );
   return proLoaded;
+}
+
+/** The 8 handles of a rectangle (TradingView's): corners, then the middles of the left, right, top and
+ *  bottom edges. Pixel positions from its two saved corners. */
+export function rectHandles(a: Pt, b: Pt): Pt[] {
+  const [x0, x1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
+  const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+  const xm = (x0 + x1) / 2;
+  const ym = (y0 + y1) / 2;
+  return [
+    { x: x0, y: y0 }, { x: x1, y: y0 }, { x: x0, y: y1 }, { x: x1, y: y1 },
+    { x: x0, y: ym }, { x: x1, y: ym }, { x: xm, y: y0 }, { x: xm, y: y1 },
+  ];
+}
+
+/** The rectangle as on TradingView: drag inside to move it; when selected, 8 square handles (corners
+ *  resize both ways, side edges the width, top / bottom edges the height; ChartApp does the dragging).
+ *  Still two corner points, so saved rectangles load as before. */
+function registerRect() {
+  registerOverlay({
+    name: "rect",
+    totalStep: 3,
+    needDefaultPointFigure: false,
+    needDefaultXAxisFigure: true,
+    needDefaultYAxisFigure: true,
+    styles: { polygon: { color: "rgba(22, 119, 255, 0.15)" } },
+    createPointFigures: ({ overlay, coordinates: e }) => {
+      if (e.length < 2) return [];
+      const figures: object[] = [
+        { type: "polygon", attrs: { coordinates: [e[0], { x: e[1].x, y: e[0].y }, e[1], { x: e[0].x, y: e[1].y }] }, styles: { style: "stroke_fill" } },
+      ];
+      if ((overlay.extendData as { handles?: boolean } | null)?.handles) {
+        const h = 7;
+        for (const p of rectHandles(e[0], e[1])) {
+          figures.push({
+            type: "rect",
+            attrs: { x: p.x - h / 2, y: p.y - h / 2, width: h, height: h },
+            styles: { style: "stroke_fill", color: "#ffffff", borderColor: "#2962ff", borderSize: 1.5 },
+            ignoreEvent: true,
+          });
+        }
+      }
+      return figures as never;
+    },
+  });
 }
 
 // ── Saving ───────────────────────────────────────────────────────────────────

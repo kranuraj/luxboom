@@ -165,13 +165,13 @@ test("chart footer steps through the list it was opened from, and draws with und
     page.getByRole("dialog", { name: `Open ${symbol}` }).getByRole("link", { name: "LuxChart" }).tap(),
   ]);
   const dock = chartTab.getByRole("navigation", { name: "Chart controls" });
-  await expect(dock.getByRole("button", { name: /Show the list/ })).toContainText(symbol);
+  await expect(dock.getByRole("button", { name: /Search stocks/ })).toContainText(symbol);
   await expect(dock.getByRole("button", { name: /^Previous:/ })).toHaveCount(0);
   const next = dock.getByRole("button", { name: /^Next:/ });
   const nextSymbol = ((await next.getAttribute("aria-label")) ?? "").replace("Next: ", "");
   await next.tap();
   await expect(chartTab).toHaveURL(new RegExp(`/chart/NSE/${encodeURIComponent(nextSymbol)}$`));
-  await expect(dock.getByRole("button", { name: /Show the list/ })).toContainText(nextSymbol);
+  await expect(dock.getByRole("button", { name: /Search stocks/ })).toContainText(nextSymbol);
 
   // Drawing tools sit under the pencil; undo removes what was drawn, and there's no redo button.
   await expect(chartTab.getByTestId("chart").locator("canvas").first()).toBeVisible();
@@ -258,11 +258,36 @@ test("footer wheels keep working after a switch: timeframe 1D → 1W → 1D, sto
   await expect(chartTab).toHaveURL(new RegExp(`/chart/NSE/${encodeURIComponent(symbol)}$`));
 });
 
-test("phone chart: watch list button in the top bar lists the starred stocks", async ({ page }) => {
+test("phone chart: star at the top right, the bottom ticker opens search with the watch list first; one-tap copy", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/chart/NSE/RELIANCE");
   await expect(page.getByTestId("chart").locator("canvas").first()).toBeVisible();
-  await page.getByRole("button", { name: "Add RELIANCE to watch list" }).tap();
-  await page.getByRole("button", { name: "Watch list", exact: true }).tap();
-  const sheet = page.getByRole("dialog", { name: "Watch list" });
-  await expect(sheet.getByRole("button", { name: /^RELIANCE/ })).toBeVisible();
+  await page.locator(".ct-watch-top").getByRole("button", { name: "Add RELIANCE to watch list" }).tap();
+  const dock = page.getByRole("navigation", { name: "Chart controls" });
+  await expect(dock.getByRole("button", { name: "Watch list" })).toHaveCount(0);
+  await dock.getByRole("button", { name: /Search stocks/ }).tap();
+  await page.getByRole("tab", { name: /Watchlist/ }).tap();
+  await expect(page.locator(".ss-row", { hasText: "RELIANCE" })).toBeVisible();
+  await page.getByRole("button", { name: "Close search" }).tap();
+  await dock.getByRole("button", { name: "Copy chart" }).tap();
+  await expect(page.getByText("Chart image copied")).toBeVisible();
+});
+
+test("phones: a drag right after a tap scrolls the chart (not just the crosshair and its date)", async ({ page, context }) => {
+  await page.goto("/chart/NSE/RELIANCE");
+  await expect(page.getByTestId("chart").locator("canvas").first()).toBeVisible();
+  await page.waitForFunction(() => Boolean((window as unknown as { __lbChart?: unknown }).__lbChart));
+  const cdp = await context.newCDPSession(page);
+  const r = (await page.getByTestId("chart").boundingBox())!;
+  const x = Math.round(r.x + r.width * 0.45);
+  const y = Math.round(r.y + r.height * 0.35);
+  const first = () => page.evaluate(() => (window as unknown as { __lbChart: { getVisibleRange(): { realFrom: number } } }).__lbChart.getVisibleRange().realFrom);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.waitForTimeout(600);
+  const before = await first();
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  for (let k = 1; k <= 10; k++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + 15 * k, y }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect.poll(first).toBeLessThan(before - 3);
 });

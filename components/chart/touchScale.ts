@@ -24,7 +24,9 @@ type Box = { left: number; top: number; width: number; height: number };
 const CANDLE = "candle_pane";
 const DOUBLE_TAP_MS = 320;
 /** How far from a border (px) a touch still grabs it. */
-const BORDER_GRAB = 12;
+const BORDER_GRAB = 18;
+/** Below a border, the top strip of the lower panel (where its table sits) also grabs the border. */
+const BORDER_GRAB_BELOW = 34;
 export const MIN_PANE = 48;
 
 export function attachTouchPriceScale(
@@ -36,8 +38,11 @@ export function attachTouchPriceScale(
   busy: () => boolean,
   /** After a panel was resized: its id and new height. */
   onResized: (id: string, height: number) => void,
+  /** A double tap inside a panel (not on its price scale): make it fill the chart, or back. */
+  onDoubleTapPane?: (id: string) => void,
 ): () => void {
   const c = chart as Internal;
+  const minOf = (id: string) => Math.max(MIN_PANE, (c.getDrawPaneById(id) as unknown as { getOptions(): { minHeight?: number } } | null)?.getOptions().minHeight ?? 0);
   const axisOf = (id: string) => c.getDrawPaneById?.(id)?.getAxisComponent() ?? null;
   type Drag =
     | { kind: "scale"; pane: string; startY: number; start: Range }
@@ -46,6 +51,24 @@ export function attachTouchPriceScale(
     | { kind: "border"; upper: string; lower: string; startY: number; upperH: number; lowerH: number };
   let drag: Drag | null = null;
   let lastTap = { pane: "", at: 0 };
+  let lastBodyTap = { pane: "", at: 0, x: 0, y: 0 };
+  // As in TradingView's app: a border drags straight away, with a thin blue line while it is held.
+  let picked: { upper: string; lower: string } | null = null;
+  const bar = document.createElement("div");
+  bar.className = "ct-divider-pick";
+  bar.setAttribute("aria-hidden", "true");
+  bar.hidden = true;
+  box.appendChild(bar);
+  const placeBar = () => {
+    const lower = picked ? c.getSize(picked.lower, DomPosition.Root) : null;
+    if (!picked || !lower) {
+      bar.hidden = true;
+      return;
+    }
+    bar.hidden = false;
+    bar.style.top = `${lower.top}px`;
+    bar.style.width = `${lower.width}px`;
+  };
 
   const local = (t: Touch) => {
     const r = box.getBoundingClientRect();
@@ -72,12 +95,19 @@ export function attachTouchPriceScale(
     for (let k = 1; k < ids.length; k++) {
       const lower = c.getSize(ids[k], DomPosition.Root);
       const upper = c.getSize(ids[k - 1], DomPosition.Root);
-      if (lower && upper && Math.abs(p.y - lower.top) <= BORDER_GRAB && p.x <= lower.left + lower.width) {
-        drag = { kind: "border", upper: ids[k - 1], lower: ids[k], startY: p.y, upperH: upper.height, lowerH: lower.height };
+      if (lower && upper && p.y >= lower.top - BORDER_GRAB && p.y <= lower.top + BORDER_GRAB_BELOW && p.x <= lower.left + lower.width) {
         e.preventDefault();
         e.stopPropagation();
+        // Grab and drag straight away (the thin blue line shows while it is held).
+        picked = { upper: ids[k - 1], lower: ids[k] };
+        placeBar();
+        drag = { kind: "border", upper: ids[k - 1], lower: ids[k], startY: p.y, upperH: upper.height, lowerH: lower.height };
         return;
       }
+    }
+    if (picked) {
+      picked = null;
+      placeBar();
     }
 
     for (const id of ids) {
@@ -97,8 +127,20 @@ export function attachTouchPriceScale(
         lastTap = { pane: id, at: e.timeStamp };
         drag = { kind: "scale", pane: id, startY: p.y, start: { ...y.getRange() } };
       } else if (!busy() && inside(p, c.getSize(id, DomPosition.Main))) {
+        // A double tap in the panel: it fills the chart (again: back to how it was).
+        if (onDoubleTapPane && lastBodyTap.pane === id && e.timeStamp - lastBodyTap.at < DOUBLE_TAP_MS && Math.hypot(p.x - lastBodyTap.x, p.y - lastBodyTap.y) < 30) {
+          lastBodyTap = { pane: "", at: 0, x: 0, y: 0 };
+          onDoubleTapPane(id);
+          e.preventDefault();
+          return;
+        }
+        lastBodyTap = { pane: id, at: e.timeStamp, x: p.x, y: p.y };
         // Like TradingView: the chart moves up / down straight away (auto-fit turns off; A brings it back).
-        drag = { kind: "pan", pane: id, startY: p.y, startX: p.x, start: { ...y.getRange() }, engaged: !y.getAutoCalcTickFlag() };
+        // Indicator panels (LuxRS, LuxVol, RSI) never slide up or down under a finger: a drag inside one
+        // only scrolls in time, so a drag meant to resize a panel can't move one away from the candles.
+        // (Its price scale can still be squeezed by dragging the scale itself; A puts it back.)
+        if (id !== CANDLE) return;
+        drag = { kind: "pan", pane: id, startY: p.y, startX: p.x, start: { ...y.getRange() }, engaged: id === CANDLE && !y.getAutoCalcTickFlag() };
       }
       return;
     }
@@ -109,16 +151,18 @@ export function attachTouchPriceScale(
     const dy = local(e.touches[0]).y - drag.startY;
     if (drag.kind === "border") {
       // The candles take whatever is left; between two indicator panels, one grows as the other shrinks.
-      const lowerH = Math.max(MIN_PANE, drag.lowerH - dy);
+      const lowerH = Math.max(minOf(drag.lower), drag.lowerH - dy);
       if (drag.upper === CANDLE) {
         // Keep at least 120 px of candles.
         chart.setPaneOptions({ id: drag.lower, height: Math.min(lowerH, drag.lowerH + drag.upperH - 120) });
       } else {
+        // Never past either panel's own minimum (KLineCharts would hold it there and the candles would shrink).
         const total = drag.upperH + drag.lowerH;
-        const lower = Math.min(total - MIN_PANE, lowerH);
+        const lower = Math.max(minOf(drag.lower), Math.min(total - minOf(drag.upper), lowerH));
         chart.setPaneOptions({ id: drag.upper, height: total - lower });
         chart.setPaneOptions({ id: drag.lower, height: lower });
       }
+      placeBar();
       e.preventDefault();
       e.stopPropagation();
       return;
@@ -150,13 +194,21 @@ export function attachTouchPriceScale(
     }
   };
 
-  const onEnd = () => {
+  const onEnd = (e: TouchEvent) => {
     if (drag?.kind === "border") {
+      // The chart never saw this touch begin (the border took it), so it mustn't see it end either:
+      // a lone "end" can leave its own scroll state half-done, and the panels stop moving together.
+      e.stopPropagation();
+      if (e.cancelable) e.preventDefault();
       for (const id of [drag.upper, drag.lower]) {
         if (id === CANDLE) continue;
         const h = c.getSize(id, DomPosition.Root)?.height;
         if (h) onResized(id, Math.round(h));
       }
+      picked = null;
+      placeBar();
+      // Lay every panel out and draw it again from scratch, so all of them follow the same timeline.
+      requestAnimationFrame(() => unstickChart(chart));
     }
     drag = null;
   };
@@ -166,6 +218,7 @@ export function attachTouchPriceScale(
   box.addEventListener("touchend", onEnd, { capture: true });
   box.addEventListener("touchcancel", onEnd, { capture: true });
   return () => {
+    bar.remove();
     box.removeEventListener("touchstart", onStart, { capture: true });
     box.removeEventListener("touchmove", onMove, { capture: true });
     box.removeEventListener("touchend", onEnd, { capture: true });
@@ -219,7 +272,11 @@ export function attachTimeAxis(chart: Chart, box: HTMLElement): () => void {
     window.addEventListener("mouseup", onUp);
   };
   const onTouchStart = (e: TouchEvent) => {
-    if (e.touches.length !== 1 || !onAxis(e.touches[0].clientX, e.touches[0].clientY)) return;
+    // Any other touch (a second finger, or one elsewhere) ends an axis drag, so it can't stay on.
+    if (e.touches.length !== 1 || !onAxis(e.touches[0].clientX, e.touches[0].clientY)) {
+      end();
+      return;
+    }
     e.stopPropagation();
     e.preventDefault();
     begin(e.touches[0].clientX);
@@ -236,11 +293,15 @@ export function attachTimeAxis(chart: Chart, box: HTMLElement): () => void {
   box.addEventListener("touchstart", onTouchStart, { capture: true, passive: false });
   box.addEventListener("touchmove", onTouchMove, { capture: true, passive: false });
   box.addEventListener("touchend", onTouchEnd, { capture: true });
+  // The phone can take a touch over (a system swipe, a call): without this the next drag anywhere
+  // kept zooming the dates while the candles didn't follow.
+  box.addEventListener("touchcancel", onTouchEnd, { capture: true });
   return () => {
     box.removeEventListener("mousedown", onMouseDown, { capture: true });
     box.removeEventListener("touchstart", onTouchStart, { capture: true });
     box.removeEventListener("touchmove", onTouchMove, { capture: true });
     box.removeEventListener("touchend", onTouchEnd, { capture: true });
+    box.removeEventListener("touchcancel", onTouchEnd, { capture: true });
   };
 }
 
@@ -413,4 +474,95 @@ export function attachMousePan(chart: Chart, box: HTMLElement, panes: () => stri
     window.removeEventListener("mousemove", onMove, { capture: true });
     window.removeEventListener("mouseup", onUp, { capture: true });
   };
+}
+
+/**
+ * As in TradingView's app, a drag always scrolls the chart. KLineCharts remembers where the last tap
+ * was and, when the next touch lands within 10 px of it, moves the crosshair (and the date at the
+ * bottom) instead of the chart, which looked like the dates moving on their own. A long press still
+ * gives the crosshair to drag: the library sets it during the press, after this has run.
+ */
+export function attachDragScrolls(chart: Chart, box: HTMLElement): () => void {
+  type Ev = { _touchCoordinate: unknown; _touchCancelCrosshair: boolean };
+  const onStart = (e: TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    const ev = (chart as unknown as { _chartEvent?: Ev })._chartEvent;
+    if (ev && ev._touchCoordinate) {
+      ev._touchCoordinate = null;
+      (chart as WithStore).getChartStore?.().getTooltipStore().setCrosshair();
+    }
+  };
+  box.addEventListener("touchstart", onStart, { capture: true, passive: true });
+  return () => box.removeEventListener("touchstart", onStart, { capture: true });
+}
+
+/**
+ * Crosshair on touch, as in TradingView's app: a tap never brings it up (and hides one that is
+ * showing); a long press brings it up and it then follows the finger (KLineCharts' own long tap).
+ */
+export function tapHidesCrosshair(chart: Chart): void {
+  type Ev = {
+    tapEvent(e: unknown): boolean;
+    _touchCoordinate: unknown;
+    _touchCancelCrosshair: boolean;
+    __lbTap?: boolean;
+    _chart: { getChartStore(): { getTooltipStore(): { setCrosshair(c?: unknown, o?: unknown): void } }; updatePane(level: number): void };
+  };
+  const ev = (chart as unknown as { _chartEvent?: Ev })._chartEvent;
+  if (!ev || ev.__lbTap) return;
+  ev.__lbTap = true;
+  const original = ev.tapEvent.bind(ev);
+  ev.tapEvent = (e: unknown) => {
+    const was = ev._touchCoordinate;
+    const consumed = original(e);
+    // Only the plain tap that just put the crosshair up (not a tap on a drawing).
+    if (consumed && ev._touchCoordinate !== null && ev._touchCoordinate !== was) {
+      ev._touchCoordinate = null;
+      ev._chart.getChartStore().getTooltipStore().setCrosshair();
+      ev._chart.updatePane(1);
+    }
+    return consumed;
+  };
+}
+
+/**
+ * Safety net for KLineCharts 9: if a panel's drawing ever fails, that canvas keeps waiting for a frame
+ * that already ran and is never drawn again (the panel freezes while the others move). This releases
+ * every canvas and redraws the whole chart. Harmless when nothing is stuck (at most one extra draw).
+ */
+export function unstickChart(chart: Chart): void {
+  type Canvas = {
+    _requestAnimationId?: number;
+    _element?: HTMLCanvasElement;
+    _width?: number;
+    _height?: number;
+    _nextPixelWidth?: number;
+    _nextPixelHeight?: number;
+    _resetPixelRatio?: () => void;
+  };
+  const found: Canvas[] = [];
+  const isCanvas = (v: unknown): v is Canvas => Boolean(v) && typeof v === "object" && "_requestAnimationId" in (v as object);
+  const c = chart as unknown as { _drawPanes?: object[]; _xAxisPane?: object; _separatorPanes?: Map<unknown, object> };
+  const panes: object[] = [...(c._drawPanes ?? []), ...(c._xAxisPane ? [c._xAxisPane] : []), ...(c._separatorPanes ? [...c._separatorPanes.values()] : [])];
+  // Pane → its widgets → their canvases (two levels; no walking back up into the chart).
+  for (const pane of panes) {
+    for (const w of Object.values(pane)) {
+      if (!w || typeof w !== "object" || w instanceof HTMLElement) continue;
+      if (isCanvas(w)) found.push(w);
+      for (const v of Object.values(w)) if (isCanvas(v)) found.push(v);
+    }
+  }
+  const dpr = window.devicePixelRatio || 1;
+  for (const cv of found) {
+    if (cv._requestAnimationId !== -1) cv._requestAnimationId = -1;
+    // A canvas that missed a size change while it was stuck keeps its old size for good: take the size
+    // it is shown at now, and draw it again.
+    const el = cv._element;
+    if (el && cv._resetPixelRatio && (cv._width !== el.clientWidth || cv._height !== el.clientHeight) && el.clientWidth > 0 && el.clientHeight > 0) {
+      cv._nextPixelWidth = Math.round(el.clientWidth * dpr);
+      cv._nextPixelHeight = Math.round(el.clientHeight * dpr);
+      cv._resetPixelRatio();
+    }
+  }
+  chart.resize();
 }

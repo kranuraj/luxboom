@@ -74,7 +74,7 @@ async function marketPage(symbol: string, tfParam?: string) {
   const t = tfParam?.toUpperCase() ?? "";
   const tf = isIntraday(t) || t === "D" || t === "W" || t === "M" ? t : "15";
   const [payload, savedSettings, defaultStyles] = await Promise.all([
-    loadMarket(symbol, tf),
+    loadMarket(symbol, tf).catch(() => null),
     isDemo ? null : loadChartSettings().catch(() => null),
     isDemo ? null : loadChartDefaultStyles().catch(() => null),
   ]);

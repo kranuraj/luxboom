@@ -32,6 +32,8 @@ export interface ChartPayload {
     volKey: string[];
     /** [bar, letter, up]. */
     ayq: [number, "A" | "Y" | "Q", boolean][];
+    /** Momentum ▲: bars where RSI (14) first goes above 70. */
+    momentum: number[];
     channel: { from: number; to: number; start: number; end: number; sd: number } | null;
   };
   /** Price action: structure breaks, order blocks, equal highs / lows, swing range, fair value gaps. */

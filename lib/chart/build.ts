@@ -88,6 +88,8 @@ export function buildPayload(
       volKey: boom.volumeKey.map(keyCode),
       ayq: boom.ayq.flatMap((m, i) => (m ? [[i, m, boom.barUp[i]] as [number, "A" | "Y" | "Q", boolean]] : [])),
       channel: boom.channel,
+      // Momentum: the first day RSI (14) goes above 70; strength that has often carried on for weeks.
+      momentum: r14.rsi.flatMap((v, i) => (i > 0 && v > 70 && !(r14.rsi[i - 1] > 70) ? [i] : [])),
     },
     pac: pac(chart),
     cp: patterns(chart),
