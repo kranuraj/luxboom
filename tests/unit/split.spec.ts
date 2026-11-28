@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { matchBar } from "../../lib/chart/split";
+import { buildPayload, miniFrom } from "@/lib/chart/build";
+import { loadFixtures, toCandles } from "./fixtures";
 
 const day = (d: number) => Date.UTC(2026, 10, d);
 
@@ -14,4 +16,19 @@ test("split view: a daily bar finds its week, a week finds its last day", () => 
   expect(matchBar(days, day(16), day(23))).toBe(4);
   // A week before the daily candles start: nothing.
   expect(matchBar(days, day(2), day(9))).toBe(-1);
+});
+
+test("mini charts: the light LuxBoom path matches the full chart's marks", () => {
+  for (const f of loadFixtures().slice(0, 3)) {
+    const daily = toCandles(f.candles);
+    for (const tf of ["D", "W"] as const) {
+      const full = buildPayload({ exchange: "NSE", symbol: "X", name: null, updatedAt: null, benchmark: null }, daily, null, tf);
+      const mini = miniFrom("NSE", "X", daily, tf);
+      expect(mini.candles.close).toEqual(full.candles.close);
+      expect(mini.boom.ema).toEqual(full.boom.ema);
+      expect(mini.boom.greenDots).toEqual(full.boom.greenDots);
+      expect(mini.boom.redDots).toEqual(full.boom.redDots);
+      expect(mini.boom.breakouts).toEqual(full.boom.breakouts);
+    }
+  }
 });

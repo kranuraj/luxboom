@@ -1,111 +1,14 @@
 import "server-only";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { infoValues, luxboom } from "./luxboom";
-import { pac } from "./pac";
-import { avwap } from "./avwap";
 import { CHART_RS_BENCHMARKS } from "@/lib/rs";
-import { alignBenchmark, luxrs } from "./luxrs";
-import { luxvol, volStats } from "./luxvol";
-import { patterns } from "./patterns";
-import { rsi } from "./rsi";
 import type { ChartPayload, Exchange, Num } from "./payload";
+import { unstable_cache } from "next/cache";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { dayToTime, type Candles, type Timeframe } from "./types";
-import { toMonthly, toWeekly } from "./weekly";
-
-/** Marker spacing as in the indicator: 40% of the candle range, at least 5 ticks. */
-const TICK = 0.05;
-const DOT_GAP = 0.4;
-
-const num = (v: number): Num => (Number.isFinite(v) ? v : null);
-/** Plotted lines: 7 significant digits is far below a pixel and keeps the page small. */
-const line = (s: number[]): Num[] => s.map((v) => (Number.isFinite(v) ? Number(v.toPrecision(7)) : null));
-const at = (flags: boolean[]) => flags.flatMap((f, i) => (f ? [i] : []));
-
-const VOL_CODE: Record<string, string> = { up: "u", down: "d", low: "l", pocket: "p", dry: "y", lowest: "w" };
-
-/** All indicator results for one stock, from its daily candles (and the benchmark's closes). */
-export function buildPayload(
-  meta: { exchange: Exchange; symbol: string; name: string | null; updatedAt: string | null; benchmark: string | null },
-  daily: Candles,
-  bench: { time: number[]; close: number[] } | null,
-  tf: Timeframe,
-  /** Daily candles for the info table and volume stats when `daily` holds intraday candles (Markets). */
-  infoDaily: Candles = daily,
-): ChartPayload {
-  const chart = tf === "W" ? toWeekly(daily) : tf === "M" ? toMonthly(daily) : daily;
-  const { high, low } = chart;
-  const boom = luxboom(chart);
-  const gap = (i: number) => Math.max(Math.max(high[i] - low[i], TICK) * DOT_GAP, TICK * 5);
-
-  let rs: ChartPayload["rs"] = null;
-  if (bench && bench.time.length) {
-    const aligned = alignBenchmark(chart.time, bench.time, bench.close);
-    // RS new highs look back one year: 252 sessions, 52 weeks or 12 months.
-    const r = luxrs(chart, aligned, tf === "W" ? 52 : tf === "M" ? 12 : 252);
-    const last = chart.close.length - 1;
-    // The RS line is price ÷ benchmark, often a tiny number (0.00034): shown ×10ⁿ so it reads
-    // between 1 and 100 (3.40), which keeps its scale narrow. Only its level changes, not its shape.
-    const latest = [...r.rs].reverse().find((v) => Number.isFinite(v) && v > 0);
-    const k = latest ? 10 ** -Math.floor(Math.log10(latest)) : 1;
-    const scaled = (s: number[]) => s.map((v) => v * k);
-    rs = {
-      rs: line(scaled(r.rs)),
-      fast: line(scaled(r.fastMa)),
-      slow: line(scaled(r.slowMa)),
-      trend: line(r.trend),
-      bullCross: at(r.bullishCross),
-      bearCross: at(r.bearishCross),
-      newHigh: at(r.rsNewHigh),
-      beforePrice: at(r.rsBeforePrice),
-      table: {
-        ts: num(r.trend[last]),
-        ms: num(r.momentum[last]),
-        market: num(r.marketChange[last]),
-        stock: num(r.stockChange[last]),
-        newHigh: r.rsNewHigh[last],
-        beforePrice: r.rsBeforePrice[last],
-      },
-    };
-  }
-
-  const vol = luxvol(chart);
-  const r14 = rsi(chart);
-  const keyCode = (k: string | null) => (k ? k.slice(0, 1).toUpperCase() + (k.endsWith("Up") ? "u" : "d") : "");
-
-  return {
-    ...meta,
-    tf,
-    candles: chart,
-    boom: {
-      ema: [line(boom.ema10), line(boom.ema20), line(boom.ema50), line(boom.ema200)],
-      greenDots: at(boom.greenDot).map((i) => [i, boom.macd[i] < 0, low[i] - gap(i)]),
-      redDots: at(boom.redDot).map((i) => [i, boom.macd[i] < 0, high[i] + gap(i)]),
-      breakouts: at(boom.breakout).map((i) => [i, boom.breakoutFrom[i], low[i] - gap(i)]),
-      greenLine: boom.greenLine,
-      redLine: boom.redLine,
-      golden: at(boom.goldenCross),
-      volKey: boom.volumeKey.map(keyCode),
-      ayq: boom.ayq.flatMap((m, i) => (m ? [[i, m, boom.barUp[i]] as [number, "A" | "Y" | "Q", boolean]] : [])),
-      channel: boom.channel,
-      // Momentum: the first day RSI (14) goes above 70; strength that has often carried on for weeks.
-      momentum: r14.rsi.flatMap((v, i) => (i > 0 && v > 70 && !(r14.rsi[i - 1] > 70) ? [i] : [])),
-    },
-    pac: pac(chart),
-    cp: patterns(chart),
-    avwap: avwap(chart, at(boom.breakout), at(boom.greenDot)),
-    info: infoValues(infoDaily, chart, boom),
-    rs,
-    rsi: { rsi: line(r14.rsi), ma: line(r14.ma) },
-    vol: {
-      sma: line(vol.sma),
-      color: vol.color.map((c) => VOL_CODE[c]).join(""),
-      high: vol.high.flatMap((h, i) => (h ? [[i, h] as [number, string]] : [])),
-      low: vol.low.flatMap((l, i) => (l ? [[i, l] as [number, string]] : [])),
-      stats: volStats(infoDaily, chart, vol),
-    },
-  };
-}
+import { buildPayload, miniFrom } from "./compose";
+import { toMini } from "./mini";
+export { buildPayload, miniFrom };
 
 // ── Loading ──────────────────────────────────────────────────────────────────
 
@@ -167,7 +70,7 @@ export async function chartAccess(): Promise<"ok" | "off" | "limited"> {
 const periodOf = (day: string) => Number(day.slice(0, 4)) * 10 + Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1;
 
 /** A stock's years before its stored quarters (supabase/chart-history.sql), or nothing. */
-async function olderYears(supabase: Awaited<ReturnType<typeof import("@/lib/supabase/server").createClient>>, exchange: string, symbol: string): Promise<Row | null> {
+async function olderYears(supabase: SupabaseClient, exchange: string, symbol: string): Promise<Row | null> {
   const { data, error } = await supabase.storage.from("chart-history").download(`${exchange}/${symbol.replace("^", "_IDX_")}.json.gz`) // Storage refuses "^" (index symbols);
   if (error || !data) return null;
   try {
@@ -240,10 +143,77 @@ export async function replayAccess(): Promise<"ok" | "off" | "limited"> {
   return "ok";
 }
 
+/** The screener's mini charts: the same candles and LuxBoom as the chart, without the rest (RS, price
+ *  action, patterns, volume), which a mini chart never shows. */
+export async function loadMini(exchange: Exchange, symbol: string, tf: Timeframe): Promise<import("./mini").MiniChart | null> {
+  const scan = await scanStamp(exchange);
+  if (scan) {
+    try {
+      return await cachedMini(exchange, symbol, tf, scan);
+    } catch (e) {
+      console.error("chart cache:", e);
+    }
+  }
+  const i = await chartInputs(exchange, symbol, false);
+  return i ? toMini(miniFrom(exchange, i.info.symbol, i.daily, tf)) : null;
+}
+
 export async function loadChart(exchange: Exchange, symbol: string, tf: Timeframe, full = false, compareWith?: string): Promise<ChartPayload | null> {
+  // The usual chart (not the whole history): the same for every member until the next scan.
+  const scan = full ? null : await scanStamp(exchange);
+  if (scan) {
+    try {
+      return await cachedChart(exchange, symbol, tf, compareWith ?? "", scan);
+    } catch (e) {
+      console.error("chart cache:", e);
+    }
+  }
   const i = await chartInputs(exchange, symbol, full, compareWith);
   return i ? { ...buildPayload(i.info, i.daily, i.bench, tf), history: i.history } : null;
 }
+
+// ── Chart cache: each finished chart built once per stock per scan, shared by all members ──
+//
+// Every chart open used to read about three years of candles and work out every indicator again, though
+// the result is the same for every member until the next scan. Now the finished chart is kept in
+// Vercel's shared cache, keyed by stock, timeframe, LuxRS index and the scan's time (so a new scan starts
+// fresh). Only after the member's own checks: the page and the server actions check access first, and
+// scanStamp() reads the scan time with the member's own session, which the database allows members only
+// (chart_meta: is_member(), LuxChart on). If that read fails, nothing comes from the cache.
+
+/** The scan's time for this exchange, read as the member (null: not allowed, or not known). */
+async function scanStamp(exchange: Exchange): Promise<string | null> {
+  const { createClient } = await import("@/lib/supabase/server");
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("chart_meta").select("updated_at").eq("exchange", exchange).maybeSingle();
+  if (error || !data?.updated_at) return null;
+  return String(data.updated_at);
+}
+
+/** The server key's client, only ever used for these shared, already-permitted chart reads. */
+async function cacheClient(): Promise<SupabaseClient> {
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  return createAdminClient() as unknown as SupabaseClient;
+}
+
+// The scan time is part of the key, so a new scan means new entries; the old ones age out after a day.
+const cachedChart = unstable_cache(
+  async (exchange: Exchange, symbol: string, tf: Timeframe, compareWith: string, _scan: string): Promise<ChartPayload | null> => {
+    const i = await chartInputs(exchange, symbol, false, compareWith || undefined, await cacheClient());
+    return i ? { ...buildPayload(i.info, i.daily, i.bench, tf), history: i.history } : null;
+  },
+  ["chart-v1"],
+  { revalidate: 86_400 },
+);
+
+const cachedMini = unstable_cache(
+  async (exchange: Exchange, symbol: string, tf: Timeframe, _scan: string): Promise<import("./mini").MiniChart | null> => {
+    const i = await chartInputs(exchange, symbol, false, undefined, await cacheClient());
+    return i ? toMini(miniFrom(exchange, i.info.symbol, i.daily, tf)) : null;
+  },
+  ["chart-mini-v1"],
+  { revalidate: 86_400 },
+);
 
 // ── Replay: every indicator worked out on the candles up to the replayed bar only ──
 
@@ -277,9 +247,8 @@ function replayPayload(i: ChartInputs, tf: Timeframe, until: number): ChartPaylo
   return { ...buildPayload(i.info, daily, i.bench, tf), history: i.history };
 }
 
-async function chartInputs(exchange: Exchange, symbol: string, full = false, compareWith?: string): Promise<ChartInputs | null> {
-  const { createClient } = await import("@/lib/supabase/server");
-  const supabase = await createClient();
+async function chartInputs(exchange: Exchange, symbol: string, full = false, compareWith?: string, client?: SupabaseClient): Promise<ChartInputs | null> {
+  const supabase: SupabaseClient = client ?? ((await (await import("@/lib/supabase/server")).createClient()) as unknown as SupabaseClient);
   const cols = "period, days, open, high, low, close, volume";
   const { data: meta } = await supabase.from("chart_meta").select("window_start, benchmark, updated_at").eq("exchange", exchange).maybeSingle();
   const first = meta?.window_start ? periodOf(meta.window_start) : 0;

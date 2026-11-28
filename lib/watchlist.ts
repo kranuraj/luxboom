@@ -94,6 +94,9 @@ export function startWatchlists(demo: boolean): Promise<void> {
   return started;
 }
 
+/** What the server rendered (nothing loaded): the browser's first paint must match it exactly. */
+const SERVER_STATE: WatchState = { ready: false, lists: [], activeId: null, isAdmin: false, error: null };
+
 export function useWatchlists(demo: boolean): WatchState {
   if (typeof window !== "undefined") void startWatchlists(demo);
   return useSyncExternalStore(
@@ -102,7 +105,7 @@ export function useWatchlists(demo: boolean): WatchState {
       return () => subs.delete(f);
     },
     () => state,
-    () => state,
+    () => SERVER_STATE,
   );
 }
 
