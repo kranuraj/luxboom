@@ -33,15 +33,41 @@ export function tabForList(name: string | null | undefined): SearchTab {
 
 const cache = new Map<string, { at: number; lists: Promise<SearchLists> }>();
 const FRESH_MS = 5 * 60 * 1000;
+/** Older lists still open the search at once, and are refreshed behind it for next time. */
+const KEEP_MS = 60 * 60 * 1000;
 
-/** One pass over the lists, kept for five minutes. */
+function fetchLists(demo: boolean, exchange: Exchange): Promise<SearchLists> {
+  const lists = build(demo, exchange);
+  const entry = { at: Date.now(), lists };
+  cache.set(exchange, entry);
+  lists.catch(() => cache.get(exchange) === entry && cache.delete(exchange));
+  return lists;
+}
+
+/** One pass over the lists, fresh for five minutes; the chart page loads them ahead (preloadSearchLists). */
 export function loadSearchLists(demo: boolean, exchange: Exchange): Promise<SearchLists> {
   const hit = cache.get(exchange);
-  if (hit && Date.now() - hit.at < FRESH_MS) return hit.lists;
-  const lists = build(demo, exchange);
-  cache.set(exchange, { at: Date.now(), lists });
-  lists.catch(() => cache.delete(exchange));
-  return lists;
+  const age = hit ? Date.now() - hit.at : Infinity;
+  if (hit && age < FRESH_MS) return hit.lists;
+  if (hit && age < KEEP_MS) {
+    const old = hit.lists;
+    old.then(() => fetchLists(demo, exchange), () => undefined);
+    return old;
+  }
+  return fetchLists(demo, exchange);
+}
+
+/** Load the search's lists while the member looks at the chart, so the search opens with them. */
+export function preloadSearchLists(demo: boolean, exchange: Exchange) {
+  const hit = cache.get(exchange);
+  if (hit && Date.now() - hit.at < FRESH_MS) return;
+  fetchLists(demo, exchange).catch(() => undefined);
+}
+
+/** The lists if already here (no waiting), for the search's first paint. */
+const ready = new Map<string, SearchLists>();
+export function readyLists(exchange: Exchange): SearchLists | null {
+  return ready.get(exchange) ?? null;
 }
 
 async function build(demo: boolean, exchange: Exchange): Promise<SearchLists> {
@@ -79,7 +105,9 @@ async function build(demo: boolean, exchange: Exchange): Promise<SearchLists> {
     if (price != null) quotes.set(`${r.exchange}:${r.symbol}`, { price, pct: r.dayChange ?? undefined });
   }
   const priced = (items: SearchItem[]) => items.map((i) => ({ ...i, ...quotes.get(`${i.exchange}:${i.symbol}`) }));
-  return { all: priced(all), gd: priced(gd), gdb: priced(gdb), rt: priced(rtItems), rs: priced(rsItems) };
+  const out: SearchLists = { all: priced(all), gd: priced(gd), gdb: priced(gdb), rt: priced(rtItems), rs: priced(rsItems) };
+  ready.set(exchange, out);
+  return out;
 }
 
 function uniq(items: SearchItem[]): SearchItem[] {

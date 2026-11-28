@@ -16,6 +16,7 @@ import { loadSearchLists } from "@/lib/chart/search-data";
 import { addRecent, tabForList } from "@/lib/chart/search-data";
 import { chartData, chartReplay } from "@/app/chart/actions";
 import { reloadIfStale } from "@/lib/stale";
+import { cachedChart, prefetchChart } from "@/lib/chart/chart-cache";
 
 /** A failed chart request: reload onto the new version if this page is from before an update. */
 const staleOrNull = (e: unknown) => {
@@ -36,6 +37,7 @@ import { toast } from "@/lib/toast";
 import { CHART_RS_BENCHMARKS } from "@/lib/rs";
 import { WatchStar } from "@/components/WatchStar";
 import { StockSearch } from "./StockSearch";
+import { preloadSearchLists } from "@/lib/chart/search-data";
 import { StockWheel } from "./StockWheel";
 import { attachMousePan, attachPinch, attachTimeAxis, attachDragScrolls, attachTouchPriceScale, MIN_PANE, tapHidesCrosshair } from "./touchScale";
 import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
@@ -683,6 +685,22 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     // Phones: drag the price scale / move candles up and down, as on TradingView.
     const shownPanes = () => ["candle_pane", ...Object.values(PANES).filter((id) => (chart.getSize(id)?.height ?? 0) > 0)];
     tapHidesCrosshair(chart);
+    // Desktop: resting the mouse on a stock in a list starts loading its chart, so the click opens it at once.
+    let hoverTimer = 0;
+    const onHover = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      window.clearTimeout(hoverTimer);
+      const el = (e.target as HTMLElement).closest?.("[data-chart]") as HTMLElement | null;
+      const want = el?.dataset.chart;
+      if (!want) return;
+      hoverTimer = window.setTimeout(() => {
+        const [ex, sym] = want.split(":");
+        const p = payloadRef.current;
+        if (ex === "MKT" || (ex === p.exchange && sym === p.symbol)) return;
+        prefetchChart(ex, sym, isIntraday(p.tf) ? "D" : p.tf, prefsRef.current.rsBench);
+      }, 150);
+    };
+    document.addEventListener("pointerover", onHover);
     // A panel's table grew or shrank (two rows on a narrow screen, another stock): match its top gap.
     onTableRoom(() => {
       for (const [name, id] of [["LUXRS", PANES.rs], ["LUXVOL", PANES.vol], ["LUXRSI", PANES.rsi]] as const) {
@@ -721,6 +739,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     return () => {
       chart.unsubscribeAction(ActionType.OnCrosshairChange, onCross);
       onTableRoom(null);
+      document.removeEventListener("pointerover", onHover);
+      window.clearTimeout(hoverTimer);
       detachTouch();
       detachTime();
       detachDrag();
@@ -1676,7 +1696,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const url = chartUrl(ex, sym, nextTf);
     const seq = ++switchSeq.current;
     startTransition(async () => {
-      const res = await chartData(ex, sym, nextTf, false, prefsRef.current.rsBench).catch(staleOrNull);
+      const res = await cachedChart(ex, sym, nextTf, prefsRef.current.rsBench).catch(staleOrNull);
       if (seq !== switchSeq.current) return; // a newer switch won
       if (res?.ok) {
         setPayload(res.payload);
@@ -1696,6 +1716,20 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     setMenu(null);
     switchTo(item.exchange, item.symbol, tf);
   };
+
+  // The stock search's lists load while the chart is being looked at, so the search opens with its
+  // stocks already there (once the chart itself has painted, so it never slows the chart).
+  useEffect(() => {
+    const ex = listExchange;
+    const run = () => preloadSearchLists(demo, ex);
+    const w = window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(run, { timeout: 2500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const t = window.setTimeout(run, 1200);
+    return () => window.clearTimeout(t);
+  }, [demo, exchange]);
 
   /** The right side's open panel (watch list or one of the screener's lists), or none. */
   const [sidePanel, setSidePanel] = useState<PanelId | null>(null);
