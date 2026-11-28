@@ -220,7 +220,7 @@ function draw(cv: HTMLCanvasElement, m: MiniChart) {
   };
   m.green.forEach(([i, d, v]) => dot(i, v, d ? (dark ? "#3fa648" : "#227728") : "#81C784"));
   m.red.forEach(([i, d, v]) => dot(i, v, d ? "#F85260" : "#FBA1A4"));
-  g.fillStyle = dark ? "#f5c542" : "#b8860b";
+  g.fillStyle = dark ? "#c45ad6" : "#9C27B0"; // the chart's breakout purple (palette.ts)
   m.breakouts.forEach(([i, v]) => {
     const cx = x(i);
     const cy = y(v);
