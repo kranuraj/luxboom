@@ -104,7 +104,7 @@ export function palette(theme: ChartTheme) {
     // LuxVol
     volUp: "rgb(76,175,80)",
     volDown: "rgb(255,82,82)",
-    volLow: dark ? "#5d6575" : "rgb(55,61,75)",
+    volLow: "#b2b5be",
     volPocket: "rgb(33,150,243)",
     volDry: "rgb(255,152,0)",
     volLowest: "rgb(255,152,0)",
