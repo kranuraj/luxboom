@@ -99,3 +99,10 @@ test("the Print Screen key is noticed without breaking the page", async ({ page 
   await page.keyboard.press("PrintScreen");
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
 });
+
+test("chart pages may be framed only by this site (split view)", async ({ request }) => {
+  const res = await request.get("/chart/NSE/ITC", { maxRedirects: 0 });
+  const h = res.headers();
+  expect(h["content-security-policy"]).toContain("frame-ancestors 'self'");
+  expect(h["x-frame-options"]).toBe("SAMEORIGIN");
+});

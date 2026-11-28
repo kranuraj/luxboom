@@ -4,7 +4,6 @@ import type { NextConfig } from "next";
 // middleware (lib/csp.ts), because it carries a fresh nonce each time.
 const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
-  { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
@@ -24,6 +23,9 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      // Only charts may be framed, and only by this site (the split view); every other page: never.
+      { source: "/((?!chart/).*)", headers: [{ key: "X-Frame-Options", value: "DENY" }] },
+      { source: "/chart/:path*", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] },
       // The service worker is always checked for a newer version.
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
       // Stock logos change rarely (re-collected every few months): browsers keep them for 30 days.

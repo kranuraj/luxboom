@@ -32,6 +32,8 @@ import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, typ
 import { EmojiPicker } from "./EmojiPicker";
 import { MarketsGroup, PanelIcon, PANELS, SidePanel, TabPanel, WatchPanel, type IndicatorSwitch, type PanelId } from "./SidePanel";
 import { StockLogo } from "@/components/StockLogo";
+import { matchBar, openSplitChannel, splitPaneId, type SplitMsg, type SplitOut } from "@/lib/chart/split";
+import { Columns2 } from "lucide-react";
 import { IndicatorIcon } from "./IndicatorIcon";
 import { toast } from "@/lib/toast";
 import { CHART_RS_BENCHMARKS } from "@/lib/rs";
@@ -260,6 +262,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   /** Bar replay: the whole chart while a replay shows only the bars up to the replayed one. */
   const replayFull = useRef<ChartPayload | null>(null);
   const ids = useRef(new Set<string>());
+  // Split view (weekly | daily): this chart's side, and the channel to the other side.
+  const [paneId, setPaneId] = useState<string | null>(null);
+  useEffect(() => setPaneId(splitPaneId()), []);
+  const splitCh = useRef<BroadcastChannel | null>(null);
+  const selfId = useRef(Math.random().toString(36).slice(2));
+  const post = (m: SplitOut) => splitCh.current?.postMessage({ ...m, from: selfId.current });
   const pendingId = useRef<string | null>(null);
   const saveTimer = useRef<number | null>(null);
   const loaded = useRef(false);
@@ -542,7 +550,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     setSaveState("saving");
     saveTimer.current = window.setTimeout(() => {
       const p = payloadRef.current;
-      saveDrawings(demo || p.exchange === "MKT", p.exchange, p.symbol, serialize()).then(
+      const list = serialize();
+      // The other side of a split view shows the same drawings straight away.
+      splitCh.current?.postMessage({ t: "draw", from: selfId.current, ex: p.exchange, sym: p.symbol, list });
+      saveDrawings(demo || p.exchange === "MKT", p.exchange, p.symbol, list).then(
         () => setSaveState("saved"),
         (e) => {
           console.error("save drawings:", e);
@@ -1739,12 +1750,69 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         // cookie) put the first chart's address back, and the first chart with it.
         window.history.replaceState(null, "", url);
         document.title = `${sym} · Chart · LuxBoom`;
+        post({ t: "stock", ex: res.payload.exchange, sym: res.payload.symbol });
       } else {
         // Not available here (no candles yet, the hourly limit…): the page says why.
         router.replace(url, { scroll: false });
       }
     });
   };
+  const switchRef = useRef(switchTo);
+  switchRef.current = switchTo;
+  // Split view: crosshair, drawings and stock follow the other side.
+  useEffect(() => {
+    if (!paneId) return;
+    const ch = openSplitChannel(paneId);
+    if (!ch) return;
+    splitCh.current = ch;
+    const chart = chartRef.current;
+    const onCross = (d?: { paneId?: string; y?: number; dataIndex?: number; kLineData?: KLineData }) => {
+      const c = chartRef.current;
+      if (!c) return;
+      const list = c.getDataList();
+      const i = d?.dataIndex;
+      if (!d?.kLineData || i == null || i < 0 || i >= list.length) return post({ t: "x", ts: null });
+      let price: number | null = null;
+      if (d.paneId === "candle_pane" && d.y != null) {
+        const pt = c.convertFromPixel([{ y: d.y }], { paneId: "candle_pane" }) as Array<{ value?: number }>;
+        price = pt[0]?.value ?? null;
+      }
+      post({ t: "x", ts: list[i].timestamp, next: i + 1 < list.length ? list[i + 1].timestamp : Number.MAX_SAFE_INTEGER, price });
+    };
+    chart?.subscribeAction(ActionType.OnCrosshairChange, onCross);
+    ch.onmessage = (e: MessageEvent<SplitMsg>) => {
+      const m = e.data;
+      const c = chartRef.current;
+      if (!m || m.from === selfId.current || !c) return;
+      const p = payloadRef.current;
+      if (m.t === "x") {
+        if (m.ts == null) return c.executeAction(ActionType.OnCrosshairChange, {});
+        const list = c.getDataList();
+        const k = matchBar(list.map((b) => b.timestamp), m.ts, m.next);
+        if (k < 0) return c.executeAction(ActionType.OnCrosshairChange, {});
+        const at = c.convertToPixel([{ timestamp: list[k].timestamp, value: m.price ?? list[k].close }], { paneId: "candle_pane" }) as Array<{ x?: number; y?: number }>;
+        if (at[0]?.x == null) return;
+        c.executeAction(ActionType.OnCrosshairChange, { x: at[0].x, y: m.price == null ? undefined : at[0].y, paneId: "candle_pane" });
+      } else if (m.t === "draw") {
+        if (m.ex !== p.exchange || m.sym !== p.symbol || !loaded.current) return;
+        // Our own change still waiting to be saved wins; it is sent across in a moment.
+        if (saveTimer.current) return;
+        for (const id of ids.current) c.removeOverlay(id);
+        ids.current.clear();
+        unplaced.current = [];
+        restore(c, m.list as SavedDrawing[]);
+        snap.current = serialize();
+      } else if (m.t === "stock") {
+        if (m.ex !== p.exchange || m.sym !== p.symbol) switchRef.current(m.ex, m.sym, p.tf);
+      }
+    };
+    return () => {
+      chart?.unsubscribeAction(ActionType.OnCrosshairChange, onCross);
+      ch.close();
+      splitCh.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paneId]);
   const goTo = (item: { exchange: string; symbol: string } | null) => {
     if (!item) return;
     setMenu(null);
@@ -1768,6 +1836,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   /** The right side's open panel (watch list or one of the screener's lists), or none. */
   const [sidePanel, setSidePanel] = useState<PanelId | null>(null);
   useEffect(() => {
+    // One side of a split view: half the width, so the charts get it all (the panel opens on demand).
+    if (splitPaneId()) return;
     const v = readLocal("lb_chart_side");
     if (v === "off") return setSidePanel(null);
     if (PANELS.some((p) => p.id === v)) return setSidePanel(v as PanelId);
@@ -1778,7 +1848,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   }, []);
   const openSide = (id: PanelId | null) => {
     setSidePanel(id);
-    writeLocal("lb_chart_side", id ?? "off");
+    if (!splitPaneId()) writeLocal("lb_chart_side", id ?? "off");
   };
   /** The open side panel's stocks: the up / down arrow keys step through them. */
   const panelList = useRef<{ name: string; items: { exchange: string; symbol: string }[] } | null>(null);
@@ -2266,7 +2336,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   );
 
   return (
-    <div className="chart-page" data-chart-theme={theme}>
+    <div className="chart-page" data-chart-theme={theme} data-pane={paneId ? "" : undefined}>
       <CopyGuard active={!demo && Boolean(me) && !me?.isAdmin} />
       <header className="ct-head">
         <Link href="/" prefetch className="ct-back" aria-label="Back to the screener" onClick={(e) => {
@@ -2388,6 +2458,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             <Redo2 size={18} strokeWidth={1.8} aria-hidden="true" />
           </button>
           <span className="tb-fill" aria-hidden="true" />
+          {!paneId && !market && (
+            <a className="tb-btn tb-icon tb-split" href={`/chart/${exchange}/${encodeURIComponent(symbol)}?split=1`} aria-label="Split view: weekly and daily" data-tip="Split view: weekly | daily">
+              <Columns2 size={18} strokeWidth={1.8} aria-hidden="true" />
+            </a>
+          )}
           <button type="button" className="tb-btn tb-icon" aria-label={fullscreen ? "Exit full screen" : "Full screen"} data-tip={fullscreen ? "Exit full screen" : "Full screen"} onClick={toggleFullscreen}>
             {fullscreen ? <Minimize size={18} strokeWidth={1.8} aria-hidden="true" /> : <Maximize size={18} strokeWidth={1.8} aria-hidden="true" />}
           </button>
