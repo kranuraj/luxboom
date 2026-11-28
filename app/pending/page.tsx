@@ -45,7 +45,7 @@ export default async function PendingPage() {
               <CircleAlert size={18} strokeWidth={2} aria-hidden="true" />
               <div>
                 <strong>Your membership period is over{endedOn ? ` (it ended on ${endedOn})` : ""}.</strong>
-                <span>Thank you for being part of LuxBoom. To continue, please contact the LuxBoom admin on TradingView and we&apos;ll renew your access.</span>
+                <span>Thank you for being part of LuxBoom. To continue, please contact the admin to renew your access.</span>
               </div>
             </div>
           )}
@@ -53,8 +53,8 @@ export default async function PendingPage() {
             {expired
               ? "Once your access is renewed, just sign in again — your watch lists, drawings and settings are kept."
               : removed
-                ? "Your access to LuxBoom has been removed. Message the LuxBoom team on TradingView if you think this is a mistake."
-                : `${email ?? "Your account"} is waiting for approval by the LuxBoom team. You can check again at any time.`}
+                ? "Your access to LuxBoom has been removed. Please contact the admin if you think this is a mistake."
+                : `${email ?? "Your account"} is waiting for approval by the admin. You can check again at any time.`}
           </p>
           <form action={signOut} className="pending-actions">
             {!removed && !expired && <CheckAgain />}
