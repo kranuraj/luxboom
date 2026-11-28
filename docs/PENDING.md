@@ -111,13 +111,8 @@ they confirm them.
 
 ## Next to build (owner's ideas)
 
-- **LuxChart split view (desktop only)**, planned for 29 Nov. Two icons in the chart's top header: single view (as now)
-  and split view. Split view shows the same stock twice, weekly on the left and daily on the right, with a
-  button to swap sides. The crosshair moves together in both: hovering a bar in one view marks the same date
-  in the other. Indicators, notes, drawings and annotations show in both views. Confirmed 28 Nov: full chart
-  page only (not the screener grid), and a line drawn on one side appears on the other straight away
-  (drawings are already stored per stock, not per timeframe, so both sides share them).
-
+- Review item: an intermittent hydration warning from the watch star on the chart page (`disabled` differs
+  between server and browser). Seen in dev while building the split view; not caused by it.
 - **Independent full product review**, planned for 29 Nov. Review the whole app the way a top product team would:
   product and UX, front end, back end, architecture, code quality, security, performance, accessibility,
   and scale for 10 lakh (1 million) users worldwide. Write a complete report. Fix on `next` straight away
