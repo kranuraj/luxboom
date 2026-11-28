@@ -295,11 +295,18 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const heights = Object.fromEntries(subs.map((p) => [p, chart.getSize(p)!.height]));
     const total = (chart.getSize("candle_pane")?.height ?? 0) + Object.values(heights).reduce((a, b) => a + b, 0);
     maxRef.current = { id, heights };
-    for (const p of subs) if (p !== id) chart.setPaneOptions({ id: p, minHeight: 0, height: 1 });
+    // The other panels are hidden completely (no height at all), as on TradingView.
+    const c = chart as Chart & { getDrawPaneById(id: string): { setBounding(b: { height: number }): void } | null; adjustPaneViewport(h: boolean, w: boolean, u: boolean, y: boolean, f?: boolean): void };
+    for (const p of subs) {
+      if (p === id) continue;
+      chart.setPaneOptions({ id: p, minHeight: 0 });
+      c.getDrawPaneById(p)?.setBounding({ height: 0 });
+    }
     if (id !== "candle_pane") {
       chart.setPaneOptions({ id: "candle_pane", minHeight: 0 });
-      chart.setPaneOptions({ id, height: total - subs.length });
+      c.getDrawPaneById(id)?.setBounding({ height: total });
     }
+    c.adjustPaneViewport(true, true, true, true, true);
   };
   const selectedRef = useRef<string | null>(null);
   selectedRef.current = selected;
@@ -674,7 +681,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(box);
     // Phones: drag the price scale / move candles up and down, as on TradingView.
-    const shownPanes = () => ["candle_pane", ...Object.values(PANES).filter((id) => chart.getSize(id))];
+    const shownPanes = () => ["candle_pane", ...Object.values(PANES).filter((id) => (chart.getSize(id)?.height ?? 0) > 0)];
     tapHidesCrosshair(chart);
     const detachTouch = attachTouchPriceScale(chart, box, shownPanes, () => pendingId.current !== null || selectedRef.current !== null, saveHeight, (id) => toggleMaxRef.current(id));
     // Desktop: a double-click inside a panel (not while drawing or with a drawing selected) does the same.
