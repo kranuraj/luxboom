@@ -111,11 +111,19 @@ they confirm them.
 
 ## Next to build (owner's ideas)
 
-- **Independent full product review**, planned for 29 Nov. Review the whole app the way a top product team would:
-  product and UX, front end, back end, architecture, code quality, security, performance, accessibility,
-  and scale for 10 lakh (1 million) users worldwide. Write a complete report. Fix on `next` straight away
-  anything that doesn't hurt the app's performance and needs no SQL or paid service. Put everything else
-  in this file as to-do items, most important first.
+- [x] Independent full product review (29 Nov): report in `docs/review-2026-11-29.md`. Its to-do items:
+  1. [ ] **Owner decision:** when LuxBoom becomes paid, Vercel Pro and Supabase Pro are required (Hobby is
+     non-commercial; free plans can't carry 10 lakh members). See the review, section 2.
+  2. [ ] **Build next (Claude, free):** cache each finished chart once per stock per scan instead of per
+     member (cuts database calls and server CPU per chart open by about 90%).
+  3. [ ] Build (Claude, free): hourly chart limit without a database row per chart open.
+  4. [ ] Build (Claude, free): screener feed as static files per scan.
+  5. [ ] Run `supabase/login-failed-index.sql` in the Supabase SQL editor (faster failed-sign-in checks;
+     no code waits on it).
+  6. [ ] Tests on every push (CI) once the Oracle self-hosted runner exists (free minutes there).
+  7. [ ] Over time: split `ChartApp.tsx` (3,400 lines) into hooks; one shared hook for the three screeners.
+  8. [ ] Product ideas: first-visit tour, "add top 5 breakouts" for an empty watch list, data-freshness line
+     on the screener, alerts via web push, focus ring on grid cards.
 
 ## Future ideas (from the indicator research, not started)
 
