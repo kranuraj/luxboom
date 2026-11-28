@@ -1023,7 +1023,7 @@ function drawVol({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxi
   ];
   const tb = drawTable(ctx, oneRow(p.exchange === "MKT" ? cells.slice(1) : cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
   // The labels above the tallest bars (about 12 px) sit under the table too.
-  needRoom("LUXVOL", tb + (compact ? 14 : 15));
+  needRoom("LUXVOL", tb + 24);
   return true;
 }
 

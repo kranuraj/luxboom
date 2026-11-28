@@ -3333,3 +3333,11 @@ label.sd-row.sd-check {
     width: 36px;
   }
 }
+
+/* Phones: the desktop side strip never shows, not even for the first frame before the page knows
+   it is on a phone. */
+@media (max-width: 720px) {
+  .sp {
+    display: none;
+  }
+}
