@@ -875,7 +875,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const pal = ext.pal;
     const version = [Date.now()];
     // Switching panels while one is full screen: first put the sizes back.
-    if (maxRef.current) restorePanes();
+    // A full-screen panel stays full screen through setting changes (L, A, colours…); only a double
+    // tap ends it, or a panel being switched on or off (checked below, once the panels are synced).
     const sync = (name: string, paneId: string, on: boolean, height: number, styles?: object) => {
       const existing = chart.getIndicatorByPaneId(paneId, name);
       if (!on) {
@@ -917,6 +918,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       if (!axis) continue;
       axis.getType = () => (on ? "log" : "normal");
       if (id === PANES.vol) chart.overrideIndicator({ name: "LUXVOL", minValue: on ? 1 : 0 }, id);
+    }
+    if (maxRef.current) {
+      const shown = Object.values(PANES).filter((p) => chart.getSize(p)).sort().join();
+      if (shown !== Object.keys(maxRef.current.heights).sort().join() || !chart.getSize(maxRef.current.id)) restorePanes();
+      // Still full screen: the styles just set brought the hidden panels' borders back.
+      else chart.setStyles({ separator: { color: "transparent" } });
     }
     (chart as Chart & { adjustPaneViewport?(h: boolean, w: boolean, u: boolean, y: boolean, f?: boolean): void }).adjustPaneViewport?.(false, true, true, true, true);
     // TradingView-style price scales: every other step in bold (once the panels are laid out).
