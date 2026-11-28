@@ -5,6 +5,7 @@ import { LayoutGrid, Rows3 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { miniCharts } from "@/app/chart/actions";
 import { pickChart } from "@/components/ChartPicker";
+import { rememberListFrom } from "@/lib/chart/list";
 import { chartUrl } from "@/lib/chart/url";
 import { MINI_BATCH, type MiniChart } from "@/lib/chart/mini";
 
@@ -39,7 +40,35 @@ export function useViewMode(): [ViewMode, (v: ViewMode) => void] {
   return [view, set];
 }
 
+const COLS_KEY = "lb:grid-cols";
+const COLS_EVENT = "lb:grid-cols";
+
+/** Desktop: 2 or 3 charts in a row (phones always show 1). */
+export function useGridCols(): [2 | 3, (n: 2 | 3) => void] {
+  const [cols, setCols] = useState<2 | 3>(3);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(COLS_KEY) === "2") setCols(2);
+    } catch {
+      // storage blocked: 3
+    }
+    const on = (e: Event) => setCols((e as CustomEvent<2 | 3>).detail);
+    window.addEventListener(COLS_EVENT, on);
+    return () => window.removeEventListener(COLS_EVENT, on);
+  }, []);
+  const set = (n: 2 | 3) => {
+    try {
+      window.localStorage.setItem(COLS_KEY, String(n));
+    } catch {
+      // not remembered
+    }
+    window.dispatchEvent(new CustomEvent<2 | 3>(COLS_EVENT, { detail: n }));
+  };
+  return [cols, set];
+}
+
 export function ViewToggle({ view, onChange }: { view: ViewMode; onChange: (v: ViewMode) => void }) {
+  const [cols, setCols] = useGridCols();
   return (
     <span className="view-toggle" role="group" aria-label="Show as">
       <button type="button" aria-pressed={view === "table"} onClick={() => onChange("table")} title="Table">
@@ -50,6 +79,12 @@ export function ViewToggle({ view, onChange }: { view: ViewMode; onChange: (v: V
         <LayoutGrid size={15} aria-hidden="true" />
         <span className="sr-only">Charts</span>
       </button>
+      {view === "grid" && (
+        <select className="grid-cols" aria-label="Charts in a row" value={cols} onChange={(e) => setCols(e.target.value === "2" ? 2 : 3)}>
+          <option value={3}>3 in a row</option>
+          <option value={2}>2 in a row</option>
+        </select>
+      )}
     </span>
   );
 }
@@ -199,6 +234,16 @@ function draw(cv: HTMLCanvasElement, m: MiniChart) {
   });
 }
 
+/** Desktop: the full LuxChart in a new tab. Phones: the usual chart picker. */
+function openChart(e: React.MouseEvent, exchange: string, symbol: string, tf: "D" | "W") {
+  if (!window.matchMedia("(min-width: 900px)").matches) return pickChart(e, exchange, symbol, tf);
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  e.stopPropagation();
+  rememberListFrom(e.currentTarget as Element);
+  window.open(chartUrl(exchange, symbol, tf), "_blank", "noopener");
+}
+
 function MiniCard({ item, tf }: { item: MiniItem; tf: "D" | "W" }) {
   const box = useRef<HTMLLIElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
@@ -246,9 +291,9 @@ function MiniCard({ item, tf }: { item: MiniItem; tf: "D" | "W" }) {
   const last = res && typeof res !== "string" ? res : null;
   const chg = last && last.c.length > 1 ? (last.c[last.c.length - 1] / last.c[last.c.length - 2] - 1) * 100 : null;
   return (
-    <li ref={box} className="mini-card" onClick={(e) => pickChart(e, item.exchange, item.symbol, tf)}>
+    <li ref={box} className="mini-card" onClick={(e) => openChart(e, item.exchange, item.symbol, tf)}>
       <div className="mini-head">
-        <Link className="symbol" href={href} prefetch={false} onClick={(e) => pickChart(e, item.exchange, item.symbol, tf)}>
+        <Link className="symbol" href={href} prefetch={false} onClick={(e) => openChart(e, item.exchange, item.symbol, tf)}>
           {item.symbol}
         </Link>
         {item.note && <span className="mini-note">{item.note}</span>}
@@ -285,8 +330,9 @@ export function MiniChartGrid({ items, tf, label }: { items: MiniItem[]; tf: "D"
     const k = `${i.exchange}:${i.symbol}`;
     return seen.has(k) ? false : (seen.add(k), true);
   });
+  const [cols] = useGridCols();
   return (
-    <ul className="mini-grid" aria-label={label}>
+    <ul className="mini-grid" data-cols={cols} aria-label={label}>
       {unique.map((i) => (
         <MiniCard key={`${i.exchange}:${i.symbol}:${tf}`} item={i} tf={tf} />
       ))}

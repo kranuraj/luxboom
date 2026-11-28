@@ -4294,9 +4294,14 @@ html { scrollbar-gutter: stable; }
 .view-toggle button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 30px; background: var(--bg); color: var(--ink-3); border: 0; cursor: pointer; }
 .view-toggle button + button { border-left: 1px solid var(--rule-strong); }
 .view-toggle button[aria-pressed="true"] { background: var(--bg-sub); color: var(--ink); }
-.mini-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (min-width: 900px) { .mini-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; } }
-@media (max-width: 360px) { .mini-grid { grid-template-columns: minmax(0, 1fr); } }
+.mini-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) {
+  .mini-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .mini-grid[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mini-grid[data-cols="2"] .mini-plot { height: 260px; }
+}
+.grid-cols { border: 0; border-left: 1px solid var(--rule-strong); background: var(--bg); color: var(--ink-2); font: inherit; font-size: 13px; padding: 0 6px; cursor: pointer; }
+@media (max-width: 899px) { .grid-cols { display: none; } }
 .mini-card { background: var(--bg); border: 1px solid var(--rule); border-radius: var(--radius); padding: 8px 10px 6px; cursor: pointer; min-width: 0; }
 .mini-card:hover { border-color: var(--rule-strong); }
 .mini-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; min-width: 0; }
@@ -4306,8 +4311,7 @@ html { scrollbar-gutter: stable; }
 .mini-price .up { color: var(--green); }
 .mini-price .down { color: var(--danger); }
 .mini-name { font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 599px) { .mini-note { display: none; } .mini-price { margin-left: 0; flex-basis: 100%; } }
-.mini-plot { height: 150px; margin-top: 4px; position: relative; display: flex; align-items: center; justify-content: center; }
+.mini-plot { height: 170px; margin-top: 4px; position: relative; display: flex; align-items: center; justify-content: center; }
 @media (min-width: 900px) { .mini-plot { height: 180px; } }
 .mini-plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .mini-msg { font-size: 12px; color: var(--ink-3); margin: 0; text-align: center; }
