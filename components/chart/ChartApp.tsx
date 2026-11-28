@@ -94,15 +94,18 @@ const TF_SHORT: Record<Timeframe, string> = { "1": "1m", "3": "3m", "5": "5m", "
 const TF_NAME: Record<Timeframe, string> = { "1": "1 minute", "3": "3 minutes", "5": "5 minutes", "15": "15 minutes", "60": "1 hour", "240": "4 hours", D: "Daily", W: "Weekly", M: "Monthly" };
 
 /** Panel heights the member dragged to (per device). */
+/** A saved panel height above this is a leftover of a full-screen panel (once saved by mistake): ignored. */
+const maxSaved = () => Math.max(160, Math.round((typeof window === "undefined" ? 900 : window.innerHeight) * 0.7));
 function readHeights(): Record<string, number> {
   try {
     const raw = JSON.parse(window.localStorage.getItem(HEIGHTS_KEY) ?? "{}") as Record<string, unknown>;
-    return Object.fromEntries(Object.entries(raw).filter(([k, v]) => Object.values(PANES).includes(k) && typeof v === "number" && v >= MIN_PANE && v <= 2000)) as Record<string, number>;
+    return Object.fromEntries(Object.entries(raw).filter(([k, v]) => Object.values(PANES).includes(k) && typeof v === "number" && v >= MIN_PANE && v <= maxSaved())) as Record<string, number>;
   } catch {
     return {};
   }
 }
 function saveHeight(id: string, height: number) {
+  if (height < MIN_PANE || height > maxSaved()) return;
   try {
     window.localStorage.setItem(HEIGHTS_KEY, JSON.stringify({ ...readHeights(), [id]: Math.round(height) })); markSettingsChanged();
   } catch {
@@ -265,6 +268,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const unplaced = useRef<SavedDrawing[]>([]);
 
   const [theme, setTheme] = useState<ChartTheme>("light");
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
   const [compact, setCompact] = useState(false);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const prefsRef = useRef(prefs);
@@ -282,6 +287,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     maxRef.current = null;
     if (!chart || !m) return;
     chart.setPaneOptions({ id: "candle_pane", minHeight: 30 });
+    chart.setStyles({ separator: { color: palette(themeRef.current).rule } });
     for (const [id, h] of Object.entries(m.heights)) if (chart.getSize(id)) chart.setPaneOptions({ id, minHeight: 60, height: h });
   };
   const toggleMaxRef = useRef<(id: string) => void>(() => {});
@@ -308,6 +314,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       chart.setPaneOptions({ id: "candle_pane", minHeight: 0 });
       c.getDrawPaneById(id)?.setBounding({ height: total });
     }
+    // The hidden panels' borders would stack into one thick line: none while full screen.
+    chart.setStyles({ separator: { color: "transparent" } });
     c.adjustPaneViewport(true, true, true, true, true);
   };
   const selectedRef = useRef<string | null>(null);
@@ -683,7 +691,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(box);
     // Phones: drag the price scale / move candles up and down, as on TradingView.
-    const shownPanes = () => ["candle_pane", ...Object.values(PANES).filter((id) => (chart.getSize(id)?.height ?? 0) > 0)];
+    // While one panel is full screen it is the only one (no borders to grab).
+    const shownPanes = () => (maxRef.current ? [maxRef.current.id] : ["candle_pane", ...Object.values(PANES).filter((id) => (chart.getSize(id)?.height ?? 0) > 0)]);
     tapHidesCrosshair(chart);
     // Desktop: resting the mouse on a stock in a list starts loading its chart, so the click opens it at once.
     let hoverTimer = 0;
@@ -725,6 +734,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     box.addEventListener("dblclick", onDbl);
     // Desktop: KLineCharts resizes panels by dragging their borders itself; remember the result.
     const onPointerUp = () => {
+      // Never while a panel is full screen (a tap on a phone also sends a mouse "up").
+      if (maxRef.current) return;
       const saved = readHeights();
       for (const id of Object.values(PANES)) {
         const h = chart.getSize(id)?.height;
