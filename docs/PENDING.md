@@ -118,6 +118,12 @@ they confirm them.
   page only (not the screener grid), and a line drawn on one side appears on the other straight away
   (drawings are already stored per stock, not per timeframe, so both sides share them).
 
+- **Independent full product review**, planned for 29 Nov. Review the whole app the way a top product team would:
+  product and UX, front end, back end, architecture, code quality, security, performance, accessibility,
+  and scale for 10 lakh (1 million) users worldwide. Write a complete report. Fix on `next` straight away
+  anything that doesn't hurt the app's performance and needs no SQL or paid service. Put everything else
+  in this file as to-do items, most important first.
+
 ## Future ideas (from the indicator research, not started)
 
 - [ ] Market breadth: share of NSE stocks above their 50 / 200-day average, new highs minus new lows (cheap: the scan has the data); also a market filter for signals.
