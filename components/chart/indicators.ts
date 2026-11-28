@@ -1,6 +1,6 @@
 // LuxBoom, LuxRS and LuxVol as KLineCharts indicators. They only draw: every value arrives finished
 // from the server in the page's payload (indicator.extendData).
-import { registerIndicator, IndicatorSeries, type IndicatorDrawParams, type KLineData } from "klinecharts";
+import { registerIndicator as registerKLineIndicator, IndicatorSeries, type IndicatorDrawParams, type KLineData } from "klinecharts";
 import type { Pac, PacBreak, PacOb, PacZone } from "@/lib/chart/pac";
 import type { ChartPayload, Num } from "@/lib/chart/payload";
 import { adrBand } from "@/lib/adr";
@@ -1170,9 +1170,34 @@ const get = (ind: { extendData: unknown }) => ind.extendData as Extend | undefin
 
 let registered = false;
 
+/**
+ * KLineCharts never redraws a panel again once one of its drawings throws (its canvas waits forever for
+ * a frame that already failed): the panel freezes while the others keep moving. So every LuxBoom drawing
+ * is skipped on a panel with no room (a hidden panel while another is full screen) and can never throw.
+ */
+function safeDraw(name: string, draw: (p: IndicatorDrawParams) => boolean) {
+  let told = false;
+  return (p: IndicatorDrawParams): boolean => {
+    if (!(p.bounding.width >= 2 && p.bounding.height >= 2)) return true;
+    p.ctx.save();
+    try {
+      return draw(p);
+    } catch (e) {
+      if (!told) console.error(`${name} draw:`, e);
+      told = true;
+      return true;
+    } finally {
+      p.ctx.restore();
+    }
+  };
+}
+
 export function registerLuxIndicators() {
   if (registered) return;
   registered = true;
+  // Every indicator below goes through safeDraw.
+  const registerIndicator = (t: Parameters<typeof registerKLineIndicator>[0]) =>
+    registerKLineIndicator(t.draw ? { ...t, draw: safeDraw(t.name, t.draw as (p: IndicatorDrawParams) => boolean) } : t);
 
   registerIndicator({
     name: "LUXBOOM",

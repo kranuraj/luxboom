@@ -39,7 +39,7 @@ import { WatchStar } from "@/components/WatchStar";
 import { StockSearch } from "./StockSearch";
 import { preloadSearchLists } from "@/lib/chart/search-data";
 import { StockWheel } from "./StockWheel";
-import { attachMousePan, attachPinch, attachTimeAxis, attachDragScrolls, attachTouchPriceScale, MIN_PANE, tapHidesCrosshair } from "./touchScale";
+import { attachMousePan, attachPinch, attachTimeAxis, attachDragScrolls, attachTouchPriceScale, MIN_PANE, tapHidesCrosshair, unstickChart } from "./touchScale";
 import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
 import { AXIS_INK, chartStyles, palette, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
@@ -289,6 +289,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     chart.setPaneOptions({ id: "candle_pane", minHeight: 30 });
     chart.setStyles({ separator: { color: palette(themeRef.current).rule } });
     for (const [id, h] of Object.entries(m.heights)) if (chart.getSize(id)) chart.setPaneOptions({ id, minHeight: 60, height: h });
+    // Panels that were hidden come back drawn afresh (never frozen as they were left).
+    requestAnimationFrame(() => unstickChart(chart));
   };
   const toggleMaxRef = useRef<(id: string) => void>(() => {});
   toggleMaxRef.current = (id: string) => {
@@ -308,15 +310,17 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     for (const p of subs) {
       if (p === id) continue;
       chart.setPaneOptions({ id: p, minHeight: 0 });
-      c.getDrawPaneById(p)?.setBounding({ height: 0 });
+      // 1 px, never 0: a panel with no height can make the chart stop redrawing it for good.
+      c.getDrawPaneById(p)?.setBounding({ height: 1 });
     }
     if (id !== "candle_pane") {
       chart.setPaneOptions({ id: "candle_pane", minHeight: 0 });
-      c.getDrawPaneById(id)?.setBounding({ height: total });
+      c.getDrawPaneById(id)?.setBounding({ height: total - subs.length }); // the candles keep 1 px too
     }
     // The hidden panels' borders would stack into one thick line: none while full screen.
     chart.setStyles({ separator: { color: "transparent" } });
     c.adjustPaneViewport(true, true, true, true, true);
+    requestAnimationFrame(() => unstickChart(chart));
   };
   const selectedRef = useRef<string | null>(null);
   selectedRef.current = selected;
@@ -688,11 +692,17 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     };
     chart.subscribeAction(ActionType.OnCrosshairChange, onCross);
     chart.setOffsetRightDistance(narrow ? 40 : 80);
-    const ro = new ResizeObserver(() => chart.resize());
+    // Screen turned or resized: also release any panel the size change left behind.
+    let roRaf = 0;
+    const ro = new ResizeObserver(() => {
+      chart.resize();
+      cancelAnimationFrame(roRaf);
+      roRaf = requestAnimationFrame(() => unstickChart(chart));
+    });
     ro.observe(box);
     // Phones: drag the price scale / move candles up and down, as on TradingView.
     // While one panel is full screen it is the only one (no borders to grab).
-    const shownPanes = () => (maxRef.current ? [maxRef.current.id] : ["candle_pane", ...Object.values(PANES).filter((id) => (chart.getSize(id)?.height ?? 0) > 0)]);
+    const shownPanes = () => (maxRef.current ? [maxRef.current.id] : ["candle_pane", ...Object.values(PANES).filter((id) => (chart.getSize(id)?.height ?? 0) > 1)]);
     tapHidesCrosshair(chart);
     // Desktop: resting the mouse on a stock in a list starts loading its chart, so the click opens it at once.
     let hoverTimer = 0;
@@ -737,10 +747,16 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       // Never while a panel is full screen (a tap on a phone also sends a mouse "up").
       if (maxRef.current) return;
       const saved = readHeights();
+      let moved = false;
       for (const id of Object.values(PANES)) {
         const h = chart.getSize(id)?.height;
-        if (h && Math.abs(h - (saved[id] ?? 0)) > 1) saveHeight(id, h);
+        if (h && Math.abs(h - (saved[id] ?? 0)) > 1) {
+          saveHeight(id, h);
+          moved = true;
+        }
       }
+      // After a border drag: every panel laid out and drawn again together (as after a phone drag).
+      if (moved) requestAnimationFrame(() => unstickChart(chart));
     };
     box.addEventListener("mouseup", onPointerUp);
     const detachTime = attachTimeAxis(chart, box);
