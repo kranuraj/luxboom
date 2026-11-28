@@ -13,7 +13,6 @@ they confirm them.
 - [x] **Sign-in never refused (critical, done 26 Nov):** run `supabase/device-newest-wins.sql` in the Supabase SQL editor. Up to 3 devices stay signed in; a sign-in on a new device always works and signs out the least recently used one, so no member is locked out as a "third device" again.
 - [x] **Sign-in lockouts (urgent, done 26 Nov):** run `supabase/device-heal.sql` in the Supabase SQL editor. Members whose device cookie was lost (cleared browsing data, cleaner apps, new browser profile) were being refused as a "third device" on their own computer. After it runs, the same browser on the same system takes its old slot back, and a device unused for 30 days frees its slot. The last query in the file lists the members refused in the past week and their devices.
 - [ ] Re-run **Chart history** for **INDEX** (all): the earlier run failed on the "^" in index symbols, which is now fixed on main. BSE run still to do as well.
-- [ ] **Speed:** add `ACCESS_COOKIE_SECRET` in Vercel (see below) — without it every page load and chart action makes three database calls; with it, most make none.
 - [x] Run `supabase/member-access.sql` in the Supabase SQL editor (the page guard's three database calls become one; works without it, just slower).
 - [x] Full chart history (`chart-history` branch): run `supabase/chart-history.sql` in the Supabase SQL editor,
       merge, then GitHub → Actions → **Chart history** → Run workflow three times: NSE / all, then BSE / all, then
@@ -29,7 +28,7 @@ they confirm them.
 - [ ] Market mood calibration: once about two weeks of Tickertape MMI readings are in `docs/mmi-calibration.md`, compare them with LuxBoom's mood score and tune the scoring.
 - [x] Run in the Supabase SQL editor (starts the 7:30 pm NSE official-price scan on time): `select cron.schedule('luxboom-scan-1933', '3 14 * * 1-5', $$select public.start_scan('official')$$);`
 - [ ] GD Breakout check (`purple-check` branch): send TradingView daily candles (O/H/L/C) for APTUS, HALDYNGL and ARIS on 17–20 Nov, so the remaining one-day GD differences vs NSE prices can be explained.
-- [ ] Add `ACCESS_COOKIE_SECRET` in Vercel → luxboom-txfl → Settings → Environment Variables (Production), a long random value, then redeploy.
+- [x] Add `ACCESS_COOKIE_SECRET` in Vercel → luxboom-txfl → Settings → Environment Variables (Production), done 28 Nov. (Its own key for the access cookie; the cookie cache already worked with the server key, so no speed change.)
 - [ ] Turn on two-factor login for the admin account.
 - [x] Run `supabase/devices.sql` (2 devices per member, one active session; admins exempt) and merge `devices`.
 - [x] Re-run just the `is_member` function at the end of `supabase/devices.sql` (switches the one-session check back on after the rollback).
@@ -93,7 +92,7 @@ they confirm them.
 - [ ] Security audit (27 Nov 2026), small code fixes for later (ask Claude):
   - Compare the access-cookie signature in constant time (lib/supabase/middleware.ts).
   - Gold/BTC chart data: use the same full member check as stock charts (app/chart/actions.ts marketData).
-  - (Owner) set ACCESS_COOKIE_SECRET in Vercel - already listed above.
+  - [x] (Owner) set ACCESS_COOKIE_SECRET in Vercel (done 28 Nov).
 
 ## Security hardening (owner settings)
 
