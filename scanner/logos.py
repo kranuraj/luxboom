@@ -9,6 +9,7 @@ goes into the database; the list of stocks with a logo is written to lib/logos.j
 Usage: python logos.py <NSE equity list csv> [--limit N] [--yahoo] [--direct]
   --yahoo   also look up websites on Yahoo Finance (slower; needs open internet, e.g. GitHub Actions)
   --direct  fetch icons from the company sites themselves (needs open internet)
+  --missing-only  only stocks that don't have a logo yet (a quick top-up run)
 """
 import csv
 import io
@@ -168,6 +169,10 @@ def main() -> int:
     rows = rows[:limit] if limit else rows
     OUT.mkdir(parents=True, exist_ok=True)
     have = set(json.loads(LIST.read_text())) if LIST.exists() else set()
+    # File names use "_" for "-" (BAJAJ-AUTO -> BAJAJ_AUTO.webp), as the website looks them up.
+    fname = lambda sym: sym.replace("-", "_")  # noqa: E731
+    if "--missing-only" in sys.argv:
+        rows = [(s, i) for s, i in rows if fname(s) not in have]
     by_isin, by_ticker = wikidata_sites([i for _, i in rows])
     print(f"{len(rows)} stocks; Wikidata knows {sum(1 for s, i in rows if by_isin.get(i) or by_ticker.get(s))} websites", flush=True)
     stored, why = 0, {"no website": 0, "no usable icon": 0}
@@ -190,8 +195,8 @@ def main() -> int:
         if img is None:
             why["no usable icon"] += 1
             continue
-        img.save(OUT / f"{sym}.webp", "WEBP", quality=80, method=6)
-        have.add(sym)
+        img.save(OUT / f"{fname(sym)}.webp", "WEBP", quality=80, method=6)
+        have.add(fname(sym))
         stored += 1
         if n % 100 == 0:
             print(f"  {n}/{len(rows)}: {stored} logos so far", flush=True)

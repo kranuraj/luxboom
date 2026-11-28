@@ -17,7 +17,7 @@ they confirm them.
 - [x] Full chart history (`chart-history` branch): run `supabase/chart-history.sql` in the Supabase SQL editor,
       merge, then GitHub → Actions → **Chart history** → Run workflow three times: NSE / all, then BSE / all, then
       INDEX / all (the NSE run takes up to about an hour, once). After that a short weekly run keeps it up to date.
-- [ ] Week of 2 Dec 2026: decide on stock logos for the chart and side panels (self-hosted logo files collected once from each company's own site icon, letter mark when missing). Claude to remind the owner.
+- [x] (Done: logos are live; 123 small stocks still missing, see below.) Week of 2 Dec 2026: decide on stock logos for the chart and side panels (self-hosted logo files collected once from each company's own site icon, letter mark when missing). Claude to remind the owner.
 - [x] Watch lists (`watchlist` branch): run `supabase/watchlists.sql` in the Supabase SQL editor (each member's own watch list, 50 stocks; admins any number of lists), then say "merge".
 - [x] Run `supabase/speed.sql` in the Supabase SQL editor (fixes "statement timeout" on loading).
 - [x] Check the `copy-guard` branch (members: no select / copy / right-click / print, faint username watermark, developer-tools warning; admins unaffected), then say "merge".
@@ -30,6 +30,7 @@ they confirm them.
 - [ ] GD Breakout check (`purple-check` branch): send TradingView daily candles (O/H/L/C) for APTUS, HALDYNGL and ARIS on 17–20 Nov, so the remaining one-day GD differences vs NSE prices can be explained.
 - [x] Add `ACCESS_COOKIE_SECRET` in Vercel → luxboom-txfl → Settings → Environment Variables (Production), done 28 Nov. (Its own key for the access cookie; the cookie cache already worked with the server key, so no speed change.)
 - [ ] Turn on two-factor login for the admin account.
+- [x] Missing logos: workflow run 28 Nov added 102; 22 stocks still have no usable logo (`docs/missing-logos.md`), letter mark for those.
 - [x] Run `supabase/devices.sql` (2 devices per member, one active session; admins exempt) and merge `devices`.
 - [x] Re-run just the `is_member` function at the end of `supabase/devices.sql` (switches the one-session check back on after the rollback).
 - [x] Run `supabase/security-log.sql` (Admin → Security log).
@@ -89,7 +90,7 @@ they confirm them.
 - [x] Optional: drop the unused Performance table in Supabase (SQL editor: `drop table if exists public.perf_feed;`).
 - [x] Delete merged branches on GitHub (done; `weekly` merged, delete it too).
 - [ ] Yearly reminder: renew the GitHub token the Supabase scheduler uses.
-- [ ] Security audit (27 Nov 2026), small code fixes for later (ask Claude):
+- [x] Security audit (27 Nov 2026), small code fixes (done 28 Nov):
   - [x] Compare the access-cookie signature in constant time (lib/supabase/middleware.ts). Done 28 Nov.
   - [x] Gold/BTC chart data: use the same full member check as stock charts (app/chart/actions.ts marketData). Done 28 Nov.
   - [x] (Owner) set ACCESS_COOKIE_SECRET in Vercel (done 28 Nov).
