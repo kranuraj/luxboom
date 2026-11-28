@@ -13,7 +13,7 @@ export const ACCESS_COOKIE = "lb_access";
 // How long a member's approval state is remembered before it is checked again.
 const ACCESS_TTL_MS = 2 * 60 * 1000;
 
-type Access = { u: string; s?: string; approved: boolean; admin: boolean; needsProfile: boolean; /** A newer Terms of use to agree to (a pop-up over the page, not a trip to /welcome). */ needsTerms?: boolean; t: number };
+type Access = { u: string; s?: string; approved: boolean; admin: boolean; needsProfile: boolean; /** A newer Terms of use to agree to (a pop-up over the page, not a trip to /welcome). */ needsTerms?: boolean; /** The end date when a member's access has run out (never cached). */ ended?: string; t: number };
 
 // The cached access state is signed so it can't be edited in the browser. Its own secret when set,
 // otherwise the server key. Without either (local development) nothing is cached and every visit
@@ -207,10 +207,27 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
       // whatever page the member is on, so an update never looks like being signed out.
       needsProfile: hasDetailColumns && !profile?.tradingview_username,
       needsTerms: Boolean(profile && "terms_version" in profile && (profile.terms_version ?? 0) < termsVersion),
+      ended:
+        !profile?.is_admin && profile?.status === "approved" && typeof profile.expires_at === "string" && profile.expires_at < todayIST()
+          ? profile.expires_at
+          : undefined,
       t: Date.now(),
     };
     // Only a settled, approved state is remembered; anything else is checked again next time.
     if (access.approved && !access.needsProfile && !access.needsTerms) await writeAccess(response, access);
+  }
+
+  // Access period over: not kept signed in. Signed out here and sent to the sign-in page, which says
+  // so in a pop-up (the owner's rule for expired members; waiting or removed members still see /pending).
+  if (access.ended) {
+    await supabase.auth.signOut({ scope: "local" });
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    url.search = `?ended=${access.ended}`;
+    const res = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((c) => res.cookies.set(c));
+    res.cookies.delete(ACCESS_COOKIE);
+    return res;
   }
 
   const { approved, admin } = access;
