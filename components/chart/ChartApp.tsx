@@ -38,7 +38,7 @@ import { WatchStar } from "@/components/WatchStar";
 import { StockSearch } from "./StockSearch";
 import { StockWheel } from "./StockWheel";
 import { attachMousePan, attachPinch, attachTimeAxis, attachDragScrolls, attachTouchPriceScale, MIN_PANE, tapHidesCrosshair } from "./touchScale";
-import { DEFAULT_BOOM, MARK_SHAPES, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
+import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
 import { AXIS_INK, chartStyles, palette, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
 import { ALL_TOOLS, rectHandles, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
@@ -683,6 +683,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     // Phones: drag the price scale / move candles up and down, as on TradingView.
     const shownPanes = () => ["candle_pane", ...Object.values(PANES).filter((id) => (chart.getSize(id)?.height ?? 0) > 0)];
     tapHidesCrosshair(chart);
+    // A panel's table grew or shrank (two rows on a narrow screen, another stock): match its top gap.
+    onTableRoom(() => {
+      for (const [name, id] of [["LUXRS", PANES.rs], ["LUXVOL", PANES.vol], ["LUXRSI", PANES.rsi]] as const) {
+        if (tableRoom[name] && chart.getIndicatorByPaneId(id, name)) chart.setPaneOptions({ id, gap: { top: tableRoom[name], bottom: 0.1 } });
+      }
+    });
     const detachTouch = attachTouchPriceScale(chart, box, shownPanes, () => pendingId.current !== null || selectedRef.current !== null, saveHeight, (id) => toggleMaxRef.current(id));
     // Desktop: a double-click inside a panel (not while drawing or with a drawing selected) does the same.
     const onDbl = (e: MouseEvent) => {
@@ -714,6 +720,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const detachMousePan = attachMousePan(chart, box, shownPanes, () => pendingId.current !== null || selectedRef.current !== null);
     return () => {
       chart.unsubscribeAction(ActionType.OnCrosshairChange, onCross);
+      onTableRoom(null);
       detachTouch();
       detachTime();
       detachDrag();
@@ -846,9 +853,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       }
       if (existing) chart.overrideIndicator({ name, extendData: ext, calcParams: version, styles }, paneId);
       else if (paneId === "candle_pane") chart.createIndicator({ name, extendData: ext, calcParams: version, styles, ...(name === "LUXTABLE" ? { zLevel: 50 } : {}) }, true, { id: paneId });
-      else chart.createIndicator({ name, extendData: ext, calcParams: version, styles }, false, { id: paneId, height, minHeight: 60, gap: TABLE_GAP });
-      // Room at the top for the panel's table, so the lines and dots start below it.
-      if (paneId !== "candle_pane") chart.setPaneOptions({ id: paneId, gap: TABLE_GAP });
+      else chart.createIndicator({ name, extendData: ext, calcParams: version, styles }, false, { id: paneId, height, minHeight: 60, gap: { ...TABLE_GAP, top: tableRoom[name] ?? TABLE_GAP.top } });
+      // Room at the top for the panel's table (as tall as it draws), so the lines, bars and labels start below it.
+      if (paneId !== "candle_pane") chart.setPaneOptions({ id: paneId, gap: { ...TABLE_GAP, top: tableRoom[name] ?? TABLE_GAP.top } });
     };
     const h = boxRef.current?.clientHeight ?? 600;
     // Pixels (KLineCharts reads values of 1 or more as pixels): the table's row plus a little air.

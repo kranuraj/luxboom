@@ -275,9 +275,9 @@ function drawTable(
   topOffset = 0,
   /** Stretch across the whole panel (cells share the extra room). */
   fill = false,
-) {
+): number {
   let rows = rowsIn;
-  if (!rows.length) return;
+  if (!rows.length) return 0;
   // Fit the panel: first a smaller font and tighter cells (down to 9 px), then two rows; a table
   // never runs off the edge (a wide price scale on a phone leaves the panel narrower).
   const natural = (sz: number, pad: number, rs: Cell[][]) => {
@@ -363,6 +363,32 @@ function drawTable(
       x += colW[ci];
     });
   });
+  return y0 + h;
+}
+
+/**
+ * Room each indicator panel needs at its top (its table, plus labels drawn above the bars), in px.
+ * The chart reads it after drawing and sets the panel's top gap, so the lines, bars and labels
+ * always start below the table and never under it.
+ */
+export const tableRoom: Record<string, number> = {};
+let roomListener: (() => void) | null = null;
+let roomQueued = false;
+export function onTableRoom(fn: (() => void) | null) {
+  roomListener = fn;
+}
+function needRoom(name: string, px: number) {
+  const v = Math.ceil(px);
+  if (Math.abs((tableRoom[name] ?? 0) - v) < 2) return;
+  tableRoom[name] = v;
+  // Told once after this frame's drawing (changing the gap redraws the chart).
+  if (roomListener && !roomQueued) {
+    roomQueued = true;
+    requestAnimationFrame(() => {
+      roomQueued = false;
+      roomListener?.();
+    });
+  }
 }
 
 /** Draws a polyline through the visible bars of a series, breaking at gaps. */
@@ -927,7 +953,7 @@ function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis
     { label: "RS NH", value: t.newHigh ? "✓" : "—", color: t.newHigh ? pal.bull : pal.neutral },
     { label: "RS > P", value: t.beforePrice ? "✓" : "—", color: t.beforePrice ? pal.bull : pal.neutral },
   ];
-  drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact), 0, compact);
+  needRoom("LUXRS", drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact), 0, compact) + 10);
   return true;
 }
 
@@ -995,7 +1021,9 @@ function drawVol({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxi
       color: ud === null ? pal.neutral : ud >= 1.2 ? pal.bull : ud <= 0.8 ? pal.bear : pal.neutral,
     },
   ];
-  drawTable(ctx, oneRow(p.exchange === "MKT" ? cells.slice(1) : cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
+  const tb = drawTable(ctx, oneRow(p.exchange === "MKT" ? cells.slice(1) : cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
+  // The labels above the tallest bars (about 12 px) sit under the table too.
+  needRoom("LUXVOL", tb + (compact ? 14 : 15));
   return true;
 }
 
@@ -1129,7 +1157,7 @@ function drawRsi({ ctx, indicator, visibleRange, bounding, xAxis, yAxis }: Indic
   if (lastI >= 0) {
     const v = r[lastI] as number;
     const cells: Cell[] = [{ label: "RSI 14", value: v.toFixed(1), color: v >= 70 ? pal.bear : v <= 30 ? pal.bull : pal.rsiLine }];
-    drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
+    needRoom("LUXRSI", drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact)) + 6);
   }
   return true;
 }
