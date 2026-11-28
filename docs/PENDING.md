@@ -111,8 +111,6 @@ they confirm them.
 
 ## Next to build (owner's ideas)
 
-- Review item: an intermittent hydration warning from the watch star on the chart page (`disabled` differs
-  between server and browser). Seen in dev while building the split view; not caused by it.
 - **Independent full product review**, planned for 29 Nov. Review the whole app the way a top product team would:
   product and UX, front end, back end, architecture, code quality, security, performance, accessibility,
   and scale for 10 lakh (1 million) users worldwide. Write a complete report. Fix on `next` straight away

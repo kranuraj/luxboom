@@ -11,6 +11,7 @@ import type { ChartPayload, Exchange, Num } from "./payload";
 import type { Candles, Timeframe } from "./types";
 import { toMonthly, toWeekly } from "./weekly";
 
+/** Marker spacing as in the indicator: 40% of the candle range, at least 5 ticks. */
 const TICK = 0.05;
 const DOT_GAP = 0.4;
 
