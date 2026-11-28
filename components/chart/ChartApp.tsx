@@ -268,6 +268,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const unplaced = useRef<SavedDrawing[]>([]);
 
   const [theme, setTheme] = useState<ChartTheme>("light");
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
   const [compact, setCompact] = useState(false);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const prefsRef = useRef(prefs);
@@ -285,6 +287,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     maxRef.current = null;
     if (!chart || !m) return;
     chart.setPaneOptions({ id: "candle_pane", minHeight: 30 });
+    chart.setStyles({ separator: { color: palette(themeRef.current).rule } });
     for (const [id, h] of Object.entries(m.heights)) if (chart.getSize(id)) chart.setPaneOptions({ id, minHeight: 60, height: h });
   };
   const toggleMaxRef = useRef<(id: string) => void>(() => {});
@@ -311,6 +314,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       chart.setPaneOptions({ id: "candle_pane", minHeight: 0 });
       c.getDrawPaneById(id)?.setBounding({ height: total });
     }
+    // The hidden panels' borders would stack into one thick line: none while full screen.
+    chart.setStyles({ separator: { color: "transparent" } });
     c.adjustPaneViewport(true, true, true, true, true);
   };
   const selectedRef = useRef<string | null>(null);
