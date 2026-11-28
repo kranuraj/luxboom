@@ -2464,7 +2464,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             <div
               key={sc.id}
               className={activeScale === sc.id ? "ct-scale-btns shown" : "ct-scale-btns"}
-              style={{ left: sc.left, top: sc.top - 24, width: sc.width }}
+              style={{ left: sc.left, top: sc.top - (compact ? 21 : 24), width: sc.width }}
               onMouseEnter={() => setActiveScale(sc.id)}
             >
               <button
