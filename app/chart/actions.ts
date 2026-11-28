@@ -3,6 +3,7 @@
 import { chartAccess, demoChart, loadChart, loadReplay, replayAccess, SYMBOL_RE } from "@/lib/chart/build";
 import type { ChartPayload } from "@/lib/chart/payload";
 import { isDemo } from "@/lib/config";
+import { MINI_BATCH, toMini, type MiniChart } from "@/lib/chart/mini";
 
 /**
  * A stock's chart for switching in place (the footer wheel, the side list, the search, 1D / 1W),
@@ -82,4 +83,29 @@ async function marketData(symbol: string, tfIn: string): Promise<{ ok: true; pay
   }
   const payload = await loadMarket(symbol, tf).catch(() => null);
   return payload ? { ok: true, payload } : { ok: false, reason: "none" };
+}
+
+/**
+ * The screener's grid: small charts for a handful of stocks at once (only those scrolled into view).
+ * Same checks as the chart page; a batch counts once towards the hourly limit.
+ */
+export async function miniCharts(
+  exchangeIn: string,
+  symbolsIn: string[],
+  tfIn: string,
+): Promise<{ ok: true; charts: MiniChart[] } | { ok: false; reason: "off" | "limited" | "bad" }> {
+  const exchange = String(exchangeIn).toUpperCase();
+  const tf = tfIn === "W" ? "W" : "D";
+  if (exchange !== "NSE" && exchange !== "BSE") return { ok: false, reason: "bad" };
+  if (!Array.isArray(symbolsIn)) return { ok: false, reason: "bad" };
+  const symbols = [...new Set(symbolsIn.map((s) => String(s).toUpperCase()))].filter((s) => SYMBOL_RE.test(s)).slice(0, MINI_BATCH);
+  if (!symbols.length) return { ok: true, charts: [] };
+  if (!isDemo) {
+    const access = await chartAccess();
+    if (access !== "ok") return { ok: false, reason: access };
+  }
+  const loaded = await Promise.all(
+    symbols.map((s) => (isDemo ? Promise.resolve(demoChart(exchange, s, tf)) : loadChart(exchange, s, tf).catch(() => null))),
+  );
+  return { ok: true, charts: loaded.filter((p): p is NonNullable<typeof p> => !!p).map((p) => toMini(p)) };
 }

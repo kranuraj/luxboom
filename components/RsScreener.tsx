@@ -29,6 +29,7 @@ import {
 } from "@/lib/rs";
 import { loadFno } from "@/lib/fno";
 import { fetchRs, type RsResult } from "@/lib/rs-query";
+import { MiniChartGrid, useViewMode, ViewToggle } from "@/components/MiniChartGrid";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TimeframeSelect } from "@/components/TimeframeSelect";
 import type { Exchange, Timeframe } from "@/lib/types";
@@ -105,6 +106,7 @@ type Props = {
 
 export function RsScreener({ exchange, today, demo, benchmarkName, canShare = false, timeframe = "D", onTimeframe }: Props) {
   const [sharing, setSharing] = useState<ShareRequest | null>(null);
+  const [view, setView] = useViewMode();
   const closeShare = useCallback(() => setSharing(null), []);
   const [filters, setFilters] = useState<RsFilters>(DEFAULT_RS_FILTERS);
   const [query, setQuery] = useState("");
@@ -339,6 +341,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
 
         <div className="chips rs-chips" role="group" aria-label="RS filters" ref={chipsRef}>
           {onTimeframe && <TimeframeSelect value={timeframe} onChange={onTimeframe} />}
+          <ViewToggle view={view} onChange={setView} />
           {exchange === "NSE" && (
             <button
               type="button"
@@ -410,6 +413,11 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
               </button>
             ) : null}
           </div>
+        ) : view === "grid" ? (
+          <>
+            <MiniChartGrid tf={timeframe === "W" ? "W" : "D"} label="RS charts" items={filtered.map((r) => ({ exchange: r.exchange, symbol: r.symbol, name: r.name }))} />
+            <SiteFooter className="box-footer" />
+          </>
         ) : (
           <div className={loading ? "table-frame rs-frame is-loading" : "table-frame rs-frame"} data-scrolled={edges.scrolled} data-end={edges.end}>
             <div className="table-scroll" ref={scroller} onScroll={measure}>

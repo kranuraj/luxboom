@@ -109,6 +109,21 @@ they confirm them.
 - [ ] GitHub → Settings → Code security: turn on Dependabot alerts, secret scanning and push protection.
 - [x] Decide on purging the old readable signal engine from git history (rewrites history; needs your explicit OK).
 
+## Next to build (owner's ideas)
+
+- **LuxChart split view (desktop only)**, planned for 29 Nov. Two icons in the chart's top header: single view (as now)
+  and split view. Split view shows the same stock twice, weekly on the left and daily on the right, with a
+  button to swap sides. The crosshair moves together in both: hovering a bar in one view marks the same date
+  in the other. Indicators, notes, drawings and annotations show in both views. Confirmed 28 Nov: full chart
+  page only (not the screener grid), and a line drawn on one side appears on the other straight away
+  (drawings are already stored per stock, not per timeframe, so both sides share them).
+
+- **Independent full product review**, planned for 29 Nov. Review the whole app the way a top product team would:
+  product and UX, front end, back end, architecture, code quality, security, performance, accessibility,
+  and scale for 10 lakh (1 million) users worldwide. Write a complete report. Fix on `next` straight away
+  anything that doesn't hurt the app's performance and needs no SQL or paid service. Put everything else
+  in this file as to-do items, most important first.
+
 ## Future ideas (from the indicator research, not started)
 
 - [ ] Market breadth: share of NSE stocks above their 50 / 200-day average, new highs minus new lows (cheap: the scan has the data); also a market filter for signals.

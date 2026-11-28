@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChipMenu } from "@/components/ChipMenu";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
+import { MiniChartGrid, useViewMode, ViewToggle } from "@/components/MiniChartGrid";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TableLoader } from "@/components/TableLoader";
 import { TimeframeSelect } from "@/components/TimeframeSelect";
@@ -63,6 +64,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
   const [rows, setRows] = useState<RtRow[] | undefined>(() => memory.get(key));
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [view, setView] = useViewMode();
   const [status, setStatus] = useState<"all" | "retesting" | "bounced">("all");
   const [ema, setEma] = useState<0 | 10 | 20>(0);
   const [insideOnly, setInsideOnly] = useState(false);
@@ -232,6 +234,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
         </label>
         <div className="chips" role="group" aria-label="RT filters" ref={chipsRef}>
           {onTimeframe && <TimeframeSelect value={timeframe} onChange={onTimeframe} />}
+          <ViewToggle view={view} onChange={setView} />
           <ChipMenu
             label="Status"
             value={status}
@@ -319,6 +322,11 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
               </button>
             )}
           </div>
+        ) : view === "grid" ? (
+          <>
+            <MiniChartGrid tf={timeframe === "W" ? "W" : "D"} label="Retest charts" items={filtered.map((r) => ({ exchange, symbol: r.symbol, name: r.name }))} />
+            <SiteFooter className="box-footer" />
+          </>
         ) : (
           <div className="table-frame" data-scrolled={edges.scrolled} data-end={edges.end}>
             <div className="table-scroll" ref={scroller} onScroll={measure}>
