@@ -1,0 +1,291 @@
+"use client";
+
+import Link from "next/link";
+import { LayoutGrid, Rows3 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { miniCharts } from "@/app/chart/actions";
+import { pickChart } from "@/components/ChartPicker";
+import { chartUrl } from "@/lib/chart/url";
+import { MINI_BATCH, type MiniChart } from "@/lib/chart/mini";
+
+export type MiniItem = { exchange: string; symbol: string; name?: string; note?: string };
+export type ViewMode = "table" | "grid";
+
+// ── Table / Grid, remembered for all screeners ──
+
+const VIEW_KEY = "lb:screener-view";
+const VIEW_EVENT = "lb:screener-view";
+
+export function useViewMode(): [ViewMode, (v: ViewMode) => void] {
+  const [view, setView] = useState<ViewMode>("table");
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(VIEW_KEY) === "grid") setView("grid");
+    } catch {
+      // storage blocked: the table
+    }
+    const on = (e: Event) => setView((e as CustomEvent<ViewMode>).detail);
+    window.addEventListener(VIEW_EVENT, on);
+    return () => window.removeEventListener(VIEW_EVENT, on);
+  }, []);
+  const set = (v: ViewMode) => {
+    try {
+      window.localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      // not remembered
+    }
+    window.dispatchEvent(new CustomEvent<ViewMode>(VIEW_EVENT, { detail: v }));
+  };
+  return [view, set];
+}
+
+export function ViewToggle({ view, onChange }: { view: ViewMode; onChange: (v: ViewMode) => void }) {
+  return (
+    <span className="view-toggle" role="group" aria-label="Show as">
+      <button type="button" aria-pressed={view === "table"} onClick={() => onChange("table")} title="Table">
+        <Rows3 size={15} aria-hidden="true" />
+        <span className="sr-only">Table</span>
+      </button>
+      <button type="button" aria-pressed={view === "grid"} onClick={() => onChange("grid")} title="Charts">
+        <LayoutGrid size={15} aria-hidden="true" />
+        <span className="sr-only">Charts</span>
+      </button>
+    </span>
+  );
+}
+
+// ── Loading: only cards near the screen, a few stocks per request ──
+
+type Result = MiniChart | "none" | "limited" | "off";
+const results = new Map<string, Result>();
+const waiting = new Map<string, Set<(r: Result) => void>>();
+let queue: { key: string; exchange: string; symbol: string; tf: string }[] = [];
+let timer: ReturnType<typeof setTimeout> | null = null;
+let inFlight = 0;
+const keyOf = (ex: string, sym: string, tf: string) => `${ex}:${sym}:${tf}`;
+
+function settle(key: string, r: Result) {
+  if (r !== "limited") results.set(key, r);
+  waiting.get(key)?.forEach((f) => f(r));
+  waiting.delete(key);
+  while (results.size > 400) results.delete(results.keys().next().value as string);
+}
+
+function flush() {
+  timer = null;
+  while (queue.length && inFlight < 2) {
+    const head = queue[0];
+    const batch = queue.filter((q) => q.exchange === head.exchange && q.tf === head.tf).slice(0, MINI_BATCH);
+    queue = queue.filter((q) => !batch.includes(q));
+    inFlight++;
+    miniCharts(head.exchange, batch.map((b) => b.symbol), head.tf)
+      .then((res) => {
+        if (!res.ok) return batch.forEach((b) => settle(b.key, res.reason === "bad" ? "none" : res.reason));
+        const got = new Map(res.charts.map((c) => [c.symbol, c]));
+        batch.forEach((b) => settle(b.key, got.get(b.symbol) ?? "none"));
+      })
+      .catch(() => batch.forEach((b) => settle(b.key, "none")))
+      .finally(() => {
+        inFlight--;
+        if (queue.length && !timer) timer = setTimeout(flush, 0);
+      });
+  }
+}
+
+function request(exchange: string, symbol: string, tf: string, done: (r: Result) => void) {
+  const key = keyOf(exchange, symbol, tf);
+  const hit = results.get(key);
+  if (hit) return done(hit), () => undefined;
+  const set = waiting.get(key) ?? new Set();
+  set.add(done);
+  if (!waiting.has(key)) {
+    waiting.set(key, set);
+    queue.push({ key, exchange, symbol, tf });
+    if (!timer) timer = setTimeout(flush, 60);
+  }
+  return () => {
+    set.delete(done);
+    // Scrolled past before it was asked for: not needed any more.
+    if (!set.size) {
+      waiting.delete(key);
+      queue = queue.filter((q) => q.key !== key);
+    }
+  };
+}
+
+// ── Drawing ──
+
+const EMA = ["#808080", "#5C9DF6", "#66BB6B", "#F77C80"];
+
+function draw(cv: HTMLCanvasElement, m: MiniChart) {
+  const w = cv.clientWidth;
+  const h = cv.clientHeight;
+  if (!w || !h) return;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(w * dpr);
+  cv.height = Math.round(h * dpr);
+  const g = cv.getContext("2d");
+  if (!g) return;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const css = getComputedStyle(cv);
+  const dark = css.getPropertyValue("--mini-dark").trim() === "1";
+  const up = dark ? "#26a69a" : "#089981";
+  const down = "#f23645";
+  const n = m.c.length;
+  if (!n) return;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = 0; i < n; i++) {
+    lo = Math.min(lo, m.l[i]);
+    hi = Math.max(hi, m.h[i]);
+  }
+  for (const s of m.ema) for (const v of s) if (v != null) (lo = Math.min(lo, v)), (hi = Math.max(hi, v));
+  const pad = (hi - lo) * 0.08 || 1;
+  lo -= pad;
+  hi += pad;
+  const right = 4;
+  const step = (w - right) / n;
+  const x = (i: number) => i * step + step / 2;
+  const y = (v: number) => h - ((v - lo) / (hi - lo)) * h;
+  const body = Math.max(1, step * 0.7);
+  for (let i = 0; i < n; i++) {
+    const rise = m.c[i] >= m.o[i];
+    g.fillStyle = g.strokeStyle = rise ? up : down;
+    g.lineWidth = 1;
+    const cx = Math.round(x(i)) + 0.5;
+    g.beginPath();
+    g.moveTo(cx, y(m.h[i]));
+    g.lineTo(cx, y(m.l[i]));
+    g.stroke();
+    const top = y(Math.max(m.o[i], m.c[i]));
+    g.fillRect(cx - body / 2, top, body, Math.max(1, y(Math.min(m.o[i], m.c[i])) - top));
+  }
+  m.ema.forEach((s, k) => {
+    g.strokeStyle = EMA[k];
+    g.lineWidth = 1.2;
+    g.beginPath();
+    let on = false;
+    s.forEach((v, i) => {
+      if (v == null) return (on = false);
+      if (on) g.lineTo(x(i), y(v));
+      else g.moveTo(x(i), y(v)), (on = true);
+    });
+    g.stroke();
+  });
+  const dot = (i: number, v: number, color: string) => {
+    g.fillStyle = color;
+    g.beginPath();
+    g.arc(x(i), y(v), 2.6, 0, Math.PI * 2);
+    g.fill();
+  };
+  m.green.forEach(([i, d, v]) => dot(i, v, d ? (dark ? "#3fa648" : "#227728") : "#81C784"));
+  m.red.forEach(([i, d, v]) => dot(i, v, d ? "#F85260" : "#FBA1A4"));
+  g.fillStyle = dark ? "#f5c542" : "#b8860b";
+  m.breakouts.forEach(([i, v]) => {
+    const cx = x(i);
+    const cy = y(v);
+    g.beginPath();
+    g.moveTo(cx, cy - 4);
+    g.lineTo(cx + 4, cy);
+    g.lineTo(cx, cy + 4);
+    g.lineTo(cx - 4, cy);
+    g.closePath();
+    g.fill();
+  });
+}
+
+function MiniCard({ item, tf }: { item: MiniItem; tf: "D" | "W" }) {
+  const box = useRef<HTMLLIElement>(null);
+  const cv = useRef<HTMLCanvasElement>(null);
+  const [res, setRes] = useState<Result | null>(() => results.get(keyOf(item.exchange, item.symbol, tf)) ?? null);
+
+  useEffect(() => {
+    if (res) return;
+    const el = box.current;
+    if (!el) return;
+    let cancel: (() => void) | null = null;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting && !cancel) cancel = request(item.exchange, item.symbol, tf, setRes);
+        else if (!e.isIntersecting && cancel) cancel(), (cancel = null);
+      },
+      { rootMargin: "300px 0px" },
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      cancel?.();
+    };
+  }, [res, item.exchange, item.symbol, tf]);
+
+  useEffect(() => {
+    const c = cv.current;
+    if (!c || !res || typeof res === "string") return;
+    const paint = () => draw(c, res);
+    paint();
+    const ro = new ResizeObserver(paint);
+    ro.observe(c);
+    // Theme switches (the page's own switch and the system's).
+    const mo = new MutationObserver(paint);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    mq.addEventListener("change", paint);
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+      mq.removeEventListener("change", paint);
+    };
+  }, [res]);
+
+  const href = chartUrl(item.exchange, item.symbol, tf);
+  const last = res && typeof res !== "string" ? res : null;
+  const chg = last && last.c.length > 1 ? (last.c[last.c.length - 1] / last.c[last.c.length - 2] - 1) * 100 : null;
+  return (
+    <li ref={box} className="mini-card" onClick={(e) => pickChart(e, item.exchange, item.symbol, tf)}>
+      <div className="mini-head">
+        <Link className="symbol" href={href} prefetch={false} onClick={(e) => pickChart(e, item.exchange, item.symbol, tf)}>
+          {item.symbol}
+        </Link>
+        {item.note && <span className="mini-note">{item.note}</span>}
+        {last && (
+          <span className="mini-price">
+            {last.c[last.c.length - 1].toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+            {chg != null && <span className={chg >= 0 ? "up" : "down"}> {chg >= 0 ? "+" : ""}{chg.toFixed(2)}%</span>}
+          </span>
+        )}
+      </div>
+      {item.name && item.name !== item.symbol && <div className="mini-name">{item.name}</div>}
+      <div className="mini-plot">
+        {last ? (
+          <canvas ref={cv} aria-label={`${item.symbol} chart with LuxBoom`} role="img" />
+        ) : res === "limited" ? (
+          <p className="mini-msg">Chart limit reached for this hour.</p>
+        ) : res === "off" ? (
+          <p className="mini-msg">Charts are switched off for now.</p>
+        ) : res === "none" ? (
+          <p className="mini-msg">No chart yet.</p>
+        ) : (
+          <span className="mini-wait" aria-label="Loading" />
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** The screener's stocks as small charts with LuxBoom; each loads when it scrolls near the screen. */
+export function MiniChartGrid({ items, tf, label }: { items: MiniItem[]; tf: "D" | "W"; label: string }) {
+  // One card per stock (a stock can appear on several days).
+  const seen = new Set<string>();
+  const unique = items.filter((i) => {
+    const k = `${i.exchange}:${i.symbol}`;
+    return seen.has(k) ? false : (seen.add(k), true);
+  });
+  return (
+    <ul className="mini-grid" aria-label={label}>
+      {unique.map((i) => (
+        <MiniCard key={`${i.exchange}:${i.symbol}:${tf}`} item={i} tf={tf} />
+      ))}
+    </ul>
+  );
+}
