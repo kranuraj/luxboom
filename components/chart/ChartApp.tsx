@@ -33,7 +33,7 @@ import { EmojiPicker } from "./EmojiPicker";
 import { MarketsGroup, PanelIcon, PANELS, SidePanel, TabPanel, WatchPanel, type IndicatorSwitch, type PanelId } from "./SidePanel";
 import { StockLogo } from "@/components/StockLogo";
 import { matchBar, openSplitChannel, splitPaneId, type SplitMsg, type SplitOut } from "@/lib/chart/split";
-import { Columns2 } from "lucide-react";
+import { ArrowLeftRight, Columns2 } from "lucide-react";
 import { IndicatorIcon } from "./IndicatorIcon";
 import { toast } from "@/lib/toast";
 import { CHART_RS_BENCHMARKS } from "@/lib/rs";
@@ -266,7 +266,24 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [paneId, setPaneId] = useState<string | null>(null);
   useEffect(() => setPaneId(splitPaneId()), []);
   const splitCh = useRef<BroadcastChannel | null>(null);
+  const pickToolRef = useRef<(id: ToolId | null) => void>(() => undefined);
   const selfId = useRef(Math.random().toString(36).slice(2));
+  // This page's own split (desktop): on / off and which side the other timeframe sits, remembered.
+  const [split, setSplit] = useState(false);
+  const [otherLeft, setOtherLeft] = useState(true);
+  const [splitId] = useState(() => Math.random().toString(36).slice(2, 12));
+  useEffect(() => {
+    if (splitPaneId() || !window.matchMedia("(min-width: 900px)").matches) return;
+    setSplit(readLocal("lb_chart_split") === "on");
+    setOtherLeft(readLocal("lb_chart_split_side") !== "right");
+  }, []);
+  /** The split's other chart: weekly beside daily, daily beside weekly or monthly. */
+  const otherTf: Timeframe = payload.tf === "D" ? "W" : "D";
+  /** The stock the other chart opened on (it then follows the stock messages, without reloading). */
+  const splitStart = useRef(payload.symbol);
+  if (!split) splitStart.current = payload.symbol;
+  /** The channel this chart talks on: as the bare side, or as the page with its split on. */
+  const chanId = paneId ?? (split ? splitId : null);
   const post = (m: SplitOut) => splitCh.current?.postMessage({ ...m, from: selfId.current });
   const pendingId = useRef<string | null>(null);
   const saveTimer = useRef<number | null>(null);
@@ -1185,6 +1202,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       ...handlers,
     }) as string | null;
   };
+  pickToolRef.current = pickTool;
   // The brush stays on after each stroke until another tool, its own button or Escape turns it off.
   const rearmRef = useRef<(t: ToolId) => void>(() => undefined);
   // Only the brush stays on (write again and again); other tools are picked for each drawing.
@@ -1759,10 +1777,14 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   };
   const switchRef = useRef(switchTo);
   switchRef.current = switchTo;
-  // Split view: crosshair, drawings and stock follow the other side.
+  // Split view: crosshair, drawings, stock and drawing tool follow the other side.
   useEffect(() => {
-    if (!paneId) return;
-    const ch = openSplitChannel(paneId);
+    post({ t: "tool", id: tool });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tool]);
+  useEffect(() => {
+    if (!chanId) return;
+    const ch = openSplitChannel(chanId);
     if (!ch) return;
     splitCh.current = ch;
     const chart = chartRef.current;
@@ -1802,6 +1824,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         unplaced.current = [];
         restore(c, m.list as SavedDrawing[]);
         snap.current = serialize();
+      } else if (m.t === "tool") {
+        if (m.id !== toolRef.current) pickToolRef.current(m.id as ToolId | null);
       } else if (m.t === "stock") {
         if (m.ex !== p.exchange || m.sym !== p.symbol) switchRef.current(m.ex, m.sym, p.tf);
       }
@@ -1812,7 +1836,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       splitCh.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paneId]);
+  }, [chanId]);
   const goTo = (item: { exchange: string; symbol: string } | null) => {
     if (!item) return;
     setMenu(null);
@@ -2459,9 +2483,35 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           </button>
           <span className="tb-fill" aria-hidden="true" />
           {!paneId && !market && (
-            <a className="tb-btn tb-icon tb-split" href={`/chart/${exchange}/${encodeURIComponent(symbol)}?split=1`} aria-label="Split view: weekly and daily" data-tip="Split view: weekly | daily">
-              <Columns2 size={18} strokeWidth={1.8} aria-hidden="true" />
-            </a>
+            <>
+              <button
+                type="button"
+                className="tb-btn tb-icon tb-split"
+                aria-pressed={split}
+                aria-label={split ? "One chart" : "Split view: weekly and daily"}
+                data-tip={split ? "One chart" : "Split view: weekly | daily"}
+                onClick={() => {
+                  setSplit(!split);
+                  writeLocal("lb_chart_split", split ? "off" : "on");
+                }}
+              >
+                <Columns2 size={18} strokeWidth={1.8} aria-hidden="true" />
+              </button>
+              {split && (
+                <button
+                  type="button"
+                  className="tb-btn tb-icon tb-split"
+                  aria-label="Swap sides"
+                  data-tip="Swap sides"
+                  onClick={() => {
+                    setOtherLeft(!otherLeft);
+                    writeLocal("lb_chart_split_side", otherLeft ? "right" : "left");
+                  }}
+                >
+                  <ArrowLeftRight size={18} strokeWidth={1.8} aria-hidden="true" />
+                </button>
+              )}
+            </>
           )}
           <button type="button" className="tb-btn tb-icon" aria-label={fullscreen ? "Exit full screen" : "Full screen"} data-tip={fullscreen ? "Exit full screen" : "Full screen"} onClick={toggleFullscreen}>
             {fullscreen ? <Minimize size={18} strokeWidth={1.8} aria-hidden="true" /> : <Maximize size={18} strokeWidth={1.8} aria-hidden="true" />}
@@ -2542,6 +2592,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             }}
           />
         )}
+        <div className="ct-split" data-on={split && !paneId ? "" : undefined} data-other-left={otherLeft ? "" : undefined}>
         <div className="ct-stage">
           <div
             ref={boxRef}
@@ -2721,6 +2772,15 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               </span>
             )}
           </div>
+        </div>
+          {split && !paneId && (
+            <iframe
+              key={`${splitId}:${otherTf}`}
+              className="ct-other"
+              src={`/chart/${exchange}/${encodeURIComponent(splitStart.current)}?tf=${otherTf}&pane=${splitId}`}
+              title={`${symbol} ${otherTf === "W" ? "weekly" : "daily"} chart`}
+            />
+          )}
         </div>
         {!compact && (
           <SidePanel demo={demo} exchange={listExchange} current={{ exchange, symbol }} open={sidePanel} onOpen={openSide} onGo={goFromList} onList={onPanelList} indicators={indicatorSwitches} />

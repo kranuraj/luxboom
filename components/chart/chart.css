@@ -3343,18 +3343,12 @@ label.sd-row.sd-check {
 }
 
 /* ── Split view (desktop): weekly | daily ── */
-.split-page { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: var(--bg); color: var(--ink); }
-.split-head { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--rule); }
-.split-title { font-size: 16px; font-weight: 650; margin: 0; display: flex; align-items: baseline; gap: 6px; }
-.split-labels { margin-left: auto; font-size: 12px; color: var(--ink-3); }
-.split-body { flex: 1; display: flex; min-height: 0; }
-.split-pane { flex: 1 1 50%; min-width: 0; border: 0; height: 100%; background: var(--bg); }
-.split-w { order: 1; border-right: 1px solid var(--rule); }
-.split-d { order: 2; }
-.split-body[data-weekly-right] .split-w { order: 2; border-right: 0; border-left: 1px solid var(--rule); }
-.split-body[data-weekly-right] .split-d { order: 1; }
-/* Phones and small screens: one chart (daily) only. */
-@media (max-width: 899px) { .split-w { display: none; } .split-labels { display: none; } }
-/* Inside a split view: no way out of the frame, and no split within a split. */
-.chart-page[data-pane] .ct-back { display: none; }
-@media (max-width: 899px) { .tb-split { display: none; } }
+@media (max-width: 899px) { .tb-split { display: none; } .ct-other { display: none; } }
+.ct-split { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.ct-split > .ct-stage { flex: 1 1 50%; }
+.ct-other { flex: 1 1 50%; min-width: 0; border: 0; border-left: 1px solid var(--rule); background: transparent; order: 2; }
+.ct-split[data-other-left] > .ct-other { order: 0; border-left: 0; border-right: 1px solid var(--rule); }
+.ct-split[data-other-left] > .ct-stage { order: 1; }
+/* The bare chart inside a split: only the chart, the page around it has the header, tools and list. */
+.chart-page[data-pane] > *:not(.ct-body) { display: none !important; }
+.chart-page[data-pane] .ct-body > *:not(.ct-split) { display: none !important; }

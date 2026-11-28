@@ -1,12 +1,15 @@
-// Split view (desktop): the same stock weekly | daily, each in its own frame of this site. The two
-// charts and the page around them talk over a BroadcastChannel named after the split.
+// Split view (desktop): the chart page shows a second chart of the same stock in the other timeframe
+// (weekly | daily). The second one is a bare chart in a frame of this site; one tool rail, one watch
+// list and one header (the page's own) drive both. The two talk over a BroadcastChannel.
 
 export type SplitMsg =
   /** Crosshair at the bar starting `ts` (the next bar starts `next`), at `price`; null when it leaves. */
   | { t: "x"; from: string; ts: number; next: number; price: number | null }
   | { t: "x"; from: string; ts: null }
   | { t: "draw"; from: string; ex: string; sym: string; list: unknown[] }
-  | { t: "stock"; from: string; ex: string; sym: string };
+  | { t: "stock"; from: string; ex: string; sym: string }
+  /** The drawing tool picked on either side (null: none), so the shared tool rail works on both. */
+  | { t: "tool"; from: string; id: string | null };
 
 /** This chart's split id, when it is one side of a split view (?pane=<id>). */
 export function splitPaneId(): string | null {

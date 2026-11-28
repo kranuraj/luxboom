@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChartApp } from "@/components/chart/ChartApp";
-import { SplitChart } from "@/components/chart/SplitChart";
 import { demoChart, loadChart, loadChartDefaultStyles, loadChartSettings, chartAccess, SYMBOL_RE } from "@/lib/chart/build";
 import { isDemo } from "@/lib/config";
 import { tradingViewUrl } from "@/lib/chart/url";
@@ -14,14 +13,12 @@ export async function generateMetadata({ params }: { params: Promise<Params> }) 
 }
 
 // The chart page: candles and LuxBoom / LuxRS / LuxVol, computed here on the server.
-export default async function ChartPage({ params, searchParams }: { params: Promise<Params>; searchParams: Promise<{ tf?: string; split?: string }> }) {
+export default async function ChartPage({ params, searchParams }: { params: Promise<Params>; searchParams: Promise<{ tf?: string }> }) {
   const p = await params;
   const exchange = p.exchange.toUpperCase();
   const symbol = decodeURIComponent(p.symbol).toUpperCase();
   if (exchange === "MKT") return marketPage(symbol, (await searchParams).tf);
   if ((exchange !== "NSE" && exchange !== "BSE") || !SYMBOL_RE.test(symbol)) notFound();
-  // Split view (desktop): weekly | daily side by side, each side a chart of its own (with its own checks).
-  if ((await searchParams).split === "1") return <SplitChart exchange={exchange} symbol={symbol} />;
   const tfParam = (await searchParams).tf?.toUpperCase();
   const tf = tfParam === "W" ? "W" : tfParam === "M" ? "M" : "D";
   // The access check and the member's settings at the same time (both are needed for a member's chart).
