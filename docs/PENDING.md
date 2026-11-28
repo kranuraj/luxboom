@@ -30,7 +30,7 @@ they confirm them.
 - [ ] GD Breakout check (`purple-check` branch): send TradingView daily candles (O/H/L/C) for APTUS, HALDYNGL and ARIS on 17–20 Nov, so the remaining one-day GD differences vs NSE prices can be explained.
 - [x] Add `ACCESS_COOKIE_SECRET` in Vercel → luxboom-txfl → Settings → Environment Variables (Production), done 28 Nov. (Its own key for the access cookie; the cookie cache already worked with the server key, so no speed change.)
 - [ ] Turn on two-factor login for the admin account.
-- [ ] Missing logos: 123 small / recent NSE stocks have no logo (`docs/missing-logos.md`). Ask Claude to start the Stock logos workflow (now that Actions runs again), then merge its result.
+- [x] Missing logos: workflow run 28 Nov added 102; 22 stocks still have no usable logo (`docs/missing-logos.md`), letter mark for those.
 - [x] Run `supabase/devices.sql` (2 devices per member, one active session; admins exempt) and merge `devices`.
 - [x] Re-run just the `is_member` function at the end of `supabase/devices.sql` (switches the one-session check back on after the rollback).
 - [x] Run `supabase/security-log.sql` (Admin → Security log).
