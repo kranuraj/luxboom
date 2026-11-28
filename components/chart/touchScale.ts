@@ -24,7 +24,7 @@ type Box = { left: number; top: number; width: number; height: number };
 const CANDLE = "candle_pane";
 const DOUBLE_TAP_MS = 320;
 /** How far from a border (px) a touch still grabs it. */
-const BORDER_GRAB = 12;
+const BORDER_GRAB = 18;
 export const MIN_PANE = 48;
 
 export function attachTouchPriceScale(
@@ -40,6 +40,7 @@ export function attachTouchPriceScale(
   onDoubleTapPane?: (id: string) => void,
 ): () => void {
   const c = chart as Internal;
+  const minOf = (id: string) => Math.max(MIN_PANE, (c.getDrawPaneById(id) as unknown as { getOptions(): { minHeight?: number } } | null)?.getOptions().minHeight ?? 0);
   const axisOf = (id: string) => c.getDrawPaneById?.(id)?.getAxisComponent() ?? null;
   type Drag =
     | { kind: "scale"; pane: string; startY: number; start: Range }
@@ -49,8 +50,7 @@ export function attachTouchPriceScale(
   let drag: Drag | null = null;
   let lastTap = { pane: "", at: 0 };
   let lastBodyTap = { pane: "", at: 0, x: 0, y: 0 };
-  // As in TradingView's app: the first tap on a border selects it (a light-blue bar), then it drags.
-  // A tap anywhere else lets it go.
+  // As in TradingView's app: a border drags straight away, with a thin blue line while it is held.
   let picked: { upper: string; lower: string } | null = null;
   const bar = document.createElement("div");
   bar.className = "ct-divider-pick";
@@ -96,12 +96,10 @@ export function attachTouchPriceScale(
       if (lower && upper && Math.abs(p.y - lower.top) <= BORDER_GRAB && p.x <= lower.left + lower.width) {
         e.preventDefault();
         e.stopPropagation();
-        if (picked?.upper === ids[k - 1] && picked.lower === ids[k]) {
-          drag = { kind: "border", upper: ids[k - 1], lower: ids[k], startY: p.y, upperH: upper.height, lowerH: lower.height };
-        } else {
-          picked = { upper: ids[k - 1], lower: ids[k] };
-          placeBar();
-        }
+        // Grab and drag straight away (the thin blue line shows while it is held).
+        picked = { upper: ids[k - 1], lower: ids[k] };
+        placeBar();
+        drag = { kind: "border", upper: ids[k - 1], lower: ids[k], startY: p.y, upperH: upper.height, lowerH: lower.height };
         return;
       }
     }
@@ -136,7 +134,11 @@ export function attachTouchPriceScale(
         }
         lastBodyTap = { pane: id, at: e.timeStamp, x: p.x, y: p.y };
         // Like TradingView: the chart moves up / down straight away (auto-fit turns off; A brings it back).
-        drag = { kind: "pan", pane: id, startY: p.y, startX: p.x, start: { ...y.getRange() }, engaged: !y.getAutoCalcTickFlag() };
+        // Indicator panels (LuxRS, LuxVol) keep fitting themselves: a drag inside one only scrolls in
+        // time, so it can never slide away from the candles. Once its price scale is dragged by hand,
+        // it moves up / down like the candles do.
+        if (id !== CANDLE && y.getAutoCalcTickFlag()) return;
+        drag = { kind: "pan", pane: id, startY: p.y, startX: p.x, start: { ...y.getRange() }, engaged: id === CANDLE && !y.getAutoCalcTickFlag() };
       }
       return;
     }
@@ -147,13 +149,14 @@ export function attachTouchPriceScale(
     const dy = local(e.touches[0]).y - drag.startY;
     if (drag.kind === "border") {
       // The candles take whatever is left; between two indicator panels, one grows as the other shrinks.
-      const lowerH = Math.max(MIN_PANE, drag.lowerH - dy);
+      const lowerH = Math.max(minOf(drag.lower), drag.lowerH - dy);
       if (drag.upper === CANDLE) {
         // Keep at least 120 px of candles.
         chart.setPaneOptions({ id: drag.lower, height: Math.min(lowerH, drag.lowerH + drag.upperH - 120) });
       } else {
+        // Never past either panel's own minimum (KLineCharts would hold it there and the candles would shrink).
         const total = drag.upperH + drag.lowerH;
-        const lower = Math.min(total - MIN_PANE, lowerH);
+        const lower = Math.max(minOf(drag.lower), Math.min(total - minOf(drag.upper), lowerH));
         chart.setPaneOptions({ id: drag.upper, height: total - lower });
         chart.setPaneOptions({ id: drag.lower, height: lower });
       }
@@ -196,6 +199,8 @@ export function attachTouchPriceScale(
         const h = c.getSize(id, DomPosition.Root)?.height;
         if (h) onResized(id, Math.round(h));
       }
+      picked = null;
+      placeBar();
     }
     drag = null;
   };
@@ -481,4 +486,33 @@ export function attachDragScrolls(chart: Chart, box: HTMLElement): () => void {
   };
   box.addEventListener("touchstart", onStart, { capture: true, passive: true });
   return () => box.removeEventListener("touchstart", onStart, { capture: true });
+}
+
+/**
+ * Crosshair on touch, as in TradingView's app: a tap never brings it up (and hides one that is
+ * showing); a long press brings it up and it then follows the finger (KLineCharts' own long tap).
+ */
+export function tapHidesCrosshair(chart: Chart): void {
+  type Ev = {
+    tapEvent(e: unknown): boolean;
+    _touchCoordinate: unknown;
+    _touchCancelCrosshair: boolean;
+    __lbTap?: boolean;
+    _chart: { getChartStore(): { getTooltipStore(): { setCrosshair(c?: unknown, o?: unknown): void } }; updatePane(level: number): void };
+  };
+  const ev = (chart as unknown as { _chartEvent?: Ev })._chartEvent;
+  if (!ev || ev.__lbTap) return;
+  ev.__lbTap = true;
+  const original = ev.tapEvent.bind(ev);
+  ev.tapEvent = (e: unknown) => {
+    const was = ev._touchCoordinate;
+    const consumed = original(e);
+    // Only the plain tap that just put the crosshair up (not a tap on a drawing).
+    if (consumed && ev._touchCoordinate !== null && ev._touchCoordinate !== was) {
+      ev._touchCoordinate = null;
+      ev._chart.getChartStore().getTooltipStore().setCrosshair();
+      ev._chart.updatePane(1);
+    }
+    return consumed;
+  };
 }

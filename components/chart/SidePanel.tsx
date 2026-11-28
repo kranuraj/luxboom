@@ -149,7 +149,7 @@ export function TabPanel({ demo, exchange, tab, current, onGo, onList }: { demo:
         <ul className="sp-list">
           {items.map((i) => (
             <li key={`${i.exchange}:${i.symbol}`} className="sp-row" aria-current={same(i, current) ? "true" : undefined}>
-              <button type="button" className="sp-go" ref={same(i, current) ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} onClick={() => onGo(i, label, items)}>
+              <button type="button" className="sp-go" data-chart={`${i.exchange}:${i.symbol}`} ref={same(i, current) ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} onClick={() => onGo(i, label, items)}>
                 <StockLogo symbol={i.symbol} />
                 <span className="sp-sym" title={i.tag ? `${i.name} · ${i.tag}` : i.name}>
                   {i.symbol}
@@ -338,7 +338,7 @@ export function WatchPanel({ demo, exchange, current, onGo, onList }: { demo: bo
               <span className="sp-grip" aria-hidden="true">
                 <GripVertical size={13} strokeWidth={1.8} />
               </span>
-              <button type="button" className="sp-go" ref={same(i, current) ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} onClick={() => onGo(i, list?.name ?? "Watch list", items)}>
+              <button type="button" className="sp-go" data-chart={`${i.exchange}:${i.symbol}`} ref={same(i, current) ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} onClick={() => onGo(i, list?.name ?? "Watch list", items)}>
                 <StockLogo symbol={i.symbol} />
                 <span className="sp-sym" title={names.get(`${i.exchange}:${i.symbol}`)}>
                   {i.symbol}
@@ -380,7 +380,7 @@ export function MarketsGroup({ current, onGo }: { current: WatchItem; onGo: Go }
       <ul className="sp-list">
         {MARKET_ITEMS.map((i) => (
           <li key={i.symbol} className="sp-row" aria-current={same(i, current) ? "true" : undefined}>
-            <button type="button" className="sp-go" onClick={() => onGo(i, "Markets", MARKET_ITEMS)}>
+            <button type="button" className="sp-go" data-chart={`${i.exchange}:${i.symbol}`} onClick={() => onGo(i, "Markets", MARKET_ITEMS)}>
               <StockLogo symbol={i.symbol} />
               <span className="sp-sym" title={`${i.name} · ${i.label}`}>
                 {i.label}

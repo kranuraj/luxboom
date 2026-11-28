@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, CircleCheck } from "lucide-react";
+import { CircleAlert, CircleCheck, X } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { dismiss, getToasts, subscribeToasts } from "@/lib/toast";
 
@@ -14,10 +14,13 @@ export function Toaster() {
       {list.map((t) => (
         <div key={t.id} className={`toast ${t.tone}`}>
           {t.tone === "error" ? <CircleAlert size={16} strokeWidth={2} aria-hidden="true" /> : <CircleCheck size={16} strokeWidth={2} aria-hidden="true" />}
-          <span>{t.text}</span>
+          <span className="toast-text" title={t.text}>
+            {t.text}
+          </span>
           {t.action && (
             <button
               type="button"
+              className="toast-action"
               onClick={() => {
                 t.action!.run();
                 dismiss(t.id);
@@ -26,6 +29,9 @@ export function Toaster() {
               {t.action.label}
             </button>
           )}
+          <button type="button" className="toast-close" aria-label="Close" onClick={() => dismiss(t.id)}>
+            <X size={14} strokeWidth={2} aria-hidden="true" />
+          </button>
         </div>
       ))}
     </div>

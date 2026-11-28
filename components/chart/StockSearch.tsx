@@ -5,7 +5,7 @@ import { activeList, useWatchlists } from "@/lib/watchlist";
 import { hasLogo, StockLogo } from "@/components/StockLogo";
 import { Clock3, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { loadSearchLists, readRecent, SEARCH_TABS, searchItems, type SearchItem, type SearchLists, type SearchTab } from "@/lib/chart/search-data";
+import { loadSearchLists, readRecent, readyLists, SEARCH_TABS, searchItems, type SearchItem, type SearchLists, type SearchTab } from "@/lib/chart/search-data";
 import type { Exchange } from "@/lib/types";
 
 type Props = {
@@ -52,7 +52,8 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose 
   const [tab, setTab] = useState<SearchTab | "watch">(startTab);
   const ws = useWatchlists(demo);
   const watchList = activeList(ws);
-  const [lists, setLists] = useState<SearchLists | null>(null);
+  // Already loaded by the chart page: the stocks show in the first frame.
+  const [lists, setLists] = useState<SearchLists | null>(() => readyLists(exchange));
   const [failed, setFailed] = useState(false);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -195,6 +196,7 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose 
                       aria-selected={k === active}
                       aria-current={i.symbol === symbol ? "true" : undefined}
                       className="ss-row"
+                      data-chart={`${i.exchange}:${i.symbol}`}
                       onMouseEnter={() => setActive(k)}
                       onClick={() => pick(i)}
                     >

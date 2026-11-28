@@ -1137,11 +1137,25 @@
 .ct-to-latest:hover {
   color: #2962ff;
 }
+/* Phones: the pair always fits inside the price scale (TradingView): the buttons narrow to share its
+   width rather than the scale growing. */
 @media (max-width: 720px) {
+  .ct-scale-btns {
+    gap: 2px;
+    padding: 0 2px;
+    box-sizing: border-box;
+  }
   .ct-scale-btns button {
-    width: 24px;
-    height: 24px;
-    font-size: 12px;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 20px;
+    width: auto;
+    height: 18px;
+    border-radius: 3px;
+    font-size: 10.5px;
+  }
+  .ct-scale-btns.shown::before {
+    inset: -2px 0;
   }
 }
 
@@ -3190,11 +3204,10 @@ label.sd-row.sd-check {
   position: absolute;
   left: 0;
   z-index: 6;
-  height: 6px;
-  margin-top: -3px;
-  border-radius: 3px;
-  background: rgba(41, 98, 255, 0.45);
-  box-shadow: 0 0 0 3px rgba(41, 98, 255, 0.15);
+  /* TradingView: a thin, solid blue line on the border, nothing around it. */
+  height: 2px;
+  margin-top: -1px;
+  background: #2962ff;
   pointer-events: none;
 }
 
@@ -3318,5 +3331,13 @@ label.sd-row.sd-check {
   }
   .ct-dock-actions .ct-dock-btn {
     width: 36px;
+  }
+}
+
+/* Phones: the desktop side strip never shows, not even for the first frame before the page knows
+   it is on a phone. */
+@media (max-width: 720px) {
+  .sp {
+    display: none;
   }
 }

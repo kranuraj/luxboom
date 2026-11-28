@@ -64,6 +64,77 @@ export interface BoomOptions {
   watermarkPos: WatermarkPos;
   /** Its size, 1 (small) to 4 (the full, original size). */
   watermarkSize: number;
+  /** The Momentum mark's shape (above the candle). */
+  momentumShape: MarkShape;
+  /** LuxBoom's marks (Green / Red Dots, GD Breakout ◆, Momentum mark): 1 (as before), 2 or 3 (bigger). */
+  markSize: number;
+}
+export type MarkShape = "triangle" | "star" | "plus" | "arrow" | "cross";
+export const MARK_SHAPES: { id: MarkShape; label: string }[] = [
+  { id: "triangle", label: "Triangle" },
+  { id: "star", label: "Star" },
+  { id: "plus", label: "Plus" },
+  { id: "arrow", label: "Arrow" },
+  { id: "cross", label: "Cross" },
+];
+/** Scale for each mark size step. */
+export const markScale = (n: number | undefined) => [1, 1.3, 1.6][Math.max(1, Math.min(3, Math.round(n ?? 1))) - 1];
+
+/** A mark whose bottom centre sits at (cx, base), `s` its half width. */
+export function drawMarkShape(ctx: CanvasRenderingContext2D, shape: MarkShape, cx: number, base: number, s: number) {
+  const cy = base - s;
+  ctx.beginPath();
+  if (shape === "star") {
+    // Five points with slightly rounded tips.
+    const outer = s * 1.3;
+    const inner = outer * 0.45;
+    const pts: [number, number][] = [];
+    for (let k = 0; k < 10; k++) {
+      const a = -Math.PI / 2 + (k * Math.PI) / 5;
+      const r = k % 2 ? inner : outer;
+      pts.push([cx + r * Math.cos(a), cy + 0.1 * s + r * Math.sin(a)]);
+    }
+    ctx.lineJoin = "round";
+    ctx.moveTo((pts[0][0] + pts[9][0]) / 2, (pts[0][1] + pts[9][1]) / 2);
+    for (let k = 0; k < 10; k++) {
+      const p = pts[k];
+      const n = pts[(k + 1) % 10];
+      ctx.arcTo(p[0], p[1], (p[0] + n[0]) / 2, (p[1] + n[1]) / 2, k % 2 ? 0.05 * s : 0.14 * s);
+    }
+    ctx.closePath();
+    ctx.fill();
+    return;
+  }
+  if (shape === "plus" || shape === "cross") {
+    const t = Math.max(1.2, s * 0.42);
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (shape === "cross") ctx.rotate(Math.PI / 4);
+    const a = shape === "cross" ? s * 1.15 : s;
+    ctx.fillRect(-a, -t / 2, 2 * a, t);
+    ctx.fillRect(-t / 2, -a, t, 2 * a);
+    ctx.restore();
+    return;
+  }
+  if (shape === "arrow") {
+    // An upward arrow: head and a short stem.
+    const w = s * 0.4;
+    ctx.moveTo(cx, base - 2 * s);
+    ctx.lineTo(cx + s, base - s);
+    ctx.lineTo(cx + w, base - s);
+    ctx.lineTo(cx + w, base);
+    ctx.lineTo(cx - w, base);
+    ctx.lineTo(cx - w, base - s);
+    ctx.lineTo(cx - s, base - s);
+    ctx.closePath();
+    ctx.fill();
+    return;
+  }
+  ctx.moveTo(cx, base - 2 * s);
+  ctx.lineTo(cx - s, base);
+  ctx.lineTo(cx + s, base);
+  ctx.closePath();
+  ctx.fill();
 }
 export type WatermarkPos = "tl" | "tr" | "c" | "bl" | "br";
 
@@ -119,6 +190,8 @@ export const DEFAULT_BOOM: BoomOptions = {
   watermarkColor: "",
   watermarkPos: "c",
   watermarkSize: 4,
+  momentumShape: "triangle",
+  markSize: 1,
 };
 
 export interface Extend {
@@ -202,9 +275,9 @@ function drawTable(
   topOffset = 0,
   /** Stretch across the whole panel (cells share the extra room). */
   fill = false,
-) {
+): number {
   let rows = rowsIn;
-  if (!rows.length) return;
+  if (!rows.length) return 0;
   // Fit the panel: first a smaller font and tighter cells (down to 9 px), then two rows; a table
   // never runs off the edge (a wide price scale on a phone leaves the panel narrower).
   const natural = (sz: number, pad: number, rs: Cell[][]) => {
@@ -290,6 +363,32 @@ function drawTable(
       x += colW[ci];
     });
   });
+  return y0 + h;
+}
+
+/**
+ * Room each indicator panel needs at its top (its table, plus labels drawn above the bars), in px.
+ * The chart reads it after drawing and sets the panel's top gap, so the lines, bars and labels
+ * always start below the table and never under it.
+ */
+export const tableRoom: Record<string, number> = {};
+let roomListener: (() => void) | null = null;
+let roomQueued = false;
+export function onTableRoom(fn: (() => void) | null) {
+  roomListener = fn;
+}
+function needRoom(name: string, px: number) {
+  const v = Math.ceil(px);
+  if (Math.abs((tableRoom[name] ?? 0) - v) < 2) return;
+  tableRoom[name] = v;
+  // Told once after this frame's drawing (changing the gap redraws the chart).
+  if (roomListener && !roomQueued) {
+    roomQueued = true;
+    requestAnimationFrame(() => {
+      roomQueued = false;
+      roomListener?.();
+    });
+  }
 }
 
 /** Draws a polyline through the visible bars of a series, breaking at gaps. */
@@ -674,6 +773,7 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     if (o.emas[k]) strokeSeries(ctx, s, from, to, x, y, pal.ema[k], lw(ext, `ema${k}`));
   });
 
+  const ms = markScale(o.markSize);
   // Signal lines: the latest Green Dot's high and Red Dot's low, extended right.
   if (o.signals) {
     for (const [lineAt, color, id, lineOn] of [[b.greenLine, pal.greenLine, "greenLine", o.greenLine], [b.redLine, pal.redLine, "redLine", o.redLine]] as const) {
@@ -687,7 +787,7 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
       ctx.stroke();
     }
     // A fixed gap from the candle, like TradingView's "below bar" / "above bar" marks.
-    const r = compact ? 3.4 : 4.2;
+    const r = (compact ? 3.4 : 4.2) * ms;
     const gap = compact ? 4 : 5;
     for (const [i, dark] of b.greenDots) if (inView(i)) dot(ctx, x(i), y(c.low[i]) + gap + r, r, dark ? pal.greenDark : pal.greenLight);
     for (const [i, dark] of b.redDots) if (inView(i)) dot(ctx, x(i), y(c.high[i]) - gap - r, r, dark ? pal.redDark : pal.redLight);
@@ -695,20 +795,15 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
 
   // Momentum ▲: small and light above the candle (above a Red Dot on the same candle).
   if (o.momentum && b.momentum) {
-    const r = compact ? 3.4 : 4.2;
+    const r = (compact ? 3.4 : 4.2) * ms;
     const gap = compact ? 4 : 5;
     const reds = new Set(o.signals ? b.redDots.map((d) => d[0]) : []);
-    const s = compact ? 3.5 : 4;
+    const s = (compact ? 3.5 : 4) * ms;
     ctx.fillStyle = pal.momentum;
     for (const i of b.momentum) {
       if (!inView(i)) continue;
       const base = y(c.high[i]) - gap - (reds.has(i) ? 2 * r + 3 : 0);
-      ctx.beginPath();
-      ctx.moveTo(x(i), base - 2 * s);
-      ctx.lineTo(x(i) - s, base);
-      ctx.lineTo(x(i) + s, base);
-      ctx.closePath();
-      ctx.fill();
+      drawMarkShape(ctx, o.momentumShape ?? "triangle", x(i), base, s);
     }
   }
 
@@ -717,9 +812,9 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     const [i] = b.breakouts[b.breakouts.length - 1];
     if (inView(i)) {
       // ◆ the same gap below the candle as the Green Dots (below the dot if both are on this candle).
-      const d = compact ? 5 : 6.5;
+      const d = (compact ? 5 : 6.5) * ms;
       const gap = compact ? 4 : 5;
-      const dotR = compact ? 3.4 : 4.2;
+      const dotR = (compact ? 3.4 : 4.2) * ms;
       const below = o.signals && b.greenDots.some(([g]) => g === i) ? 2 * dotR + gap : 0;
       const cx = x(i);
       const cy = y(c.low[i]) + gap + below + d;
@@ -741,7 +836,7 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     ctx.textBaseline = "bottom";
     // Same fixed gap above the candle as the Red Dots; above the dot when both are on this candle.
     const gap = compact ? 4 : 5;
-    const dotR = compact ? 3.4 : 4.2;
+    const dotR = (compact ? 3.4 : 4.2) * ms;
     const redAt = new Set(o.signals ? b.redDots.map(([i]) => i) : []);
     for (const [i, letter, up] of b.ayq.slice(-100)) {
       if (!inView(i)) continue;
@@ -858,7 +953,7 @@ function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis
     { label: "RS NH", value: t.newHigh ? "✓" : "—", color: t.newHigh ? pal.bull : pal.neutral },
     { label: "RS > P", value: t.beforePrice ? "✓" : "—", color: t.beforePrice ? pal.bull : pal.neutral },
   ];
-  drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact), 0, compact);
+  needRoom("LUXRS", drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact), 0, compact) + 10);
   return true;
 }
 
@@ -926,7 +1021,9 @@ function drawVol({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxi
       color: ud === null ? pal.neutral : ud >= 1.2 ? pal.bull : ud <= 0.8 ? pal.bear : pal.neutral,
     },
   ];
-  drawTable(ctx, oneRow(p.exchange === "MKT" ? cells.slice(1) : cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
+  const tb = drawTable(ctx, oneRow(p.exchange === "MKT" ? cells.slice(1) : cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
+  // The labels above the tallest bars (about 12 px) sit under the table too.
+  needRoom("LUXVOL", tb + 24);
   return true;
 }
 
@@ -1060,7 +1157,7 @@ function drawRsi({ ctx, indicator, visibleRange, bounding, xAxis, yAxis }: Indic
   if (lastI >= 0) {
     const v = r[lastI] as number;
     const cells: Cell[] = [{ label: "RSI 14", value: v.toFixed(1), color: v >= 70 ? pal.bear : v <= 30 ? pal.bull : pal.rsiLine }];
-    drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact));
+    needRoom("LUXRSI", drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact)) + 6);
   }
   return true;
 }

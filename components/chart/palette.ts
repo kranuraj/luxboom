@@ -104,7 +104,7 @@ export function palette(theme: ChartTheme) {
     // LuxVol
     volUp: "rgb(76,175,80)",
     volDown: "rgb(255,82,82)",
-    volLow: dark ? "#5d6575" : "rgb(55,61,75)",
+    volLow: "#b2b5be",
     volPocket: "rgb(33,150,243)",
     volDry: "rgb(255,152,0)",
     volLowest: "rgb(255,152,0)",
@@ -174,7 +174,8 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
     // Tight right edge (no extra space after the labels), TradingView's font and weight.
     // The candles' scale can be logarithmic (the L button); indicator panels are always linear.
     yAxis: { type: logScale ? "log" : "normal", axisLine: { color: p.rule }, tickLine: { show: false }, tickText: { ...priceText, marginStart: 10, marginEnd: 8 } },
-    separator: { color: p.rule, activeBackgroundColor: theme === "dark" ? "rgba(41,98,255,0.45)" : "rgba(41,98,255,0.3)" },
+    // KLineCharts paints this on its 7 px grab band; only a 2 px line in the middle shows, as on TradingView.
+    separator: { color: p.rule, activeBackgroundColor: "linear-gradient(to bottom, transparent 2.5px, #2962ff 2.5px, #2962ff 4.5px, transparent 4.5px)" },
     crosshair: {
       // TradingView's crosshair: a light grey dashed line.
       horizontal: { line: crossLine, text: { backgroundColor: theme === "dark" ? "#363b45" : "#3d4452", family: font, size: axisText.size, paddingLeft: 3, paddingRight: 3 } },
