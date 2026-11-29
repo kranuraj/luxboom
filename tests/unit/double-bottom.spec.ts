@@ -55,3 +55,39 @@ test("double top: the same W upside down is found as an M, confirmed by the clos
   expect(m.close[brk]).toBeLessThan(neck);
   expect(p.double.length).toBe(0);
 });
+
+test("on every real chart: DB is a W under its neckline that breaks up; DT is an M above it that breaks down", () => {
+  let db = 0;
+  let dt = 0;
+  for (const f of loadFixtures()) {
+    const c = toCandles(f.candles);
+    const p = patterns(c);
+    for (const [i1, i2, nb, neck, brk] of p.double) {
+      db++;
+      // Two lows below the neckline, the neckline a high between them, a rally into it first.
+      expect(c.low[i1]).toBeLessThan(neck);
+      expect(c.low[i2]).toBeLessThan(neck);
+      expect(c.high[nb]).toBe(neck);
+      for (let k = i1 + 1; k < i2; k++) expect(c.low[k]).toBeGreaterThanOrEqual(Math.min(c.low[i1], c.low[i2]));
+      if (brk >= 0) {
+        expect(c.close[brk]).toBeGreaterThan(neck);
+        for (let k = i2 + 1; k < brk; k++) expect(c.close[k]).toBeLessThanOrEqual(neck);
+      }
+    }
+    for (const [i1, i2, nb, neck, brk] of p.doubleTop) {
+      dt++;
+      // Two highs above the neckline, the neckline a low between them.
+      expect(c.high[i1]).toBeGreaterThan(neck);
+      expect(c.high[i2]).toBeGreaterThan(neck);
+      expect(c.low[nb]).toBe(neck);
+      for (let k = i1 + 1; k < i2; k++) expect(c.high[k]).toBeLessThanOrEqual(Math.max(c.high[i1], c.high[i2]));
+      if (brk >= 0) {
+        expect(c.close[brk]).toBeLessThan(neck);
+        for (let k = i2 + 1; k < brk; k++) expect(c.close[k]).toBeGreaterThanOrEqual(neck);
+      }
+    }
+  }
+  console.log("checked", db, "double bottoms and", dt, "double tops");
+  expect(db).toBeGreaterThan(0);
+  expect(dt).toBeGreaterThan(0);
+});
