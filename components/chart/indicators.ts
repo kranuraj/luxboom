@@ -1231,9 +1231,12 @@ function drawCp(ctx: CanvasRenderingContext2D, ext: Extend, from: number, to: nu
       ctx.font = `600 ${compact ? 9 : 10}px ${FONT}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
+      let lastLabelBottom = -Infinity;
       v.depths.forEach((d, k) => {
         const [b, price] = v.pts[2 * k + 1];
-        ctx.fillText(`${d < 10 ? d.toFixed(1) : Math.round(d)}%`, x(b), y(price) + 6 + reserve(b, true, 14));
+        const ty = y(price) + 6 + reserve(b, true, 14);
+        ctx.fillText(`${d < 10 ? d.toFixed(1) : Math.round(d)}%`, x(b), ty);
+        lastLabelBottom = ty + 13;
       });
       // Pivot: dashed from where the last contraction began to the breakout (or on to today).
       ctx.setLineDash([5, 3]);
@@ -1256,9 +1259,23 @@ function drawCp(ctx: CanvasRenderingContext2D, ext: Extend, from: number, to: nu
       ctx.textBaseline = "middle";
       ctx.fillText(tag, x(b0), ty + 0.5);
       // The breakout: a mark under the candle, with the volume multiple when it was 1.4× or more.
+      // Under the last depth label when the breakout comes within a few bars of it (never on top of it).
       if (v.brk >= 0 && v.brk >= first) {
+        const label = v.brkVol >= 1.4 ? `BO ${v.brkVol}×V` : "BO";
+        const lastLowBar = v.pts[v.pts.length - 1][0];
+        const near = v.brk - lastLowBar <= 4;
+        const cx = x(v.brk);
+        const base = Math.max(y(low[v.brk]) + 6 + reserve(v.brk, true, size + 10), near ? lastLabelBottom + 3 : -Infinity);
         ctx.fillStyle = color;
-        mark(v.brk, true, v.brkVol >= 1.4 ? `BO ${v.brkVol}×V` : "BO", color);
+        ctx.beginPath();
+        ctx.moveTo(cx, base);
+        ctx.lineTo(cx - 4, base + 6);
+        ctx.lineTo(cx + 4, base + 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.font = `700 ${size}px ${FONT}`;
+        ctx.textBaseline = "top";
+        ctx.fillText(label, cx, base + 7);
       }
       ctx.restore();
     }
