@@ -102,7 +102,7 @@ export async function saveChartLinks(_: unknown, formData: FormData): Promise<{ 
   try {
     const supabase = await requireAdmin();
     const { error } = await supabase.from("settings").upsert({ key: "chart_links", value: on });
-    if (error) return { ok: false, message: "Couldn't save. Run supabase/chart-links.sql in Supabase first, then try again." };
+    if (error) return { ok: false, message: "Couldn't save. Run supabase/settings-keys.sql in Supabase first, then try again." };
   } catch (e) {
     return { ok: false, message: failure(e) };
   }
