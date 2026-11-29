@@ -180,19 +180,38 @@ function resolvedTheme(): ChartTheme {
 const decimals = { n: 2 };
 const decimalsFor = (market: boolean, last: number) => (!market || !Number.isFinite(last) ? 2 : last < 1 ? 5 : last < 10 ? 4 : 2);
 const price = (v: number) => v.toLocaleString("en-IN", { minimumFractionDigits: decimals.n, maximumFractionDigits: decimals.n });
-const fmtDate = (t: number, withYear = true) =>
-  new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
+// Date labels: the chart asks for thousands while laying out its time axis, so the formatters are made
+// once (building one per call took about a second on phones) and each label is remembered.
+const IST = "Asia/Kolkata";
+const F_DATE_Y = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const F_DATE = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+const F_DATE_IST = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: IST });
+const F_TIME_IST = new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: IST });
+function memo(f: Intl.DateTimeFormat) {
+  const seen = new Map<number, string>();
+  return (t: number) => {
+    let v = seen.get(t);
+    if (v === undefined) {
+      v = f.format(t);
+      if (seen.size > 20_000) seen.clear();
+      seen.set(t, v);
+    }
+    return v;
+  };
+}
+const dateY = memo(F_DATE_Y);
+const dateNoY = memo(F_DATE);
+const dateIst = memo(F_DATE_IST);
+const fmtDate = (t: number, withYear = true) => (withYear ? dateY(t) : dateNoY(t));
 /** Intraday candles (Markets): the time in IST too. Read by the chart's date formatter, set per payload. */
 const intradayNow = { on: false };
-const IST = "Asia/Kolkata";
-const fmtTime = (t: number) => new Date(t).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: IST });
-const fmtWhen = (t: number) =>
-  intradayNow.on ? `${new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: IST })}, ${fmtTime(t)} IST` : fmtDate(t);
+const fmtTime = memo(F_TIME_IST);
+const fmtWhen = (t: number) => (intradayNow.on ? `${dateIst(t)}, ${fmtTime(t)} IST` : fmtDate(t));
 /** The time axis: intraday shows times, with the date where a new day starts (IST). */
 const fmtAxis = (t: number) => {
   if (!intradayNow.on) return fmtDate(t, false);
   const hm = fmtTime(t);
-  return hm === "00:00" ? new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: IST }) : hm;
+  return hm === "00:00" ? dateIst(t) : hm;
 };
 
 /**
