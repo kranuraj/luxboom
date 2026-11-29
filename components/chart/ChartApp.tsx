@@ -56,6 +56,9 @@ const GROUP = "drawings";
 const PANES = { rs: "lux_rs", rsi: "lux_rsi", vol: "lux_vol" };
 const HEIGHTS_KEY = "lb_chart_heights";
 const TOOL_ORDER_KEY = "lb_tool_order";
+const FAV_KEY = "lb_fav_tools";
+const FAV_POS_KEY = "lb_fav_pos";
+const FAV_MAX = 6;
 const CURSOR_KEY = "lb_cursor";
 const TOOL_STYLES_KEY = "lb_tool_styles";
 const CURSORS: [CursorMode, string][] = [
@@ -404,9 +407,22 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [moreAt, setMoreAt] = useState<{ left: number; top: number } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [toolOrder, setToolOrder] = useState<ToolId[]>(MAIN_TOOLS.map((t) => t.id));
+  // Favourites bar: up to six tools in a small bar that can be dragged anywhere over the chart.
+  const [favs, setFavs] = useState<ToolId[]>([]);
+  /** Where the bar sits, as a share of the chart area (so it stays put when the window resizes). */
+  const [favPos, setFavPos] = useState({ x: 0.08, y: 0.04 });
+  const [toolMenu, setToolMenu] = useState<{ id: ToolId; x: number; y: number } | null>(null);
   const [cursorMode, setCursorMode] = useState<CursorMode>("cross");
   useEffect(() => {
     setToolOrder(readToolOrder());
+    try {
+      const f = JSON.parse(readLocal(FAV_KEY) ?? "[]");
+      if (Array.isArray(f)) setFavs(f.filter((id): id is ToolId => ALL_TOOLS.some((t) => t.id === id)).slice(0, FAV_MAX));
+      const pos = JSON.parse(readLocal(FAV_POS_KEY) ?? "null");
+      if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) setFavPos({ x: pos.x, y: pos.y });
+    } catch {
+      // bad saved value: start empty
+    }
     const c = readLocal(CURSOR_KEY);
     // Demonstration is switched on by hand each time, never restored.
     if (c === "cross" || c === "pointer") setCursorMode(c);
@@ -2108,8 +2124,64 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     writeLocal(CURSOR_KEY, m);
   };
 
+  const saveFavs = (next: ToolId[]) => {
+    setFavs(next);
+    writeLocal(FAV_KEY, JSON.stringify(next));
+  };
+  const toggleFav = (id: ToolId) => {
+    if (favs.includes(id)) saveFavs(favs.filter((f) => f !== id));
+    else if (favs.length >= FAV_MAX) toast(`The favourites bar holds ${FAV_MAX} tools; remove one first`, { tone: "error" });
+    else saveFavs([...favs, id]);
+  };
+  const openToolMenu = (e: React.MouseEvent, id: ToolId) => {
+    e.preventDefault();
+    setToolMenu({ id, x: e.clientX, y: e.clientY });
+  };
+  useEffect(() => {
+    if (!toolMenu) return;
+    const close = () => setToolMenu(null);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("blur", close);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("blur", close);
+    };
+  }, [toolMenu]);
+  /** Drag the bar by its grip, kept inside the chart area. */
+  const favRef = useRef<HTMLDivElement>(null);
+  const dragFav = (e: React.PointerEvent) => {
+    const bar = favRef.current;
+    const stage = bar?.parentElement;
+    if (!bar || !stage) return;
+    e.preventDefault();
+    const s = stage.getBoundingClientRect();
+    const b = bar.getBoundingClientRect();
+    const dx = e.clientX - b.left;
+    const dy = e.clientY - b.top;
+    let last = favPos;
+    const move = (ev: PointerEvent) => {
+      const x = Math.min(Math.max(ev.clientX - dx - s.left, 0), Math.max(0, s.width - b.width));
+      const y = Math.min(Math.max(ev.clientY - dy - s.top, 0), Math.max(0, s.height - b.height));
+      last = { x: x / s.width, y: y / s.height };
+      bar.style.left = `${x}px`;
+      bar.style.top = `${y}px`;
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setFavPos(last);
+      writeLocal(FAV_POS_KEY, JSON.stringify(last));
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
   const toolButton = (t: { id: ToolId; label: string; pro?: boolean }) => (
     <button
+      onContextMenu={(e) => openToolMenu(e, t.id)}
       key={t.id}
       type="button"
       className="ct-tool"
@@ -2718,6 +2790,54 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               <span className="rp-sep" aria-hidden="true" />
               <button type="button" aria-label="Exit replay" title="Exit replay (Esc)" onClick={() => endReplay()}>
                 <X size={17} strokeWidth={1.8} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          {favs.length > 0 && !compact && (
+            <div
+              ref={favRef}
+              className="ct-favbar"
+              role="toolbar"
+              aria-label="Favourite tools"
+              style={{ left: `min(${(favPos.x * 100).toFixed(2)}%, calc(100% - ${favs.length * 36 + 30}px))`, top: `min(${(favPos.y * 100).toFixed(2)}%, calc(100% - 46px))` }}
+            >
+              <span className="ct-favgrip" onPointerDown={dragFav} title="Drag to move" aria-hidden="true">
+                <svg width="8" height="16" viewBox="0 0 8 16"><g fill="currentColor"><circle cx="2" cy="3" r="1.3" /><circle cx="6" cy="3" r="1.3" /><circle cx="2" cy="8" r="1.3" /><circle cx="6" cy="8" r="1.3" /><circle cx="2" cy="13" r="1.3" /><circle cx="6" cy="13" r="1.3" /></g></svg>
+              </span>
+              {favs.map((id) => {
+                const t = ALL_TOOLS.find((x) => x.id === id);
+                if (!t) return null;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className="ct-tool"
+                    aria-pressed={tool === id}
+                    aria-label={t.label}
+                    title={`${t.label} (right-click to remove)`}
+                    disabled={"pro" in t && Boolean(t.pro) && !proReady}
+                    onClick={() => chooseTool(tool === id ? null : id)}
+                    onContextMenu={(e) => openToolMenu(e, id)}
+                  >
+                    <ToolIcon id={id} />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {toolMenu && (
+            <div className="ct-pop ct-toolmenu" role="menu" style={{ position: "fixed", left: toolMenu.x, top: toolMenu.y }} onPointerDown={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!favs.includes(toolMenu.id) && favs.length >= FAV_MAX}
+                onClick={() => {
+                  toggleFav(toolMenu.id);
+                  setToolMenu(null);
+                }}
+              >
+                <Star size={15} strokeWidth={1.9} fill={favs.includes(toolMenu.id) ? "currentColor" : "none"} aria-hidden="true" />
+                {favs.includes(toolMenu.id) ? "Remove from favourites bar" : favs.length >= FAV_MAX ? `Favourites bar is full (${FAV_MAX})` : "Add to favourites bar"}
               </button>
             </div>
           )}

@@ -3390,3 +3390,14 @@ label.sd-row.sd-check {
 .ct-mover.shown, .ct-mover:focus-visible { opacity: 1; pointer-events: auto; }
 .ct-mover:hover { color: var(--ink); background: var(--chip); }
 @media (hover: none) { .ct-mover { display: none; } }
+
+/* Favourites bar: up to six tools, dragged anywhere over the chart by its grip. */
+.ct-favbar {
+  position: absolute; z-index: 20; display: flex; align-items: center; gap: 2px;
+  padding: 4px 6px 4px 2px; border: 1px solid var(--rule); border-radius: 10px;
+  background: var(--bg); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+.ct-favgrip { display: grid; place-items: center; width: 18px; height: 36px; color: var(--ink-3); cursor: grab; touch-action: none; }
+.ct-favgrip:active { cursor: grabbing; }
+.ct-favbar .ct-tool[aria-pressed="true"] { color: var(--accent, #2962ff); }
+.ct-toolmenu { min-width: 0; white-space: nowrap; z-index: 60; }
