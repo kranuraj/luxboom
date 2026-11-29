@@ -3352,3 +3352,11 @@ label.sd-row.sd-check {
 /* The bare chart inside a split: only the chart, the page around it has the header, tools and list. */
 .chart-page[data-pane] > *:not(.ct-body) { display: none !important; }
 .chart-page[data-pane] .ct-body > *:not(.ct-split) { display: none !important; }
+
+/* Split view: a faint Weekly / Daily chip in each chart's top-left corner. */
+.ct-tf-chip {
+  position: absolute; top: 6px; left: 8px; z-index: 3; pointer-events: none;
+  padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 500; line-height: 18px;
+  color: color-mix(in srgb, var(--ink) 60%, transparent); background: var(--chip);
+  border: 1px solid var(--rule);
+}

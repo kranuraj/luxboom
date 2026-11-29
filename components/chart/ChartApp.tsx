@@ -2622,6 +2622,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             aria-label={`${symbol} ${TF_NAME[tf].toLowerCase()} chart${shownIndicators.length ? ` with ${shownIndicators.join(", ")}` : ""}`}
           />
           <canvas ref={demoRef} className="ct-demo" aria-hidden="true" hidden={cursorMode !== "demo"} />
+          {(paneId || split) && <span className="ct-tf-chip" aria-hidden="true">{TF_NAME[tf]}</span>}
           {replay?.phase === "on" && startX !== null && replayStart.current !== null && replayFull.current && (
             <span className="rp-start" style={{ left: startX, height: "calc(100% - 26px)" }} aria-hidden="true">
               <span className="rp-start-tag">Replay from {fmtWhen(replayFull.current.candles.time[replayStart.current])}</span>
