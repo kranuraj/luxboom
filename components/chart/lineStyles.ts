@@ -62,6 +62,8 @@ export const STYLE_FIELDS: Record<Panel, StyleField[]> = {
     { id: "cpEngulf", label: "Engulfing (E)", color: "cpEngulf", group: "Patterns", toggle: "cpEngulf" },
     { id: "cpHammer", label: "Hammer (H)", color: "cpHammer", group: "Patterns", toggle: "cpHammer" },
     { id: "cpInside", label: "Inside bar (IB box)", color: "cpInside", group: "Patterns", toggle: "cpInside" },
+    { id: "cpDouble", label: "Double bottom (DB)", color: "cpDouble", group: "Patterns", toggle: "cpDouble" },
+    { id: "cpDoubleTop", label: "Double top (DT)", color: "cpDoubleTop", group: "Patterns", toggle: "cpDoubleTop" },
     { id: "cpEngulfBear", label: "Bearish engulfing", color: "cpEngulfBear", group: "Bearish colours" },
     { id: "cpHammerBear", label: "Shooting star (bearish hammer)", color: "cpHammerBear", group: "Bearish colours" },
     { id: "cpInsideFill", label: "Inside bar fill", color: "cpInsideFill", group: "Bearish colours" },

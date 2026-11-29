@@ -3,7 +3,7 @@
 import { Bookmark, Copy, Download, Pause, Play, Scissors, StepForward, RotateCcw, Settings, ChartColumnBig, ChartColumnStacked, ChartLine, AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Star, Undo2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ActionType, DomPosition, dispose, init, OverlayMode, type Chart, type KLineData, type OverlayCreate } from "klinecharts";
 import { CopyGuard } from "@/components/CopyGuard";
 import { loadDrawings, saveDrawings } from "@/lib/chart/drawings";
@@ -60,7 +60,7 @@ const HEIGHTS_KEY = "lb_chart_heights";
 const TOOL_ORDER_KEY = "lb_tool_order";
 const FAV_KEY = "lb_fav_tools";
 const FAV_POS_KEY = "lb_fav_pos";
-const FAV_MAX = 6;
+const FAV_MAX = 8;
 const CURSOR_KEY = "lb_cursor";
 const TOOL_STYLES_KEY = "lb_tool_styles";
 const CURSORS: [CursorMode, string][] = [
@@ -430,7 +430,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [moreAt, setMoreAt] = useState<{ left: number; top: number } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [toolOrder, setToolOrder] = useState<ToolId[]>(MAIN_TOOLS.map((t) => t.id));
-  // Favourites bar: up to six tools in a small bar that can be dragged anywhere over the chart.
+  // Favourites bar: up to eight tools in a small bar that can be dragged anywhere over the chart.
   const [favs, setFavs] = useState<ToolId[]>([]);
   /** Where the bar sits, as a share of the chart area (so it stays put when the window resizes). */
   const [favPos, setFavPos] = useState({ x: 0.08, y: 0.04 });
@@ -725,6 +725,15 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         const fx = typeof bx === "number" ? Math.round(((tx - bx) / chart.getBarSpace()) * 1000) / 1000 : 0;
         chart.overrideOverlay({ id: m.id, points: [point], extendData: { ...((e.overlay.extendData as object | null) ?? {}), fx } });
         return true;
+      },
+      // Text: a light box while the mouse is over it (the full box once selected).
+      onMouseEnter: (e) => {
+        if (e.overlay.name === "lbText") chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), hover: true } });
+        return false;
+      },
+      onMouseLeave: (e) => {
+        if (e.overlay.name === "lbText") chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), hover: false } });
+        return false;
       },
       onPressedMoveEnd: () => {
         freeMove.current = null;
@@ -3397,7 +3406,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                         const current = styles.colors[f.id] ?? fieldColor(palette(theme), f);
                         const on = f.toggle ? toggleOn(f.toggle) : null;
                         return (
-                          <div key={f.id} className="sd-row">
+                          <Fragment key={f.id}>
+                          <div className="sd-row">
                             {on === null ? (
                               <span className="sd-label">{f.label}</span>
                             ) : (
@@ -3417,6 +3427,14 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                               <span aria-hidden="true" />
                             )}
                           </div>
+                          {/* The inside bar's own option, right under it. */}
+                          {f.id === "cpInside" && (
+                            <label className="sd-row sd-check sd-indent sd-sub">
+                              <input type="checkbox" checked={prefs.boom.cpBreak} disabled={!prefs.boom.cpInside} onChange={() => boomOpt("cpBreak")} />
+                              Mark the inside-bar breakout (IB↑)
+                            </label>
+                          )}
+                          </Fragment>
                         );
                       })}
                       {styleOf === "pac" && group === "Structure (BOS / CHoCH)" && (
@@ -3459,12 +3477,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                             ))}
                           </div>
                         </div>
-                      )}
-                      {styleOf === "cp" && group === "Patterns" && (
-                        <label className="sd-row sd-check sd-indent">
-                          <input type="checkbox" checked={prefs.boom.cpBreak} disabled={!prefs.boom.cpInside} onChange={() => boomOpt("cpBreak")} />
-                          Mark the inside-bar breakout (IB↑)
-                        </label>
                       )}
                       {styleOf === "boom" && group === "Signals" && (
                         <>
@@ -3529,7 +3541,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                           ))}
                         </div>
                       </div>
-                      <p className="sd-note">E engulfing: control flips. H hammer: buyers defend a level (S, its bearish mirror). IB inside bar in an uptrend (close above the 20-day average, 20 above 50): compression before expansion; IB↑ marks the breakout; a close below the box removes it. "Both" also shows inside bars in downtrends.</p>
+                      <p className="sd-note">E engulfing: control flips. H hammer: buyers defend a level (S, its bearish mirror). IB inside bar in an uptrend (close above the 20-day average, 20 above 50): compression before expansion; IB↑ marks the breakout; a close below the box removes it. "Both" also shows inside bars in downtrends. DB double bottom: two similar lows with a neckline between; DB marks the close above the neckline, the faint line its target (the pattern's height above it); lighter while it waits. DT double top: the same upside down (two similar highs, the close below the neckline).</p>
                     </section>
                   )}
                   {styleOf === "sqz" && (
