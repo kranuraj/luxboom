@@ -8,7 +8,6 @@ import {
   AlignLeft,
   ArrowUpRight,
   Circle,
-  Equal,
   MousePointer2,
   Rows3,
   Tag,
@@ -39,6 +38,8 @@ const RayIcon = lineIcon("M5.8 18.2l3.4-3.4M11.8 12.2l3.4-3.4M17.8 6.2L21 3", [[
 const HLineIcon = lineIcon("M2.5 12h7.4M14.1 12h7.4", [[12, 12]]);
 const HRayIcon = lineIcon("M7.1 12h14.4", [[5, 12]]);
 const VLineIcon = lineIcon("M12 2.5v7.4M12 14.1v7.4", [[12, 12]]);
+/** Parallel channel: two parallel lines, each with an open circle at its lower end, one at the top. */
+const ParallelIcon = lineIcon("M6 15L15 6M8.5 20.5l4.5-4.5M16 13l4.5-4.5", [[4.5, 16.5], [16.5, 4.5], [14.5, 14.5]]);
 /** Rectangle: a square with open circles at its corners. */
 const RectIcon = lineIcon("M7.1 5h9.8M7.1 19h9.8M5 7.1v9.8M19 7.1v9.8", [[5, 5], [19, 5], [5, 19], [19, 19]]);
 /** Path: a zig-zag through open circles, ending in an arrow. */
@@ -98,7 +99,7 @@ const ICONS: Record<ToolId | "cursor" | CursorMode, { Icon: LucideIcon; rotate?:
   horizontalStraightLine: { Icon: HLineIcon },
   horizontalRayLine: { Icon: HRayIcon },
   priceLine: { Icon: Tag },
-  parallelStraightLine: { Icon: Equal, rotate: -30 },
+  parallelStraightLine: { Icon: ParallelIcon },
   fibonacciLine: { Icon: AlignJustify },
   rect: { Icon: RectIcon },
   lbText: { Icon: Type },
