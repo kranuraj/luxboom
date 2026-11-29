@@ -652,6 +652,35 @@ function drawPacLines(ctx: CanvasRenderingContext2D, a: Pac, o: BoomOptions, pal
   }
 }
 
+// ── Marks beside a candle, from any indicator, stack instead of overlapping ──
+// Each mark asks for room above or below its candle and gets the space after the marks drawn before it
+// in this paint (Green Dot, then ◆, then candle-pattern marks…). Cleared once the paint is done.
+const stacked = new Map<string, number>();
+let clearing = false;
+const drawnThisPaint = new Set<string>();
+/** Called as an indicator starts drawing: the same one drawing again means a new paint. */
+function marksPass(name: string) {
+  if (drawnThisPaint.has(name)) {
+    stacked.clear();
+    drawnThisPaint.clear();
+  }
+  drawnThisPaint.add(name);
+}
+function reserve(i: number, below: boolean, height: number): number {
+  if (!clearing) {
+    clearing = true;
+    queueMicrotask(() => {
+      stacked.clear();
+      drawnThisPaint.clear();
+      clearing = false;
+    });
+  }
+  const key = `${i}${below ? "b" : "a"}`;
+  const used = stacked.get(key) ?? 0;
+  stacked.set(key, used + height);
+  return used;
+}
+
 // ── Deviation channel (its own indicator, on the candles; drawn behind them) ──
 
 function drawChan({ ctx, indicator, bounding, xAxis, yAxis }: IndicatorDrawParams): boolean {
@@ -710,6 +739,7 @@ function drawChan({ ctx, indicator, bounding, xAxis, yAxis }: IndicatorDrawParam
 function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSpace, xAxis, yAxis }: IndicatorDrawParams): boolean {
   const ext = indicator.extendData as Extend | undefined;
   if (!ext) return true;
+  marksPass("boom");
   const { p, pal, boom: o, compact } = ext;
   const { from, to } = visibleRange;
   const x = (i: number) => xAxis.convertToPixel(i);
@@ -809,20 +839,18 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     // A fixed gap from the candle, like TradingView's "below bar" / "above bar" marks.
     const r = (compact ? 3.4 : 4.2) * ms;
     const gap = compact ? 4 : 5;
-    for (const [i, dark] of b.greenDots) if (inView(i)) dot(ctx, x(i), y(c.low[i]) + gap + r, r, dark ? pal.greenDark : pal.greenLight);
-    for (const [i, dark] of b.redDots) if (inView(i)) dot(ctx, x(i), y(c.high[i]) - gap - r, r, dark ? pal.redDark : pal.redLight);
+    for (const [i, dark] of b.greenDots) if (inView(i)) dot(ctx, x(i), y(c.low[i]) + gap + reserve(i, true, 2 * r + gap) + r, r, dark ? pal.greenDark : pal.greenLight);
+    for (const [i, dark] of b.redDots) if (inView(i)) dot(ctx, x(i), y(c.high[i]) - gap - reserve(i, false, 2 * r + gap) - r, r, dark ? pal.redDark : pal.redLight);
   }
 
   // Momentum ▲: small and light above the candle (above a Red Dot on the same candle).
   if (o.momentum && b.momentum) {
-    const r = (compact ? 3.4 : 4.2) * ms;
     const gap = compact ? 4 : 5;
-    const reds = new Set(o.signals ? b.redDots.map((d) => d[0]) : []);
     const s = (compact ? 3.5 : 4) * ms;
     ctx.fillStyle = pal.momentum;
     for (const i of b.momentum) {
       if (!inView(i)) continue;
-      const base = y(c.high[i]) - gap - (reds.has(i) ? 2 * r + 3 : 0);
+      const base = y(c.high[i]) - gap - reserve(i, false, 2 * s + gap);
       drawMarkShape(ctx, o.momentumShape ?? "triangle", x(i), base, s);
     }
   }
@@ -834,10 +862,8 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
       // ◆ the same gap below the candle as the Green Dots (below the dot if both are on this candle).
       const d = (compact ? 5 : 6.5) * ms;
       const gap = compact ? 4 : 5;
-      const dotR = (compact ? 3.4 : 4.2) * ms;
-      const below = o.signals && b.greenDots.some(([g]) => g === i) ? 2 * dotR + gap : 0;
       const cx = x(i);
-      const cy = y(c.low[i]) + gap + below + d;
+      const cy = y(c.low[i]) + gap + reserve(i, true, 2 * d + gap) + d;
       ctx.fillStyle = pal.purple;
       ctx.beginPath();
       ctx.moveTo(cx, cy - d);
@@ -856,12 +882,11 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     ctx.textBaseline = "bottom";
     // Same fixed gap above the candle as the Red Dots; above the dot when both are on this candle.
     const gap = compact ? 4 : 5;
-    const dotR = (compact ? 3.4 : 4.2) * ms;
-    const redAt = new Set(o.signals ? b.redDots.map(([i]) => i) : []);
+    const fs = compact ? 10 : 12;
     for (const [i, letter, up] of b.ayq.slice(-100)) {
       if (!inView(i)) continue;
       ctx.fillStyle = up ? pal.ayqUp : pal.ayqDown;
-      ctx.fillText(letter, x(i), y(c.high[i]) - gap - (redAt.has(i) ? 2 * dotR + gap : 0));
+      ctx.fillText(letter, x(i), y(c.high[i]) - gap - reserve(i, false, fs + gap));
     }
   }
 
@@ -1054,6 +1079,7 @@ function drawVol({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxi
 }
 
 function drawCp(ctx: CanvasRenderingContext2D, ext: Extend, from: number, to: number, x: Px, y: Px, gap: number) {
+  marksPass("cp");
   const { p, pal, boom: o, compact } = ext;
   const cp = p.cp;
   const n = p.candles.close.length;
@@ -1064,15 +1090,12 @@ function drawCp(ctx: CanvasRenderingContext2D, ext: Extend, from: number, to: nu
   const size = compact ? 9 : 10;
   ctx.font = `700 ${size}px ${FONT}`;
   ctx.textAlign = "center";
-  // Stack marks on the same bar so E and H never sit on top of each other.
-  const stack = new Map<string, number>();
+  // Each mark takes the next free place beside its candle (after LuxBoom's dots and ◆, or another mark).
   const mark = (i: number, bull: boolean, label: string, color: string) => {
-    const key = `${i}${bull}`;
-    const k = stack.get(key) ?? 0;
-    stack.set(key, k + 1);
     const step = size + 10;
+    const off = reserve(i, bull, step);
     const cx = x(i);
-    const base = bull ? y(low[i]) + 6 + k * step : y(high[i]) - 6 - k * step;
+    const base = bull ? y(low[i]) + 6 + off : y(high[i]) - 6 - off;
     ctx.fillStyle = color;
     ctx.beginPath();
     if (bull) {
@@ -1110,7 +1133,11 @@ function drawCp(ctx: CanvasRenderingContext2D, ext: Extend, from: number, to: nu
       ctx.setLineDash([]);
       ctx.fillStyle = pal.cpInside;
       ctx.textBaseline = "bottom";
-      ctx.fillText("IB", (left + right) / 2, top - 3);
+      // Above the box, after any mark already over that candle (an A / Y / Q, a Red Dot…).
+      let above = 0;
+      for (let k = m; k <= end; k++) above = Math.max(above, (stacked.get(`${k}a`) ?? 0) - Math.max(0, y(high[k]) - top));
+      for (let k = m; k <= end; k++) reserve(k, false, 0);
+      ctx.fillText("IB", (left + right) / 2, top - 3 - above);
       if (o.cpBreak && brk >= 0 && brk >= first && (up || o.cpBoth)) mark(brk, up, up ? "IB↑" : "IB↓", pal.cpInside);
     }
   }
