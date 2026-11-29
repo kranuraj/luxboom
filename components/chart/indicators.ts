@@ -1208,7 +1208,8 @@ function drawCp(ctx: CanvasRenderingContext2D, ext: Extend, from: number, to: nu
     for (const v of cp.vcp) {
       const startBar = v.pts[0][0];
       const end = v.brk >= 0 ? v.brk : n - 1;
-      if (end < first || startBar > to || end < from - 1) continue;
+      // VCPs are rare and span many bars: shown whatever "On the last" is set to.
+      if (startBar > to || end < from - 1) continue;
       const color = pal.cpVcp;
       ctx.save();
       ctx.globalAlpha = v.brk >= 0 ? 0.95 : 0.6;
@@ -1260,7 +1261,7 @@ function drawCp(ctx: CanvasRenderingContext2D, ext: Extend, from: number, to: nu
       ctx.fillText(tag, x(b0), ty + 0.5);
       // The breakout: a mark under the candle, with the volume multiple when it was 1.4× or more.
       // Under the last depth label when the breakout comes within a few bars of it (never on top of it).
-      if (v.brk >= 0 && v.brk >= first) {
+      if (v.brk >= 0) {
         const label = v.brkVol >= 1.4 ? `BO ${v.brkVol}×V` : "BO";
         const lastLowBar = v.pts[v.pts.length - 1][0];
         const near = v.brk - lastLowBar <= 4;
