@@ -11,6 +11,8 @@ export const SETTING_KEYS = [
   "lb_chart_side",
   "lb_recent_colors",
   "lb_tool_order",
+  "lb_fav_tools",
+  "lb_fav_pos",
   "lb_cursor",
   "lb_tool_styles",
   "lb_recent_emoji",

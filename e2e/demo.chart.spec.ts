@@ -515,7 +515,12 @@ test("menus close on a click elsewhere; indicator switches on the right strip", 
   await page.mouse.click(400, 300);
   await expect(page.getByRole("menuitemcheckbox", { name: /LuxVol/ })).toHaveCount(0);
 
+  // Only starred indicators sit in the right strip.
   const strip = page.getByRole("group", { name: "Indicators" });
+  await expect(strip).toHaveCount(0);
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("button", { name: "Star LuxVol" }).click();
+  await page.mouse.click(400, 300);
   await strip.getByRole("button", { name: "LuxVol: on" }).click();
   await expect(strip.getByRole("button", { name: "LuxVol: off" })).toBeVisible();
   await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS");

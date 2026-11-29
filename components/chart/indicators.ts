@@ -1,5 +1,6 @@
 // LuxBoom, LuxRS and LuxVol as KLineCharts indicators. They only draw: every value arrives finished
 // from the server in the page's payload (indicator.extendData).
+import { EQV_BODY, eqvSlotOf } from "./equivolume";
 import { registerIndicator as registerKLineIndicator, IndicatorSeries, type IndicatorDrawParams, type KLineData } from "klinecharts";
 import type { Pac, PacBreak, PacOb, PacZone } from "@/lib/chart/pac";
 import type { ChartPayload, Num } from "@/lib/chart/payload";
@@ -738,7 +739,7 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
   // The candles, in LuxBoom's volume colours (and the purple breakout candle) for every chart type, drawn
   // over the hidden stock candles. Prices come from the chart's own data, so Heikin Ashi draws its
   // averaged candles. Volume candles: each body is as wide as its volume compared with the biggest
-  // volume on screen (TradingView's volume candles), from a normal body up to about 4.5 bars.
+  // volume (TradingView's volume candles: the time axis is stretched by volume, see equivolume.ts).
   // A line chart is drawn by KLineCharts itself (chartStyles), so no candles here.
   if (o.volumeCandles && ext.kind !== "line") {
     const breakoutBars = new Set(o.breakout ? b.breakouts.map((r) => r[0]) : []);
@@ -749,21 +750,16 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     const close = (i: number) => (data ? data[i].close : c.close[i]);
     const first = Math.max(from, 0);
     const end = Math.min(to, c.close.length);
-    let maxVol = 0;
-    if (ext.kind === "volume") for (let i = first; i < end; i++) maxVol = Math.max(maxVol, c.volume[i] || 0);
     const plain = Math.max(1, barSpace.gapBar);
-    // TradingView-style volume candles: the quietest day keeps a normal candle body, the busiest day on
-    // screen is about four and a half bars wide (overlapping its neighbours), straight-line in between.
-    // Wide bodies are drawn first so thin candles stay visible on top of them.
-    const widest = Math.max(plain, barSpace.bar * 4.5);
-    const order: number[] = [];
-    for (let i = first; i < end; i++) order.push(i);
-    if (ext.kind === "volume") order.sort((a, z) => (c.volume[z] || 0) - (c.volume[a] || 0));
-    for (const i of order) {
+    // Volume candles: TradingView's stretched time axis (equivolume.ts) gives each candle a slot sized
+    // by its volume; the body fills most of its slot, so candles never overlap.
+    const slot = ext.kind === "volume" ? eqvSlotOf(xAxis) : () => null;
+    for (let i = first; i < end; i++) {
       const up = close(i) >= open(i);
       const key = b.volKey[i];
       const color = breakoutBars.has(i) ? pal.purple : key ? pal.vol[key] : up ? pal.vol.Nu : pal.vol.Nd;
-      const body = ext.kind === "volume" && maxVol > 0 ? plain + ((widest - plain) * (c.volume[i] || 0)) / maxVol : plain;
+      const s = slot(i);
+      const body = s === null ? plain : Math.max(1, s * EQV_BODY);
       const cx = Math.round(x(i));
       ctx.fillStyle = color;
       ctx.fillRect(cx - 0.5, y(high(i)), 1, Math.max(1, y(low(i)) - y(high(i))));
@@ -982,9 +978,13 @@ function drawVol({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxi
   // The bars stand on the panel's floor (on a log scale 0 is off the bottom).
   const zero = y(0);
   const base = Number.isFinite(zero) ? Math.min(zero, bounding.height) : bounding.height;
-  const w = Math.max(1, barSpace.gapBar);
+  const plain = Math.max(1, barSpace.gapBar);
+  // With volume candles each bar is as wide as its candle (the time axis is stretched by volume).
+  const slot = ext.kind === "volume" ? eqvSlotOf(xAxis) : () => null;
   for (let i = Math.max(from, 0); i < Math.min(to, vol.length); i++) {
     if (!Number.isFinite(vol[i])) continue;
+    const s = slot(i);
+    const w = s === null ? plain : Math.max(1, s * EQV_BODY);
     ctx.fillStyle = colors[v.color[i]] ?? pal.volLow;
     const top = y(Math.max(1, vol[i]));
     ctx.fillRect(Math.round(x(i) - w / 2), top, Math.round(w), Math.max(1, base - top));

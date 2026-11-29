@@ -33,7 +33,9 @@ import { EmojiPicker } from "./EmojiPicker";
 import { MarketsGroup, PanelIcon, PANELS, SidePanel, TabPanel, WatchPanel, type IndicatorSwitch, type PanelId } from "./SidePanel";
 import { StockLogo } from "@/components/StockLogo";
 import { matchBar, openSplitChannel, splitPaneId, type SplitMsg, type SplitOut } from "@/lib/chart/split";
-import { ArrowLeftRight, Columns2 } from "lucide-react";
+import { ArrowLeftRight, ArrowUp, Columns2 } from "lucide-react";
+import { orderPanes, paneIds } from "./paneOrder";
+import { setEquivolume } from "./equivolume";
 import { IndicatorIcon } from "./IndicatorIcon";
 import { toast } from "@/lib/toast";
 import { CHART_RS_BENCHMARKS } from "@/lib/rs";
@@ -55,6 +57,9 @@ const GROUP = "drawings";
 const PANES = { rs: "lux_rs", rsi: "lux_rsi", vol: "lux_vol" };
 const HEIGHTS_KEY = "lb_chart_heights";
 const TOOL_ORDER_KEY = "lb_tool_order";
+const FAV_KEY = "lb_fav_tools";
+const FAV_POS_KEY = "lb_fav_pos";
+const FAV_MAX = 6;
 const CURSOR_KEY = "lb_cursor";
 const TOOL_STYLES_KEY = "lb_tool_styles";
 const CURSORS: [CursorMode, string][] = [
@@ -118,7 +123,7 @@ const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
 type Panels = { boom: boolean; pac: boolean; cp: boolean; avwap: boolean; rs: boolean; rsi: boolean; vol: boolean };
-type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string };
+type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** Panels top to bottom, as the member arranged them. */ paneOrder?: string[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string };
 const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, cp: false, avwap: false, rs: true, rsi: false, vol: true }, styles: EMPTY_STYLES };
 const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS", rsi: "RSI", vol: "LuxVol" };
 const IND_NOTES: Record<Panel, string> = {
@@ -171,7 +176,7 @@ function readPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!raw) return DEFAULT_PREFS;
-    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
+    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], paneOrder: Array.isArray(raw.paneOrder) ? raw.paneOrder.filter((k): k is string => typeof k === "string").slice(0, 8) : undefined, rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -403,9 +408,22 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [moreAt, setMoreAt] = useState<{ left: number; top: number } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [toolOrder, setToolOrder] = useState<ToolId[]>(MAIN_TOOLS.map((t) => t.id));
+  // Favourites bar: up to six tools in a small bar that can be dragged anywhere over the chart.
+  const [favs, setFavs] = useState<ToolId[]>([]);
+  /** Where the bar sits, as a share of the chart area (so it stays put when the window resizes). */
+  const [favPos, setFavPos] = useState({ x: 0.08, y: 0.04 });
+  const [toolMenu, setToolMenu] = useState<{ id: ToolId; x: number; y: number } | null>(null);
   const [cursorMode, setCursorMode] = useState<CursorMode>("cross");
   useEffect(() => {
     setToolOrder(readToolOrder());
+    try {
+      const f = JSON.parse(readLocal(FAV_KEY) ?? "[]");
+      if (Array.isArray(f)) setFavs(f.filter((id): id is ToolId => ALL_TOOLS.some((t) => t.id === id)).slice(0, FAV_MAX));
+      const pos = JSON.parse(readLocal(FAV_POS_KEY) ?? "null");
+      if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) setFavPos({ x: pos.x, y: pos.y });
+    } catch {
+      // bad saved value: start empty
+    }
     const c = readLocal(CURSOR_KEY);
     // Demonstration is switched on by hand each time, never restored.
     if (c === "cross" || c === "pointer") setCursorMode(c);
@@ -415,6 +433,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [awayFromLatest, setAwayFromLatest] = useState(false);
   /** The panel whose price scale is hovered (or was just tapped): only it shows its A / L buttons. */
   const [activeScale, setActiveScale] = useState<string | null>(null);
+  // ↑ at the left of every panel but the top one (shown on hover), to move it up one place.
+  const [movers, setMovers] = useState<{ id: string; left: number; top: number }[]>([]);
+  const [hoverPane, setHoverPane] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [proReady, setProReady] = useState(false);
   const [me, setMe] = useState<Me | undefined>(cache.me);
@@ -951,6 +972,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const chart = chartRef.current;
     if (!chart) return;
     const ext = extend(payload);
+    setEquivolume(chart, kind === "volume");
     chart.setStyles(chartStyles(theme, prefs.panels.boom, compact, prefs.logScale === true, kind === "line"));
     // Cross: TradingView's crosshair; Arrow and Demonstration: none.
     chart.setStyles({ crosshair: { show: cursorMode === "cross" } });
@@ -1001,6 +1023,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       axis.getType = () => (on ? "log" : "normal");
       if (id === PANES.vol) chart.overrideIndicator({ name: "LUXVOL", minValue: on ? 1 : 0 }, id);
     }
+    orderPanes(chart, prefs.paneOrder ?? []);
     if (maxRef.current) {
       const shown = Object.values(PANES).filter((p) => chart.getSize(p)).sort().join();
       if (shown !== Object.keys(maxRef.current.heights).sort().join() || !chart.getSize(maxRef.current.id)) restorePanes();
@@ -2103,8 +2126,64 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     writeLocal(CURSOR_KEY, m);
   };
 
+  const saveFavs = (next: ToolId[]) => {
+    setFavs(next);
+    writeLocal(FAV_KEY, JSON.stringify(next));
+  };
+  const toggleFav = (id: ToolId) => {
+    if (favs.includes(id)) saveFavs(favs.filter((f) => f !== id));
+    else if (favs.length >= FAV_MAX) toast(`The favourites bar holds ${FAV_MAX} tools; remove one first`, { tone: "error" });
+    else saveFavs([...favs, id]);
+  };
+  const openToolMenu = (e: React.MouseEvent, id: ToolId) => {
+    e.preventDefault();
+    setToolMenu({ id, x: e.clientX, y: e.clientY });
+  };
+  useEffect(() => {
+    if (!toolMenu) return;
+    const close = () => setToolMenu(null);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("blur", close);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("blur", close);
+    };
+  }, [toolMenu]);
+  /** Drag the bar by its grip, kept inside the chart area. */
+  const favRef = useRef<HTMLDivElement>(null);
+  const dragFav = (e: React.PointerEvent) => {
+    const bar = favRef.current;
+    const stage = bar?.parentElement;
+    if (!bar || !stage) return;
+    e.preventDefault();
+    const s = stage.getBoundingClientRect();
+    const b = bar.getBoundingClientRect();
+    const dx = e.clientX - b.left;
+    const dy = e.clientY - b.top;
+    let last = favPos;
+    const move = (ev: PointerEvent) => {
+      const x = Math.min(Math.max(ev.clientX - dx - s.left, 0), Math.max(0, s.width - b.width));
+      const y = Math.min(Math.max(ev.clientY - dy - s.top, 0), Math.max(0, s.height - b.height));
+      last = { x: x / s.width, y: y / s.height };
+      bar.style.left = `${x}px`;
+      bar.style.top = `${y}px`;
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setFavPos(last);
+      writeLocal(FAV_POS_KEY, JSON.stringify(last));
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
   const toolButton = (t: { id: ToolId; label: string; pro?: boolean }) => (
     <button
+      onContextMenu={(e) => openToolMenu(e, t.id)}
       key={t.id}
       type="button"
       className="ct-tool"
@@ -2147,9 +2226,29 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       return [{ id, left: box.offsetLeft + y.left, top: box.offsetTop + y.top + y.height, width: y.width, auto }];
     });
     setScales((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    const ids = paneIds(chart).filter((id) => (chart.getSize(id)?.height ?? 0) > 40);
+    const mv = maxRef.current
+      ? []
+      : ids.slice(1).flatMap((id) => {
+          const m = chart.getSize(id, DomPosition.Main);
+          return m ? [{ id, left: box.offsetLeft + m.left, top: box.offsetTop + m.top }] : [];
+        });
+    setMovers((prev) => (JSON.stringify(prev) === JSON.stringify(mv) ? prev : mv));
     const range = chart.getVisibleRange();
     setAwayFromLatest(range.realTo < chart.getDataList().length - 0.5);
   }, []);
+  /** Moves a panel up one place (the candles too), and remembers the order. */
+  const movePaneUp = (id: string) => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const ids = paneIds(chart);
+    const i = ids.indexOf(id);
+    if (i < 1) return;
+    [ids[i - 1], ids[i]] = [ids[i], ids[i - 1]];
+    orderPanes(chart, ids);
+    changePrefs({ ...prefs, paneOrder: ids });
+    requestAnimationFrame(measureScales);
+  };
   const autoScale = (id: string) => {
     const chart = chartRef.current as (Chart & {
       getDrawPaneById?(id: string): { getAxisComponent(): { setAutoCalcTickFlag(on: boolean): void } } | null;
@@ -2204,12 +2303,30 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       }
       return null;
     };
+    const paneAt = (clientX: number, clientY: number) => {
+      const chart = chartRef.current;
+      if (!chart) return null;
+      const r = box.getBoundingClientRect();
+      const y = clientY - r.top;
+      if (clientX < r.left || clientX > r.right) return null;
+      return paneIds(chart).find((id) => {
+        const m = chart.getSize(id, DomPosition.Main);
+        return m && y >= m.top && y <= m.top + m.height;
+      }) ?? null;
+    };
     const onMove = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement).closest?.(".ct-mover")) {
+        const p = paneAt(e.clientX, e.clientY);
+        setHoverPane((cur) => (cur === p ? cur : p));
+      }
       if ((e.target as HTMLElement).closest?.(".ct-scale-btns")) return;
       const id = scaleAt(e.clientX, e.clientY);
       setActiveScale((cur) => (cur === id ? cur : id));
     };
-    const onLeave = () => setActiveScale(null);
+    const onLeave = () => {
+      setActiveScale(null);
+      setHoverPane(null);
+    };
     const onTouch = (e: TouchEvent) => {
       if (e.touches.length !== 1 || (e.target as HTMLElement).closest?.(".ct-scale-btns")) return;
       const id = scaleAt(e.touches[0].clientX, e.touches[0].clientY);
@@ -2678,6 +2795,67 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               </button>
             </div>
           )}
+          {favs.length > 0 && !compact && (
+            <div
+              ref={favRef}
+              className="ct-favbar"
+              role="toolbar"
+              aria-label="Favourite tools"
+              style={{ left: `min(${(favPos.x * 100).toFixed(2)}%, calc(100% - ${favs.length * 36 + 30}px))`, top: `min(${(favPos.y * 100).toFixed(2)}%, calc(100% - 46px))` }}
+            >
+              <span className="ct-favgrip" onPointerDown={dragFav} title="Drag to move" aria-hidden="true">
+                <svg width="8" height="16" viewBox="0 0 8 16"><g fill="currentColor"><circle cx="2" cy="3" r="1.3" /><circle cx="6" cy="3" r="1.3" /><circle cx="2" cy="8" r="1.3" /><circle cx="6" cy="8" r="1.3" /><circle cx="2" cy="13" r="1.3" /><circle cx="6" cy="13" r="1.3" /></g></svg>
+              </span>
+              {favs.map((id) => {
+                const t = ALL_TOOLS.find((x) => x.id === id);
+                if (!t) return null;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className="ct-tool"
+                    aria-pressed={tool === id}
+                    aria-label={t.label}
+                    title={`${t.label} (right-click to remove)`}
+                    disabled={"pro" in t && Boolean(t.pro) && !proReady}
+                    onClick={() => chooseTool(tool === id ? null : id)}
+                    onContextMenu={(e) => openToolMenu(e, id)}
+                  >
+                    <ToolIcon id={id} />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {toolMenu && (
+            <div className="ct-pop ct-toolmenu" role="menu" style={{ position: "fixed", left: toolMenu.x, top: toolMenu.y }} onPointerDown={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!favs.includes(toolMenu.id) && favs.length >= FAV_MAX}
+                onClick={() => {
+                  toggleFav(toolMenu.id);
+                  setToolMenu(null);
+                }}
+              >
+                <Star size={15} strokeWidth={1.9} fill={favs.includes(toolMenu.id) ? "currentColor" : "none"} aria-hidden="true" />
+                {favs.includes(toolMenu.id) ? "Remove from favourites bar" : favs.length >= FAV_MAX ? `Favourites bar is full (${FAV_MAX})` : "Add to favourites bar"}
+              </button>
+            </div>
+          )}
+          {movers.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className={hoverPane === m.id ? "ct-mover shown" : "ct-mover"}
+              style={{ left: m.left + 4, top: m.top + 4 }}
+              aria-label="Move this panel up"
+              title="Move up"
+              onClick={() => movePaneUp(m.id)}
+            >
+              <ArrowUp size={14} strokeWidth={2} aria-hidden="true" />
+            </button>
+          ))}
           {scales.map((sc) => (
             <div
               key={sc.id}
