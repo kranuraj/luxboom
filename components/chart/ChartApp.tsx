@@ -1333,7 +1333,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   /** The Emoji tool asks which emoji first. */
   const emojiRef = useRef("🚀");
   const [emojiOpen, setEmojiOpen] = useState(false);
+  /** The tool the latest drawing was made with: undo puts it back in hand (until another is chosen). */
+  const lastDrawnRef = useRef<ToolId | null>(null);
   const chooseTool = (id: ToolId | null) => {
+    lastDrawnRef.current = null;
     if (id === "lbEmoji") {
       cancelPending();
       setTool(null);
@@ -1357,6 +1360,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     pendingId.current = null;
     scheduleSave();
     const name = chartRef.current?.getOverlayById(id)?.name as ToolId | undefined;
+    lastDrawnRef.current = name ?? null;
     setSelected(id);
     // The brush stays on, ready for the next stroke at once; other tools are done.
     // (Armed once the release has gone through the chart, or the release itself would place it.)
@@ -1653,9 +1657,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const undo = () => {
     const prev = undoStack.current.at(-1);
     if (!prev || !snap.current) return;
+    // The tool in hand (or the one the undone drawing was made with) stays selected after undo.
+    const keep = toolRef.current ?? lastDrawnRef.current;
     undoStack.current = undoStack.current.slice(0, -1);
     redoStack.current = [...redoStack.current, snap.current];
     applySnapshot(prev);
+    if (keep && keep !== "lbEmoji") window.setTimeout(() => pickTool(keep), 0);
   };
   const redo = () => {
     const next = redoStack.current.at(-1);
@@ -3689,30 +3696,35 @@ function symbolYears(p: ChartPayload): string {
   return y >= 1.5 ? `${Math.round(y)} years` : "all";
 }
 
+/** Chart-type icons, drawn like TradingView's: outlined candles with wicks. */
 function KindIcon({ kind, size = 18 }: { kind: Kind; size?: number }) {
-  const p = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
-  if (kind === "line") return <svg {...p}><path d="M3 17l5-6 4 3 5-7 4 4" /></svg>;
+  const p = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  // Line: a zig-zag.
+  if (kind === "line") return <svg {...p}><path d="M3 17.5l5.5-6 4 3.5 8-8.5" /></svg>;
+  // Volume candles: a thin candle beside a wide one.
   if (kind === "volume")
     return (
       <svg {...p}>
-        <path d="M6 3v3M6 15v5M17 5v3M17 16v4" />
-        <rect x="3" y="6" width="6" height="9" rx="1" />
-        <rect x="15" y="8" width="4" height="8" rx="1" />
+        <path d="M6 3.5v4M6 16.5v4M15.5 4v3M15.5 17v3.5" />
+        <rect x="4.5" y="7.5" width="3" height="9" rx="0.6" />
+        <rect x="11" y="7" width="9" height="10" rx="0.6" />
       </svg>
     );
+  // Heikin Ashi: two candles stepping up, the second one higher and shorter.
   if (kind === "ha")
     return (
       <svg {...p}>
-        <path d="M8 3v4M8 15v6M16 4v3M16 13v4" />
-        <rect x="5.5" y="7" width="5" height="8" rx="1" fill="currentColor" />
-        <rect x="13.5" y="7" width="5" height="6" rx="1" />
+        <path d="M7.5 7v2.5M7.5 19.5V21M16.5 3v2.5M16.5 13.5V16" />
+        <rect x="5" y="9.5" width="5" height="10" rx="0.6" />
+        <rect x="14" y="5.5" width="5" height="8" rx="0.6" />
       </svg>
     );
+  // Candles: two candles of the same width, one taller.
   return (
     <svg {...p}>
-      <path d="M8 3v4M8 16v5M16 5v4M16 15v4" />
-      <rect x="5.5" y="7" width="5" height="9" rx="1" />
-      <rect x="13.5" y="9" width="5" height="6" rx="1" />
+      <path d="M7.5 3v4M7.5 17v4M16.5 6v3M16.5 15v3" />
+      <rect x="5" y="7" width="5" height="10" rx="0.6" />
+      <rect x="14" y="9" width="5" height="6" rx="0.6" />
     </svg>
   );
 }

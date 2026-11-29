@@ -3412,3 +3412,7 @@ label.sd-row.sd-check {
   background: var(--bg); color: var(--ink-2); font: inherit; font-size: 13px; cursor: pointer;
 }
 .sd-reset:hover { background: var(--chip); color: var(--ink); }
+
+/* Drawing style bar: dragged by its grip. */
+.db-grip { display: grid; place-items: center; flex: none; width: 16px; height: 32px; color: var(--ink-3); cursor: grab; touch-action: none; }
+.db-grip:active { cursor: grabbing; }
