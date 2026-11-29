@@ -112,6 +112,15 @@ they confirm them.
 
 ## Next to build (owner's ideas)
 
+- [ ] **Splits and bonuses for every stock, all time (owner, 29 Nov).** Collect each NSE / BSE stock's full
+  record of splits and bonuses back to its listing, kept in Supabase, and use it everywhere candles are
+  built (the scan's three years, the older chart history, BSE, indexes), so every chart matches
+  TradingView from the first candle. Today (fixed 29 Nov, `scanner/nse_prices.py`): NSE's newer price
+  files (since July 2024) don't adjust the previous close, so splits were missed (Angel One's 10:1 on
+  26 Feb 2026; 93 stocks in the last year alone). The scan now looks up each overnight gap in Yahoo's
+  split record. Still to check after this: the stored older history (`chart_history.py stale`) for stocks
+  that split, BSE stocks, and the few gaps Yahoo doesn't confirm (demergers, rights entitlements).
+
 - [x] Independent full product review (29 Nov): report in `docs/review-2026-11-29.md`. Its to-do items:
   1. [x] **Owner decision (29 Nov):** LuxBoom stays free; no plan to go paid. So: stay within the free plans,
      keep the usage safeguards and the monthly usage check, and build only free ways to grow.

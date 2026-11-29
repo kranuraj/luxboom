@@ -739,12 +739,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       onSelected: (e) => {
         setSelected(e.overlay.id);
         // A rectangle shows its 8 resize handles while selected.
-        if (e.overlay.name === "rect") chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), handles: true } });
+        if ((e.overlay.name === "rect" || e.overlay.name === "lbText")) chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), handles: true } });
         return false;
       },
       onDeselected: (e) => {
         setSelected((s) => (s === e.overlay.id ? null : s));
-        if (e.overlay.name === "rect") chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), handles: false } });
+        if ((e.overlay.name === "rect" || e.overlay.name === "lbText")) chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), handles: false } });
         return false;
       },
       onDoubleClick: (e) => {
@@ -912,7 +912,16 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         }
       }
     };
-    box.addEventListener("dblclick", onDbl);
+    // At once on the second press (TradingView feels instant); the browser's own double-click comes
+    // only when that press is released.
+    let lastDown = { t: 0, x: 0, y: 0 };
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      const quick = e.timeStamp - lastDown.t < 400 && Math.hypot(e.clientX - lastDown.x, e.clientY - lastDown.y) < 8;
+      lastDown = quick ? { t: 0, x: 0, y: 0 } : { t: e.timeStamp, x: e.clientX, y: e.clientY };
+      if (quick) onDbl(e);
+    };
+    box.addEventListener("pointerdown", onDown, true);
     // Desktop: KLineCharts resizes panels by dragging their borders itself; remember the result.
     const onPointerUp = () => {
       // Never while a panel is full screen (a tap on a phone also sends a mouse "up").
@@ -945,7 +954,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       detachPinch();
       detachMousePan();
       box.removeEventListener("mouseup", onPointerUp);
-      box.removeEventListener("dblclick", onDbl);
+      box.removeEventListener("pointerdown", onDown, true);
       ro.disconnect();
       dispose(box);
       chartRef.current = null;
