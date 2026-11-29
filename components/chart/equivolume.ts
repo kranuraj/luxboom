@@ -8,6 +8,8 @@ import type { Chart } from "klinecharts";
 
 /** A quiet day still gets this share of the busiest day's slot, so it never shrinks to nothing. */
 const FLOOR = 0.15;
+/** The busiest days are held to this share of the top slot, so one huge day doesn't take over (about 20% narrower). */
+const CAP = 0.8;
 /** Body width as a share of its slot (the rest is the gap between candles). */
 export const EQV_BODY = 0.8;
 
@@ -45,7 +47,7 @@ function layout(ts: TimeScale): Layout | null {
   const w = new Float64Array(n);
   let sum = 0;
   for (let i = 0; i < n; i++) {
-    w[i] = max > 0 ? Math.max(FLOOR, (data[from + i]?.volume || 0) / max) : 1;
+    w[i] = max > 0 ? Math.min(CAP, Math.max(FLOOR, (data[from + i]?.volume || 0) / max)) : 1;
     sum += w[i];
   }
   const edges = new Float64Array(n + 1);
