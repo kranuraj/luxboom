@@ -1,0 +1,82 @@
+// RS tab: the database columns, row mapping and filtered page query, shared by the browser
+// (lib/rs-query.ts) and the server's shared cache (lib/feeds-server.ts).
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { parseOrder } from "@/lib/ema";
+import { FLAG_COLUMN, type RsFilters, type RsRow } from "@/lib/rs";
+import type { Exchange, Timeframe } from "@/lib/types";
+
+/** Rows past this are left out; the screen says so. */
+export const RS_LIMIT = 3000;
+
+export const COLUMNS =
+  "symbol, name, day, ts, ms, rs_nh, rs_before, bg, bg_started, trend_up, strong_bull, close, day_change, market_change, from_high52, rvol, rsi, ema_order, ltp";
+
+export type DbRow = {
+  symbol: string;
+  name: string | null;
+  day: string;
+  ts: number | null;
+  ms: number | null;
+  rs_nh: boolean;
+  rs_before: boolean;
+  bg: boolean;
+  bg_started: boolean;
+  trend_up: boolean;
+  strong_bull: boolean;
+  close: number | null;
+  day_change: number | null;
+  market_change: number | null;
+  from_high52: number | null;
+  rvol: number | null;
+  rsi: number | null;
+  adr_pct?: number | null;
+  ema_order: string | null;
+  ltp: number | null;
+};
+
+const num = (v: unknown) => (v == null || v === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null);
+
+export function toRow(exchange: Exchange, r: DbRow): RsRow {
+  return {
+    exchange,
+    symbol: r.symbol,
+    name: r.name ?? r.symbol,
+    day: r.day,
+    ts: num(r.ts),
+    ms: num(r.ms),
+    rsNh: Boolean(r.rs_nh),
+    rsBefore: Boolean(r.rs_before),
+    bg: Boolean(r.bg),
+    bgStarted: Boolean(r.bg_started),
+    trendUp: Boolean(r.trend_up),
+    strongBull: Boolean(r.strong_bull),
+    close: num(r.close),
+    dayChange: num(r.day_change),
+    marketChange: num(r.market_change),
+    fromHigh52: num(r.from_high52),
+    rvol: num(r.rvol),
+    rsi: num(r.rsi),
+    adrPct: num(r.adr_pct),
+    emaOrder: parseOrder(r.ema_order),
+    ltp: num(r.ltp),
+  };
+}
+
+/** One page (1,000 rows) of the exchange's RS readings that pass the filters, newest session first. */
+export function rsPage(supabase: SupabaseClient, exchange: Exchange, filters: RsFilters, fno: string[] | null, timeframe: Timeframe, i: number, columns: string) {
+  let query = supabase.from(timeframe === "W" ? "rs_weekly" : "rs_daily").select(columns).eq("exchange", exchange);
+  for (const flag of filters.flags) query = query.eq(FLAG_COLUMN[flag], true);
+  if (fno) query = query.in("symbol", fno.length ? fno : ["-"]);
+  for (const [column, f] of [
+    ["ts", filters.ts],
+    ["ms", filters.ms],
+  ] as const) {
+    if (f.mode === "min") query = query.gte(column, f.min);
+    else if (f.mode === "between") query = query.gte(column, f.min).lte(column, f.max);
+  }
+  return query
+    .order("day", { ascending: false })
+    .order("ts", { ascending: false, nullsFirst: false })
+    .order("symbol", { ascending: true })
+    .range(i * 1000, i * 1000 + 999);
+}

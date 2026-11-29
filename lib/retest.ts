@@ -56,7 +56,7 @@ export const RT_WINDOW = 15;
 
 const num = (v: unknown) => (v == null ? null : Number(v));
 
-type DbRow = {
+export type DbRow = {
   symbol: string;
   name: string | null;
   breakout_date: string;
@@ -87,7 +87,7 @@ type DbRow = {
   vol_ratio?: number | null;
 };
 
-function toRow(r: DbRow): RtRow {
+export function toRow(r: DbRow): RtRow {
   return {
     id: `${r.symbol}-${r.breakout_date}`,
     symbol: r.symbol,
@@ -124,6 +124,10 @@ function toRow(r: DbRow): RtRow {
 /** Latest retests for an exchange, newest retest first. */
 export async function fetchRetests(exchange: Exchange, timeframe: Timeframe, demo: boolean): Promise<RtRow[]> {
   if (demo) return sampleRetests(timeframe);
+  // The shared cache first; the database directly if it can't answer.
+  const { rtFeed } = await import("@/app/feeds-actions");
+  const shared = await rtFeed(exchange, timeframe).catch(() => ({ ok: false as const }));
+  if (shared.ok) return withSignalAdr(exchange, shared.rows);
   const { data, error } = await createClient()
     .from(timeframe === "W" ? "retests_weekly" : "retests")
     .select("*")
