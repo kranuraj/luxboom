@@ -123,13 +123,13 @@ function saveHeight(id: string, height: number) {
 const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
-type Panels = { boom: boolean; pac: boolean; cp: boolean; avwap: boolean; rs: boolean; rsi: boolean; vol: boolean; sqz: boolean };
+type Panels = { boom: boolean; pac: boolean; cp: boolean; avwap: boolean; rs: boolean; rsi: boolean; vol: boolean; sqz: boolean; chan: boolean };
 type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** Panels top to bottom, as the member arranged them. */ paneOrder?: string[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string; /** TTM Squeeze inputs. */ sqzIn?: SqzInputs };
 /** TTM Squeeze inputs, as in the script (the sums run on the server: app/chart/actions.ts squeezeFor). */
 type SqzInputs = { length: number; bb: number; kc1: number; kc2: number; kc3: number; alertStart: boolean; alertFire: boolean };
 const SQZ_DEFAULTS: SqzInputs = { length: 20, bb: 2, kc1: 1, kc2: 1.5, kc3: 2, alertStart: true, alertFire: true };
-const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, cp: false, avwap: false, rs: true, rsi: false, vol: true, sqz: false }, styles: EMPTY_STYLES };
-const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS", rsi: "RSI", vol: "LuxVol", sqz: "TTM Squeeze" };
+const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, cp: false, avwap: false, rs: true, rsi: false, vol: true, sqz: false, chan: true }, styles: EMPTY_STYLES };
+const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS", rsi: "RSI", vol: "LuxVol", sqz: "TTM Squeeze", chan: "Deviation channel" };
 const IND_NOTES: Record<Panel, string> = {
   boom: "Trend, signals and breakouts",
   pac: "Structure and key levels",
@@ -139,8 +139,9 @@ const IND_NOTES: Record<Panel, string> = {
   rsi: "Momentum, 14 bars",
   vol: "Volume and its average",
   sqz: "Bands squeeze and momentum",
+  chan: "Trend channel with deviation bands",
 };
-const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS V05.02", rsi: "RSI 14", vol: "LuxVol V03", sqz: "TTM Squeeze" };
+const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS V05.02", rsi: "RSI 14", vol: "LuxVol V03", sqz: "TTM Squeeze", chan: "Deviation channel" };
 function cleanSqzIn(raw: unknown): SqzInputs | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const r = raw as Partial<SqzInputs>;
@@ -195,7 +196,7 @@ function readPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!raw) return DEFAULT_PREFS;
-    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], paneOrder: Array.isArray(raw.paneOrder) ? raw.paneOrder.filter((k): k is string => typeof k === "string").slice(0, 8) : undefined, sqzIn: cleanSqzIn(raw.sqzIn), rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
+    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...(raw.panels && raw.panels.chan === undefined ? { chan: raw.boom?.channel !== false && raw.panels.boom !== false } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], paneOrder: Array.isArray(raw.paneOrder) ? raw.paneOrder.filter((k): k is string => typeof k === "string").slice(0, 8) : undefined, sqzIn: cleanSqzIn(raw.sqzIn), rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -1098,6 +1099,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const h = boxRef.current?.clientHeight ?? 600;
     // Pixels (KLineCharts reads values of 1 or more as pixels): the table's row plus a little air.
     const TABLE_GAP = { top: compact ? 40 : 34, bottom: 0.1 };
+    // The deviation channel first, so it sits behind the candles LuxBoom draws.
+    sync("LUXCHAN", "candle_pane", prefs.panels.chan, 0);
     sync("LUXBOOM", "candle_pane", prefs.panels.boom, 0, { lines: pal.ema.map((color) => ({ color, size: 1 })) });
     sync("LUXPAC", "candle_pane", prefs.panels.pac, 0);
     sync("LUXCP", "candle_pane", prefs.panels.cp, 0);
@@ -2229,6 +2232,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     prefs.panels.rsi && "RSI",
     prefs.panels.vol && "LuxVol",
     prefs.panels.sqz && "TTM Squeeze",
+    prefs.panels.chan && "Deviation channel",
   ].filter(Boolean) as string[];
   const toolLabel = ALL_TOOLS.find((t) => t.id === tool)?.label;
 
@@ -2560,6 +2564,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     { id: "rsi", label: "RSI", on: prefs.panels.rsi, toggle: () => panel("rsi") },
     { id: "vol", label: "LuxVol", on: prefs.panels.vol, toggle: () => panel("vol") },
     { id: "sqz", label: "TTM Squeeze", on: prefs.panels.sqz, toggle: () => panel("sqz") },
+    { id: "chan", label: "Deviation channel", on: prefs.panels.chan, toggle: () => panel("chan") },
   ];
   const stars = prefs.stars ?? [];
   const toggleStar = (id: Panel) => changePrefs({ ...prefs, stars: stars.includes(id) ? stars.filter((k) => k !== id) : [...stars, id] });
@@ -3502,9 +3507,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                           </div>
                         </>
                       )}
-                      {styleOf === "boom" && group === "Deviation channel" && (
+                      {styleOf === "chan" && group === "Deviation channel" && (
                         <label className="sd-row sd-check sd-indent">
-                          <input type="checkbox" checked={prefs.boom.channelExtend} disabled={!prefs.boom.channel} onChange={() => boomOpt("channelExtend")} />
+                          <input type="checkbox" checked={prefs.boom.channelExtend} onChange={() => boomOpt("channelExtend")} />
                           Extend right
                         </label>
                       )}

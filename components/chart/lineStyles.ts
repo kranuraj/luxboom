@@ -2,7 +2,7 @@
 // Anything not changed follows the theme's palette.
 import type { Palette } from "./palette";
 
-export type Panel = "boom" | "pac" | "cp" | "avwap" | "rs" | "rsi" | "vol" | "sqz";
+export type Panel = "boom" | "pac" | "cp" | "avwap" | "rs" | "rsi" | "vol" | "sqz" | "chan";
 
 /**
  * One editable part of an indicator: a palette colour, a thickness when it is a line, the group it
@@ -34,9 +34,6 @@ export const STYLE_FIELDS: Record<Panel, StyleField[]> = {
     { id: "vLd", label: "Low volume down", color: "vol.Ld", group: "Volume candles" },
     { id: "ayqUp", label: "A / Y / Q on an up day", color: "ayqUp", group: "Volume records", toggle: "ayq" },
     { id: "ayqDown", label: "A / Y / Q on a down day", color: "ayqDown", group: "Volume records" },
-    { id: "channelLine", label: "Channel lines", color: "channelLine", group: "Deviation channel", toggle: "channel" },
-    { id: "channelOuter", label: "Outer fill", color: "channelOuter", group: "Deviation channel" },
-    { id: "channelInner", label: "Inner fill", color: "channelInner", group: "Deviation channel" },
   ],
   avwap: [
     { id: "avwapBreakout", label: "From the latest GD Breakout", color: "avwapBreakout", width: 1.5, group: "Anchors", toggle: "avwapBreakout" },
@@ -102,6 +99,12 @@ export const STYLE_FIELDS: Record<Panel, StyleField[]> = {
     { id: "volDry", label: "Dry volume", color: "volDry", group: "Volume bars" },
     { id: "volLowest", label: "Lowest volume", color: "volLowest", group: "Volume bars" },
     { id: "volSma", label: "SMA 50", color: "volSma", width: 2, group: "Average" },
+  ],
+  // Its own indicator now (was part of LuxBoom); the same ids, so members' colours carry over.
+  chan: [
+    { id: "channelLine", label: "Channel lines", color: "channelLine", group: "Deviation channel" },
+    { id: "channelOuter", label: "Outer fill", color: "channelOuter", group: "Deviation channel" },
+    { id: "channelInner", label: "Inner fill", color: "channelInner", group: "Deviation channel" },
   ],
   sqz: [
     { id: "sqzUp", label: "Above 0, rising", color: "sqzUp", group: "Momentum histogram" },

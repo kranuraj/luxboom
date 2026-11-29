@@ -652,6 +652,59 @@ function drawPacLines(ctx: CanvasRenderingContext2D, a: Pac, o: BoomOptions, pal
   }
 }
 
+// ── Deviation channel (its own indicator, on the candles; drawn behind them) ──
+
+function drawChan({ ctx, indicator, bounding, xAxis, yAxis }: IndicatorDrawParams): boolean {
+  const ext = indicator.extendData as Extend | undefined;
+  if (!ext) return true;
+  const { pal } = ext;
+  const x = (i: number) => xAxis.convertToPixel(i);
+  const y = (v: number) => yAxis.convertToPixel(v);
+  // Fills between the levels, then dashed lines.
+  const ch = ext.p.boom.channel;
+  if (ch) {
+    const x1 = x(ch.from);
+    const xEnd = x(ch.to);
+    // Extend right: each level carries on in a straight line to the chart's right edge.
+    const x2 = ext.boom.channelExtend ? Math.max(xEnd, bounding.width) : xEnd;
+    const lvl = (m: number) => [ch.start + m * ch.sd, ch.end + m * ch.sd] as const;
+    const ys = (m: number) => {
+      const [s, e] = lvl(m);
+      const y1 = y(s);
+      const yE = y(e);
+      return [y1, xEnd === x1 ? yE : y1 + ((yE - y1) * (x2 - x1)) / (xEnd - x1)] as const;
+    };
+    const band = (a: number, z: number, color: string) => {
+      const [a1, a2] = ys(a);
+      const [z1, z2] = ys(z);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x1, a1);
+      ctx.lineTo(x2, a2);
+      ctx.lineTo(x2, z2);
+      ctx.lineTo(x1, z1);
+      ctx.closePath();
+      ctx.fill();
+    };
+    band(2, 1, pal.channelOuter);
+    band(-1, -2, pal.channelOuter);
+    band(1, 0, pal.channelInner);
+    band(0, -1, pal.channelInner);
+    ctx.setLineDash([4, 3]);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = pal.channelLine;
+    for (const m of [-2, -1, 0, 1, 2]) {
+      const [s, e] = ys(m);
+      ctx.beginPath();
+      ctx.moveTo(x1, s);
+      ctx.lineTo(x2, e);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+  return true;
+}
+
 // ── LuxBoom (main pane) ──────────────────────────────────────────────────────
 
 function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSpace, xAxis, yAxis }: IndicatorDrawParams): boolean {
@@ -701,48 +754,6 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     fillColumns(ctx, Math.max(from - 1, 0), Math.min(to, c.close.length), (i) => (golden.has(i) ? pal.golden : null), x, barSpace.halfBar, bounding.height);
   }
 
-  // Deviation channel: fills between the levels, then dashed lines.
-  if (o.channel && b.channel) {
-    const ch = b.channel;
-    const x1 = x(ch.from);
-    const xEnd = x(ch.to);
-    // Extend right: each level carries on in a straight line to the chart's right edge.
-    const x2 = o.channelExtend ? Math.max(xEnd, bounding.width) : xEnd;
-    const lvl = (m: number) => [ch.start + m * ch.sd, ch.end + m * ch.sd] as const;
-    const ys = (m: number) => {
-      const [s, e] = lvl(m);
-      const y1 = y(s);
-      const yE = y(e);
-      return [y1, xEnd === x1 ? yE : y1 + ((yE - y1) * (x2 - x1)) / (xEnd - x1)] as const;
-    };
-    const band = (a: number, z: number, color: string) => {
-      const [a1, a2] = ys(a);
-      const [z1, z2] = ys(z);
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(x1, a1);
-      ctx.lineTo(x2, a2);
-      ctx.lineTo(x2, z2);
-      ctx.lineTo(x1, z1);
-      ctx.closePath();
-      ctx.fill();
-    };
-    band(2, 1, pal.channelOuter);
-    band(-1, -2, pal.channelOuter);
-    band(1, 0, pal.channelInner);
-    band(0, -1, pal.channelInner);
-    ctx.setLineDash([4, 3]);
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = pal.channelLine;
-    for (const m of [-2, -1, 0, 1, 2]) {
-      const [s, e] = ys(m);
-      ctx.beginPath();
-      ctx.moveTo(x1, s);
-      ctx.lineTo(x2, e);
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
-  }
 
   // The candles, in LuxBoom's volume colours (and the purple breakout candle) for every chart type, drawn
   // over the hidden stock candles. Prices come from the chart's own data, so Heikin Ashi draws its
@@ -1302,6 +1313,18 @@ export function registerLuxIndicators() {
   // Every indicator below goes through safeDraw.
   const registerIndicator = (t: Parameters<typeof registerKLineIndicator>[0]) =>
     registerKLineIndicator(t.draw ? { ...t, draw: safeDraw(t.name, t.draw as (p: IndicatorDrawParams) => boolean) } : t);
+
+  registerIndicator({
+    name: "LUXCHAN",
+    shortName: "Deviation channel",
+    series: IndicatorSeries.Price,
+    precision: 2,
+    calcParams: [0],
+    figures: [],
+    // Nothing for the price scale: the candles set it, the channel may run past the panel's edge.
+    calc: (data: KLineData[]) => data.map(() => ({})),
+    draw: drawChan,
+  });
 
   registerIndicator({
     name: "LUXBOOM",
