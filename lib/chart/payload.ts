@@ -54,6 +54,8 @@ export interface ChartPayload {
     table: { ts: Num; ms: Num; market: Num; stock: Num; newHigh: boolean; beforePrice: boolean };
   } | null;
   rsi: { rsi: Num[]; ma: Num[] };
+  /** TTM Squeeze at its default inputs (lib/chart/squeeze.ts): histogram, column and dot colour codes. */
+  sqz: { mom: Num[]; col: string; dot: string };
   vol: {
     sma: Num[];
     /** Column colour per bar: u(p) d(own) l(ow) p(ocket) y (dry) w (lowest). */

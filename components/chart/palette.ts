@@ -101,6 +101,15 @@ export function palette(theme: ChartTheme) {
     rsiLevel: dark ? "#787b86" : "#9598a1",
     rsiOver: "rgba(242,54,69,0.18)",
     rsiUnder: "rgba(8,153,129,0.18)",
+    // TTM Squeeze (the script's colours; its black dot is light grey on the dark theme)
+    sqzUp: "#00bcd4",
+    sqzUpFall: "#2962ff",
+    sqzDown: "#ff5252",
+    sqzDownRise: "#ffeb3b",
+    sqzHigh: "#ff9800",
+    sqzMid: "#ff5252",
+    sqzLow: dark ? "#d1d4dc" : "#000000",
+    sqzNone: "#4caf50",
     // LuxVol
     volUp: "rgb(76,175,80)",
     volDown: "rgb(255,82,82)",

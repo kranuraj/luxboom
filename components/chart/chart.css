@@ -3401,3 +3401,14 @@ label.sd-row.sd-check {
 .ct-favgrip:active { cursor: grabbing; }
 .ct-favbar .ct-tool[aria-pressed="true"] { color: var(--accent, #2962ff); }
 .ct-toolmenu { min-width: 0; white-space: nowrap; z-index: 60; }
+
+/* TTM Squeeze inputs */
+.sd-num {
+  width: 84px; height: 34px; padding: 0 8px; border: 1px solid var(--rule-strong); border-radius: 8px;
+  background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; text-align: right;
+}
+.sd-reset {
+  margin-top: 6px; padding: 6px 12px; border: 1px solid var(--rule-strong); border-radius: 8px;
+  background: var(--bg); color: var(--ink-2); font: inherit; font-size: 13px; cursor: pointer;
+}
+.sd-reset:hover { background: var(--chip); color: var(--ink); }

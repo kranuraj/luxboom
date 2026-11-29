@@ -204,6 +204,8 @@ export interface Extend {
   styles: LineStyles;
   /** Chart type: plain candles, volume candles (width by volume, as on TradingView) or Heikin Ashi. */
   kind?: "candles" | "volume" | "ha" | "line";
+  /** TTM Squeeze worked out with the member's own inputs (else the chart's, at the defaults). */
+  sqz?: ChartPayload["sqz"];
 }
 
 /** A line's thickness: the member's choice, else the default. */
@@ -1099,6 +1101,42 @@ function drawCp(ctx: CanvasRenderingContext2D, ext: Extend, from: number, to: nu
   if (o.cpHammer) for (const [i, bull, c, t] of cp.hammer) if (show(i, bull, c, t)) mark(i, bull, bull ? "H" : "S", bull ? pal.cpHammer : pal.cpHammerBear);
 }
 
+/** TTM Squeeze: momentum columns from 0, and the squeeze dots along the 0 line. */
+function drawSqz({ ctx, indicator, visibleRange, barSpace, xAxis, yAxis }: IndicatorDrawParams): boolean {
+  const ext = indicator.extendData as Extend | undefined;
+  if (!ext) return true;
+  const s = ext.sqz ?? ext.p.sqz;
+  if (!s) return true;
+  const { pal, compact } = ext;
+  const x = (i: number) => xAxis.convertToPixel(i);
+  const zero = yAxis.convertToPixel(0);
+  const colCol: Record<string, string> = { a: pal.sqzUp, b: pal.sqzUpFall, r: pal.sqzDown, y: pal.sqzDownRise };
+  const dotCol: Record<string, string> = { o: pal.sqzHigh, r: pal.sqzMid, k: pal.sqzLow, g: pal.sqzNone };
+  const w = Math.max(1, barSpace.gapBar);
+  const slot = ext.kind === "volume" ? eqvSlotOf(xAxis) : () => null;
+  const from = Math.max(visibleRange.from, 0);
+  const to = Math.min(visibleRange.to, s.mom.length);
+  for (let i = from; i < to; i++) {
+    const v = s.mom[i];
+    if (v === null || v === undefined) continue;
+    const sl = slot(i);
+    const bw = sl === null ? w : Math.max(1, sl * EQV_BODY);
+    const yv = yAxis.convertToPixel(v);
+    ctx.fillStyle = colCol[s.col[i]] ?? pal.sqzUp;
+    ctx.fillRect(Math.round(x(i) - bw / 2), Math.min(yv, zero), Math.max(1, Math.round(bw)), Math.max(1, Math.abs(zero - yv)));
+  }
+  const r = Math.max(1.5, Math.min(compact ? 2.5 : 3, barSpace.bar * 0.35));
+  for (let i = from; i < to; i++) {
+    const c = dotCol[s.dot[i]];
+    if (!c) continue;
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.arc(x(i), zero, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  return true;
+}
+
 function drawRsi({ ctx, indicator, visibleRange, bounding, xAxis, yAxis }: IndicatorDrawParams): boolean {
   const ext = indicator.extendData as Extend | undefined;
   if (!ext) return true;
@@ -1361,6 +1399,20 @@ export function registerLuxIndicators() {
       return data.map((_, i) => ({ rsi: r?.rsi[i] ?? undefined, ma: r?.ma[i] ?? undefined }));
     },
     draw: drawRsi,
+  });
+
+  registerIndicator({
+    name: "LUXSQZ",
+    shortName: "Squeeze",
+    precision: 2,
+    calcParams: [0],
+    figures: [{ key: "mom", title: "MOM: ", type: "bar" }],
+    calc: (data: KLineData[], ind) => {
+      const ext = get(ind);
+      const s = ext?.sqz ?? ext?.p.sqz;
+      return data.map((_, i) => ({ mom: s?.mom[i] ?? undefined, zero: 0 }));
+    },
+    draw: drawSqz,
   });
 
   registerIndicator({
