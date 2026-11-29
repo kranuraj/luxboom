@@ -4,15 +4,20 @@ One file per trading day covers the main board (series EQ, BE) and SME (SM, ST).
 use NSE's newer format; older days use the classic one. Each day's file is kept in a local folder, so
 only new days are downloaded after the first build.
 
-Splits and bonuses: NSE's file gives each stock's previous close adjusted for corporate actions. On an
-ex-date it differs from the actual previous close by the action's ratio; earlier prices are scaled by
-that ratio (volumes the other way), as TradingView's charts do. Moves under 3% are left alone so
-ordinary dividends don't change history (TradingView's default doesn't adjust for them either).
+Splits and bonuses are adjusted as TradingView's charts do: on the ex-date every earlier candle is
+scaled by the action's ratio (volumes the other way); ordinary dividends are not adjusted (TradingView's
+default doesn't either). Two ways of finding them:
+  * NSE's classic files (before July 2024) give each stock's previous close already adjusted: on an
+    ex-date it differs from the actual previous close by the ratio (moves under 3% are dividends: left alone).
+  * NSE's newer files don't adjust the previous close, so the ex-date is a gap no trading day makes (an
+    overnight move past SPLIT_GAP). Each such gap is checked against Yahoo's record of splits and bonuses
+    and its exact ratio used; a gap Yahoo doesn't confirm (a real crash) is left alone.
 """
 
 from __future__ import annotations
 
 import io
+import json
 import os
 import time
 import zipfile
@@ -32,6 +37,39 @@ OLD = "https://nsearchives.nseindia.com/content/historical/EQUITIES/{d:%Y}/{m}/c
 SERIES = {"EQ", "BE", "SM", "ST"}
 DIR = Path(os.environ.get("NSE_PRICE_DIR", Path(__file__).with_name("nse-prices")))
 ACTION_MIN = 0.03  # smaller adjustments (dividends) are ignored
+# An overnight move this large (close to next open, either way) is looked up as a possible split / bonus.
+SPLIT_GAP = 0.3
+YAHOO_EVENTS = "https://query1.finance.yahoo.com/v8/finance/chart/{sym}.NS?period1={p1}&period2={p2}&interval=1d&events=split"
+
+
+def yahoo_splits(sym: str, start: date, end: date) -> dict[date, float] | None:
+    """Yahoo's splits and bonuses for an NSE stock: ex-date -> price factor for earlier candles
+    (a 10-for-1 split gives 0.1). None when Yahoo can't be reached (then nothing is adjusted)."""
+    # Once a day per stock (the window's start moves daily; the events in it don't).
+    cached = DIR / f"splits-{sym}-{end.isoformat()}.json"
+    if cached.exists():
+        try:
+            return {date.fromisoformat(k): v for k, v in json.loads(cached.read_text()).items()}
+        except Exception:  # noqa: BLE001
+            pass
+    p1 = int(time.mktime((start - timedelta(days=5)).timetuple()))
+    p2 = int(time.mktime((end + timedelta(days=5)).timetuple()))
+    try:
+        r = requests.get(YAHOO_EVENTS.format(sym=sym.replace("&", "%26"), p1=p1, p2=p2), headers={"User-Agent": HEADERS["User-Agent"]}, timeout=20)
+        r.raise_for_status()
+        res = (r.json().get("chart", {}).get("result") or [{}])[0]
+    except Exception:  # noqa: BLE001
+        return None
+    out: dict[date, float] = {}
+    for e in ((res.get("events") or {}).get("splits") or {}).values():
+        num, den = float(e.get("numerator") or 0), float(e.get("denominator") or 0)
+        if num > 0 and den > 0:
+            # Yahoo stamps the ex-date at the start of the Indian trading day.
+            d = (pd.Timestamp(e["date"], unit="s", tz="UTC").tz_convert("Asia/Kolkata")).date()
+            out[d] = den / num
+    DIR.mkdir(parents=True, exist_ok=True)
+    cached.write_text(json.dumps({k.isoformat(): v for k, v in out.items()}))
+    return out
 
 
 def _get(url: str) -> bytes | None:
@@ -120,6 +158,18 @@ def history(start: date, end: date, log=print) -> dict[str, pd.DataFrame]:
         # NSE_CLOSE=last: the day's last traded price instead of NSE's official (30-minute average) close.
         close_col = "last" if os.environ.get("NSE_CLOSE") == "last" else "close"
         o, h, low, c, prev, v = (g[k].astype(float).to_numpy().copy() for k in ("open", "high", "low", close_col, "prev", "volume"))
+        raw_close = g["close"].astype(float).to_numpy()
+        days = [ts.date() for ts in g.index]
+        # Newer files: overnight gaps no trading day makes, confirmed (with their exact ratio) by Yahoo.
+        confirmed: dict[int, float] = {}
+        gaps = [i for i in range(1, len(c)) if raw_close[i - 1] > 0 and o[i] > 0 and abs(o[i] / raw_close[i - 1] - 1) > SPLIT_GAP and abs(prev[i] / raw_close[i - 1] - 1) <= ACTION_MIN]
+        if gaps:
+            events = yahoo_splits(sym, days[0], days[-1]) or {}
+            for i in gaps:
+                # The event on this day (or the trading days just around it, as Yahoo's dates can drift).
+                near = [f for d, f in events.items() if abs((d - days[i]).days) <= 3]
+                if near:
+                    confirmed[i] = near[0]
         # Walk back from the newest day: each ex-date's ratio scales every earlier candle.
         factor = 1.0
         for i in range(len(c) - 1, -1, -1):
@@ -128,9 +178,11 @@ def history(start: date, end: date, log=print) -> dict[str, pd.DataFrame]:
             low[i] *= factor
             c[i] *= factor
             v[i] /= factor
-            if i > 0 and prev[i] > 0 and g["close"].iloc[i - 1] > 0:
-                ratio = prev[i] / float(g["close"].iloc[i - 1])
+            if i > 0 and prev[i] > 0 and raw_close[i - 1] > 0:
+                ratio = prev[i] / float(raw_close[i - 1])
                 if abs(ratio - 1) > ACTION_MIN:
                     factor *= ratio
+                elif i in confirmed:
+                    factor *= confirmed[i]
         out[sym] = pd.DataFrame({"Open": o, "High": h, "Low": low, "Close": c, "Volume": v}, index=g.index)
     return out
