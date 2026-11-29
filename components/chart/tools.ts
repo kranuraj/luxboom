@@ -174,7 +174,7 @@ export function registerTextOverlay() {
   registerOverlay({
     name: "lbText",
     totalStep: 2,
-    needDefaultPointFigure: true,
+    needDefaultPointFigure: false,
     needDefaultXAxisFigure: false,
     needDefaultYAxisFigure: false,
     createPointFigures: ({ coordinates, overlay, barSpace }) => {
@@ -191,13 +191,15 @@ export function registerTextOverlay() {
         styles: { paddingLeft: 2, paddingRight: 2, paddingTop: 2, paddingBottom: 2 },
       }));
       // Selected (or being moved): TradingView's thin blue box around the words.
-      if ((ext as { handles?: boolean }).handles) {
+      // Hovered: the same box in a lighter blue.
+      const box = (ext as { handles?: boolean }).handles ? "#2962ff" : (ext as { hover?: boolean }).hover ? "rgba(41,98,255,0.4)" : null;
+      if (box) {
         const w = Math.max(...lines.map((l) => textWidth(l, size))) + 4;
         figures.unshift({
           type: "rect",
           ignoreEvent: true,
           attrs: { x: x0 - 2, y: coordinates[0].y - 2, width: w + 4, height: lines.length * lineH + 4 },
-          styles: { style: "stroke", borderColor: "#2962ff", borderSize: 1, borderRadius: 2, color: "rgba(0,0,0,0)" },
+          styles: { style: "stroke", borderColor: box, borderSize: 1, borderRadius: 2, color: "rgba(0,0,0,0)" },
         });
       }
       return figures as never;

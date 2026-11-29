@@ -94,6 +94,8 @@ export function palette(theme: ChartTheme) {
     cpHammerBear: "#e040fb",
     cpInside: "#ff9800",
     cpInsideFill: "rgba(255,152,0,0.12)",
+    cpDouble: "#00897b",
+    cpDoubleTop: "#e53935",
     // RSI
     rsiLine: "#7e57c2",
     rsiMa: "#f7a600",

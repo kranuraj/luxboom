@@ -3391,7 +3391,7 @@ label.sd-row.sd-check {
 .ct-mover:hover { color: var(--ink); background: var(--chip); }
 @media (hover: none) { .ct-mover { display: none; } }
 
-/* Favourites bar: up to six tools, dragged anywhere over the chart by its grip. */
+/* Favourites bar: up to eight tools, dragged anywhere over the chart by its grip. */
 .ct-favbar {
   position: absolute; z-index: 20; display: flex; align-items: center; gap: 2px;
   padding: 4px 6px 4px 2px; border: 1px solid var(--rule); border-radius: 10px;

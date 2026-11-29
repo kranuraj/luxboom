@@ -41,6 +41,10 @@ export interface BoomOptions {
   cpEngulf: boolean;
   cpHammer: boolean;
   cpInside: boolean;
+  /** Double bottom (W, neckline, breakout, target). */
+  cpDouble: boolean;
+  /** Double top (M, neckline, breakdown, target). */
+  cpDoubleTop: boolean;
   cpBreak: boolean;
   cpBoth: boolean;
   cpContext: boolean;
@@ -175,6 +179,8 @@ export const DEFAULT_BOOM: BoomOptions = {
   cpEngulf: true,
   cpHammer: true,
   cpInside: true,
+  cpDouble: true,
+  cpDoubleTop: true,
   cpBreak: true,
   cpBoth: false,
   cpContext: true,
@@ -1096,6 +1102,61 @@ function drawCp(ctx: CanvasRenderingContext2D, ext: Extend, from: number, to: nu
       ctx.fillText("IB", (left + right) / 2, top - 3);
       if (o.cpBreak && brk >= 0 && brk >= first && (up || o.cpBoth)) mark(brk, up, up ? "IB↑" : "IB↓", pal.cpInside);
     }
+  }
+  // Double bottom: a thin W through the two lows and the neckline, the neckline dashed, "DB" where
+  // price closes above it, and a faint target (the pattern's height above the neckline). Lighter
+  // while it waits for its breakout.
+  const doubles = [
+    ...(o.cpDouble && cp.double ? cp.double.map((d) => [d, true] as const) : []),
+    ...(o.cpDoubleTop && cp.doubleTop ? cp.doubleTop.map((d) => [d, false] as const) : []),
+  ];
+  for (const [[i1, i2, nb, neck, brk], bottom] of doubles) {
+    const end = brk >= 0 ? brk : n - 1;
+    if (end < first || i1 > to || end < from - 1) continue;
+    // Bottom: the lows and the high between; top: the highs and the low between.
+    const at = (i: number) => (bottom ? low[i] : high[i]);
+    const edge = bottom ? Math.min(low[i1], low[i2]) : Math.max(high[i1], high[i2]);
+    const color = bottom ? pal.cpDouble : pal.cpDoubleTop;
+    ctx.save();
+    ctx.globalAlpha = brk >= 0 ? 1 : 0.55;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.2;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(x(i1), y(at(i1)));
+    ctx.lineTo(x(nb), y(neck));
+    ctx.lineTo(x(i2), y(at(i2)));
+    ctx.lineTo(x(brk >= 0 ? brk : i2 + Math.max(1, Math.round((i2 - i1) / 2))), y(brk >= 0 ? p.candles.close[brk] : neck));
+    ctx.stroke();
+    ctx.setLineDash([4, 3]);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x(i1), y(neck));
+    ctx.lineTo(x(Math.min(n - 1, end + 3)), y(neck));
+    ctx.stroke();
+    if (brk >= 0) {
+      const target = neck + (neck - edge);
+      ctx.globalAlpha = 0.45;
+      ctx.beginPath();
+      ctx.moveTo(x(brk), y(target));
+      ctx.lineTo(x(Math.min(n - 1, brk + Math.max(5, Math.round((i2 - i1) / 2)))), y(target));
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ctx.setLineDash([]);
+    // The label at the neckline's right end, clear of the candles.
+    const label = bottom ? "DB" : "DT";
+    const lx = x(Math.min(n - 1, end + 3)) + 4;
+    const ly = y(neck);
+    const tw = ctx.measureText(label).width + 8;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(lx, ly - 7, tw, 14, 3);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, lx + tw / 2, ly + 0.5);
+    ctx.restore();
   }
   if (o.cpEngulf) for (const [i, bull, c, t] of cp.engulf) if (show(i, bull, c, t)) mark(i, bull, "E", bull ? pal.cpEngulf : pal.cpEngulfBear);
   if (o.cpHammer) for (const [i, bull, c, t] of cp.hammer) if (show(i, bull, c, t)) mark(i, bull, bull ? "H" : "S", bull ? pal.cpHammer : pal.cpHammerBear);
