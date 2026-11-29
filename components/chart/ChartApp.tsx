@@ -35,6 +35,7 @@ import { StockLogo } from "@/components/StockLogo";
 import { matchBar, openSplitChannel, splitPaneId, type SplitMsg, type SplitOut } from "@/lib/chart/split";
 import { ArrowLeftRight, ArrowUp, Columns2 } from "lucide-react";
 import { orderPanes, paneIds } from "./paneOrder";
+import { setEquivolume } from "./equivolume";
 import { IndicatorIcon } from "./IndicatorIcon";
 import { toast } from "@/lib/toast";
 import { CHART_RS_BENCHMARKS } from "@/lib/rs";
@@ -971,6 +972,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const chart = chartRef.current;
     if (!chart) return;
     const ext = extend(payload);
+    setEquivolume(chart, kind === "volume");
     chart.setStyles(chartStyles(theme, prefs.panels.boom, compact, prefs.logScale === true, kind === "line"));
     // Cross: TradingView's crosshair; Arrow and Demonstration: none.
     chart.setStyles({ crosshair: { show: cursorMode === "cross" } });
