@@ -1,68 +1,15 @@
 "use client";
 
-import { parseOrder } from "@/lib/ema";
-import { FLAG_COLUMN, type RsFilters, type RsMeta, type RsRow, type ScoreFilter } from "@/lib/rs";
+import { type RsFilters, type RsMeta, type RsRow, type ScoreFilter } from "@/lib/rs";
+import { COLUMNS, rsPage, toRow, type DbRow } from "@/lib/rs-shared";
 import { withSignalAdr } from "@/lib/signal-adr";
 import { sampleRs } from "@/lib/sample-rs";
 import { createClient } from "@/lib/supabase/client";
+import { rsFeed } from "@/app/feeds-actions";
 import type { Exchange, Timeframe } from "@/lib/types";
 
-/** Rows past this are left out; the screen says so. */
-export const RS_LIMIT = 3000;
-
-const COLUMNS =
-  "symbol, name, day, ts, ms, rs_nh, rs_before, bg, bg_started, trend_up, strong_bull, close, day_change, market_change, from_high52, rvol, rsi, ema_order, ltp";
-
-type DbRow = {
-  symbol: string;
-  name: string | null;
-  day: string;
-  ts: number | null;
-  ms: number | null;
-  rs_nh: boolean;
-  rs_before: boolean;
-  bg: boolean;
-  bg_started: boolean;
-  trend_up: boolean;
-  strong_bull: boolean;
-  close: number | null;
-  day_change: number | null;
-  market_change: number | null;
-  from_high52: number | null;
-  rvol: number | null;
-  rsi: number | null;
-  adr_pct?: number | null;
-  ema_order: string | null;
-  ltp: number | null;
-};
-
-const num = (v: unknown) => (v == null || v === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null);
-
-function toRow(exchange: Exchange, r: DbRow): RsRow {
-  return {
-    exchange,
-    symbol: r.symbol,
-    name: r.name ?? r.symbol,
-    day: r.day,
-    ts: num(r.ts),
-    ms: num(r.ms),
-    rsNh: Boolean(r.rs_nh),
-    rsBefore: Boolean(r.rs_before),
-    bg: Boolean(r.bg),
-    bgStarted: Boolean(r.bg_started),
-    trendUp: Boolean(r.trend_up),
-    strongBull: Boolean(r.strong_bull),
-    close: num(r.close),
-    dayChange: num(r.day_change),
-    marketChange: num(r.market_change),
-    fromHigh52: num(r.from_high52),
-    rvol: num(r.rvol),
-    rsi: num(r.rsi),
-    adrPct: num(r.adr_pct),
-    emaOrder: parseOrder(r.ema_order),
-    ltp: num(r.ltp),
-  };
-}
+export { RS_LIMIT } from "@/lib/rs-shared";
+import { RS_LIMIT } from "@/lib/rs-shared";
 
 /** Whether a value passes a Trend Score / Momentum Score filter. */
 export function scorePasses(v: number | null, f: ScoreFilter) {
@@ -95,25 +42,16 @@ export async function fetchRs(
     return { rows: passing, meta, truncated: false };
   }
 
+  // The shared cache first (one read per scan for everyone); the database directly if it can't answer.
+  const shared = await rsFeed(exchange, filters, fno, timeframe).catch(() => ({ ok: false as const }));
+  if (shared.ok) {
+    const rows = await withSignalAdr(exchange, shared.rows);
+    return { rows, meta: shared.meta, truncated: rows.length >= RS_LIMIT };
+  }
+
   const supabase = createClient();
   // The database returns at most 1,000 rows per request, so RS_LIMIT rows are read in parallel pages.
-  const page = (i: number, columns = `${COLUMNS}, adr_pct`) => {
-    let query = supabase.from(timeframe === "W" ? "rs_weekly" : "rs_daily").select(columns).eq("exchange", exchange);
-    for (const flag of filters.flags) query = query.eq(FLAG_COLUMN[flag], true);
-    if (fno) query = query.in("symbol", fno.length ? fno : ["-"]);
-    for (const [column, f] of [
-      ["ts", filters.ts],
-      ["ms", filters.ms],
-    ] as const) {
-      if (f.mode === "min") query = query.gte(column, f.min);
-      else if (f.mode === "between") query = query.gte(column, f.min).lte(column, f.max);
-    }
-    return query
-      .order("day", { ascending: false })
-      .order("ts", { ascending: false, nullsFirst: false })
-      .order("symbol", { ascending: true })
-      .range(i * 1000, i * 1000 + 999);
-  };
+  const page = (i: number, columns = `${COLUMNS}, adr_pct`) => rsPage(supabase, exchange, filters, fno, timeframe, i, columns);
   let [pages, metaResult] = await Promise.all([
     Promise.all(Array.from({ length: Math.ceil(RS_LIMIT / 1000) }, (_, i) => page(i))),
     supabase.from("rs_meta").select("updated_at, status, benchmark, benchmark_name, as_of").eq("exchange", exchange).maybeSingle(),

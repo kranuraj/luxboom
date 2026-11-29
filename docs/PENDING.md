@@ -119,7 +119,8 @@ they confirm them.
      and then (free plan allowance).
   3. [x] Hourly chart limit (built 29 Nov): one log row per 10 chart opens, counts and the LuxChart switch / admin
      flag kept a minute per server. Same 150 an hour.
-  4. [ ] Build (Claude, free): screener feed as static files per scan.
+  4. [x] RS and RT tabs from a shared cache (built 29 Nov): each list read once per scan for everyone, after the
+     member's own check. GD / GD Breakout already keep a copy in each browser.
   5. [ ] Run `supabase/login-failed-index.sql` in the Supabase SQL editor (faster failed-sign-in checks;
      no code waits on it).
   6. [ ] Tests on every push (CI) once the Oracle self-hosted runner exists (free minutes there).
