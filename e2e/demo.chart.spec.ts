@@ -26,7 +26,7 @@ test("shows the stock, its last close and the three indicators", async ({ page }
   await open(page);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("RELIANCE");
   await expect(page.getByLabel("Last close")).toContainText("1,351.00");
-  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, LuxVol");
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, LuxVol, Deviation channel");
 });
 
 test("indicator logic never reaches the browser", async ({ page }) => {
@@ -78,10 +78,10 @@ test("indicators can be switched off and stay off", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
   await page.getByRole("menuitemcheckbox", { name: /LuxVol/ }).click();
-  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS");
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, Deviation channel");
   await page.reload();
   await expect(chart(page).locator("canvas").first()).toBeVisible();
-  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS");
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, Deviation channel");
 });
 
 test("a trend line is drawn, saved, and back after a reload", async ({ page }) => {
@@ -209,7 +209,7 @@ test("info table rows can be picked", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
   // The menu lists only the three indicators; table rows are in LuxBoom's settings.
-  await expect(page.getByRole("menuitemcheckbox")).toHaveCount(8);
+  await expect(page.getByRole("menuitemcheckbox")).toHaveCount(9);
   await page.getByRole("button", { name: "LuxBoom settings" }).click();
   await page.getByRole("dialog", { name: "LuxBoom V5.02" }).getByRole("checkbox", { name: "Distance from EMA 10" }).check();
   const rows = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.tableRows);
@@ -408,17 +408,17 @@ test("emoji panel opens beside the tool bar, scrolls down, and places the emoji"
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]")[0]?.emoji)).toBe("👍");
 });
 
-test("deviation channel can extend right, kept with the settings", async ({ page }) => {
+test("deviation channel: its own indicator; can extend right, kept with the settings, kept with the settings", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
-  await page.getByRole("button", { name: "LuxBoom settings" }).click();
+  await page.getByRole("button", { name: "Deviation channel settings" }).click();
   const extend = page.getByRole("checkbox", { name: "Extend right" });
   await expect(extend).not.toBeChecked();
   await extend.check();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.channelExtend)).toBe(true);
   await page.reload();
   await page.getByRole("button", { name: "Indicators" }).click();
-  await page.getByRole("button", { name: "LuxBoom settings" }).click();
+  await page.getByRole("button", { name: "Deviation channel settings" }).click();
   await expect(page.getByRole("checkbox", { name: "Extend right" })).toBeChecked();
 });
 
@@ -499,7 +499,7 @@ test("price action: its own indicator, on from the Indicators menu, each part sw
   await page.getByRole("menuitemcheckbox", { name: "Price action" }).click();
   // Its own indicator: on and off apart from LuxBoom.
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").panels?.pac)).toBe(true);
-  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, Price action, LuxRS, LuxVol");
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, Price action, LuxRS, LuxVol, Deviation channel");
   await page.getByRole("button", { name: "Price action settings" }).click();
   const fvg = page.getByRole("checkbox", { name: "Fair value gaps: bullish" });
   await expect(fvg).not.toBeChecked();
@@ -523,9 +523,9 @@ test("menus close on a click elsewhere; indicator switches on the right strip", 
   await page.mouse.click(400, 300);
   await strip.getByRole("button", { name: "LuxVol: on" }).click();
   await expect(strip.getByRole("button", { name: "LuxVol: off" })).toBeVisible();
-  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS");
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, Deviation channel");
   await strip.getByRole("button", { name: "LuxVol: off" }).click();
-  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, LuxVol");
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, LuxVol, Deviation channel");
 });
 
 test("scrolling back to the first candle loads the older years, with the view kept", async ({ page }) => {
