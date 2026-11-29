@@ -130,6 +130,8 @@ export function overlayStyles(tool: ToolId, s: DrawStyle): OverlayCreate["styles
       color: s.color,
       size: s.size ?? 14,
       weight: 500,
+      // The same font as the text editor, so double-clicking to edit doesn't shift the words.
+      family: TV_FONT,
       backgroundColor: tool === "lbText" && s.fillOn ? (s.fill ?? CLEAR) : CLEAR,
       borderSize: 0,
       borderColor: CLEAR,

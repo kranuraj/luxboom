@@ -112,6 +112,19 @@ they confirm them.
 
 ## Next to build (owner's ideas)
 
+- [ ] **Re-run the chart fixtures** (GitHub Actions → chart-fixtures) after the split fix: the demo's sample
+  candles still have splits unadjusted (BAJFINANCE drops from 9,000 to 900 on 16 Jun 2025).
+- [ ] **VCP filters in the screener (owner, 29 Nov).** The chart's VCP finder (`docs/vcp.md`) as screener
+  filters: VCP forming / broken out today, number of contractions, last contraction depth, volume dry-up.
+  The owner's two VCP screeners to cover: (1) weekly EMA 13 > EMA 26 > SMA 50, weekly SMA 40 rising
+  (above 5 and 10 weeks ago), close ≥ 1.3 × 50-week low and ≥ 0.75 × 50-week high, 20 days ago EMA 13 >
+  20 weeks ago EMA 26, close > daily SMA 50, (weekly WMA 8 − SMA 8) × 6 / 29 < 0.5, close > 10;
+  (2) NSE, market cap 1,000–3,50,000 Cr, price 50–15,000, RSI(14) 50–75, EMA 50 > EMA 200 and > EMA 100,
+  close > EMA 50, volume ≥ 2,000, promoter ≥ 20%, FII ≥ 0.2%, DII ≥ 0.2%, ADX(14) ≥ 10, low ≤ SMA 5.
+  (Market cap and holdings need a free data source first.)
+- [ ] **Paste-a-screener (owner's idea, later):** paste any screener's criteria (Chartink, Trendlyne…) and
+  LuxBoom rebuilds it as a filter set on our own data.
+
 - [ ] **Splits and bonuses for every stock, all time (owner, 29 Nov).** Collect each NSE / BSE stock's full
   record of splits and bonuses back to its listing, kept in Supabase, and use it everywhere candles are
   built (the scan's three years, the older chart history, BSE, indexes), so every chart matches

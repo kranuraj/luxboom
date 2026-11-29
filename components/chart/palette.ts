@@ -96,6 +96,7 @@ export function palette(theme: ChartTheme) {
     cpInsideFill: "rgba(255,152,0,0.12)",
     cpDouble: "#00897b",
     cpDoubleTop: "#e53935",
+    cpVcp: dark ? "#9fa8da" : "#3949ab",
     // RSI
     rsiLine: "#7e57c2",
     rsiMa: "#f7a600",
