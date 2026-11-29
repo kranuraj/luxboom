@@ -25,6 +25,7 @@ export type ToolId =
   | "lbRange"
   | "lbBrush"
   | "lbEmoji"
+  | "lbDateRange"
   | "lbAvwap"
   | "lbFrvp"
   | "lbAvp";
@@ -48,6 +49,7 @@ export const MAIN_TOOLS: Tool[] = [
   { id: "lbCurve", label: "Curve" },
   { id: "horizontalRayLine", label: "Horizontal ray" },
   { id: "lbRange", label: "Price range" },
+  { id: "lbDateRange", label: "Date and price range" },
   { id: "lbBrush", label: "Brush" },
   { id: "lbEmoji", label: "Emoji" },
   { id: "parallelStraightLine", label: "Parallel channel" },
@@ -68,7 +70,7 @@ const RETIRED_TOOLS: Tool[] = [
 ];
 
 /** Drawn by pressing and dragging (as on TradingView); clicking point by point still works. */
-export const DRAG_TOOLS = new Set<ToolId>(["segment", "rect", "circle", "arrow", "lbRange", "rayLine", "fibonacciLine", "lbBrush", "lbFrvp"]);
+export const DRAG_TOOLS = new Set<ToolId>(["segment", "rect", "circle", "arrow", "lbRange", "rayLine", "fibonacciLine", "lbBrush", "lbFrvp", "lbDateRange"]);
 
 export const ALL_TOOLS = [...MAIN_TOOLS, ...RETIRED_TOOLS];
 
@@ -151,7 +153,7 @@ export function cleanStyle(raw: unknown): DrawStyle | undefined {
   return out;
 }
 
-type Ext = { text?: string; emoji?: string; style?: DrawStyle; path?: number[]; editing?: boolean };
+type Ext = { text?: string; emoji?: string; style?: DrawStyle; path?: number[]; editing?: boolean; fx?: number };
 const extOf = (o: { extendData: unknown }) => (o.extendData ?? {}) as Ext;
 
 /** A text label at one point; its words live in extendData.text. */
@@ -165,15 +167,16 @@ export function registerTextOverlay() {
     needDefaultPointFigure: true,
     needDefaultXAxisFigure: false,
     needDefaultYAxisFigure: false,
-    createPointFigures: ({ coordinates, overlay }) => {
+    createPointFigures: ({ coordinates, overlay, barSpace }) => {
       const ext = extOf(overlay);
+      const x0 = coordinates[0].x + (ext.fx ?? 0) * barSpace.bar;
       // While it's being typed, the editor on top shows the words instead.
       if (ext.editing) return [];
       const lines = String(ext.text || "Text").split("\n");
       const size = ext.style?.size ?? 14;
       return lines.map((text, k) => ({
         type: "text",
-        attrs: { x: coordinates[0].x, y: coordinates[0].y + k * Math.round(size * 1.3), text, align: "left", baseline: "top" },
+        attrs: { x: x0, y: coordinates[0].y + k * Math.round(size * 1.3), text, align: "left", baseline: "top" },
         styles: { paddingLeft: 2, paddingRight: 2, paddingTop: 2, paddingBottom: 2 },
       }));
     },
@@ -249,6 +252,77 @@ export function registerTextOverlay() {
     },
   });
 
+  // Date and price range (TradingView): a box with arrows across (time) and up / down (price), and a
+  // label under it: the price change and %, the number of bars and the time they span, and the volume.
+  registerOverlay({
+    name: "lbDateRange",
+    totalStep: 3,
+    needDefaultPointFigure: true,
+    needDefaultXAxisFigure: true,
+    needDefaultYAxisFigure: true,
+    createPointFigures: ({ coordinates, overlay, precision, xAxis }) => {
+      if (coordinates.length < 2) return [];
+      const [a, b] = coordinates as Pt[];
+      const p0 = overlay.points[0] as { value?: number; timestamp?: number; dataIndex?: number };
+      const p1 = overlay.points[1] as { value?: number; timestamp?: number; dataIndex?: number };
+      const v0 = Number(p0?.value);
+      const v1 = Number(p1?.value);
+      const diff = v1 - v0;
+      const pct = v0 ? (diff / v0) * 100 : 0;
+      const color = (extOf(overlay).style?.color ?? "#2962ff").slice(0, 7);
+      // Time span and volume from the chart's candles.
+      const chart = (xAxis as unknown as { getParent?(): { getChart(): { getDataList(): { timestamp: number; volume?: number }[] } } } | null)?.getParent?.().getChart();
+      const data = chart?.getDataList() ?? [];
+      const idx = (p: { timestamp?: number; dataIndex?: number }) =>
+        Number.isInteger(p?.dataIndex) ? p.dataIndex! : Number.isFinite(p?.timestamp) ? data.findIndex((d) => d.timestamp >= p.timestamp!) : NaN;
+      const i0 = idx(p0);
+      const i1 = idx(p1);
+      const bars = Number.isFinite(i0) && Number.isFinite(i1) && i0 >= 0 && i1 >= 0 ? i1 - i0 : 0;
+      let vol = 0;
+      if (Number.isFinite(i0) && Number.isFinite(i1)) for (let i = Math.max(0, Math.min(i0, i1)); i <= Math.min(data.length - 1, Math.max(i0, i1)); i++) vol += data[i]?.volume ?? 0;
+      const ms = Math.abs(Number(p1?.timestamp) - Number(p0?.timestamp));
+      const span = !Number.isFinite(ms) ? "" : ms >= 86_400_000 ? `${Math.round(ms / 86_400_000)}d` : ms >= 3_600_000 ? `${Math.round(ms / 3_600_000)}h` : `${Math.round(ms / 60_000)}m`;
+      const short = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(2)}K` : `${Math.round(n)}`);
+      const sign = (n: number) => (n >= 0 ? "+" : "−");
+      const left = Math.min(a.x, b.x);
+      const right = Math.max(a.x, b.x);
+      const top = Math.min(a.y, b.y);
+      const bottom = Math.max(a.y, b.y);
+      const xm = (a.x + b.x) / 2;
+      const ym = (a.y + b.y) / 2;
+      const solid = { color, style: "solid", dashedValue: [] };
+      const head = 5;
+      const dx = b.x >= a.x ? -1 : 1;
+      const dy = b.y >= a.y ? -1 : 1;
+      const lines = [
+        `${sign(diff)}${Math.abs(diff).toFixed(precision.price)} (${sign(pct)}${Math.abs(pct).toFixed(2)}%)`,
+        `${Math.abs(bars)} bars${span ? `, ${span}` : ""}`,
+        `Vol ${short(vol)}`,
+      ];
+      return [
+        { type: "polygon", attrs: { coordinates: [{ x: left, y: top }, { x: right, y: top }, { x: right, y: bottom }, { x: left, y: bottom }] }, styles: { style: "fill", color: `${color}1f`, borderSize: 0 }, ignoreEvent: false },
+        // Time arrow (across) and price arrow (up / down), each pointing to the second point.
+        { type: "line", attrs: { coordinates: [{ x: a.x, y: ym }, { x: b.x, y: ym }] }, styles: solid },
+        { type: "line", attrs: { coordinates: [{ x: b.x + dx * head, y: ym - head }, { x: b.x, y: ym }, { x: b.x + dx * head, y: ym + head }] }, styles: solid },
+        { type: "line", attrs: { coordinates: [{ x: xm, y: a.y }, { x: xm, y: b.y }] }, styles: solid },
+        { type: "line", attrs: { coordinates: [{ x: xm - head, y: b.y + dy * head }, { x: xm, y: b.y }, { x: xm + head, y: b.y + dy * head }] }, styles: solid },
+        // One label box (sized to its longest line), the three lines on it.
+        {
+          type: "rect",
+          ignoreEvent: true,
+          attrs: { x: xm - (Math.max(...lines.map((l) => l.length)) * 6.6 + 16) / 2, y: bottom + 8, width: Math.max(...lines.map((l) => l.length)) * 6.6 + 16, height: lines.length * 17 + 8 },
+          styles: { style: "fill", color, borderRadius: 4 },
+        },
+        ...lines.map((text, k) => ({
+          type: "text",
+          ignoreEvent: true,
+          attrs: { x: xm, y: bottom + 12 + k * 17, text, align: "center", baseline: "top" },
+          styles: { color: "#ffffff", backgroundColor: "rgba(0,0,0,0)", size: 12, paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0 },
+        })),
+      ];
+    },
+  });
+
   // Brush: a freehand pen line. Its one point anchors the stroke; the stroke itself is kept as
   // (bars from the anchor, price) pairs in extendData.path, with fractions of a bar, so it never snaps
   // to candles, and it's drawn as a smooth curve.
@@ -301,10 +375,10 @@ export function registerTextOverlay() {
     needDefaultPointFigure: false,
     needDefaultXAxisFigure: false,
     needDefaultYAxisFigure: false,
-    createPointFigures: ({ coordinates, overlay }) => [
+    createPointFigures: ({ coordinates, overlay, barSpace }) => [
       {
         type: "text",
-        attrs: { x: coordinates[0].x, y: coordinates[0].y, text: String((overlay.extendData as { emoji?: string } | null)?.emoji ?? "🙂"), align: "center", baseline: "middle" },
+        attrs: { x: coordinates[0].x + (extOf(overlay).fx ?? 0) * barSpace.bar, y: coordinates[0].y, text: String((overlay.extendData as { emoji?: string } | null)?.emoji ?? "🙂"), align: "center", baseline: "middle" },
         styles: { color: "#000000", paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0 },
       },
     ],
@@ -432,6 +506,8 @@ export interface SavedDrawing {
   style?: DrawStyle;
   /** Brush: the stroke as [bars from the point, price] pairs. */
   path?: number[];
+  /** Text, emoji: how far past its bar, in bars (moved freely, not snapped to a candle). */
+  fx?: number;
 }
 
 export const MAX_PATH = 1600;
@@ -467,6 +543,7 @@ export function cleanDrawings(raw: unknown): SavedDrawing[] {
         ...(d.lock ? { lock: true } : {}),
         ...(style ? { style } : {}),
         ...(d.path ? { path: d.path } : {}),
+        ...(Number.isFinite(d.fx) && Math.abs(d.fx!) < 1000 ? { fx: d.fx } : {}),
       };
     });
 }

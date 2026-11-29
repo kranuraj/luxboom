@@ -354,6 +354,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [kind, setKind] = useState<Kind>("candles");
   const [tool, setTool] = useState<ToolId | null>(null);
   const [magnet, setMagnet] = useState(false);
+  useEffect(() => {
+    magnetRef.current = magnet;
+  }, [magnet]);
   const [hidden, setHidden] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   // One panel full screen (double-tap / double-click inside it), and the sizes to go back to.
@@ -614,12 +617,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         return { t: lastT, v, a: ahead };
       });
       if (points.some((pt) => !Number.isFinite(pt.v))) continue;
-      const ext = o.extendData as { text?: string; emoji?: string; style?: DrawStyle; path?: number[] } | null;
+      const ext = o.extendData as { text?: string; emoji?: string; style?: DrawStyle; path?: number[]; fx?: number } | null;
+      const fx = Number(ext?.fx);
       const text = ext?.text;
       const emoji = ext?.emoji;
       const style = ext?.style;
       const path = ext?.path;
-      out.push({ name: o.name as ToolId, points, ...(text ? { text } : {}), ...(emoji ? { emoji } : {}), ...(o.lock ? { lock: true } : {}), ...(style ? { style } : {}), ...(path ? { path } : {}) });
+      out.push({ name: o.name as ToolId, points, ...(text ? { text } : {}), ...(emoji ? { emoji } : {}), ...(o.lock ? { lock: true } : {}), ...(style ? { style } : {}), ...(path ? { path } : {}), ...(fx ? { fx } : {}) });
     }
     return [...out, ...unplaced.current].slice(0, 200);
   }, []);
@@ -659,6 +663,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   }, [demo, serialize]);
 
   // Callbacks every drawing gets, new or restored.
+  const freeMove = useRef<{ id: string; sx: number; sy: number; px: number; py: number } | null>(null);
+  const magnetRef = useRef(false);
   const handlers = useMemo<Partial<OverlayCreate>>(
     () => ({
       onDrawEnd: (e) => {
@@ -693,7 +699,35 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         }
         return false;
       },
+      // Text and emoji move freely with the magnet off (TradingView): the point keeps its bar, and
+      // extendData.fx the fraction of a bar beyond it, so they never snap to candles.
+      onPressedMoveStart: (e) => {
+        const chart = chartRef.current;
+        const o = e.overlay;
+        freeMove.current = null;
+        if (!chart || magnetRef.current || (o.name !== "lbText" && o.name !== "lbEmoji") || !o.points[0]) return false;
+        const at = chart.convertToPixel(o.points[0] as never, { paneId: "candle_pane" }) as { x?: number; y?: number };
+        if (typeof at.x !== "number" || typeof at.y !== "number") return false;
+        const fx = Number((o.extendData as { fx?: number } | null)?.fx) || 0;
+        freeMove.current = { id: o.id, sx: Number(e.x), sy: Number(e.y), px: at.x + fx * chart.getBarSpace(), py: at.y };
+        return false;
+      },
+      onPressedMoving: (e) => {
+        const chart = chartRef.current;
+        const m = freeMove.current;
+        if (!chart || !m || m.id !== e.overlay.id) return false;
+        const tx = m.px + Number(e.x) - m.sx;
+        const ty = m.py + Number(e.y) - m.sy;
+        const [pt] = chart.convertFromPixel([{ x: tx, y: ty }], { paneId: "candle_pane" }) as { dataIndex?: number; timestamp?: number; value?: number }[];
+        if (!pt || typeof pt.value !== "number") return true;
+        const point = typeof pt.timestamp === "number" ? { timestamp: pt.timestamp, value: pt.value } : { dataIndex: pt.dataIndex, value: pt.value };
+        const bx = (chart.convertToPixel(point as never, { paneId: "candle_pane" }) as { x?: number }).x;
+        const fx = typeof bx === "number" ? Math.round(((tx - bx) / chart.getBarSpace()) * 1000) / 1000 : 0;
+        chart.overrideOverlay({ id: m.id, points: [point], extendData: { ...((e.overlay.extendData as object | null) ?? {}), fx } });
+        return true;
+      },
       onPressedMoveEnd: () => {
+        freeMove.current = null;
         scheduleSave();
         return false;
       },
@@ -736,7 +770,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           name: d.name,
           groupId: GROUP,
           points: d.points.map((pt) => (pt.a ? { dataIndex: lastIdx + pt.a, value: pt.v } : { timestamp: pt.t, value: pt.v })),
-          extendData: { ...(d.text ? { text: d.text } : {}), ...(d.emoji ? { emoji: d.emoji } : {}), ...(d.path ? { path: d.path } : {}), style: d.style ?? defaultStyle(d.name) },
+          extendData: { ...(d.text ? { text: d.text } : {}), ...(d.emoji ? { emoji: d.emoji } : {}), ...(d.path ? { path: d.path } : {}), ...(d.fx ? { fx: d.fx } : {}), style: d.style ?? defaultStyle(d.name) },
           styles: overlayStyles(d.name, d.style ?? defaultStyle(d.name)),
           lock: d.lock ?? false,
           ...handlers,
@@ -1697,6 +1731,22 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     chartRef.current?.overrideOverlay({ groupId: GROUP, mode: next ? OverlayMode.StrongMagnet : OverlayMode.Normal });
   };
 
+  // TradingView's closed hand while the chart is pressed and dragged (not while drawing or on a drawing).
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const down = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button === 0 && !toolRef.current) box.setAttribute("data-grab", "");
+    };
+    const up = () => box.removeAttribute("data-grab");
+    box.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", up, true);
+    return () => {
+      box.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointerup", up, true);
+    };
+  }, []);
+
   // Drop-down menus (Indicators, Snapshot…) close on a click anywhere else, as on TradingView.
   useEffect(() => {
     if (menu !== "indicators" && menu !== "snap" && menu !== "more") return;
@@ -1797,7 +1847,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     if (typeof px.x !== "number" || typeof px.y !== "number") return;
     const ext = (o.extendData ?? {}) as { style?: DrawStyle };
     chart.overrideOverlay({ id: textEdit.id, extendData: { ...ext, editing: true } });
-    setTextAt({ x: main.left + px.x, y: main.top + px.y, style: ext.style ?? defaultStyle("lbText") });
+    setTextAt({ x: main.left + px.x + (Number((ext as { fx?: number }).fx) || 0) * chart.getBarSpace(), y: main.top + px.y, style: ext.style ?? defaultStyle("lbText") });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [textEdit?.id]);
   useEffect(() => {
@@ -2553,7 +2603,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   );
 
   return (
-    <div className="chart-page" data-chart-theme={theme} data-pane={paneId ? "" : undefined}>
+    <div className="chart-page" data-chart-theme={theme} data-pane={paneId ? "" : undefined} data-full={fullscreen && !compact ? "" : undefined}>
       <CopyGuard active={!demo && Boolean(me) && !me?.isAdmin} />
       <header className="ct-head">
         <Link href="/" prefetch className="ct-back" aria-label="Back to the screener" onClick={(e) => {
@@ -2792,6 +2842,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             className="ct-chart"
             data-testid="chart"
             data-cursor={tool ? "draw" : cursorMode}
+            // While a menu or the Indicators list is open the chart behind it doesn't react to the mouse
+            // (no panel-border highlight); a click outside still closes the menu.
+            data-blocked={(menu === "indicators" || menu === "snap" || menu === "more") && !compact ? "" : undefined}
+
             role="img"
             aria-label={`${symbol} ${TF_NAME[tf].toLowerCase()} chart${shownIndicators.length ? ` with ${shownIndicators.join(", ")}` : ""}`}
           />

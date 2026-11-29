@@ -41,6 +41,13 @@ const RayIcon = lineIcon("M5.8 18.2l3.4-3.4M11.8 12.2l3.4-3.4M17.8 6.2L21 3", [[
 const HLineIcon = lineIcon("M2.5 12h7.4M14.1 12h7.4", [[12, 12]]);
 const HRayIcon = lineIcon("M7.1 12h14.4", [[5, 12]]);
 const VLineIcon = lineIcon("M12 2.5v7.4M12 14.1v7.4", [[12, 12]]);
+/** Date and price range: a box with arrows across and up. */
+const DateRangeIcon = (({ size = 18, strokeWidth = 1.8, style }: LineIconProps) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" style={style} aria-hidden="true">
+    <rect x="3.5" y="3.5" width="17" height="17" rx="1" strokeDasharray="2 2.2" />
+    <path d="M6.5 14h11M15 11.5l2.5 2.5-2.5 2.5M10 17.5v-11M7.5 9L10 6.5 12.5 9" />
+  </svg>
+)) as unknown as LucideIcon;
 /** Anchored VWAP: two candles with a line rising through them from an anchor circle. */
 const AvwapIcon = (({ size = 18, strokeWidth = 1.8, style }: LineIconProps) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" style={style} aria-hidden="true">
@@ -86,6 +93,7 @@ const ICONS: Record<ToolId | "cursor" | CursorMode, { Icon: LucideIcon; rotate?:
   rect: { Icon: RectangleHorizontal },
   lbText: { Icon: Type },
   verticalStraightLine: { Icon: VLineIcon },
+  lbDateRange: { Icon: DateRangeIcon },
   lbAvwap: { Icon: AvwapIcon },
   lbFrvp: { Icon: FrvpIcon },
   lbAvp: { Icon: AvpIcon },
