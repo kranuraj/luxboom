@@ -47,9 +47,15 @@ export const CHART_VIEWS_PER_HOUR = 150;
  * (admins can always open it), "limited" past the hourly limit, which stops a member scripting their
  * way through every stock's chart.
  */
+// The LuxChart switch and who is an admin rarely change: kept for a minute on each server, so a chart
+// open doesn't ask the database twice more. Switching LuxChart off takes effect within a minute.
+const ACCESS_TTL_MS = 60_000;
+let chartSwitch: { at: number; on: boolean | null } | null = null;
+const adminFlags = new Map<string, { at: number; admin: boolean }>();
+
 export async function chartAccess(): Promise<"ok" | "off" | "limited"> {
   const { createClient } = await import("@/lib/supabase/server");
-  const { rateLimit } = await import("@/lib/security");
+  const { chartLimit } = await import("@/lib/security");
   const supabase = await createClient();
   // The middleware has just checked this session with the server (and that it's still the member's
   // live one); the token's own claims, verified locally, say who it is without another round trip.
@@ -57,13 +63,27 @@ export async function chartAccess(): Promise<"ok" | "off" | "limited"> {
   const userId = claims?.claims?.sub as string | undefined;
   if (!userId) return "off";
   const auth = { user: { id: userId } };
-  const [{ data: on, error }, { data: me }] = await Promise.all([
-    supabase.rpc("luxchart_on"),
-    supabase.from("profiles").select("is_admin").eq("id", auth.user.id).maybeSingle(),
+  const now = Date.now();
+  const sw = chartSwitch && now - chartSwitch.at < ACCESS_TTL_MS ? chartSwitch : null;
+  const ad = adminFlags.get(userId);
+  const adFresh = ad && now - ad.at < ACCESS_TTL_MS ? ad : null;
+  const [onRes, meRes] = await Promise.all([
+    sw ? null : supabase.rpc("luxchart_on"),
+    adFresh ? null : supabase.from("profiles").select("is_admin").eq("id", auth.user.id).maybeSingle(),
   ]);
-  if ((me as { is_admin?: boolean } | null)?.is_admin) return "ok";
-  if (!error && on === false) return "off"; // before supabase/chart-links.sql is run: on
-  return (await rateLimit("chart_view", auth.user.id, CHART_VIEWS_PER_HOUR, 60)) ? "ok" : "limited";
+  if (onRes) {
+    // Unknown (before supabase/chart-links.sql, or an error): treated as on, and asked again next time.
+    if (!onRes.error) chartSwitch = { at: now, on: onRes.data === false ? false : true };
+  }
+  const isAdmin = adFresh ? adFresh.admin : Boolean((meRes?.data as { is_admin?: boolean } | null)?.is_admin);
+  if (!adFresh && meRes && !meRes.error) {
+    adminFlags.set(userId, { at: now, admin: isAdmin });
+    if (adminFlags.size > 5000) adminFlags.delete(adminFlags.keys().next().value as string);
+  }
+  if (isAdmin) return "ok";
+  const on = onRes ? (onRes.error ? null : onRes.data) : sw!.on;
+  if (on === false) return "off";
+  return (await chartLimit(auth.user.id, CHART_VIEWS_PER_HOUR)) ? "ok" : "limited";
 }
 
 /** First stored quarter of a day (supabase/charts.sql: year × 10 + quarter). */
