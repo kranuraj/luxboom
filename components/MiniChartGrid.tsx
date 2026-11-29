@@ -108,7 +108,7 @@ function settle(key: string, r: Result) {
 
 function flush() {
   timer = null;
-  while (queue.length && inFlight < 2) {
+  while (queue.length && inFlight < 3) {
     const head = queue[0];
     const batch = queue.filter((q) => q.exchange === head.exchange && q.tf === head.tf).slice(0, MINI_BATCH);
     queue = queue.filter((q) => !batch.includes(q));
@@ -136,7 +136,7 @@ function request(exchange: string, symbol: string, tf: string, done: (r: Result)
   if (!waiting.has(key)) {
     waiting.set(key, set);
     queue.push({ key, exchange, symbol, tf });
-    if (!timer) timer = setTimeout(flush, 60);
+    if (!timer) timer = setTimeout(flush, 30);
   }
   return () => {
     set.delete(done);
@@ -259,7 +259,9 @@ function MiniCard({ item, tf }: { item: MiniItem; tf: "D" | "W" }) {
         if (e.isIntersecting && !cancel) cancel = request(item.exchange, item.symbol, tf, setRes);
         else if (!e.isIntersecting && cancel) cancel(), (cancel = null);
       },
-      { rootMargin: "300px 0px" },
+      // Well ahead of the screen (about 4–6 cards on a phone), so they are ready by the time they scroll in
+      // and arrive in fuller batches (fewer requests).
+      { rootMargin: "1200px 0px" },
     );
     io.observe(el);
     return () => {

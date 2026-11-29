@@ -145,8 +145,14 @@ export async function replayAccess(): Promise<"ok" | "off" | "limited"> {
 
 /** The screener's mini charts: the same candles and LuxBoom as the chart, without the rest (RS, price
  *  action, patterns, volume), which a mini chart never shows. */
-export async function loadMini(exchange: Exchange, symbol: string, tf: Timeframe): Promise<import("./mini").MiniChart | null> {
+/** Several mini charts at once: one member check (the scan time) for the whole batch. */
+export async function loadMinis(exchange: Exchange, symbols: string[], tf: Timeframe): Promise<(import("./mini").MiniChart | null)[]> {
   const scan = await scanStamp(exchange);
+  return Promise.all(symbols.map((s) => loadMini(exchange, s, tf, scan).catch(() => null)));
+}
+
+export async function loadMini(exchange: Exchange, symbol: string, tf: Timeframe, known?: string | null): Promise<import("./mini").MiniChart | null> {
+  const scan = known === undefined ? await scanStamp(exchange) : known;
   if (scan) {
     try {
       return await cachedMini(exchange, symbol, tf, scan);

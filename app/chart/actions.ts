@@ -1,6 +1,6 @@
 "use server";
 
-import { chartAccess, demoChart, loadChart, loadMini, loadReplay, replayAccess, SYMBOL_RE } from "@/lib/chart/build";
+import { chartAccess, demoChart, loadChart, loadMinis, loadReplay, replayAccess, SYMBOL_RE } from "@/lib/chart/build";
 import type { ChartPayload } from "@/lib/chart/payload";
 import { isDemo } from "@/lib/config";
 import { MINI_BATCH, toMini, type MiniChart } from "@/lib/chart/mini";
@@ -104,8 +104,6 @@ export async function miniCharts(
     const access = await chartAccess();
     if (access !== "ok") return { ok: false, reason: access };
   }
-  const loaded = await Promise.all(
-    symbols.map((s) => (isDemo ? Promise.resolve(toMini(demoChart(exchange, s, tf))) : loadMini(exchange, s, tf).catch(() => null))),
-  );
+  const loaded = isDemo ? symbols.map((s) => toMini(demoChart(exchange, s, tf))) : await loadMinis(exchange, symbols, tf);
   return { ok: true, charts: loaded.filter((p): p is MiniChart => !!p) };
 }
