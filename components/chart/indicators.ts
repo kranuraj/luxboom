@@ -45,6 +45,8 @@ export interface BoomOptions {
   cpDouble: boolean;
   /** Double top (M, neckline, breakdown, target). */
   cpDoubleTop: boolean;
+  /** VCP (volatility contraction pattern): its contractions in pencil, depths, pivot, breakout. */
+  cpVcp: boolean;
   cpBreak: boolean;
   cpBoth: boolean;
   cpContext: boolean;
@@ -181,6 +183,7 @@ export const DEFAULT_BOOM: BoomOptions = {
   cpInside: true,
   cpDouble: true,
   cpDoubleTop: true,
+  cpVcp: true,
   cpBreak: true,
   cpBoth: false,
   cpContext: true,
@@ -1197,6 +1200,68 @@ function drawCp(ctx: CanvasRenderingContext2D, ext: Extend, from: number, to: nu
     ctx.textBaseline = "middle";
     ctx.fillText(label, lx + tw / 2, ly + 0.5);
     ctx.restore();
+  }
+  // VCP, drawn like a pencil sketch on the chart: the contractions (high → low → high…), each pullback's
+  // depth under its low, the pivot dashed, "VCP 3T" over the base's left high, and the breakout (with its
+  // volume when it came on strong volume). Lighter while it is still forming.
+  if (o.cpVcp && cp.vcp) {
+    for (const v of cp.vcp) {
+      const startBar = v.pts[0][0];
+      const end = v.brk >= 0 ? v.brk : n - 1;
+      if (end < first || startBar > to || end < from - 1) continue;
+      const color = pal.cpVcp;
+      ctx.save();
+      ctx.globalAlpha = v.brk >= 0 ? 0.95 : 0.6;
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 1.6;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      // A slight hand-drawn wobble (fixed per point, so it doesn't shimmer while scrolling).
+      const wob = (k: number) => Math.sin(k * 12.9898) * 1.2;
+      ctx.beginPath();
+      v.pts.forEach(([b, price], k) => {
+        const px = x(b) + wob(k);
+        const py = y(price) + wob(k + 7);
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+      // Each contraction's depth under its low.
+      ctx.font = `600 ${compact ? 9 : 10}px ${FONT}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      v.depths.forEach((d, k) => {
+        const [b, price] = v.pts[2 * k + 1];
+        ctx.fillText(`${d < 10 ? d.toFixed(1) : Math.round(d)}%`, x(b), y(price) + 6 + reserve(b, true, 14));
+      });
+      // Pivot: dashed from where the last contraction began to the breakout (or on to today).
+      ctx.setLineDash([5, 3]);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x(v.pivotBar), y(v.pivot));
+      ctx.lineTo(x(Math.min(n - 1, end + 2)), y(v.pivot));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // "VCP 3T" over the left high ("VCP?" while forming).
+      const tag = `VCP${v.brk >= 0 ? "" : "?"} ${v.depths.length}T`;
+      ctx.font = `700 ${size}px ${FONT}`;
+      const tw = ctx.measureText(tag).width + 10;
+      const [b0, p0] = v.pts[0];
+      const ty = y(p0) - 10 - reserve(b0, false, 20);
+      ctx.beginPath();
+      ctx.roundRect(x(b0) - tw / 2, ty - 8, tw, 16, 3);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.textBaseline = "middle";
+      ctx.fillText(tag, x(b0), ty + 0.5);
+      // The breakout: a mark under the candle, with the volume multiple when it was 1.4× or more.
+      if (v.brk >= 0 && v.brk >= first) {
+        ctx.fillStyle = color;
+        mark(v.brk, true, v.brkVol >= 1.4 ? `BO ${v.brkVol}×V` : "BO", color);
+      }
+      ctx.restore();
+    }
   }
   if (o.cpEngulf) for (const [i, bull, c, t] of cp.engulf) if (show(i, bull, c, t)) mark(i, bull, "E", bull ? pal.cpEngulf : pal.cpEngulfBear);
   if (o.cpHammer) for (const [i, bull, c, t] of cp.hammer) if (show(i, bull, c, t)) mark(i, bull, bull ? "H" : "S", bull ? pal.cpHammer : pal.cpHammerBear);

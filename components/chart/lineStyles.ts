@@ -61,6 +61,7 @@ export const STYLE_FIELDS: Record<Panel, StyleField[]> = {
     { id: "cpInside", label: "Inside bar (IB box)", color: "cpInside", group: "Patterns", toggle: "cpInside" },
     { id: "cpDouble", label: "Double bottom (DB)", color: "cpDouble", group: "Patterns", toggle: "cpDouble" },
     { id: "cpDoubleTop", label: "Double top (DT)", color: "cpDoubleTop", group: "Patterns", toggle: "cpDoubleTop" },
+    { id: "cpVcp", label: "VCP (volatility contraction)", color: "cpVcp", group: "Patterns", toggle: "cpVcp" },
     { id: "cpEngulfBear", label: "Bearish engulfing", color: "cpEngulfBear", group: "Bearish colours" },
     { id: "cpHammerBear", label: "Shooting star (bearish hammer)", color: "cpHammerBear", group: "Bearish colours" },
     { id: "cpInsideFill", label: "Inside bar fill", color: "cpInsideFill", group: "Bearish colours" },

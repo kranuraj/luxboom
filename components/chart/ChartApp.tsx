@@ -46,7 +46,7 @@ import { preloadSearchLists } from "@/lib/chart/search-data";
 import { StockWheel } from "./StockWheel";
 import { attachMousePan, attachPinch, attachTimeAxis, attachDragScrolls, attachTouchPriceScale, MIN_PANE, tapHidesCrosshair, unstickChart } from "./touchScale";
 import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
-import { AXIS_INK, chartStyles, palette, type ChartTheme } from "./palette";
+import { AXIS_INK, chartStyles, palette, TV_FONT, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
 import { ALL_TOOLS, rectHandles, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
 import { DrawingBar } from "./DrawingBar";
@@ -3052,8 +3052,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               rows={Math.max(1, textEdit.value.split("\n").length)}
               value={textEdit.value}
               style={{
-                left: textAt.x,
+                // Border 1 + padding 2 puts the words where the chart draws them (its padding is 2).
+                left: textAt.x - 1,
                 top: textAt.y - 3,
+                fontFamily: TV_FONT,
                 color: textAt.style.color,
                 fontSize: textAt.style.size ?? 14,
                 lineHeight: `${Math.round((textAt.style.size ?? 14) * 1.3)}px`,
@@ -3546,7 +3548,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                           ))}
                         </div>
                       </div>
-                      <p className="sd-note">E engulfing: control flips. H hammer: buyers defend a level (S, its bearish mirror). IB inside bar in an uptrend (close above the 20-day average, 20 above 50): compression before expansion; IB↑ marks the breakout; a close below the box removes it. "Both" also shows inside bars in downtrends. DB double bottom: two similar lows with a neckline between; DB marks the close above the neckline, the faint line its target (the pattern's height above it); lighter while it waits. DT double top: the same upside down (two similar highs, the close below the neckline).</p>
+                      <p className="sd-note">E engulfing: control flips. H hammer: buyers defend a level (S, its bearish mirror). IB inside bar in an uptrend (close above the 20-day average, 20 above 50): compression before expansion; IB↑ marks the breakout; a close below the box removes it. "Both" also shows inside bars in downtrends. DB double bottom: two similar lows with a neckline between; DB marks the close above the neckline, the faint line its target (the pattern's height above it); lighter while it waits. DT double top: the same upside down (two similar highs, the close below the neckline). VCP: in an uptrend, pullbacks that keep getting smaller (each depth shown) on drying volume; the dashed line is the pivot, BO the close above it (with volume when strong); "VCP?" while still forming.</p>
                     </section>
                   )}
                   {styleOf === "sqz" && (
