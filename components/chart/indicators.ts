@@ -1182,11 +1182,13 @@ function drawCp(ctx: CanvasRenderingContext2D, ext: Extend, from: number, to: nu
       ctx.globalAlpha = 1;
     }
     ctx.setLineDash([]);
-    // The label at the neckline's right end, clear of the candles.
+    // The tag under the double bottom's lows, over the double top's highs (centred between the two).
     const label = bottom ? "DB" : "DT";
-    const lx = x(Math.min(n - 1, end + 3)) + 4;
-    const ly = y(neck);
     const tw = ctx.measureText(label).width + 8;
+    const mid = Math.round((i1 + i2) / 2);
+    const off = reserve(mid, bottom, 22);
+    const lx = x(mid) - tw / 2;
+    const ly = bottom ? y(edge) + 14 + off : y(edge) - 14 - off;
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.roundRect(lx, ly - 7, tw, 14, 3);
