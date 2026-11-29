@@ -2,6 +2,7 @@
 // extension, triangle, circle) and a text label of our own.
 import { registerOverlay, type OverlayCreate } from "klinecharts";
 import { TV_FONT } from "./palette";
+import { registerVolumeTools } from "./volumeTools";
 
 export type ToolId =
   | "segment"
@@ -23,7 +24,10 @@ export type ToolId =
   | "lbCurve"
   | "lbRange"
   | "lbBrush"
-  | "lbEmoji";
+  | "lbEmoji"
+  | "lbAvwap"
+  | "lbFrvp"
+  | "lbAvp";
 
 export interface Tool {
   id: ToolId;
@@ -48,6 +52,9 @@ export const MAIN_TOOLS: Tool[] = [
   { id: "lbEmoji", label: "Emoji" },
   { id: "parallelStraightLine", label: "Parallel channel" },
   { id: "fibonacciLine", label: "Fib retracement" },
+  { id: "lbAvwap", label: "Anchored VWAP" },
+  { id: "lbFrvp", label: "Fixed range volume profile" },
+  { id: "lbAvp", label: "Anchored volume profile" },
 ];
 
 /** No longer offered, but drawings made with them earlier still show. */
@@ -61,7 +68,7 @@ const RETIRED_TOOLS: Tool[] = [
 ];
 
 /** Drawn by pressing and dragging (as on TradingView); clicking point by point still works. */
-export const DRAG_TOOLS = new Set<ToolId>(["segment", "rect", "circle", "arrow", "lbRange", "rayLine", "fibonacciLine", "lbBrush"]);
+export const DRAG_TOOLS = new Set<ToolId>(["segment", "rect", "circle", "arrow", "lbRange", "rayLine", "fibonacciLine", "lbBrush", "lbFrvp"]);
 
 export const ALL_TOOLS = [...MAIN_TOOLS, ...RETIRED_TOOLS];
 
@@ -151,6 +158,7 @@ const extOf = (o: { extendData: unknown }) => (o.extendData ?? {}) as Ext;
 export function registerTextOverlay() {
   if (textRegistered) return;
   textRegistered = true;
+  registerVolumeTools();
   registerOverlay({
     name: "lbText",
     totalStep: 2,

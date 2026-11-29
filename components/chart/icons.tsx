@@ -41,6 +41,30 @@ const RayIcon = lineIcon("M5.8 18.2l3.4-3.4M11.8 12.2l3.4-3.4M17.8 6.2L21 3", [[
 const HLineIcon = lineIcon("M2.5 12h7.4M14.1 12h7.4", [[12, 12]]);
 const HRayIcon = lineIcon("M7.1 12h14.4", [[5, 12]]);
 const VLineIcon = lineIcon("M12 2.5v7.4M12 14.1v7.4", [[12, 12]]);
+/** Anchored VWAP: two candles with a line rising through them from an anchor circle. */
+const AvwapIcon = (({ size = 18, strokeWidth = 1.8, style }: LineIconProps) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" style={style} aria-hidden="true">
+    <path d="M10 4v3.5M10 15.5V19M16 3v3M16 13v3M6.2 16.6l14.3-8.8" />
+    <rect x="8" y="7.5" width="4" height="8" rx="0.5" />
+    <rect x="14" y="6" width="4" height="7" rx="0.5" />
+    <circle cx="4.4" cy="17.7" r="2.1" fill="var(--bg, #fff)" />
+  </svg>
+)) as unknown as LucideIcon;
+/** Fixed range volume profile: rows of bars from a post, and the range's two end posts. */
+const FrvpIcon = (({ size = 18, strokeWidth = 1.8, style }: LineIconProps) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" style={style} aria-hidden="true">
+    <path d="M4 3v14.4M4 4h4v3.5H4M4 7.5h7V11H4M4 11h4v3.5H4M19 7.1V21" />
+    <circle cx="4" cy="19.5" r="2.1" fill="var(--bg, #fff)" />
+    <circle cx="19" cy="5" r="2.1" fill="var(--bg, #fff)" />
+  </svg>
+)) as unknown as LucideIcon;
+/** Anchored volume profile: an anchor circle leading into rows of bars that run right. */
+const AvpIcon = (({ size = 18, strokeWidth = 1.8, style }: LineIconProps) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" style={style} aria-hidden="true">
+    <path d="M20.5 3.5v17M20.5 5h-4v3.5h4M20.5 8.5h-7.5V12h7.5M20.5 12h-4v3.5h4M5.1 10.25h7.9" />
+    <circle cx="3" cy="10.25" r="2.1" fill="var(--bg, #fff)" />
+  </svg>
+)) as unknown as LucideIcon;
 
 const ICONS: Record<ToolId | "cursor" | CursorMode, { Icon: LucideIcon; rotate?: number }> = {
   cursor: { Icon: MousePointer2 },
@@ -62,6 +86,9 @@ const ICONS: Record<ToolId | "cursor" | CursorMode, { Icon: LucideIcon; rotate?:
   rect: { Icon: RectangleHorizontal },
   lbText: { Icon: Type },
   verticalStraightLine: { Icon: VLineIcon },
+  lbAvwap: { Icon: AvwapIcon },
+  lbFrvp: { Icon: FrvpIcon },
+  lbAvp: { Icon: AvpIcon },
   priceChannelLine: { Icon: Rows3 },
   fibonacciExtension: { Icon: AlignLeft },
   arrow: { Icon: ArrowUpRight },

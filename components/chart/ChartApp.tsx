@@ -14,7 +14,8 @@ import { cache, loadMe, type Me } from "@/lib/client-data";
 import { readList, saveList, type ChartList } from "@/lib/chart/list";
 import { loadSearchLists } from "@/lib/chart/search-data";
 import { addRecent, tabForList } from "@/lib/chart/search-data";
-import { chartData, chartReplay, squeezeFor } from "@/app/chart/actions";
+import { chartData, chartReplay, squeezeFor, volumeToolFor } from "@/app/chart/actions";
+import { setVolumeToolFetcher } from "./volumeTools";
 import { reloadIfStale } from "@/lib/stale";
 import { cachedChart, prefetchChart } from "@/lib/chart/chart-cache";
 
@@ -745,6 +746,15 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     },
     [handlers],
   );
+
+  // Anchored VWAP and the volume profiles: their sums come from the server.
+  useEffect(() => {
+    setVolumeToolFetcher(async (kind, bars) => {
+      const res = await volumeToolFor(kind, bars);
+      if (!res.ok) return null;
+      return (kind === "vwap" ? res.vwap : res.profile) ?? null;
+    });
+  }, []);
 
   // TTM Squeeze with the member's own inputs: asked of the server (the chart brings the defaults).
   const sqzIn = prefs.sqzIn ?? SQZ_DEFAULTS;
