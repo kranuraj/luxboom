@@ -3416,3 +3416,20 @@ label.sd-row.sd-check {
 /* Drawing style bar: dragged by its grip. */
 .db-grip { display: grid; place-items: center; flex: none; width: 16px; height: 32px; color: var(--ink-3); cursor: grab; touch-action: none; }
 .db-grip:active { cursor: grabbing; }
+
+/* A menu open over the chart: the chart ignores the mouse (no panel-border highlight). */
+.ct-chart[data-blocked] { pointer-events: none; }
+/* Pressing and dragging the chart: TradingView's closed hand. */
+.ct-chart[data-grab],
+.ct-chart[data-grab] * { cursor: grabbing !important; }
+
+/* Full screen (desktop): just the chart and its indicators; the tool sidebar and the right-hand lists
+   are hidden (the list stays loaded, so ↑ / ↓ still step through it). The favourites bar stays. */
+.chart-page[data-full] .ct-tools,
+.chart-page[data-full] .sp { display: none; }
+/* Desktop: the Indicators menu shows every indicator at once (no scrollbar); it only scrolls if the
+   window is too short to fit it. */
+@media (min-width: 721px) {
+  .ct-pop.ct-ind { max-height: calc(100vh - 70px); scrollbar-width: none; }
+  .ct-pop.ct-ind::-webkit-scrollbar { display: none; }
+}

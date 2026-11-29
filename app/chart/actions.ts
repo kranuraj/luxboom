@@ -5,6 +5,7 @@ import type { ChartPayload } from "@/lib/chart/payload";
 import { isDemo } from "@/lib/config";
 import { cleanSqueeze, squeeze, type SqueezeParams } from "@/lib/chart/squeeze";
 import { line } from "@/lib/chart/compose";
+import { anchoredVwap, volumeProfile, type Bars, type Profile } from "@/lib/chart/volume-tools";
 import { MINI_BATCH, toMini, type MiniChart } from "@/lib/chart/mini";
 
 /**
@@ -124,4 +125,27 @@ export async function squeezeFor(
   if (!isDemo && (await chartAccess()) !== "ok") return { ok: false };
   const s = squeeze(candles, cleanSqueeze(params));
   return { ok: true, sqz: { mom: line(s.mom), col: s.col, dot: s.dot } };
+}
+
+/**
+ * The drawing tools Anchored VWAP and the volume profiles: their sums on the candles the member's
+ * chart shows (from the anchor, or between the two chosen bars). Same access rules as the chart.
+ */
+export async function volumeToolFor(
+  kind: "vwap" | "profile",
+  bars: Bars,
+  rows = 24,
+): Promise<{ ok: true; vwap?: { vwap: number[]; sd: number[] }; profile?: Profile | null } | { ok: false }> {
+  const ok = (a: unknown): a is number[] => Array.isArray(a) && a.length >= 1 && a.length <= 20_000 && a.every((v) => typeof v === "number" && Number.isFinite(v));
+  if (!bars || !ok(bars.open) || !ok(bars.high) || !ok(bars.low) || !ok(bars.close) || !ok(bars.volume)) return { ok: false };
+  const n = bars.close.length;
+  if ([bars.open, bars.high, bars.low, bars.volume].some((a) => a.length !== n)) return { ok: false };
+  if (!isDemo && (await chartAccess()) !== "ok") return { ok: false };
+  if (kind === "vwap") {
+    const r = anchoredVwap(bars);
+    const round = (a: number[]) => a.map((v) => Number(v.toPrecision(7)));
+    return { ok: true, vwap: { vwap: round(r.vwap), sd: round(r.sd) } };
+  }
+  const nRows = Number.isFinite(rows) ? Math.min(200, Math.max(4, Math.round(rows))) : 24;
+  return { ok: true, profile: volumeProfile(bars, nRows) };
 }
