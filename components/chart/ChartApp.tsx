@@ -339,9 +339,19 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const m = maxRef.current;
     maxRef.current = null;
     if (!chart || !m) return;
-    chart.setPaneOptions({ id: "candle_pane", minHeight: 30 });
+    // Straight to the panes, then one layout pass: setPaneOptions re-lays out the whole chart once
+    // per panel, which made going back from full screen visibly slow.
+    type Pane = { setOptions(o: { minHeight: number }): void; setBounding(b: { height: number }): void };
+    const c = chart as Chart & { getDrawPaneById(id: string): Pane | null; adjustPaneViewport(h: boolean, w: boolean, u: boolean, y: boolean, f?: boolean): void };
+    c.getDrawPaneById("candle_pane")?.setOptions({ minHeight: 30 });
+    for (const [id, h] of Object.entries(m.heights)) {
+      const pane = c.getDrawPaneById(id);
+      if (!pane) continue;
+      pane.setOptions({ minHeight: 60 });
+      pane.setBounding({ height: Math.max(60, h) });
+    }
     chart.setStyles({ separator: { color: palette(themeRef.current).rule } });
-    for (const [id, h] of Object.entries(m.heights)) if (chart.getSize(id)) chart.setPaneOptions({ id, minHeight: 60, height: h });
+    c.adjustPaneViewport(true, true, true, true, true);
     // Panels that were hidden come back drawn afresh (never frozen as they were left).
     requestAnimationFrame(() => unstickChart(chart));
   };
