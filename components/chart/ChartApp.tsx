@@ -33,7 +33,8 @@ import { EmojiPicker } from "./EmojiPicker";
 import { MarketsGroup, PanelIcon, PANELS, SidePanel, TabPanel, WatchPanel, type IndicatorSwitch, type PanelId } from "./SidePanel";
 import { StockLogo } from "@/components/StockLogo";
 import { matchBar, openSplitChannel, splitPaneId, type SplitMsg, type SplitOut } from "@/lib/chart/split";
-import { ArrowLeftRight, Columns2 } from "lucide-react";
+import { ArrowLeftRight, ArrowUp, Columns2 } from "lucide-react";
+import { orderPanes, paneIds } from "./paneOrder";
 import { IndicatorIcon } from "./IndicatorIcon";
 import { toast } from "@/lib/toast";
 import { CHART_RS_BENCHMARKS } from "@/lib/rs";
@@ -118,7 +119,7 @@ const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
 type Panels = { boom: boolean; pac: boolean; cp: boolean; avwap: boolean; rs: boolean; rsi: boolean; vol: boolean };
-type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string };
+type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** Panels top to bottom, as the member arranged them. */ paneOrder?: string[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string };
 const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, cp: false, avwap: false, rs: true, rsi: false, vol: true }, styles: EMPTY_STYLES };
 const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS", rsi: "RSI", vol: "LuxVol" };
 const IND_NOTES: Record<Panel, string> = {
@@ -171,7 +172,7 @@ function readPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!raw) return DEFAULT_PREFS;
-    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
+    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], paneOrder: Array.isArray(raw.paneOrder) ? raw.paneOrder.filter((k): k is string => typeof k === "string").slice(0, 8) : undefined, rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -415,6 +416,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [awayFromLatest, setAwayFromLatest] = useState(false);
   /** The panel whose price scale is hovered (or was just tapped): only it shows its A / L buttons. */
   const [activeScale, setActiveScale] = useState<string | null>(null);
+  // ↑ at the left of every panel but the top one (shown on hover), to move it up one place.
+  const [movers, setMovers] = useState<{ id: string; left: number; top: number }[]>([]);
+  const [hoverPane, setHoverPane] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [proReady, setProReady] = useState(false);
   const [me, setMe] = useState<Me | undefined>(cache.me);
@@ -1001,6 +1005,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       axis.getType = () => (on ? "log" : "normal");
       if (id === PANES.vol) chart.overrideIndicator({ name: "LUXVOL", minValue: on ? 1 : 0 }, id);
     }
+    orderPanes(chart, prefs.paneOrder ?? []);
     if (maxRef.current) {
       const shown = Object.values(PANES).filter((p) => chart.getSize(p)).sort().join();
       if (shown !== Object.keys(maxRef.current.heights).sort().join() || !chart.getSize(maxRef.current.id)) restorePanes();
@@ -2147,9 +2152,29 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       return [{ id, left: box.offsetLeft + y.left, top: box.offsetTop + y.top + y.height, width: y.width, auto }];
     });
     setScales((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    const ids = paneIds(chart).filter((id) => (chart.getSize(id)?.height ?? 0) > 40);
+    const mv = maxRef.current
+      ? []
+      : ids.slice(1).flatMap((id) => {
+          const m = chart.getSize(id, DomPosition.Main);
+          return m ? [{ id, left: box.offsetLeft + m.left, top: box.offsetTop + m.top }] : [];
+        });
+    setMovers((prev) => (JSON.stringify(prev) === JSON.stringify(mv) ? prev : mv));
     const range = chart.getVisibleRange();
     setAwayFromLatest(range.realTo < chart.getDataList().length - 0.5);
   }, []);
+  /** Moves a panel up one place (the candles too), and remembers the order. */
+  const movePaneUp = (id: string) => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const ids = paneIds(chart);
+    const i = ids.indexOf(id);
+    if (i < 1) return;
+    [ids[i - 1], ids[i]] = [ids[i], ids[i - 1]];
+    orderPanes(chart, ids);
+    changePrefs({ ...prefs, paneOrder: ids });
+    requestAnimationFrame(measureScales);
+  };
   const autoScale = (id: string) => {
     const chart = chartRef.current as (Chart & {
       getDrawPaneById?(id: string): { getAxisComponent(): { setAutoCalcTickFlag(on: boolean): void } } | null;
@@ -2204,12 +2229,30 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       }
       return null;
     };
+    const paneAt = (clientX: number, clientY: number) => {
+      const chart = chartRef.current;
+      if (!chart) return null;
+      const r = box.getBoundingClientRect();
+      const y = clientY - r.top;
+      if (clientX < r.left || clientX > r.right) return null;
+      return paneIds(chart).find((id) => {
+        const m = chart.getSize(id, DomPosition.Main);
+        return m && y >= m.top && y <= m.top + m.height;
+      }) ?? null;
+    };
     const onMove = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement).closest?.(".ct-mover")) {
+        const p = paneAt(e.clientX, e.clientY);
+        setHoverPane((cur) => (cur === p ? cur : p));
+      }
       if ((e.target as HTMLElement).closest?.(".ct-scale-btns")) return;
       const id = scaleAt(e.clientX, e.clientY);
       setActiveScale((cur) => (cur === id ? cur : id));
     };
-    const onLeave = () => setActiveScale(null);
+    const onLeave = () => {
+      setActiveScale(null);
+      setHoverPane(null);
+    };
     const onTouch = (e: TouchEvent) => {
       if (e.touches.length !== 1 || (e.target as HTMLElement).closest?.(".ct-scale-btns")) return;
       const id = scaleAt(e.touches[0].clientX, e.touches[0].clientY);
@@ -2678,6 +2721,19 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               </button>
             </div>
           )}
+          {movers.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className={hoverPane === m.id ? "ct-mover shown" : "ct-mover"}
+              style={{ left: m.left + 4, top: m.top + 4 }}
+              aria-label="Move this panel up"
+              title="Move up"
+              onClick={() => movePaneUp(m.id)}
+            >
+              <ArrowUp size={14} strokeWidth={2} aria-hidden="true" />
+            </button>
+          ))}
           {scales.map((sc) => (
             <div
               key={sc.id}

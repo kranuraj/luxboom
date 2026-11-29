@@ -3379,3 +3379,14 @@ label.sd-row.sd-check {
 .ct-star[aria-pressed="true"] { color: #f5a623; }
 .ct-ind-sheet .ct-ind-list { padding: 4px 0; }
 @media (max-width: 720px) { .ct-ind-head > small { display: none; } }
+
+/* ↑ at the left of each panel but the top one: moves it up one place (shown on hover). */
+.ct-mover {
+  position: absolute; z-index: 6; display: grid; place-items: center;
+  width: 22px; height: 22px; padding: 0; border: 1px solid var(--rule); border-radius: 6px;
+  background: var(--bg); color: color-mix(in srgb, var(--ink) 55%, transparent); cursor: pointer;
+  opacity: 0; pointer-events: none; transition: opacity 120ms;
+}
+.ct-mover.shown, .ct-mover:focus-visible { opacity: 1; pointer-events: auto; }
+.ct-mover:hover { color: var(--ink); background: var(--chip); }
+@media (hover: none) { .ct-mover { display: none; } }
