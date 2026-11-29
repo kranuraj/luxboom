@@ -738,7 +738,7 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
   // The candles, in LuxBoom's volume colours (and the purple breakout candle) for every chart type, drawn
   // over the hidden stock candles. Prices come from the chart's own data, so Heikin Ashi draws its
   // averaged candles. Volume candles: each body is as wide as its volume compared with the biggest
-  // volume on screen (TradingView's volume candles), from a fifth of the bar up to its full width.
+  // volume on screen (TradingView's volume candles), from a normal body up to about 4.5 bars.
   // A line chart is drawn by KLineCharts itself (chartStyles), so no candles here.
   if (o.volumeCandles && ext.kind !== "line") {
     const breakoutBars = new Set(o.breakout ? b.breakouts.map((r) => r[0]) : []);
@@ -751,14 +751,19 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     const end = Math.min(to, c.close.length);
     let maxVol = 0;
     if (ext.kind === "volume") for (let i = first; i < end; i++) maxVol = Math.max(maxVol, c.volume[i] || 0);
-    const full = Math.max(1, barSpace.bar);
     const plain = Math.max(1, barSpace.gapBar);
-    for (let i = first; i < end; i++) {
+    // TradingView-style volume candles: the quietest day keeps a normal candle body, the busiest day on
+    // screen is about four and a half bars wide (overlapping its neighbours), straight-line in between.
+    // Wide bodies are drawn first so thin candles stay visible on top of them.
+    const widest = Math.max(plain, barSpace.bar * 4.5);
+    const order: number[] = [];
+    for (let i = first; i < end; i++) order.push(i);
+    if (ext.kind === "volume") order.sort((a, z) => (c.volume[z] || 0) - (c.volume[a] || 0));
+    for (const i of order) {
       const up = close(i) >= open(i);
       const key = b.volKey[i];
       const color = breakoutBars.has(i) ? pal.purple : key ? pal.vol[key] : up ? pal.vol.Nu : pal.vol.Nd;
-      // Never thinner than a fifth of the bar, so a single huge day doesn't turn the rest into hairlines.
-      const body = ext.kind === "volume" && maxVol > 0 ? Math.max(1, full * (0.2 + (0.8 * (c.volume[i] || 0)) / maxVol)) : plain;
+      const body = ext.kind === "volume" && maxVol > 0 ? plain + ((widest - plain) * (c.volume[i] || 0)) / maxVol : plain;
       const cx = Math.round(x(i));
       ctx.fillStyle = color;
       ctx.fillRect(cx - 0.5, y(high(i)), 1, Math.max(1, y(low(i)) - y(high(i))));

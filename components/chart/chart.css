@@ -3352,3 +3352,30 @@ label.sd-row.sd-check {
 /* The bare chart inside a split: only the chart, the page around it has the header, tools and list. */
 .chart-page[data-pane] > *:not(.ct-body) { display: none !important; }
 .chart-page[data-pane] .ct-body > *:not(.ct-split) { display: none !important; }
+
+/* Split view: a faint Weekly / Daily chip in each chart's top-left corner. */
+.ct-tf-chip {
+  position: absolute; top: 6px; left: 8px; z-index: 3; pointer-events: none;
+  padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 500; line-height: 18px;
+  color: color-mix(in srgb, var(--ink) 60%, transparent); background: var(--chip);
+  border: 1px solid var(--rule);
+}
+
+/* Indicators menu: roomy rows with a short note, ★ for the right strip, ⚙ for settings. */
+.ct-pop.ct-ind { width: 380px; padding: 0; border-radius: 12px; overflow-x: hidden; }
+.ct-ind-head { display: grid; gap: 2px; padding: 14px 16px 10px; border-bottom: 1px solid var(--rule); }
+.ct-ind-head > span { color: var(--ink); font-size: 15px; font-weight: 600; }
+.ct-ind-head > small, .ct-ind-txt > small { color: var(--ink-3); font-size: 12px; font-weight: 400; }
+.ct-ind-list { display: grid; gap: 2px; padding: 8px; }
+.ct-ind-list .ct-ind-row { gap: 0; padding-right: 4px; border-radius: 8px; }
+.ct-ind-list .ct-ind-row:hover { background: var(--chip); }
+.ct-ind-list .ct-check { min-height: 52px; gap: 12px; padding: 8px 10px; }
+.ct-ind-list .ct-check:hover:not(:disabled) { background: transparent; }
+.ct-ind-ico { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--chip); color: var(--ink-2); }
+.ct-ind-row[data-on] .ct-ind-ico { color: var(--ink); }
+.ct-ind-txt { display: grid; gap: 1px; min-width: 0; }
+.ct-ind-txt > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-star { color: var(--ink-3); }
+.ct-star[aria-pressed="true"] { color: #f5a623; }
+.ct-ind-sheet .ct-ind-list { padding: 4px 0; }
+@media (max-width: 720px) { .ct-ind-head > small { display: none; } }

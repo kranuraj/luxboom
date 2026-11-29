@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, Copy, Download, Pause, Play, Scissors, StepForward, RotateCcw, Settings, ChartColumnBig, ChartColumnStacked, ChartLine, AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Undo2, Sun, Trash2, X } from "lucide-react";
+import { Bookmark, Copy, Download, Pause, Play, Scissors, StepForward, RotateCcw, Settings, ChartColumnBig, ChartColumnStacked, ChartLine, AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Star, Undo2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -118,9 +118,18 @@ const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
 type Panels = { boom: boolean; pac: boolean; cp: boolean; avwap: boolean; rs: boolean; rsi: boolean; vol: boolean };
-type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string };
+type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string };
 const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, cp: false, avwap: false, rs: true, rsi: false, vol: true }, styles: EMPTY_STYLES };
 const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS", rsi: "RSI", vol: "LuxVol" };
+const IND_NOTES: Record<Panel, string> = {
+  boom: "Trend, signals and breakouts",
+  pac: "Structure and key levels",
+  cp: "Named candle patterns",
+  avwap: "Average price from an anchor",
+  rs: "Strength vs the index",
+  rsi: "Momentum, 14 bars",
+  vol: "Volume and its average",
+};
 const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS V05.02", rsi: "RSI 14", vol: "LuxVol V03" };
 /** A panel's style fields, grouped in order. */
 function groupsOf(p: Panel): [string, StyleField[]][] {
@@ -162,7 +171,7 @@ function readPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!raw) return DEFAULT_PREFS;
-    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
+    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -2297,57 +2306,35 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     { id: "rsi", label: "RSI", on: prefs.panels.rsi, toggle: () => panel("rsi") },
     { id: "vol", label: "LuxVol", on: prefs.panels.vol, toggle: () => panel("vol") },
   ];
+  const stars = prefs.stars ?? [];
+  const toggleStar = (id: Panel) => changePrefs({ ...prefs, stars: stars.includes(id) ? stars.filter((k) => k !== id) : [...stars, id] });
   const indicatorItems = (
     <>
-                <div className="ct-ind-row">
-                  <Check on={prefs.panels.boom} onClick={() => panel("boom")} strong>
-                    <IndicatorIcon id="boom" />
-                    LuxBoom V5.02
-                  </Check>
-                  <StyleButton name="LuxBoom" onClick={() => openStyles("boom")} />
-                </div>
-                <div className="ct-ind-row">
-                  <Check on={prefs.panels.pac} onClick={() => panel("pac")} strong>
-                    <IndicatorIcon id="pac" />
-                    Price action
-                  </Check>
-                  <StyleButton name="Price action" onClick={() => openStyles("pac")} />
-                </div>
-                <div className="ct-ind-row">
-                  <Check on={prefs.panels.cp} onClick={() => panel("cp")} strong>
-                    <IndicatorIcon id="cp" />
-                    Candle patterns
-                  </Check>
-                  <StyleButton name="Candle patterns" onClick={() => openStyles("cp")} />
-                </div>
-                <div className="ct-ind-row">
-                  <Check on={prefs.panels.avwap} onClick={() => panel("avwap")} strong>
-                    <IndicatorIcon id="avwap" />
-                    Anchored VWAP
-                  </Check>
-                  <StyleButton name="Anchored VWAP" onClick={() => openStyles("avwap")} />
-                </div>
-                <div className="ct-ind-row">
-                  <Check on={prefs.panels.rs} onClick={() => panel("rs")} strong disabled={!payload.rs}>
-                    <IndicatorIcon id="rs" />
-                    LuxRS V05.02{payload.benchmark ? ` · vs ${benchName(payload.benchmark)}` : ""}
-                  </Check>
-                  <StyleButton name="LuxRS" onClick={() => openStyles("rs")} />
-                </div>
-                <div className="ct-ind-row">
-                  <Check on={prefs.panels.rsi} onClick={() => panel("rsi")} strong>
-                    <IndicatorIcon id="rsi" />
-                    RSI 14
-                  </Check>
-                  <StyleButton name="RSI" onClick={() => openStyles("rsi")} />
-                </div>
-                <div className="ct-ind-row">
-                  <Check on={prefs.panels.vol} onClick={() => panel("vol")} strong>
-                    <IndicatorIcon id="vol" />
-                    LuxVol V03
-                  </Check>
-                  <StyleButton name="LuxVol" onClick={() => openStyles("vol")} />
-                </div>
+      <div className="ct-ind-head">
+        <span>Indicators</span>
+        <small>Star one to keep it in the right strip</small>
+      </div>
+      <div className="ct-ind-list">
+        {indicatorSwitches.map((i) => {
+          const id = i.id as Panel;
+          const starred = stars.includes(id);
+          return (
+            <div key={id} className="ct-ind-row" data-on={i.on ? "" : undefined}>
+              <Check on={i.on} onClick={i.toggle} strong disabled={i.disabled}>
+                <span className="ct-ind-ico"><IndicatorIcon id={id} size={18} /></span>
+                <span className="ct-ind-txt">
+                  <span>{PANEL_TITLES[id]}</span>
+                  <small>{id === "rs" && payload.benchmark ? `Strength vs ${benchName(payload.benchmark)}` : IND_NOTES[id]}</small>
+                </span>
+              </Check>
+              <button type="button" className="ct-style-btn ct-star" aria-pressed={starred} aria-label={`${starred ? "Unstar" : "Star"} ${i.label}`} title={starred ? "Remove from the right strip" : "Add to the right strip"} onClick={() => toggleStar(id)}>
+                <Star size={15} strokeWidth={1.9} fill={starred ? "currentColor" : "none"} aria-hidden="true" />
+              </button>
+              <StyleButton name={i.label} onClick={() => openStyles(id)} />
+            </div>
+          );
+        })}
+      </div>
     </>
   );
 
@@ -2622,6 +2609,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             aria-label={`${symbol} ${TF_NAME[tf].toLowerCase()} chart${shownIndicators.length ? ` with ${shownIndicators.join(", ")}` : ""}`}
           />
           <canvas ref={demoRef} className="ct-demo" aria-hidden="true" hidden={cursorMode !== "demo"} />
+          {(paneId || split) && <span className="ct-tf-chip" aria-hidden="true">{TF_NAME[tf]}</span>}
           {replay?.phase === "on" && startX !== null && replayStart.current !== null && replayFull.current && (
             <span className="rp-start" style={{ left: startX, height: "calc(100% - 26px)" }} aria-hidden="true">
               <span className="rp-start-tag">Replay from {fmtWhen(replayFull.current.candles.time[replayStart.current])}</span>
@@ -2802,7 +2790,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           )}
         </div>
         {!compact && (
-          <SidePanel demo={demo} exchange={listExchange} current={{ exchange, symbol }} open={sidePanel} onOpen={openSide} onGo={goFromList} onList={onPanelList} indicators={indicatorSwitches} />
+          <SidePanel demo={demo} exchange={listExchange} current={{ exchange, symbol }} open={sidePanel} onOpen={openSide} onGo={goFromList} onList={onPanelList} indicators={indicatorSwitches.filter((i) => stars.includes(i.id as Panel))} />
         )}
       </div>
 
