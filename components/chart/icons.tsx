@@ -4,14 +4,12 @@ import {
   Crosshair,
   Smile,
   Spline,
-  Waypoints,
   AlignJustify,
   AlignLeft,
   ArrowUpRight,
   Circle,
   Equal,
   MousePointer2,
-  RectangleHorizontal,
   Rows3,
   Tag,
   Triangle,
@@ -41,6 +39,18 @@ const RayIcon = lineIcon("M5.8 18.2l3.4-3.4M11.8 12.2l3.4-3.4M17.8 6.2L21 3", [[
 const HLineIcon = lineIcon("M2.5 12h7.4M14.1 12h7.4", [[12, 12]]);
 const HRayIcon = lineIcon("M7.1 12h14.4", [[5, 12]]);
 const VLineIcon = lineIcon("M12 2.5v7.4M12 14.1v7.4", [[12, 12]]);
+/** Rectangle: a square with open circles at its corners. */
+const RectIcon = lineIcon("M7.1 5h9.8M7.1 19h9.8M5 7.1v9.8M19 7.1v9.8", [[5, 5], [19, 5], [5, 19], [19, 19]]);
+/** Path: a zig-zag through open circles, ending in an arrow. */
+const PathIcon = lineIcon("M2.5 16.5l3.7-4.1M8.4 12.3l3.3 3.1M13.6 15.3L21 8M16.5 8H21v4.5", [[7.3, 11.2], [12.6, 16.4]]);
+/** Circle: a circle with its centre and a handle on its edge. */
+const CircleIcon = (({ size = 18, strokeWidth = 1.8, style }: LineIconProps) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" style={style} aria-hidden="true">
+    <circle cx="11" cy="12" r="8" />
+    <circle cx="11" cy="12" r="1.3" fill="currentColor" stroke="none" />
+    <circle cx="19" cy="12" r="2.1" fill="var(--bg, #fff)" />
+  </svg>
+)) as unknown as LucideIcon;
 /** Date and price range: a box with arrows across and up. */
 const DateRangeIcon = (({ size = 18, strokeWidth = 1.8, style }: LineIconProps) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" style={style} aria-hidden="true">
@@ -78,7 +88,7 @@ const ICONS: Record<ToolId | "cursor" | CursorMode, { Icon: LucideIcon; rotate?:
   cross: { Icon: Crosshair },
   pointer: { Icon: MousePointer2 },
   demo: { Icon: CircleDot },
-  lbPath: { Icon: Waypoints },
+  lbPath: { Icon: PathIcon },
   lbCurve: { Icon: Spline },
   lbRange: { Icon: PriceRangeIcon as unknown as LucideIcon },
   lbBrush: { Icon: Brush },
@@ -90,7 +100,7 @@ const ICONS: Record<ToolId | "cursor" | CursorMode, { Icon: LucideIcon; rotate?:
   priceLine: { Icon: Tag },
   parallelStraightLine: { Icon: Equal, rotate: -30 },
   fibonacciLine: { Icon: AlignJustify },
-  rect: { Icon: RectangleHorizontal },
+  rect: { Icon: RectIcon },
   lbText: { Icon: Type },
   verticalStraightLine: { Icon: VLineIcon },
   lbDateRange: { Icon: DateRangeIcon },
@@ -101,7 +111,7 @@ const ICONS: Record<ToolId | "cursor" | CursorMode, { Icon: LucideIcon; rotate?:
   fibonacciExtension: { Icon: AlignLeft },
   arrow: { Icon: ArrowUpRight },
   triangle: { Icon: Triangle },
-  circle: { Icon: Circle },
+  circle: { Icon: CircleIcon },
 };
 
 /** TradingView's price range: two levels with a two-way arrow between them. */

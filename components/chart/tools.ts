@@ -156,6 +156,16 @@ export function cleanStyle(raw: unknown): DrawStyle | undefined {
 type Ext = { text?: string; emoji?: string; style?: DrawStyle; path?: number[]; editing?: boolean; fx?: number };
 const extOf = (o: { extendData: unknown }) => (o.extendData ?? {}) as Ext;
 
+let measureCtx: CanvasRenderingContext2D | null = null;
+/** A line's width in pixels at the chart's text size (for the selection box). */
+function textWidth(text: string, size: number): number {
+  if (typeof document === "undefined") return text.length * size * 0.6;
+  measureCtx ??= document.createElement("canvas").getContext("2d");
+  if (!measureCtx) return text.length * size * 0.6;
+  measureCtx.font = `500 ${size}px ${TV_FONT}`;
+  return measureCtx.measureText(text).width;
+}
+
 /** A text label at one point; its words live in extendData.text. */
 export function registerTextOverlay() {
   if (textRegistered) return;
@@ -174,11 +184,23 @@ export function registerTextOverlay() {
       if (ext.editing) return [];
       const lines = String(ext.text || "Text").split("\n");
       const size = ext.style?.size ?? 14;
-      return lines.map((text, k) => ({
+      const lineH = Math.round(size * 1.3);
+      const figures: object[] = lines.map((text, k) => ({
         type: "text",
-        attrs: { x: x0, y: coordinates[0].y + k * Math.round(size * 1.3), text, align: "left", baseline: "top" },
+        attrs: { x: x0, y: coordinates[0].y + k * lineH, text, align: "left", baseline: "top" },
         styles: { paddingLeft: 2, paddingRight: 2, paddingTop: 2, paddingBottom: 2 },
       }));
+      // Selected (or being moved): TradingView's thin blue box around the words.
+      if ((ext as { handles?: boolean }).handles) {
+        const w = Math.max(...lines.map((l) => textWidth(l, size))) + 4;
+        figures.unshift({
+          type: "rect",
+          ignoreEvent: true,
+          attrs: { x: x0 - 2, y: coordinates[0].y - 2, width: w + 4, height: lines.length * lineH + 4 },
+          styles: { style: "stroke", borderColor: "#2962ff", borderSize: 1, borderRadius: 2, color: "rgba(0,0,0,0)" },
+        });
+      }
+      return figures as never;
     },
   });
 

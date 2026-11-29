@@ -2311,7 +2311,7 @@ label.sd-row.sd-check {
   min-width: 60px;
   margin: 0;
   padding: 2px;
-  border: 1px dashed #2962ff;
+  border: 1px solid #2962ff;
   border-radius: 2px;
   outline: none;
   font-family: inherit;
