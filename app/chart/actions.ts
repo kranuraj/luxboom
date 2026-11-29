@@ -3,6 +3,8 @@
 import { chartAccess, demoChart, loadChart, loadMinis, loadReplay, replayAccess, SYMBOL_RE } from "@/lib/chart/build";
 import type { ChartPayload } from "@/lib/chart/payload";
 import { isDemo } from "@/lib/config";
+import { cleanSqueeze, squeeze, type SqueezeParams } from "@/lib/chart/squeeze";
+import { line } from "@/lib/chart/compose";
 import { MINI_BATCH, toMini, type MiniChart } from "@/lib/chart/mini";
 
 /**
@@ -106,4 +108,20 @@ export async function miniCharts(
   }
   const loaded = isDemo ? symbols.map((s) => toMini(demoChart(exchange, s, tf))) : await loadMinis(exchange, symbols, tf);
   return { ok: true, charts: loaded.filter((p): p is MiniChart => !!p) };
+}
+
+/**
+ * TTM Squeeze with a member's own inputs, on the candles their chart already shows (the default
+ * inputs come with the chart itself). Same access rules as the chart.
+ */
+export async function squeezeFor(
+  candles: { high: number[]; low: number[]; close: number[] },
+  params: Partial<SqueezeParams>,
+): Promise<{ ok: true; sqz: { mom: (number | null)[]; col: string; dot: string } } | { ok: false }> {
+  const ok = (a: unknown): a is number[] => Array.isArray(a) && a.length <= 20_000 && a.every((v) => typeof v === "number" && Number.isFinite(v));
+  if (!candles || !ok(candles.high) || !ok(candles.low) || !ok(candles.close)) return { ok: false };
+  if (candles.high.length !== candles.close.length || candles.low.length !== candles.close.length) return { ok: false };
+  if (!isDemo && (await chartAccess()) !== "ok") return { ok: false };
+  const s = squeeze(candles, cleanSqueeze(params));
+  return { ok: true, sqz: { mom: line(s.mom), col: s.col, dot: s.dot } };
 }

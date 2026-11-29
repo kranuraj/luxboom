@@ -2,7 +2,7 @@
 // Anything not changed follows the theme's palette.
 import type { Palette } from "./palette";
 
-export type Panel = "boom" | "pac" | "cp" | "avwap" | "rs" | "rsi" | "vol";
+export type Panel = "boom" | "pac" | "cp" | "avwap" | "rs" | "rsi" | "vol" | "sqz";
 
 /**
  * One editable part of an indicator: a palette colour, a thickness when it is a line, the group it
@@ -100,6 +100,16 @@ export const STYLE_FIELDS: Record<Panel, StyleField[]> = {
     { id: "volDry", label: "Dry volume", color: "volDry", group: "Volume bars" },
     { id: "volLowest", label: "Lowest volume", color: "volLowest", group: "Volume bars" },
     { id: "volSma", label: "SMA 50", color: "volSma", width: 2, group: "Average" },
+  ],
+  sqz: [
+    { id: "sqzUp", label: "Above 0, rising", color: "sqzUp", group: "Momentum histogram" },
+    { id: "sqzUpFall", label: "Above 0, falling", color: "sqzUpFall", group: "Momentum histogram" },
+    { id: "sqzDown", label: "Below 0, falling", color: "sqzDown", group: "Momentum histogram" },
+    { id: "sqzDownRise", label: "Below 0, rising", color: "sqzDownRise", group: "Momentum histogram" },
+    { id: "sqzHigh", label: "High compression", color: "sqzHigh", group: "Squeeze dots" },
+    { id: "sqzMid", label: "Mid compression", color: "sqzMid", group: "Squeeze dots" },
+    { id: "sqzLow", label: "Low compression", color: "sqzLow", group: "Squeeze dots" },
+    { id: "sqzNone", label: "No squeeze", color: "sqzNone", group: "Squeeze dots" },
   ],
 };
 

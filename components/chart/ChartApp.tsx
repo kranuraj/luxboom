@@ -14,7 +14,7 @@ import { cache, loadMe, type Me } from "@/lib/client-data";
 import { readList, saveList, type ChartList } from "@/lib/chart/list";
 import { loadSearchLists } from "@/lib/chart/search-data";
 import { addRecent, tabForList } from "@/lib/chart/search-data";
-import { chartData, chartReplay } from "@/app/chart/actions";
+import { chartData, chartReplay, squeezeFor } from "@/app/chart/actions";
 import { reloadIfStale } from "@/lib/stale";
 import { cachedChart, prefetchChart } from "@/lib/chart/chart-cache";
 
@@ -54,7 +54,7 @@ import "./chart.css";
 type Props = { payload: ChartPayload; demo: boolean; savedSettings?: Record<string, string> | null; /** The admin's default colours. */ defaultStyles?: unknown };
 
 const GROUP = "drawings";
-const PANES = { rs: "lux_rs", rsi: "lux_rsi", vol: "lux_vol" };
+const PANES = { rs: "lux_rs", rsi: "lux_rsi", vol: "lux_vol", sqz: "lux_sqz" };
 const HEIGHTS_KEY = "lb_chart_heights";
 const TOOL_ORDER_KEY = "lb_tool_order";
 const FAV_KEY = "lb_fav_tools";
@@ -122,10 +122,13 @@ function saveHeight(id: string, height: number) {
 const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
-type Panels = { boom: boolean; pac: boolean; cp: boolean; avwap: boolean; rs: boolean; rsi: boolean; vol: boolean };
-type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** Panels top to bottom, as the member arranged them. */ paneOrder?: string[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string };
-const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, cp: false, avwap: false, rs: true, rsi: false, vol: true }, styles: EMPTY_STYLES };
-const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS", rsi: "RSI", vol: "LuxVol" };
+type Panels = { boom: boolean; pac: boolean; cp: boolean; avwap: boolean; rs: boolean; rsi: boolean; vol: boolean; sqz: boolean };
+type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** Panels top to bottom, as the member arranged them. */ paneOrder?: string[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string; /** TTM Squeeze inputs. */ sqzIn?: SqzInputs };
+/** TTM Squeeze inputs, as in the script (the sums run on the server: app/chart/actions.ts squeezeFor). */
+type SqzInputs = { length: number; bb: number; kc1: number; kc2: number; kc3: number; alertStart: boolean; alertFire: boolean };
+const SQZ_DEFAULTS: SqzInputs = { length: 20, bb: 2, kc1: 1, kc2: 1.5, kc3: 2, alertStart: true, alertFire: true };
+const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, cp: false, avwap: false, rs: true, rsi: false, vol: true, sqz: false }, styles: EMPTY_STYLES };
+const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS", rsi: "RSI", vol: "LuxVol", sqz: "TTM Squeeze" };
 const IND_NOTES: Record<Panel, string> = {
   boom: "Trend, signals and breakouts",
   pac: "Structure and key levels",
@@ -134,8 +137,23 @@ const IND_NOTES: Record<Panel, string> = {
   rs: "Strength vs the index",
   rsi: "Momentum, 14 bars",
   vol: "Volume and its average",
+  sqz: "Bands squeeze and momentum",
 };
-const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS V05.02", rsi: "RSI 14", vol: "LuxVol V03" };
+const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS V05.02", rsi: "RSI 14", vol: "LuxVol V03", sqz: "TTM Squeeze" };
+function cleanSqzIn(raw: unknown): SqzInputs | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Partial<SqzInputs>;
+  const n = (v: unknown, d: number, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+  return {
+    length: Math.round(n(r.length, SQZ_DEFAULTS.length, 2, 200)),
+    bb: n(r.bb, SQZ_DEFAULTS.bb, 0.1, 10),
+    kc1: n(r.kc1, SQZ_DEFAULTS.kc1, 0.1, 10),
+    kc2: n(r.kc2, SQZ_DEFAULTS.kc2, 0.1, 10),
+    kc3: n(r.kc3, SQZ_DEFAULTS.kc3, 0.1, 10),
+    alertStart: r.alertStart !== false,
+    alertFire: r.alertFire !== false,
+  };
+}
 /** A panel's style fields, grouped in order. */
 function groupsOf(p: Panel): [string, StyleField[]][] {
   const out: [string, StyleField[]][] = [];
@@ -176,7 +194,7 @@ function readPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!raw) return DEFAULT_PREFS;
-    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], paneOrder: Array.isArray(raw.paneOrder) ? raw.paneOrder.filter((k): k is string => typeof k === "string").slice(0, 8) : undefined, rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
+    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], paneOrder: Array.isArray(raw.paneOrder) ? raw.paneOrder.filter((k): k is string => typeof k === "string").slice(0, 8) : undefined, sqzIn: cleanSqzIn(raw.sqzIn), rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -728,10 +746,32 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     [handlers],
   );
 
+  // TTM Squeeze with the member's own inputs: asked of the server (the chart brings the defaults).
+  const sqzIn = prefs.sqzIn ?? SQZ_DEFAULTS;
+  const sqzCustom = (["length", "bb", "kc1", "kc2", "kc3"] as const).some((k) => sqzIn[k] !== SQZ_DEFAULTS[k]);
+  const sqzKey = (p: ChartPayload) => `${p.exchange}:${p.symbol}:${p.tf}:${p.candles.time.length}:${p.candles.close[p.candles.close.length - 1]}:${sqzIn.length},${sqzIn.bb},${sqzIn.kc1},${sqzIn.kc2},${sqzIn.kc3}`;
+  const [sqzOwn, setSqzOwn] = useState<{ key: string; sqz: ChartPayload["sqz"] } | null>(null);
+  useEffect(() => {
+    if (!prefs.panels.sqz || !sqzCustom) return;
+    const key = sqzKey(payload);
+    if (sqzOwn?.key === key) return;
+    const t = window.setTimeout(() => {
+      const { high, low, close } = payload.candles;
+      squeezeFor({ high, low, close }, { length: sqzIn.length, bb: sqzIn.bb, kc1: sqzIn.kc1, kc2: sqzIn.kc2, kc3: sqzIn.kc3 })
+        .then((res) => {
+          if (res.ok) setSqzOwn({ key, sqz: res.sqz });
+        })
+        .catch(() => undefined);
+    }, 250);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [payload, prefs.panels.sqz, sqzCustom, sqzIn.length, sqzIn.bb, sqzIn.kc1, sqzIn.kc2, sqzIn.kc3]);
+
   // ── The chart itself ──
   const extend = useCallback(
-    (p: ChartPayload): Extend => ({ p, pal: styledPalette(palette(theme), styles), boom: { ...prefs.boom, volumeCandles: true }, compact, styles, kind }),
-    [theme, prefs.boom, styles, compact, kind],
+    (p: ChartPayload): Extend => ({ p, pal: styledPalette(palette(theme), styles), boom: { ...prefs.boom, volumeCandles: true }, compact, styles, kind, sqz: sqzOwn && sqzOwn.key === sqzKey(p) ? sqzOwn.sqz : undefined }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [theme, prefs.boom, styles, compact, kind, sqzOwn],
   );
 
   const toData = (p: ChartPayload, ha: boolean) => {
@@ -1009,6 +1049,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     sync("LUXRSI", PANES.rsi, prefs.panels.rsi, saved[PANES.rsi] ?? Math.round(h * (compact ? 0.16 : 0.18)), {
       lines: [{ color: pal.rsiLine }, { color: pal.rsiMa }],
     });
+    sync("LUXSQZ", PANES.sqz, prefs.panels.sqz, saved[PANES.sqz] ?? Math.round(h * (compact ? 0.16 : 0.18)));
     sync("LUXVOL", PANES.vol, prefs.panels.vol, saved[PANES.vol] ?? Math.round(h * (compact ? 0.16 : 0.18)), {
       lines: [{ color: pal.volUp }, { color: pal.volSma }],
     });
@@ -1036,7 +1077,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const ink = AXIS_INK[theme];
     const raf = requestAnimationFrame(() => {
       if (!box) return;
-      boldEveryOtherPrice(chart, box, ["candle_pane", PANES.rs, PANES.rsi, PANES.vol], () => ink);
+      boldEveryOtherPrice(chart, box, ["candle_pane", PANES.rs, PANES.rsi, PANES.vol, PANES.sqz], () => ink);
       chart.resize();
     });
     return () => cancelAnimationFrame(raf);
@@ -1292,7 +1333,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   /** The Emoji tool asks which emoji first. */
   const emojiRef = useRef("🚀");
   const [emojiOpen, setEmojiOpen] = useState(false);
+  /** The tool the latest drawing was made with: undo puts it back in hand (until another is chosen). */
+  const lastDrawnRef = useRef<ToolId | null>(null);
   const chooseTool = (id: ToolId | null) => {
+    lastDrawnRef.current = null;
     if (id === "lbEmoji") {
       cancelPending();
       setTool(null);
@@ -1316,6 +1360,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     pendingId.current = null;
     scheduleSave();
     const name = chartRef.current?.getOverlayById(id)?.name as ToolId | undefined;
+    lastDrawnRef.current = name ?? null;
     setSelected(id);
     // The brush stays on, ready for the next stroke at once; other tools are done.
     // (Armed once the release has gone through the chart, or the release itself would place it.)
@@ -1612,9 +1657,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const undo = () => {
     const prev = undoStack.current.at(-1);
     if (!prev || !snap.current) return;
+    // The tool in hand (or the one the undone drawing was made with) stays selected after undo.
+    const keep = toolRef.current ?? lastDrawnRef.current;
     undoStack.current = undoStack.current.slice(0, -1);
     redoStack.current = [...redoStack.current, snap.current];
     applySnapshot(prev);
+    if (keep && keep !== "lbEmoji") window.setTimeout(() => pickTool(keep), 0);
   };
   const redo = () => {
     const next = redoStack.current.at(-1);
@@ -2102,6 +2150,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     prefs.panels.rs && payload.rs && "LuxRS",
     prefs.panels.rsi && "RSI",
     prefs.panels.vol && "LuxVol",
+    prefs.panels.sqz && "TTM Squeeze",
   ].filter(Boolean) as string[];
   const toolLabel = ALL_TOOLS.find((t) => t.id === tool)?.label;
 
@@ -2432,6 +2481,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     { id: "rs", label: "LuxRS", on: prefs.panels.rs && Boolean(payload.rs), disabled: !payload.rs, toggle: () => panel("rs") },
     { id: "rsi", label: "RSI", on: prefs.panels.rsi, toggle: () => panel("rsi") },
     { id: "vol", label: "LuxVol", on: prefs.panels.vol, toggle: () => panel("vol") },
+    { id: "sqz", label: "TTM Squeeze", on: prefs.panels.sqz, toggle: () => panel("sqz") },
   ];
   const stars = prefs.stars ?? [];
   const toggleStar = (id: Panel) => changePrefs({ ...prefs, stars: stars.includes(id) ? stars.filter((k) => k !== id) : [...stars, id] });
@@ -3409,6 +3459,50 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                       <p className="sd-note">E engulfing: control flips. H hammer: buyers defend a level (S, its bearish mirror). IB inside bar in an uptrend (close above the 20-day average, 20 above 50): compression before expansion; IB↑ marks the breakout; a close below the box removes it. "Both" also shows inside bars in downtrends.</p>
                     </section>
                   )}
+                  {styleOf === "sqz" && (
+                    <section className="sd-group">
+                      <h3>Inputs</h3>
+                      {(
+                        [
+                          ["length", "TTM Squeeze length", 1, 2, 200],
+                          ["bb", "Bollinger Band std. multiplier", 0.1, 0.1, 10],
+                          ["kc1", "Keltner Channel #1", 0.1, 0.1, 10],
+                          ["kc2", "Keltner Channel #2", 0.1, 0.1, 10],
+                          ["kc3", "Keltner Channel #3", 0.1, 0.1, 10],
+                        ] as const
+                      ).map(([k, label, step, min, max]) => (
+                        <label key={k} className="sd-row cs-row">
+                          <span className="sd-label">{label}</span>
+                          <input
+                            className="sd-num"
+                            type="number"
+                            inputMode="decimal"
+                            step={step}
+                            min={min}
+                            max={max}
+                            value={sqzIn[k]}
+                            onChange={(e) => {
+                              const v = Number(e.target.value);
+                              if (!Number.isFinite(v) || e.target.value === "") return;
+                              changePrefs({ ...prefs, sqzIn: cleanSqzIn({ ...sqzIn, [k]: v }) });
+                            }}
+                          />
+                        </label>
+                      ))}
+                      <label className="sd-row sd-check">
+                        <input type="checkbox" checked={sqzIn.alertStart} onChange={() => changePrefs({ ...prefs, sqzIn: { ...sqzIn, alertStart: !sqzIn.alertStart } })} />
+                        Alert when a squeeze starts
+                      </label>
+                      <label className="sd-row sd-check">
+                        <input type="checkbox" checked={sqzIn.alertFire} onChange={() => changePrefs({ ...prefs, sqzIn: { ...sqzIn, alertFire: !sqzIn.alertFire } })} />
+                        Alert when a squeeze fires
+                      </label>
+                      <p className="sd-note">Alerts are saved now and go off once chart alerts arrive (the Alert button). Dots: orange high, red mid, black low compression, green no squeeze.</p>
+                      <button type="button" className="sd-reset" onClick={() => changePrefs({ ...prefs, sqzIn: undefined })}>
+                        Reset inputs
+                      </button>
+                    </section>
+                  )}
                   {styleOf === "rs" && (
                     <section className="sd-group">
                       <h3>Compare with</h3>
@@ -3602,30 +3696,35 @@ function symbolYears(p: ChartPayload): string {
   return y >= 1.5 ? `${Math.round(y)} years` : "all";
 }
 
+/** Chart-type icons, drawn like TradingView's: outlined candles with wicks. */
 function KindIcon({ kind, size = 18 }: { kind: Kind; size?: number }) {
-  const p = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
-  if (kind === "line") return <svg {...p}><path d="M3 17l5-6 4 3 5-7 4 4" /></svg>;
+  const p = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  // Line: a zig-zag.
+  if (kind === "line") return <svg {...p}><path d="M3 17.5l5.5-6 4 3.5 8-8.5" /></svg>;
+  // Volume candles: a thin candle beside a wide one.
   if (kind === "volume")
     return (
       <svg {...p}>
-        <path d="M6 3v3M6 15v5M17 5v3M17 16v4" />
-        <rect x="3" y="6" width="6" height="9" rx="1" />
-        <rect x="15" y="8" width="4" height="8" rx="1" />
+        <path d="M6 3.5v4M6 16.5v4M15.5 4v3M15.5 17v3.5" />
+        <rect x="4.5" y="7.5" width="3" height="9" rx="0.6" />
+        <rect x="11" y="7" width="9" height="10" rx="0.6" />
       </svg>
     );
+  // Heikin Ashi: two candles stepping up, the second one higher and shorter.
   if (kind === "ha")
     return (
       <svg {...p}>
-        <path d="M8 3v4M8 15v6M16 4v3M16 13v4" />
-        <rect x="5.5" y="7" width="5" height="8" rx="1" fill="currentColor" />
-        <rect x="13.5" y="7" width="5" height="6" rx="1" />
+        <path d="M7.5 7v2.5M7.5 19.5V21M16.5 3v2.5M16.5 13.5V16" />
+        <rect x="5" y="9.5" width="5" height="10" rx="0.6" />
+        <rect x="14" y="5.5" width="5" height="8" rx="0.6" />
       </svg>
     );
+  // Candles: two candles of the same width, one taller.
   return (
     <svg {...p}>
-      <path d="M8 3v4M8 16v5M16 5v4M16 15v4" />
-      <rect x="5.5" y="7" width="5" height="9" rx="1" />
-      <rect x="13.5" y="9" width="5" height="6" rx="1" />
+      <path d="M7.5 3v4M7.5 17v4M16.5 6v3M16.5 15v3" />
+      <rect x="5" y="7" width="5" height="10" rx="0.6" />
+      <rect x="14" y="9" width="5" height="6" rx="0.6" />
     </svg>
   );
 }

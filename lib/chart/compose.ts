@@ -8,6 +8,7 @@ import { alignBenchmark, luxrs } from "./luxrs";
 import { luxvol, volStats } from "./luxvol";
 import { patterns } from "./patterns";
 import { rsi } from "./rsi";
+import { squeeze } from "./squeeze";
 import type { ChartPayload, Exchange, Num } from "./payload";
 import type { Candles, Timeframe } from "./types";
 import { toMonthly, toWeekly } from "./weekly";
@@ -70,6 +71,7 @@ export function buildPayload(
 
   const vol = luxvol(chart);
   const r14 = rsi(chart);
+  const sq = squeeze(chart);
   const keyCode = (k: string | null) => (k ? k.slice(0, 1).toUpperCase() + (k.endsWith("Up") ? "u" : "d") : "");
 
   return {
@@ -96,6 +98,7 @@ export function buildPayload(
     info: infoValues(infoDaily, chart, boom),
     rs,
     rsi: { rsi: line(r14.rsi), ma: line(r14.ma) },
+    sqz: { mom: line(sq.mom), col: sq.col, dot: sq.dot },
     vol: {
       sma: line(vol.sma),
       color: vol.color.map((c) => VOL_CODE[c]).join(""),
