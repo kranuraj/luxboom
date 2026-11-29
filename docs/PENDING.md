@@ -112,8 +112,8 @@ they confirm them.
 ## Next to build (owner's ideas)
 
 - [x] Independent full product review (29 Nov): report in `docs/review-2026-11-29.md`. Its to-do items:
-  1. [ ] **Owner decision:** when LuxBoom becomes paid, Vercel Pro and Supabase Pro are required (Hobby is
-     non-commercial; free plans can't carry 10 lakh members). See the review, section 2.
+  1. [x] **Owner decision (29 Nov):** LuxBoom stays free; no plan to go paid. So: stay within the free plans,
+     keep the usage safeguards and the monthly usage check, and build only free ways to grow.
   2. [x] Chart cache (built 29 Nov, on `next`): each finished chart (and mini chart) is built once per stock
      per scan and shared by all members. After the merge, check Vercel → Usage → Data Cache / ISR reads now
      and then (free plan allowance).
