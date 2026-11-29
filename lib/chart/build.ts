@@ -223,12 +223,17 @@ async function cacheClient(): Promise<SupabaseClient> {
 }
 
 // The scan time is part of the key, so a new scan means new entries; the old ones age out after a day.
+// So is the deploy: a release that changes what a chart holds (a new pattern, a new indicator) must
+// never be served charts built by the release before it.
+// (PAYLOAD is bumped by hand too, in case the deploy's id isn't available at run time.)
+const PAYLOAD = "p3-vcp";
+const BUILD = `${PAYLOAD}-${process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? "local"}`;
 const cachedChart = unstable_cache(
   async (exchange: Exchange, symbol: string, tf: Timeframe, compareWith: string, _scan: string): Promise<ChartPayload | null> => {
     const i = await chartInputs(exchange, symbol, false, compareWith || undefined, await cacheClient());
     return i ? { ...buildPayload(i.info, i.daily, i.bench, tf), history: i.history } : null;
   },
-  ["chart-v1"],
+  ["chart-v1", BUILD],
   { revalidate: 86_400 },
 );
 
@@ -237,7 +242,7 @@ const cachedMini = unstable_cache(
     const i = await chartInputs(exchange, symbol, false, undefined, await cacheClient());
     return i ? toMini(miniFrom(exchange, i.info.symbol, i.daily, tf)) : null;
   },
-  ["chart-mini-v1"],
+  ["chart-mini-v1", BUILD],
   { revalidate: 86_400 },
 );
 
