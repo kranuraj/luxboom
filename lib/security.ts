@@ -20,7 +20,9 @@ export type SecurityEvent =
   | "screenshot_key"
   | "login_failed"
   | "login_ok"
-  | "chart_view";
+  | "chart_view"
+  /** Ten chart opens in one row (chartLimit). */
+  | "chart_views_10";
 
 /** The visitor's IP: Vercel sets x-vercel-forwarded-for itself, so the browser can't supply it. */
 export async function clientIp(): Promise<string | null> {
@@ -60,6 +62,52 @@ export async function rateLimit(event: SecurityEvent, userId: string, max: numbe
       return false;
     }
     await logEvent(event, { userId, username });
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+// ── Hourly chart limit, light on the database ──
+//
+// A row per chart open made the security log grow with every view and cost a count and an insert each
+// time. Now each server keeps a member's count for up to a minute, writes one row per ten opens
+// ("chart_views_10"), and reads the database again only once a minute per member. Older single
+// "chart_view" rows from the last hour still count. A server that stops loses at most nine unwritten
+// opens, which only makes the limit slightly kinder.
+const CHART_BLOCK = 10;
+const CHART_RECHECK_MS = 60_000;
+const chartCounts = new Map<string, { at: number; used: number; pending: number; warned: number }>();
+
+export async function chartLimit(userId: string, max: number): Promise<boolean> {
+  try {
+    const now = Date.now();
+    let e = chartCounts.get(userId);
+    if (!e || now - e.at > CHART_RECHECK_MS) {
+      const admin = createAdminClient();
+      const since = new Date(now - 60 * 60_000).toISOString();
+      const count = (event: SecurityEvent) =>
+        admin.from("security_events").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("event", event).gte("at", since);
+      const [single, blocks] = await Promise.all([count("chart_view"), count("chart_views_10")]);
+      if (single.error || blocks.error) return true;
+      e = { at: now, used: (single.count ?? 0) + CHART_BLOCK * (blocks.count ?? 0), pending: e?.pending ?? 0, warned: e?.warned ?? 0 };
+      chartCounts.set(userId, e);
+      if (chartCounts.size > 5000) chartCounts.delete(chartCounts.keys().next().value as string);
+    }
+    if (e.used + e.pending >= max) {
+      // Logged at most once a minute per member, not on every refused open.
+      if (now - e.warned > CHART_RECHECK_MS) {
+        e.warned = now;
+        await logEvent("rate_limited", { userId }, `chart_view: over ${max} in 60 min`);
+      }
+      return false;
+    }
+    e.pending++;
+    if (e.pending >= CHART_BLOCK) {
+      e.pending -= CHART_BLOCK;
+      e.used += CHART_BLOCK;
+      await logEvent("chart_views_10", { userId });
+    }
     return true;
   } catch {
     return true;

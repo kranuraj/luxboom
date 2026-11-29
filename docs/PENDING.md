@@ -117,7 +117,8 @@ they confirm them.
   2. [x] Chart cache (built 29 Nov, on `next`): each finished chart (and mini chart) is built once per stock
      per scan and shared by all members. After the merge, check Vercel → Usage → Data Cache / ISR reads now
      and then (free plan allowance).
-  3. [ ] Build (Claude, free): hourly chart limit without a database row per chart open.
+  3. [x] Hourly chart limit (built 29 Nov): one log row per 10 chart opens, counts and the LuxChart switch / admin
+     flag kept a minute per server. Same 150 an hour.
   4. [ ] Build (Claude, free): screener feed as static files per scan.
   5. [ ] Run `supabase/login-failed-index.sql` in the Supabase SQL editor (faster failed-sign-in checks;
      no code waits on it).
