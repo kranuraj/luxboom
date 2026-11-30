@@ -195,6 +195,7 @@ test("two-finger pinch zooms with the fingers and doesn't jump when they lift", 
   await page.goto("/chart/NSE/APTUS");
   const chart = page.getByTestId("chart");
   await expect(chart.locator("canvas").first()).toBeVisible();
+  await expect(page.locator(".ct-loading")).toHaveCount(0);
   const cdp = await context.newCDPSession(page);
   const box = (await chart.boundingBox())!;
   const cx = box.x + box.width * 0.45;

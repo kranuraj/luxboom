@@ -415,6 +415,24 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   };
   const selectedRef = useRef<string | null>(null);
   selectedRef.current = selected;
+  // A loader over the chart while the page settles after opening (on phones the first second or two is
+  // busy drawing): it lifts once the screen keeps up again, so the chart is usable as soon as it shows.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    let last = performance.now();
+    let smooth = 0;
+    let raf = 0;
+    const started = last;
+    const tick = (t: number) => {
+      // Ten frames in a row each under 50 ms apart: nothing heavy is running any more.
+      smooth = t - last < 50 ? smooth + 1 : 0;
+      last = t;
+      if ((smooth >= 10 && t - started > 300) || t - started > 6000) setSettled(true);
+      else raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
   const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | "watch" | "snap" | "tab" | null>(null);
   /** Phones: which of the screener's lists the list sheet shows. */
   const [phoneTab, setPhoneTab] = useState<Exclude<PanelId, "watch">>("gdb");
@@ -1071,7 +1089,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   }, [proReady]);
 
   // Indicators, panes and styles follow the payload, theme, screen size and the member's choices.
+  // Done once per frame: while a chart opens, saved settings, chart type, theme and data arrive one after
+  // another, and rebuilding every indicator for each of them kept a phone busy for seconds.
   useEffect(() => {
+    if (!chartRef.current) return;
+    let raf = 0;
+    const frame = requestAnimationFrame(() => {
     const chart = chartRef.current;
     if (!chart) return;
     const ext = extend(payload);
@@ -1140,12 +1163,16 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     // TradingView-style price scales: every other step in bold (once the panels are laid out).
     const box = boxRef.current;
     const ink = AXIS_INK[theme];
-    const raf = requestAnimationFrame(() => {
+    raf = requestAnimationFrame(() => {
       if (!box) return;
       boldEveryOtherPrice(chart, box, ["candle_pane", PANES.rs, PANES.rsi, PANES.vol, PANES.sqz], () => ink);
       chart.resize();
     });
-    return () => cancelAnimationFrame(raf);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      cancelAnimationFrame(raf);
+    };
   }, [payload, theme, compact, prefs, extend, cursorMode]);
 
   // Demonstration cursor, for showing someone the chart.
@@ -2860,6 +2887,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         )}
         <div className="ct-split" data-on={split && !paneId ? "" : undefined} data-other-left={otherLeft ? "" : undefined}>
         <div className="ct-stage">
+          {!settled && (
+            <div className="ct-loading" aria-hidden="true">
+              <span className="ct-spinner" aria-hidden="true" />
+            </div>
+          )}
           <div
             ref={boxRef}
             className="ct-chart"
