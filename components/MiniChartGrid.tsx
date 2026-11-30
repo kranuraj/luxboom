@@ -240,7 +240,7 @@ function openChart(e: React.MouseEvent, exchange: string, symbol: string, tf: "D
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   e.stopPropagation();
-  rememberListFrom(e.currentTarget as Element);
+  rememberListFrom(e.currentTarget as Element, exchange, symbol);
   window.open(chartUrl(exchange, symbol, tf), "_blank", "noopener");
 }
 

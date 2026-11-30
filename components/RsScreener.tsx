@@ -9,6 +9,7 @@ import { AdrPill } from "@/components/AdrPill";
 import { RsiPill } from "@/components/RsiPill";
 import { ArrowUpRight, Check, ChevronDown, Info, Search, Share2 } from "lucide-react";
 import { Fragment, type KeyboardEvent as ReactKeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { publishList } from "@/lib/chart/list";
 import { EmaOrder } from "@/components/EmaOrder";
 import { SortHead } from "@/components/SortHead";
 import { isStacked } from "@/lib/ema";
@@ -185,6 +186,8 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
     [result, q, stackedOnly, sort],
   );
   const visible = filtered.slice(0, limit);
+  // The chart's next / previous follow this tab, with its filters and order.
+  useEffect(() => publishList("RS", filtered.map((r) => ({ exchange: (r as { exchange?: string }).exchange ?? exchange, symbol: r.symbol }))), [filtered, exchange]);
   const groupSizes = useMemo(() => {
     const m = new Map<string, number>();
     filtered.forEach((r) => m.set(r.day, (m.get(r.day) ?? 0) + 1));
