@@ -16,6 +16,10 @@ Work happens on `next`; `main` is what Vercel deploys. Merge only after the owne
    open (chart, screener). Each deploy changes server action ids; a page left open gets one stale
    request before it reloads. Batch changes rather than merging many times a day.
 
+5. If the release changes what a chart holds (a new pattern, indicator or payload field), bump `PAYLOAD`
+   in `lib/chart/build.ts`, or members get cached charts without it until the next scan. Don't bump it
+   otherwise: every bump makes each stock's first open rebuild (a few seconds).
+
 ## Merge and deploy
 ```bash
 git checkout -q main && git pull -q --ff-only
