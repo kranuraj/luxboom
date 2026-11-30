@@ -636,3 +636,27 @@ test("holding a tool (touch) opens its menu without picking the tool", async ({ 
   await expect(page.locator(".ct-toolmenu")).toBeVisible();
   await expect(btn).toHaveAttribute("aria-pressed", "false");
 });
+
+test("a panel resized while a redraw is waiting takes its new size and keeps moving with the others", async ({ page }) => {
+  await open(page);
+  const result = await page.evaluate(async () => {
+    const ch = (window as unknown as { __lbChart: { _drawPanes: { getId(): string }[]; resize(): void } }).__lbChart;
+    const pane = ch._drawPanes.find((q) => q.getId() === "lux_rs")!;
+    type Cv = { _requestAnimationId: number; _pixelHeight: number; _nextPixelWidth: number; _nextPixelHeight: number; _pixelWidth: number; _height: number; _element: HTMLCanvasElement; _executeListener(fn?: () => void): void; _resetPixelRatio(): void };
+    const cv = Object.values(pane)
+      .flatMap((w) => (w && typeof w === "object" ? [w, ...Object.values(w as object)] : []))
+      .find((v) => v && typeof v === "object" && "_resetPixelRatio" in v) as Cv;
+    const want = cv._pixelHeight + 40;
+    // A redraw is already waiting when the browser reports the new size (as during a border drag).
+    cv._executeListener();
+    cv._nextPixelWidth = cv._pixelWidth;
+    cv._nextPixelHeight = want;
+    cv._resetPixelRatio();
+    await new Promise((r) => setTimeout(r, 300));
+    return { want, got: cv._pixelHeight, canvas: cv._element.height, waiting: cv._requestAnimationId };
+  });
+  // Without the fix the new size is dropped and the canvas never draws again.
+  expect(result.got).toBe(result.want);
+  expect(result.canvas).toBe(result.want);
+  expect(result.waiting).toBe(-1);
+});
