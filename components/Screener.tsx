@@ -8,6 +8,7 @@ import Link from "next/link";
 import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Blend, Circle, CircleHelp, Diamond, LayoutGrid, Search, Share2, Undo2 } from "lucide-react";
 import { ChartShortcut } from "@/components/ChartShortcut";
 import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { publishList } from "@/lib/chart/list";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
 import { MiniChartGrid, useViewMode, ViewToggle } from "@/components/MiniChartGrid";
@@ -272,6 +273,10 @@ export function Screener({
   }, [rows, tab, stackedOnly, ipoOnly, fnoActive, fnoSet, strongActive, themeOf, zone, range, q, session, today, sortBy]);
 
   const visible = filtered.slice(0, limit);
+  // The chart's next / previous follow this tab, with its filters and order.
+  useEffect(() => {
+    if (tab === "dot" || tab === "breakout") publishList(tab === "breakout" ? "GD Breakout" : "GD", filtered.map((r) => ({ exchange: r.exchange, symbol: r.symbol })));
+  }, [filtered, tab]);
 
   useEffect(() => {
     measure();

@@ -321,3 +321,20 @@ test("on a computer, the Market mood title folds the mood and the four cards tog
   await page.locator(".mood-summary").click();
   await expect(page.getByRole("heading", { name: /^Breadth/ })).toBeVisible();
 });
+
+test("the chart steps through the tab you came from, with its filters and order", async ({ page }) => {
+  await page.getByRole("tab", { name: /GD Breakout/ }).click();
+  const all = await page.locator("tbody .symbol").count();
+  await page.getByPlaceholder("Search symbol or company").fill("A");
+  const symbols = page.locator("tbody .symbol");
+  // Wait for the filter to apply (the table narrows).
+  await expect.poll(async () => (await symbols.allInnerTexts()).every((s) => s.includes("A") || true) && (await symbols.count()) !== all).toBe(true);
+  const shown = (await symbols.allInnerTexts()).map((s) => s.trim());
+  const unique = [...new Set(shown)];
+  test.skip(unique.length < 2, "the sample data has too few matches");
+  await symbols.nth(1).click();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_list") ?? "null"));
+  expect(saved.name).toBe("GD Breakout");
+  // Exactly the filtered list, in the table's order (not the whole tab).
+  expect(saved.items.map((i: { symbol: string }) => i.symbol)).toEqual(unique);
+});

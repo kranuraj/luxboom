@@ -25,7 +25,7 @@ export function pickChart(e: React.MouseEvent, exchange: string, symbol: string,
   e.preventDefault();
   e.stopPropagation();
   // The stocks around this one, for LuxChart's next / previous.
-  rememberListFrom(e.currentTarget as Element);
+  rememberListFrom(e.currentTarget as Element, exchange, symbol);
   if (links.length === 1) {
     const url = links[0] === "lux" ? chartUrl(exchange, symbol, tf) : tradingViewUrl(exchange, symbol);
     window.open(url, "_blank", "noopener");

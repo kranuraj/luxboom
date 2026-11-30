@@ -9,6 +9,7 @@ import { AdrPill } from "@/components/AdrPill";
 import { RsiPill } from "@/components/RsiPill";
 import { Search, Share2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { publishList } from "@/lib/chart/list";
 import { ChipMenu } from "@/components/ChipMenu";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
@@ -147,6 +148,8 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
     [sort, rows, q, status, ema, insideOnly, tightOnly, dryOnly, squeezeOnly, stackedOnly, fnoOnly, fnoSet, strongOnly, tagsOn, themeOf, exchange],
   );
   const visible = filtered.slice(0, limit);
+  // The chart's next / previous follow this tab, with its filters and order.
+  useEffect(() => publishList("RT", filtered.map((r) => ({ exchange, symbol: r.symbol }))), [filtered, exchange]);
   const filtersActive = q || status !== "all" || ema || insideOnly || tightOnly || dryOnly || squeezeOnly || stackedOnly || fnoOnly || strongOnly;
   const clear = () => {
     setQuery("");

@@ -44,7 +44,7 @@ import { WatchStar } from "@/components/WatchStar";
 import { StockSearch } from "./StockSearch";
 import { preloadSearchLists } from "@/lib/chart/search-data";
 import { StockWheel } from "./StockWheel";
-import { attachMousePan, attachPinch, attachTimeAxis, attachDragScrolls, attachTouchPriceScale, MIN_PANE, tapHidesCrosshair, unstickChart } from "./touchScale";
+import { attachMousePan, attachPinch, attachTimeAxis, attachDragScrolls, attachTouchPriceScale, hardenCanvases, MIN_PANE, tapHidesCrosshair, unstickChart } from "./touchScale";
 import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
 import { AXIS_INK, chartStyles, palette, TV_FONT, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
@@ -878,6 +878,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     });
     if (!chart) return;
     chartRef.current = chart;
+    // A panel whose drawing fails must never freeze (touchScale.ts hardenCanvases).
+    hardenCanvases(chart);
     // Tests only (the demo build): which candles are on screen.
     if (demo) (window as unknown as { __lbChart?: Chart }).__lbChart = chart;
     chart.setPriceVolumePrecision(2, 0);
@@ -901,7 +903,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     ro.observe(box);
     // Phones: drag the price scale / move candles up and down, as on TradingView.
     // While one panel is full screen it is the only one (no borders to grab).
-    const shownPanes = () => (maxRef.current ? [maxRef.current.id] : ["candle_pane", ...Object.values(PANES).filter((id) => (chart.getSize(id)?.height ?? 0) > 1)]);
+    // Top to bottom, in the order the member arranged them (the touch code finds borders by this order).
+    const shownPanes = () => (maxRef.current ? [maxRef.current.id] : paneIds(chart).filter((id) => id === "candle_pane" || (chart.getSize(id)?.height ?? 0) > 1));
     tapHidesCrosshair(chart);
     // Desktop: resting the mouse on a stock in a list starts loading its chart, so the click opens it at once.
     let hoverTimer = 0;
