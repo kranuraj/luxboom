@@ -9,7 +9,7 @@ import type { Exchange, Timeframe } from "@/lib/types";
 export const RS_LIMIT = 3000;
 
 export const COLUMNS =
-  "symbol, name, day, ts, ms, rs_nh, rs_before, bg, bg_started, trend_up, strong_bull, close, day_change, market_change, from_high52, rvol, rsi, ema_order, ltp";
+  "symbol, name, day, ts, ms, rs_nh, rs_before, bg, bg_started, trend_up, strong_bull, close, day_change, market_change, from_high52, rvol, rsi, rsi70, ema_order, ltp";
 
 export type DbRow = {
   symbol: string;
@@ -29,6 +29,7 @@ export type DbRow = {
   from_high52: number | null;
   rvol: number | null;
   rsi: number | null;
+  rsi70?: boolean | null;
   adr_pct?: number | null;
   ema_order: string | null;
   ltp: number | null;
@@ -56,6 +57,7 @@ export function toRow(exchange: Exchange, r: DbRow): RsRow {
     fromHigh52: num(r.from_high52),
     rvol: num(r.rvol),
     rsi: num(r.rsi),
+    rsi70: Boolean(r.rsi70),
     adrPct: num(r.adr_pct),
     emaOrder: parseOrder(r.ema_order),
     ltp: num(r.ltp),

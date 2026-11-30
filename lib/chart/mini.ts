@@ -2,7 +2,7 @@
 import type { ChartPayload, Num } from "./payload";
 
 /** What a mini chart needs from the chart's data: candles and LuxBoom only. */
-export type MiniSource = Pick<ChartPayload, "exchange" | "symbol" | "candles"> & { boom: Pick<ChartPayload["boom"], "ema" | "greenDots" | "redDots" | "breakouts"> };
+export type MiniSource = Pick<ChartPayload, "exchange" | "symbol" | "candles"> & { boom: Pick<ChartPayload["boom"], "ema" | "greenDots" | "redDots" | "breakouts" | "volKey"> };
 
 export const MINI_BARS = 120;
 /** Stocks per request (one access check, one count towards the hourly chart limit). */
@@ -22,6 +22,8 @@ export interface MiniChart {
   red: [number, boolean, number][];
   /** [bar, y]. */
   breakouts: [number, number][];
+  /** LuxBoom's volume colour per bar ("Hu", "Nd"…; "" = plain up / down), as on the chart. */
+  vol: string[];
 }
 
 const r = (v: number) => Math.round(v * 100) / 100;
@@ -43,5 +45,6 @@ export function toMini(p: MiniSource, bars = MINI_BARS): MiniChart {
     green: p.boom.greenDots.filter(([i]) => keep(i)).map(([i, d, y]) => [i - from, d, r(y)]),
     red: p.boom.redDots.filter(([i]) => keep(i)).map(([i, d, y]) => [i - from, d, r(y)]),
     breakouts: p.boom.breakouts.filter(([i]) => keep(i)).map(([i, , y]) => [i - from, r(y)]),
+    vol: p.boom.volKey.slice(from),
   };
 }

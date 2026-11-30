@@ -484,6 +484,9 @@ def scan_symbol(
     listed_on = listing_date(df, listed, today)
     adr = rounded(adr_pct(highs, lows))
     rsi_now = rounded(rsi(closes))
+    # 70+: RSI (14) first closes above 70 on the latest day (the chart's Momentum mark).
+    rsi_raw, rsi_prev = rsi(closes), rsi(closes[:-1])
+    rsi70 = bool(rsi_raw is not None and rsi_raw > 70 and not (rsi_prev is not None and rsi_prev > 70))
     fit = channel(closes)
     high52 = rounded(from_high52(highs, last_close))
     rows = []
@@ -507,6 +510,7 @@ def scan_symbol(
                 "dot_close": rounded(closes[s.dot_index]),
                 "adr_pct": adr,
                 "rsi": rsi_now,
+                "rsi70": rsi70,
                 # Signal day's close in the deviation channel: −1 to −2 is zone 4, 0 to −1 zone 3.
                 "channel_dev": rounded(channel_position(fit, closes, s.index), 3),
                 "from_high52": high52,
@@ -517,7 +521,7 @@ def scan_symbol(
     return rows
 
 
-NEWER_COLUMNS = ("dot_close", "adr_pct", "rsi", "channel_dev", "from_high52")
+NEWER_COLUMNS = ("dot_close", "adr_pct", "rsi", "channel_dev", "from_high52", "rsi70")
 # Below this share of stocks downloaded, the run says so on its summary page. Yahoo has no data for
 # some thinly traded BSE scrips, so BSE's normal coverage is lower.
 COVERAGE_WARN = {"NSE": 0.95, "BSE": 0.85}

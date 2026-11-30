@@ -73,6 +73,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
   const [dryOnly, setDryOnly] = useState(false);
   const [squeezeOnly, setSqueezeOnly] = useState(false);
   const [stackedOnly, setStackedOnly] = useState(false);
+  const [rsi70Only, setRsi70Only] = useState(false);
   const [sort, setSort] = useState<SortState<RtSortKey>>(null);
   const onSort = (key: RtSortKey) => setSort((cur) => nextSort(cur, key));
   const [fnoOnly, setFnoOnly] = useState(false);
@@ -131,6 +132,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
         if (dryOnly && !r.dryUp) return false;
         if (squeezeOnly && !r.squeeze) return false;
         if (stackedOnly && !isStacked(r.emaOrder)) return false;
+        if (rsi70Only && !r.rsi70) return false;
         if (fnoOnly && exchange === "NSE" && !fnoSet?.has(r.symbol)) return false;
         if (strongOnly && tagsOn) {
           const th = themeOf!.get(r.symbol);
@@ -145,12 +147,12 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
               (b.touchDate ?? "").localeCompare(a.touchDate ?? "") || byValue(rtValue(a, sort.key), rtValue(b, sort.key), sort.dir) || a.symbol.localeCompare(b.symbol)
             : (b.tight ?? -1) - (a.tight ?? -1) || (b.touchDate ?? "").localeCompare(a.touchDate ?? ""),
         ),
-    [sort, rows, q, status, ema, insideOnly, tightOnly, dryOnly, squeezeOnly, stackedOnly, fnoOnly, fnoSet, strongOnly, tagsOn, themeOf, exchange],
+    [sort, rows, q, status, ema, insideOnly, tightOnly, dryOnly, squeezeOnly, stackedOnly, rsi70Only, fnoOnly, fnoSet, strongOnly, tagsOn, themeOf, exchange],
   );
   const visible = filtered.slice(0, limit);
   // The chart's next / previous follow this tab, with its filters and order.
   useEffect(() => publishList("RT", filtered.map((r) => ({ exchange, symbol: r.symbol }))), [filtered, exchange]);
-  const filtersActive = q || status !== "all" || ema || insideOnly || tightOnly || dryOnly || squeezeOnly || stackedOnly || fnoOnly || strongOnly;
+  const filtersActive = q || status !== "all" || ema || insideOnly || tightOnly || dryOnly || squeezeOnly || stackedOnly || rsi70Only || fnoOnly || strongOnly;
   const clear = () => {
     setQuery("");
     setStatus("all");
@@ -160,6 +162,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
     setDryOnly(false);
     setSqueezeOnly(false);
     setStackedOnly(false);
+    setRsi70Only(false);
     setFnoOnly(false);
     setStrongOnly(false);
   };
@@ -269,6 +272,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
           {chip(squeezeOnly, "Squeeze", () => setSqueezeOnly((v) => !v), "Bollinger Bands inside the Keltner Channel: volatility at a low")}
           {chip(insideOnly, "Inside", () => setInsideOnly((v) => !v), "Candles inside the breakout candle, or the latest candle inside the one before")}
           {chip(stackedOnly, "Stacked EMAs", () => setStackedOnly((v) => !v))}
+          {chip(rsi70Only, "70+", () => setRsi70Only((v) => !v), "RSI (14) closed above 70 for the first time on the latest day")}
           {exchange === "NSE" && chip(fnoOnly, "FnO", () => setFnoOnly((v) => !v), "Only stocks with futures & options on NSE")}
           {tagsOn && chip(strongOnly, "Strong themes", () => setStrongOnly((v) => !v), "Only stocks whose strongest theme is Emerging or Leading")}
         </div>
@@ -285,6 +289,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                 ema ? `${ema} EMA` : "",
                 insideOnly ? "Inside" : "",
                 stackedOnly ? "Stacked" : "",
+                rsi70Only ? "70+" : "",
                 fnoOnly ? "FnO" : "",
                 strongOnly ? "Strong themes" : "",
               ].filter(Boolean);

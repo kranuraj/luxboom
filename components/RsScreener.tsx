@@ -115,6 +115,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
   // FnO: only stocks with futures & options (NSE).
   const [fnoOnly, setFnoOnly] = useState(false);
   const [stackedOnly, setStackedOnly] = useState(false);
+  const [rsi70Only, setRsi70Only] = useState(false);
   const [sort, setSort] = useState<SortState<RsSortKey>>(null);
   const onSort = (key: RsSortKey) => setSort((cur) => nextSort(cur, key));
   const fno = fnoOnly && exchange === "NSE";
@@ -165,11 +166,13 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
     filters.flags.length === DEFAULT_RS_FILTERS.flags.length &&
     DEFAULT_RS_FILTERS.flags.every((f) => filters.flags.includes(f)) &&
     !fnoOnly &&
-    !stackedOnly;
+    !stackedOnly &&
+    !rsi70Only;
   const reset = () => {
     setFilters(DEFAULT_RS_FILTERS);
     setFnoOnly(false);
     setStackedOnly(false);
+    setRsi70Only(false);
     setQuery("");
     setLimit(PAGE);
   };
@@ -177,13 +180,13 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
   const filtered = useMemo(
     () => {
       const list = (result?.rows ?? []).filter(
-        (r) => (!q || r.symbol.includes(q) || r.name.toUpperCase().includes(q)) && (!stackedOnly || isStacked(r.emaOrder)),
+        (r) => (!q || r.symbol.includes(q) || r.name.toUpperCase().includes(q)) && (!stackedOnly || isStacked(r.emaOrder)) && (!rsi70Only || r.rsi70),
       );
       // Newest day first; within a day, by the chosen column (blanks last), else as the database ordered them.
       if (sort) list.sort((a, b) => b.day.localeCompare(a.day) || byValue(rsValue(a, sort.key), rsValue(b, sort.key), sort.dir) || a.symbol.localeCompare(b.symbol));
       return list;
     },
-    [result, q, stackedOnly, sort],
+    [result, q, stackedOnly, rsi70Only, sort],
   );
   const visible = filtered.slice(0, limit);
   // The chart's next / previous follow this tab, with its filters and order.
@@ -371,6 +374,18 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
             }}
           >
             Stacked EMAs
+          </button>
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={rsi70Only}
+            title="RSI (14) closed above 70 for the first time that day"
+            onClick={() => {
+              setRsi70Only((v) => !v);
+              setLimit(PAGE);
+            }}
+          >
+            70+
           </button>
           <ScoreMenu label="Trend Score" short="TS" options={TS_OPTIONS} value={filters.ts} onChange={(ts) => update({ ts })} />
           <ScoreMenu label="Momentum Score" short="MS" options={MS_OPTIONS} value={filters.ms} onChange={(ms) => update({ ms })} />

@@ -156,6 +156,7 @@ export function Screener({
   const [query, setQuery] = useState("");
   const [view, setView] = useViewMode();
   const [stackedOnly, setStackedOnly] = useState(false);
+  const [rsi70Only, setRsi70Only] = useState(false);
   const [ipoOnly, setIpoOnly] = useState(false);
   // FnO: only NSE stocks with futures & options (list loaded when first switched on).
   const [fnoOnly, setFnoOnly] = useState(false);
@@ -243,6 +244,7 @@ export function Screener({
     const list = rows.filter((r) => {
       if (r.type !== tab) return false;
       if (stackedOnly && !isStacked(r.emaOrder)) return false;
+      if (rsi70Only && !r.rsi70) return false;
       if (ipoOnly && !(r.listedOn && r.listedOn >= ipoSince)) return false;
       if (fnoActive && !fnoSet?.has(r.symbol)) return false;
       if (strongActive) {
@@ -270,7 +272,7 @@ export function Screener({
       }
       return a.symbol.localeCompare(b.symbol);
     });
-  }, [rows, tab, stackedOnly, ipoOnly, fnoActive, fnoSet, strongActive, themeOf, zone, range, q, session, today, sortBy]);
+  }, [rows, tab, stackedOnly, rsi70Only, ipoOnly, fnoActive, fnoSet, strongActive, themeOf, zone, range, q, session, today, sortBy]);
 
   const visible = filtered.slice(0, limit);
   // The chart's next / previous follow this tab, with its filters and order.
@@ -292,7 +294,7 @@ export function Screener({
     return m;
   }, [filtered]);
 
-  const filtersActive = stackedOnly || ipoOnly || fnoActive || strongActive || zone !== "any" || range !== "all" || q.length > 0;
+  const filtersActive = stackedOnly || rsi70Only || ipoOnly || fnoActive || strongActive || zone !== "any" || range !== "all" || q.length > 0;
   const ipoSince = addDays(today, -IPO_DAYS);
 
   // The day's stocks as currently filtered, for the share image (A–Z, all of them, not just the shown page).
@@ -310,6 +312,7 @@ export function Screener({
   const clearFilters = () => {
     setQuery("");
     setStackedOnly(false);
+    setRsi70Only(false);
     setIpoOnly(false);
     setFnoOnly(false);
     setStrongOnly(false);
@@ -532,6 +535,18 @@ export function Screener({
             }}
           >
             Stacked EMAs
+          </button>
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={rsi70Only}
+            title="RSI (14) closed above 70 for the first time on the latest day"
+            onClick={() => {
+              setRsi70Only((v) => !v);
+              setLimit(PAGE);
+            }}
+          >
+            70+
           </button>
           <button
             type="button"

@@ -28,6 +28,8 @@ export type SignalRow = {
   adrPct: number | null;
   /** RSI 14 on the latest day. */
   rsi: number | null;
+  /** 70+: RSI (14) first closed above 70 on the latest day (the chart's Momentum mark). */
+  rsi70: boolean;
   /** The signal day's close in the indicator's deviation channel, in deviations from its middle line. */
   channelDev: number | null;
   /** Latest close against the 52-week high, in % (−10 = 10% below it). */
