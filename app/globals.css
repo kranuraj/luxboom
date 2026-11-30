@@ -4320,3 +4320,15 @@ html { scrollbar-gutter: stable; }
 .mini-wait { width: 100%; height: 100%; border-radius: var(--radius-sm); background: var(--bg-sub); animation: mini-pulse 1.4s ease-in-out infinite; }
 @keyframes mini-pulse { 50% { opacity: 0.5; } }
 @media (prefers-reduced-motion: reduce) { .mini-wait { animation: none; } }
+
+/* Computers: a little more room for the screener, tighter filter chips, and any that still don't fit
+   wrap onto a second line instead of running past the page edge. */
+@media (min-width: 1100px) {
+  .filters .chips { flex-wrap: wrap; row-gap: 6px; gap: 6px; }
+  .filters .chip { height: 36px; padding: 0 12px; }
+  .filters .view-toggle { height: 36px; }
+  .filters .view-toggle button { width: 38px; }
+}
+@media (min-width: 1360px) {
+  body:has(.signal-tabs) .wrap { max-width: 1320px; }
+}
