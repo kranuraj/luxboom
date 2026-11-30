@@ -540,8 +540,17 @@ let hardened = false;
 export function hardenCanvases(chart: Chart): void {
   if (hardened) return;
   const c = chart as unknown as { _drawPanes?: object[] };
-  type Canvas = { _requestAnimationId: number; _ctx: CanvasRenderingContext2D; _width: number; _height: number; _listener: () => void };
-  let proto: { _executeListener?: (fn?: () => void) => void } | null = null;
+  type Canvas = {
+    _requestAnimationId: number;
+    _ctx: CanvasRenderingContext2D;
+    _width: number;
+    _height: number;
+    _listener: () => void;
+    _lbJobs?: (() => void)[];
+    _executeListener(fn?: () => void): void;
+  };
+  type Proto = { _executeListener?: (fn?: () => void) => void; update?: (w: number, h: number) => void };
+  let proto: Proto | null = null;
   for (const pane of c._drawPanes ?? []) {
     for (const w of Object.values(pane)) {
       if (!w || typeof w !== "object" || w instanceof HTMLElement) continue;
@@ -556,12 +565,18 @@ export function hardenCanvases(chart: Chart): void {
   if (!proto) return;
   hardened = true;
   let reported = false;
+  // The library drops a job (such as "take the new size") when a frame is already waiting. After a
+  // panel resize that left the canvas believing it was still being resized, and it never drew again:
+  // the panel froze while the others moved. Here every job waits for the next frame instead.
   proto._executeListener = function (this: Canvas, fn?: () => void) {
+    if (fn) (this._lbJobs ??= []).push(fn);
     if (this._requestAnimationId !== -1) return;
     this._requestAnimationId = requestAnimationFrame(() => {
       try {
+        const jobs = this._lbJobs ?? [];
+        this._lbJobs = [];
+        for (const job of jobs) job();
         this._ctx.clearRect(0, 0, this._width, this._height);
-        fn?.();
         this._listener();
       } catch (err) {
         if (!reported) {
@@ -573,6 +588,15 @@ export function hardenCanvases(chart: Chart): void {
       }
     });
   };
+  // While a new size is on its way the library skips drawing; draw anyway, so the panel keeps moving.
+  const update = proto.update;
+  if (update) {
+    proto.update = function (this: Canvas, w: number, h: number) {
+      const resizing = this._width !== w || this._height !== h;
+      update.call(this, w, h);
+      if (resizing) this._executeListener();
+    } as Proto["update"];
+  }
 }
 
 /**
