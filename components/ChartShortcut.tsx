@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartCandlestick } from "lucide-react";
+import { ChartCandlestick, ExternalLink } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { chartUrl } from "@/lib/chart/url";
 
@@ -21,13 +21,17 @@ export function ChartShortcut({ exchange, fallback, web = false }: { exchange: s
       target = null;
     }
     if (!target?.symbol) target = { exchange, symbol: fallback ?? "RELIANCE" };
-    router.push(chartUrl(target.exchange, target.symbol));
+    const url = chartUrl(target.exchange, target.symbol);
+    // Computers: LuxChart opens in its own tab, so the screener stays where it was.
+    if (web) window.open(url, "_blank", "noopener");
+    else router.push(url);
   };
   if (web)
     return (
-      <button type="button" className="chart-link" title="Open LuxChart" onClick={open}>
+      <button type="button" className="chart-link" title="Open LuxChart in a new tab" onClick={open}>
         <ChartCandlestick size={16} strokeWidth={1.75} aria-hidden="true" />
         LuxChart
+        <ExternalLink size={13} strokeWidth={2} aria-hidden="true" className="chart-link-out" />
       </button>
     );
   return (

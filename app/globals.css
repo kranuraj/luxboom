@@ -568,22 +568,24 @@ input {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-left: auto;
+  /* Right after the tabs, in the brand green so it stands out. */
+  margin-left: 18px;
   min-height: 34px;
   padding: 0 12px;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  color: var(--ink);
+  border: 1px solid var(--green);
+  border-radius: 999px;
+  background: var(--green-tint);
+  color: var(--green-ink);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
 }
-.chart-link:hover { background: var(--chip); }
+.chart-link:hover { background: var(--green); color: var(--bg); }
+.chart-link-out { opacity: 0.75; margin-left: -1px; }
 .chart-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.chart-link + .nav-search + .help-link { margin-left: 14px; }
+.chart-link + .nav-search + .help-link { margin-left: auto; }
 @media (max-width: 759px) {
   .chart-link { display: none; }
 }
@@ -4290,8 +4292,12 @@ html { scrollbar-gutter: stable; }
 }
 
 /* ── Screener grid: mini charts ── */
-.view-toggle { flex-shrink: 0; display: inline-flex; border: 1px solid var(--rule-strong); border-radius: var(--radius-sm); overflow: hidden; }
-.view-toggle button { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 30px; background: var(--bg); color: var(--ink-3); border: 0; cursor: pointer; }
+/* Same height and pill shape as the filter chips; the pressed fill reaches top to bottom. */
+.view-toggle { flex-shrink: 0; display: inline-flex; align-items: stretch; height: 40px; border: 1px solid var(--rule-strong); border-radius: 999px; overflow: hidden; }
+.view-toggle button { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 100%; margin: 0; padding: 0; background: var(--bg); color: var(--ink-3); border: 0; border-radius: 0; cursor: pointer; }
+.view-toggle button:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; border-radius: 999px; }
+.view-toggle .vt-phone { display: none; }
+@media (max-width: 899px) { .view-toggle .vt-cols { display: none; } .view-toggle .vt-phone { display: block; } }
 .view-toggle button + button { border-left: 1px solid var(--rule-strong); }
 .view-toggle button[aria-pressed="true"] { background: var(--bg-sub); color: var(--ink); }
 .mini-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
@@ -4300,8 +4306,6 @@ html { scrollbar-gutter: stable; }
   .mini-grid[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mini-grid[data-cols="2"] .mini-plot { height: 260px; }
 }
-.grid-cols { border: 0; border-left: 1px solid var(--rule-strong); background: var(--bg); color: var(--ink-2); font: inherit; font-size: 13px; padding: 0 6px; cursor: pointer; }
-@media (max-width: 899px) { .grid-cols { display: none; } }
 .mini-card { background: var(--bg); border: 1px solid var(--rule); border-radius: var(--radius); padding: 8px 10px 6px; cursor: pointer; min-width: 0; }
 .mini-card:hover { border-color: var(--rule-strong); }
 .mini-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; min-width: 0; }
@@ -4318,3 +4322,15 @@ html { scrollbar-gutter: stable; }
 .mini-wait { width: 100%; height: 100%; border-radius: var(--radius-sm); background: var(--bg-sub); animation: mini-pulse 1.4s ease-in-out infinite; }
 @keyframes mini-pulse { 50% { opacity: 0.5; } }
 @media (prefers-reduced-motion: reduce) { .mini-wait { animation: none; } }
+
+/* Computers: a little more room for the screener, tighter filter chips, and any that still don't fit
+   wrap onto a second line instead of running past the page edge. */
+@media (min-width: 1100px) {
+  .filters .chips { flex-wrap: wrap; row-gap: 6px; gap: 6px; }
+  .filters .chip { height: 36px; padding: 0 12px; }
+  .filters .view-toggle { height: 36px; }
+  .filters .view-toggle button { width: 38px; }
+}
+@media (min-width: 1360px) {
+  body:has(.signal-tabs) .wrap { max-width: 1320px; }
+}

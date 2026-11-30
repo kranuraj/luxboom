@@ -146,7 +146,7 @@ export function ThemeSearch({
             aria-controls="theme-search-list"
             aria-autocomplete="list"
             aria-activedescendant={showList && hits[active] ? `theme-hit-${active}` : undefined}
-            placeholder="Search a theme or stock"
+            placeholder="Search"
             value={q}
             autoComplete="off"
             onChange={(e) => {
