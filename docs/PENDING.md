@@ -6,7 +6,7 @@ they confirm them.
 
 ## Needed now
 
-- [ ] **70+ filter (RSI first above 70 today):** run `supabase/rsi70.sql` in the Supabase SQL editor (adds one flag column to the six screener tables), then tell Claude. The filter code waits on `next` until then.
+- [x] (Done 30 Nov.) **70+ filter (RSI first above 70 today):** run `supabase/rsi70.sql` in the Supabase SQL editor (adds one flag column to the six screener tables), then tell Claude. The filter code waits on `next` until then.
 - [x] Terms v7 and the updated Privacy notice (`terms-v7` branch): run `supabase/security-retention.sql` in the Supabase SQL editor (deletes security / usage log entries after 12 months, as the notice now says), (done: scheduled job 8). Then say "merge". After the deploy, members are asked to agree to version 7 on their next visit.
 - [x] (Done 29 Nov.) **Run `supabase/settings-keys.sql`** in the Supabase SQL editor (Admin → Settings → Charts and the default chart styles couldn't be saved: the database didn't allow those settings).
 - [ ] **Oracle Cloud (reminder 3 Dec):** an Always Free server as a GitHub self-hosted runner (unlimited scan minutes) and, later, the live 15-minute-delayed data service for members. First check with NSE or a licensed data vendor whether showing delayed NSE prices to members needs a licence.
