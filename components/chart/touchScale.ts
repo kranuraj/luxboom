@@ -155,6 +155,10 @@ export function attachTouchPriceScale(
       if (drag.upper === CANDLE) {
         // Keep at least 120 px of candles.
         chart.setPaneOptions({ id: drag.lower, height: Math.min(lowerH, drag.lowerH + drag.upperH - 120) });
+      } else if (drag.lower === CANDLE) {
+        // A panel moved above the candles: it grows or shrinks, the candles take the rest (at least 120 px).
+        const upperH = Math.max(minOf(drag.upper), Math.min(drag.upperH + dy, drag.upperH + drag.lowerH - 120));
+        chart.setPaneOptions({ id: drag.upper, height: upperH });
       } else {
         // Never past either panel's own minimum (KLineCharts would hold it there and the candles would shrink).
         const total = drag.upperH + drag.lowerH;
@@ -526,11 +530,58 @@ export function tapHidesCrosshair(chart: Chart): void {
 }
 
 /**
+ * The permanent fix for frozen panels. KLineCharts 9 draws each canvas in a scheduled frame and marks it
+ * "waiting" until that frame finishes; if anything throws while drawing (one bad value in an indicator),
+ * the mark is never cleared and that canvas never draws again, so its panel stops moving while the
+ * others go on. This wraps the library's frame so the mark is always cleared, whatever happens, and the
+ * error is reported once in the console (so it can be found and fixed) instead of freezing the panel.
+ */
+let hardened = false;
+export function hardenCanvases(chart: Chart): void {
+  if (hardened) return;
+  const c = chart as unknown as { _drawPanes?: object[] };
+  type Canvas = { _requestAnimationId: number; _ctx: CanvasRenderingContext2D; _width: number; _height: number; _listener: () => void };
+  let proto: { _executeListener?: (fn?: () => void) => void } | null = null;
+  for (const pane of c._drawPanes ?? []) {
+    for (const w of Object.values(pane)) {
+      if (!w || typeof w !== "object" || w instanceof HTMLElement) continue;
+      for (const v of [w, ...Object.values(w)]) {
+        if (v && typeof v === "object" && "_requestAnimationId" in (v as object) && "_executeListener" in (v as object)) proto = Object.getPrototypeOf(v);
+        if (proto) break;
+      }
+      if (proto) break;
+    }
+    if (proto) break;
+  }
+  if (!proto) return;
+  hardened = true;
+  let reported = false;
+  proto._executeListener = function (this: Canvas, fn?: () => void) {
+    if (this._requestAnimationId !== -1) return;
+    this._requestAnimationId = requestAnimationFrame(() => {
+      try {
+        this._ctx.clearRect(0, 0, this._width, this._height);
+        fn?.();
+        this._listener();
+      } catch (err) {
+        if (!reported) {
+          reported = true;
+          console.error("Chart panel draw failed (the panel keeps working):", err);
+        }
+      } finally {
+        this._requestAnimationId = -1;
+      }
+    });
+  };
+}
+
+/**
  * Safety net for KLineCharts 9: if a panel's drawing ever fails, that canvas keeps waiting for a frame
  * that already ran and is never drawn again (the panel freezes while the others move). This releases
  * every canvas and redraws the whole chart. Harmless when nothing is stuck (at most one extra draw).
  */
 export function unstickChart(chart: Chart): void {
+  hardenCanvases(chart);
   type Canvas = {
     _requestAnimationId?: number;
     _element?: HTMLCanvasElement;

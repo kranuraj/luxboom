@@ -8,8 +8,32 @@ const KEY = "lb_chart_list";
 const MAX = 500;
 const LINK = /^\/chart\/(NSE|BSE)\/([^/?#]+)/;
 
-/** Reads the stock links around the tapped one (same table or list) and the open tab's name. */
-export function rememberListFrom(el: Element | null) {
+// The screener tab on screen publishes its whole list here, filtered and sorted as shown (every row,
+// not only the ones drawn so far), so the chart steps through exactly that list.
+let published: ChartList | null = null;
+export function publishList(name: string, items: ChartListItem[]) {
+  const seen = new Set<string>();
+  const unique = items.filter((i) => {
+    const k = `${i.exchange}:${i.symbol}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  published = { name: name.slice(0, 40), items: unique, at: Date.now() };
+}
+
+/** Remembers the list a chart is opened from: the screener's own list when it holds this stock, else
+ *  the stock links around the tapped one (same table or list). */
+export function rememberListFrom(el: Element | null, exchange?: string, symbol?: string) {
+  if (published && exchange && symbol) {
+    const k = published.items.findIndex((i) => i.exchange === exchange && i.symbol === symbol);
+    if (k >= 0) {
+      // Up to 500 kept: the ones around this stock.
+      const from = Math.max(0, Math.min(k - 250, published.items.length - MAX));
+      saveList(published.name, published.items.slice(from, from + MAX));
+      return;
+    }
+  }
   if (!el) return;
   try {
     const scope = el.closest("table, ul, ol, [role='dialog'], section") ?? document.body;

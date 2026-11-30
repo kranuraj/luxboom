@@ -597,3 +597,29 @@ test("switching stocks in place survives the page refreshing itself (no jump bac
   await page.goBack();
   await expect(page).not.toHaveURL(/\/chart\//);
 });
+
+test("a panel whose drawing fails once keeps drawing (never freezes while the others move)", async ({ page }) => {
+  await open(page);
+  const waiting = await page.evaluate(async () => {
+    const ch = (window as unknown as { __lbChart: { _drawPanes: { getId(): string }[]; resize(): void } }).__lbChart;
+    const pane = ch._drawPanes.find((q) => q.getId() === "lux_vol")!;
+    type Cv = { _requestAnimationId: number; _listener: () => void };
+    const cv = Object.values(pane)
+      .flatMap((w) => (w && typeof w === "object" ? [w, ...Object.values(w as object)] : []))
+      .find((v) => v && typeof v === "object" && "_requestAnimationId" in v && "_listener" in v) as Cv;
+    const orig = cv._listener;
+    let once = true;
+    cv._listener = function (this: unknown) {
+      if (once) {
+        once = false;
+        throw new Error("simulated draw failure");
+      }
+      return orig.call(this);
+    };
+    ch.resize();
+    await new Promise((r) => setTimeout(r, 300));
+    return cv._requestAnimationId;
+  });
+  // Without the fix the panel stays "waiting" for good (it never draws again).
+  expect(waiting).toBe(-1);
+});
