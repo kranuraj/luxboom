@@ -300,6 +300,9 @@
 }
 .ct-chart {
   position: relative;
+  /* The chart library's own layers (panel border strips are z-index 20) stay inside the chart, so
+     nothing of it ever sits on top of a search, menu or dialog opened over the page. */
+  isolation: isolate;
   flex: 1;
   min-height: 0;
   overflow: hidden;
