@@ -2573,7 +2573,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       img.onload = () => {
       // The picture is at the screen's pixel density: size the heading to match.
       const k = img.width / Math.max(1, boxRef.current?.clientWidth ?? img.width);
-      const band = Math.round(30 * k);
+      const band = Math.round(44 * k);
       const c = document.createElement("canvas");
       c.width = img.width;
       c.height = img.height + band;
@@ -2583,13 +2583,20 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       ctx.fillStyle = pal.bg;
       ctx.fillRect(0, 0, c.width, c.height);
       ctx.drawImage(img, 0, band);
+      // The stock's name large, then exchange, timeframe and date smaller beside it.
+      const FONT = "-apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif";
+      const title = market ? MARKET_NAMES[symbol] : symbol;
       ctx.fillStyle = pal.text;
-      ctx.font = `600 ${Math.round(13 * k)}px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif`;
+      ctx.font = `700 ${Math.round(20 * k)}px ${FONT}`;
       ctx.textBaseline = "middle";
-      ctx.fillText(`${market ? MARKET_NAMES[symbol] : `${symbol} · ${exchange}`} · ${TF_NAME[tf]} · ${fmtWhen(candles.time[last])}`, 10 * k, band / 2);
+      ctx.fillText(title, 12 * k, band / 2);
+      const after = 12 * k + ctx.measureText(title).width + 10 * k;
+      ctx.fillStyle = pal.muted;
+      ctx.font = `500 ${Math.round(14 * k)}px ${FONT}`;
+      ctx.fillText(`${market ? "" : `${exchange} · `}${TF_NAME[tf]} · ${fmtWhen(candles.time[last])}`, after, band / 2);
       ctx.textAlign = "right";
       ctx.fillStyle = pal.muted;
-      ctx.font = `${Math.round(12 * k)}px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif`;
+      ctx.font = `600 ${Math.round(14 * k)}px ${FONT}`;
       // No watermark and no username on the picture (owner, 27 Nov 2026).
       ctx.fillText("LuxBoom", c.width - 10 * k, band / 2);
       resolve(c);
