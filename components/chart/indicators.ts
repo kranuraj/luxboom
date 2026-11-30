@@ -983,8 +983,9 @@ function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis
   const inView = (i: number) => i >= from - 1 && i <= to;
   // The two RS marks: size 1–4 from the settings (default 2, a little bigger than before).
   const markR = (id: string, base: number) => (base + 0.8 * ((ext.styles.widths[id] ?? 2) - 1)) * (compact ? 0.8 : 1);
-  for (const i of r.newHigh) if (inView(i) && r.rs[i] !== null) dot(ctx, x(i), y(r.rs[i]!), markR("rsNewHigh", 2.8), pal.rsNewHigh);
-  for (const i of r.beforePrice) if (inView(i) && r.rs[i] !== null) dot(ctx, x(i), y(r.rs[i]!), markR("rsBefore", 4.4), pal.rsBefore);
+  // The bigger "before price" ring first, the small new-high dot on top of it.
+  for (const i of r.beforePrice) if (inView(i) && r.rs[i] !== null) dot(ctx, x(i), y(r.rs[i]!), markR("rsBefore", 7.5), pal.rsBefore);
+  for (const i of r.newHigh) if (inView(i) && r.rs[i] !== null) dot(ctx, x(i), y(r.rs[i]!), markR("rsNewHigh", 3), pal.rsNewHigh);
   for (const i of r.bullCross) if (inView(i)) dot(ctx, x(i), bounding.height - 5, 2.6, pal.crossBull);
   for (const i of r.bearCross) if (inView(i)) dot(ctx, x(i), bounding.height - 5, 2.6, pal.crossBear);
 
@@ -1002,7 +1003,7 @@ function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis
     { label: "RS > P", value: t.beforePrice ? "✓" : "—", color: t.beforePrice ? pal.bull : pal.neutral },
   ];
   // Below the table: the lines, plus the biggest round mark drawn on them (a mark sits centred on the line).
-  const markRoom = Math.max(markR("rsNewHigh", 2.8), markR("rsBefore", 4.4));
+  const markRoom = Math.max(markR("rsNewHigh", 3), markR("rsBefore", 7.5));
   needRoom("LUXRS", drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact), 0, compact) + markRoom + 10);
   return true;
 }
