@@ -7,6 +7,8 @@ const chart = (page: Page) => page.getByTestId("chart");
 async function open(page: Page, path = "/chart/NSE/RELIANCE") {
   await page.goto(path);
   await expect(chart(page).locator("canvas").first()).toBeVisible();
+  // The loader lifts once the page has settled; then the chart takes clicks and drags.
+  await expect(page.locator(".ct-loading")).toHaveCount(0);
 }
 
 /** Clicks at a fraction of the chart's size (main pane is the top part). */

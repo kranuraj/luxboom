@@ -3433,3 +3433,16 @@ label.sd-row.sd-check {
   .ct-pop.ct-ind { max-height: calc(100vh - 70px); scrollbar-width: none; }
   .ct-pop.ct-ind::-webkit-scrollbar { display: none; }
 }
+
+/* Loader over the chart while the page settles after opening. */
+.ct-loading {
+  position: absolute; inset: 0; z-index: 40; display: grid; place-items: center;
+  background: var(--bg);
+}
+.ct-spinner {
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 3px solid var(--rule); border-top-color: #2962ff;
+  animation: ct-spin 0.8s linear infinite;
+}
+@keyframes ct-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ct-spinner { animation-duration: 2.4s; } }
