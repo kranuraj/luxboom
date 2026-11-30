@@ -568,22 +568,24 @@ input {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-left: auto;
+  /* Right after the tabs, in the brand green so it stands out. */
+  margin-left: 18px;
   min-height: 34px;
   padding: 0 12px;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  color: var(--ink);
+  border: 1px solid var(--green);
+  border-radius: 999px;
+  background: var(--green-tint);
+  color: var(--green-ink);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
 }
-.chart-link:hover { background: var(--chip); }
+.chart-link:hover { background: var(--green); color: var(--bg); }
+.chart-link-out { opacity: 0.75; margin-left: -1px; }
 .chart-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.chart-link + .nav-search + .help-link { margin-left: 14px; }
+.chart-link + .nav-search + .help-link { margin-left: auto; }
 @media (max-width: 759px) {
   .chart-link { display: none; }
 }
