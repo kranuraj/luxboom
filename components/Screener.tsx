@@ -513,7 +513,7 @@ export function Screener({
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
-            placeholder="Search symbol or company"
+            placeholder="Search"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);

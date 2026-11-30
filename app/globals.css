@@ -4290,8 +4290,12 @@ html { scrollbar-gutter: stable; }
 }
 
 /* ── Screener grid: mini charts ── */
-.view-toggle { flex-shrink: 0; display: inline-flex; border: 1px solid var(--rule-strong); border-radius: var(--radius-sm); overflow: hidden; }
-.view-toggle button { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 30px; background: var(--bg); color: var(--ink-3); border: 0; cursor: pointer; }
+/* Same height and pill shape as the filter chips; the pressed fill reaches top to bottom. */
+.view-toggle { flex-shrink: 0; display: inline-flex; align-items: stretch; height: 40px; border: 1px solid var(--rule-strong); border-radius: 999px; overflow: hidden; }
+.view-toggle button { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 100%; margin: 0; padding: 0; background: var(--bg); color: var(--ink-3); border: 0; border-radius: 0; cursor: pointer; }
+.view-toggle button:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; border-radius: 999px; }
+.view-toggle .vt-phone { display: none; }
+@media (max-width: 899px) { .view-toggle .vt-cols { display: none; } .view-toggle .vt-phone { display: block; } }
 .view-toggle button + button { border-left: 1px solid var(--rule-strong); }
 .view-toggle button[aria-pressed="true"] { background: var(--bg-sub); color: var(--ink); }
 .mini-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
@@ -4300,8 +4304,6 @@ html { scrollbar-gutter: stable; }
   .mini-grid[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mini-grid[data-cols="2"] .mini-plot { height: 260px; }
 }
-.grid-cols { border: 0; border-left: 1px solid var(--rule-strong); background: var(--bg); color: var(--ink-2); font: inherit; font-size: 13px; padding: 0 6px; cursor: pointer; }
-@media (max-width: 899px) { .grid-cols { display: none; } }
 .mini-card { background: var(--bg); border: 1px solid var(--rule); border-radius: var(--radius); padding: 8px 10px 6px; cursor: pointer; min-width: 0; }
 .mini-card:hover { border-color: var(--rule-strong); }
 .mini-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; min-width: 0; }

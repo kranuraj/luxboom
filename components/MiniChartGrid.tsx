@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LayoutGrid, Rows3 } from "lucide-react";
+import { Columns2, Columns3, LayoutGrid, Rows3 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { miniCharts } from "@/app/chart/actions";
 import { pickChart } from "@/components/ChartPicker";
@@ -69,22 +69,25 @@ export function useGridCols(): [2 | 3, (n: 2 | 3) => void] {
 
 export function ViewToggle({ view, onChange }: { view: ViewMode; onChange: (v: ViewMode) => void }) {
   const [cols, setCols] = useGridCols();
+  const desktop = () => window.matchMedia("(min-width: 900px)").matches;
+  // Charts: a tap shows them; on a computer each further tap switches 3 ↔ 2 in a row (phones: always 1).
+  const GridIcon = cols === 2 ? Columns2 : Columns3;
   return (
     <span className="view-toggle" role="group" aria-label="Show as">
       <button type="button" aria-pressed={view === "table"} onClick={() => onChange("table")} title="Table">
-        <Rows3 size={15} aria-hidden="true" />
+        <Rows3 size={16} aria-hidden="true" />
         <span className="sr-only">Table</span>
       </button>
-      <button type="button" aria-pressed={view === "grid"} onClick={() => onChange("grid")} title="Charts">
-        <LayoutGrid size={15} aria-hidden="true" />
-        <span className="sr-only">Charts</span>
+      <button
+        type="button"
+        aria-pressed={view === "grid"}
+        onClick={() => (view === "grid" ? desktop() && setCols(cols === 3 ? 2 : 3) : onChange("grid"))}
+        title={`Charts, ${cols} in a row (tap again to switch)`}
+      >
+        <GridIcon size={16} aria-hidden="true" className="vt-cols" />
+        <LayoutGrid size={16} aria-hidden="true" className="vt-phone" />
+        <span className="sr-only">Charts, {cols} in a row</span>
       </button>
-      {view === "grid" && (
-        <select className="grid-cols" aria-label="Charts in a row" value={cols} onChange={(e) => setCols(e.target.value === "2" ? 2 : 3)}>
-          <option value={3}>3 in a row</option>
-          <option value={2}>2 in a row</option>
-        </select>
-      )}
     </span>
   );
 }

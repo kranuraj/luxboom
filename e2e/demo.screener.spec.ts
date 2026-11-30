@@ -325,7 +325,7 @@ test("on a computer, the Market mood title folds the mood and the four cards tog
 test("the chart steps through the tab you came from, with its filters and order", async ({ page }) => {
   await page.getByRole("tab", { name: /GD Breakout/ }).click();
   const all = await page.locator("tbody .symbol").count();
-  await page.getByPlaceholder("Search symbol or company").fill("A");
+  await page.getByPlaceholder("Search", { exact: true }).fill("A");
   const symbols = page.locator("tbody .symbol");
   // Wait for the filter to apply (the table narrows).
   await expect.poll(async () => (await symbols.allInnerTexts()).every((s) => s.includes("A") || true) && (await symbols.count()) !== all).toBe(true);
@@ -354,4 +354,17 @@ test("every tab has a 70+ filter that narrows the list and clears again", async 
     await expect(chip).toHaveAttribute("aria-pressed", "false");
     await expect.poll(() => rows.count(), { message: tab }).toBe(before);
   }
+});
+
+test("on a computer the charts button switches 3 and 2 in a row", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const charts = page.getByRole("group", { name: "Show as" }).getByRole("button", { name: /Charts/ });
+  await charts.click();
+  const grid = page.locator(".mini-grid");
+  await expect(grid).toHaveAttribute("data-cols", "3");
+  await charts.click();
+  await expect(grid).toHaveAttribute("data-cols", "2");
+  await charts.click();
+  await expect(grid).toHaveAttribute("data-cols", "3");
 });

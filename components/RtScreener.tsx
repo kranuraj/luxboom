@@ -230,7 +230,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
-            placeholder="Search symbol or company"
+            placeholder="Search"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
