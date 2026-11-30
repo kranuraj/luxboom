@@ -29,6 +29,11 @@ const BORDER_GRAB = 18;
 const BORDER_GRAB_BELOW = 34;
 export const MIN_PANE = 48;
 
+/** A touch or click on something open over the chart (search, menus, dialogs) is never the chart's. */
+function onOverlay(e: Event): boolean {
+  return Boolean((e.target as HTMLElement | null)?.closest?.('[role="dialog"], [role="menu"], .ct-pop'));
+}
+
 export function attachTouchPriceScale(
   chart: Chart,
   box: HTMLElement,
@@ -87,6 +92,11 @@ export function attachTouchPriceScale(
 
   const onStart = (e: TouchEvent) => {
     drag = null;
+    if (onOverlay(e)) {
+      picked = null;
+      placeBar();
+      return;
+    }
     if (e.touches.length !== 1) return;
     const p = local(e.touches[0]);
     const ids = panes();
@@ -262,6 +272,7 @@ export function attachTimeAxis(chart: Chart, box: HTMLElement): () => void {
   };
 
   const onMouseDown = (e: MouseEvent) => {
+    if (onOverlay(e)) return;
     if (e.button !== 0 || !onAxis(e.clientX, e.clientY)) return;
     e.stopPropagation();
     e.preventDefault();
@@ -276,6 +287,7 @@ export function attachTimeAxis(chart: Chart, box: HTMLElement): () => void {
     window.addEventListener("mouseup", onUp);
   };
   const onTouchStart = (e: TouchEvent) => {
+    if (onOverlay(e)) return;
     // Any other touch (a second finger, or one elsewhere) ends an axis drag, so it can't stay on.
     if (e.touches.length !== 1 || !onAxis(e.touches[0].clientX, e.touches[0].clientY)) {
       end();
@@ -346,6 +358,7 @@ export function attachPinch(chart: Chart, box: HTMLElement): () => void {
   const clearCrosshair = () => c.getChartStore?.().getTooltipStore().setCrosshair();
 
   const onStart = (e: TouchEvent) => {
+    if (onOverlay(e)) return;
     if (e.touches.length < 2) return;
     const ts = c.getChartStore?.().getTimeScaleStore();
     if (!ts) return;
@@ -426,6 +439,7 @@ export function attachMousePan(chart: Chart, box: HTMLElement, panes: () => stri
   };
   const onDown = (e: MouseEvent) => {
     drag = null;
+    if (onOverlay(e)) return;
     if (e.button !== 0 || busy()) return;
     const p = local(e);
     for (const id of panes()) {
@@ -489,6 +503,7 @@ export function attachMousePan(chart: Chart, box: HTMLElement, panes: () => stri
 export function attachDragScrolls(chart: Chart, box: HTMLElement): () => void {
   type Ev = { _touchCoordinate: unknown; _touchCancelCrosshair: boolean };
   const onStart = (e: TouchEvent) => {
+    if (onOverlay(e)) return;
     if (e.touches.length !== 1) return;
     const ev = (chart as unknown as { _chartEvent?: Ev })._chartEvent;
     if (ev && ev._touchCoordinate) {

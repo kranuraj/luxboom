@@ -660,3 +660,29 @@ test("a panel resized while a redraw is waiting takes its new size and keeps mov
   expect(result.canvas).toBe(result.want);
   expect(result.waiting).toBe(-1);
 });
+
+test.describe("touch", () => {
+  test.use({ hasTouch: true });
+  test("holding a finger on the open search over a panel border never grabs the border underneath", async ({ page }) => {
+    await open(page);
+    // Where the second panel's border is, on screen.
+    const y = await page.evaluate(() => {
+      const ch = (window as unknown as { __lbChart: { _drawPanes: { getContainer(): HTMLElement }[] } }).__lbChart;
+      return ch._drawPanes[1].getContainer().getBoundingClientRect().top;
+    });
+    await page.getByRole("button", { name: "RELIANCE NSE, change stock" }).click();
+    const dialog = page.getByRole("dialog", { name: "Search stocks" });
+    await expect(dialog).toBeVisible();
+    const box = (await dialog.boundingBox())!;
+    expect(y).toBeGreaterThan(box.y);
+    expect(y).toBeLessThan(box.y + box.height);
+    // The search is what's under the finger, not the chart.
+    expect(await page.evaluate(([x, yy]) => Boolean(document.elementFromPoint(x, yy)?.closest('[role="dialog"]')), [box.x + box.width / 2, y])).toBe(true);
+    const cdp = await page.context().newCDPSession(page);
+    const at = [{ x: box.x + box.width / 2, y }];
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at });
+    await page.waitForTimeout(200);
+    await expect(page.locator(".ct-divider-pick")).toBeHidden();
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  });
+});
