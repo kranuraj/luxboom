@@ -338,3 +338,20 @@ test("the chart steps through the tab you came from, with its filters and order"
   // Exactly the filtered list, in the table's order (not the whole tab).
   expect(saved.items.map((i: { symbol: string }) => i.symbol)).toEqual(unique);
 });
+
+test("every tab has a 70+ filter that narrows the list and clears again", async ({ page }) => {
+  await page.goto("/");
+  for (const tab of ["GD Breakout", "GD", "RT", "RS"]) {
+    await page.getByRole("tab", { name: tab, exact: true }).click();
+    const rows = page.locator("tbody tr");
+    await expect(rows.first()).toBeVisible();
+    const before = await rows.count();
+    const chip = page.getByRole("button", { name: "70+", exact: true });
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => rows.count(), { message: tab }).toBeLessThan(before);
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(() => rows.count(), { message: tab }).toBe(before);
+  }
+});

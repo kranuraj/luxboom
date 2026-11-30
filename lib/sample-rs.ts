@@ -148,6 +148,7 @@ export function sampleRs(exchange: Exchange): { rows: RsRow[]; meta: RsMeta } {
     let rsHigh = 0.8 + rand() * 0.3;
     let rs = rsHigh * (0.85 + rand() * 0.15);
     const series: RsRow[] = [];
+    let prevRsi = 50;
 
     days.forEach((day, i) => {
       const change = round(market[i] + drift * 0.12 + (rand() - 0.5) * 3);
@@ -181,10 +182,12 @@ export function sampleRs(exchange: Exchange): { rows: RsRow[]; meta: RsMeta } {
         fromHigh52: round(((price - high52) / high52) * 100),
         rvol: round(0.6 + Math.max(0, ts) / 40 + rand() * 1.4),
         rsi: round(rsi, 1),
+        rsi70: rsi > 70 && prevRsi <= 70,
         adrPct: round(1.6 + ((Math.abs(ms) * 7) % 70) / 10, 2),
         emaOrder: order.split(",").map(Number),
         ltp: null,
       });
+      prevRsi = rsi;
     });
     const ltp = series[series.length - 1].close;
     for (const r of series) rows.push({ ...r, ltp });

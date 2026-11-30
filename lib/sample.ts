@@ -137,6 +137,7 @@ export function sampleRows(exchange: Exchange, lookbackDays: number): SignalRow[
         dotClose: close,
         adrPct,
         rsi,
+        rsi70: rsi > 70 && rsi < 74,
         channelDev: Math.round((rand() * 4 - 2.4) * 1000) / 1000,
         fromHigh52: -Math.round(rand() * 3500) / 100,
       });
@@ -161,6 +162,7 @@ export function sampleRows(exchange: Exchange, lookbackDays: number): SignalRow[
           dotClose: close,
           adrPct,
           rsi: Math.min(85, rsi + 6),
+          rsi70: rsi + 6 > 70 && rsi + 6 < 74,
           channelDev: Math.round((rand() * 4 - 2.2) * 1000) / 1000,
           fromHigh52: -Math.round(rand() * 2500) / 100,
         });

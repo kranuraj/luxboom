@@ -21,6 +21,7 @@ type SignalRecord = {
   dot_close?: number | null;
   adr_pct?: number | null;
   rsi?: number | null;
+  rsi70?: boolean | null;
   channel_dev?: number | null;
   from_high52?: number | null;
 };
@@ -43,6 +44,7 @@ function toRow(exchange: Exchange, r: SignalRecord): SignalRow {
     dotClose: r.dot_close == null ? null : Number(r.dot_close),
     adrPct: r.adr_pct == null ? null : Number(r.adr_pct),
     rsi: r.rsi == null ? null : Number(r.rsi),
+    rsi70: Boolean(r.rsi70),
     channelDev: r.channel_dev == null ? null : Number(r.channel_dev),
     fromHigh52: r.from_high52 == null ? null : Number(r.from_high52),
   };
@@ -115,7 +117,8 @@ export async function fetchExchange(
 
   // Older databases may not have the newer columns yet; fall back step by step.
   const early = onFirst ? (rows: SignalRecord[]) => onFirst(rows.map((r) => toRow(exchange, r))) : undefined;
-  let result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi, channel_dev, from_high52`, table, early);
+  let result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi, channel_dev, from_high52, rsi70`, table, early);
+  if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi, channel_dev, from_high52`, table, early);
   if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi, channel_dev`, table);
   if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi`, table);
   if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on`, table);

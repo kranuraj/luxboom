@@ -33,6 +33,8 @@ export type RtRow = {
   insideBar: boolean;
   close: number | null;
   rsi: number | null;
+  /** 70+: RSI (14) first closed above 70 on the latest day (the chart's Momentum mark). */
+  rsi70: boolean;
   /** ADR % from daily candles (null before supabase/adr-columns.sql). */
   adrPct: number | null;
   rvol: number | null;
@@ -74,6 +76,7 @@ export type DbRow = {
   inside_bar: boolean | null;
   close: number | null;
   rsi: number | null;
+  rsi70?: boolean | null;
   adr_pct?: number | null;
   rvol: number | null;
   ema_order: string | null;
@@ -107,6 +110,7 @@ export function toRow(r: DbRow): RtRow {
     insideBar: Boolean(r.inside_bar),
     close: num(r.close),
     rsi: num(r.rsi),
+    rsi70: Boolean(r.rsi70),
     adrPct: num(r.adr_pct),
     rvol: num(r.rvol),
     emaOrder: parseOrder(r.ema_order),
@@ -175,6 +179,7 @@ export function sampleRetests(timeframe: Timeframe): RtRow[] {
       insideBar: bar,
       close,
       rsi: 54 + i * 2,
+      rsi70: i === 2,
       adrPct: [6.4, 2.6, 4.1, 9.2, 1.7, 5.3, 3.4, 7.8][i % 8],
       rvol: 0.7 + (i % 4) * 0.2,
       emaOrder: i % 3 === 2 ? [10, 20, 200, 50] : [10, 20, 50, 200],

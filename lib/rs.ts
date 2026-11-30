@@ -29,6 +29,8 @@ export type RsRow = {
   /** ADR % from daily candles (null before supabase/adr-columns.sql). */
   adrPct: number | null;
   rsi: number | null;
+  /** 70+: RSI (14) first closed above 70 on the row's day (the chart's Momentum mark). */
+  rsi70: boolean;
   /** EMAs by value, highest first. */
   emaOrder: number[];
   /** Latest close. */
