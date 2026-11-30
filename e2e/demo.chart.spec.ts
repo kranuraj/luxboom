@@ -623,3 +623,16 @@ test("a panel whose drawing fails once keeps drawing (never freezes while the ot
   // Without the fix the panel stays "waiting" for good (it never draws again).
   expect(waiting).toBe(-1);
 });
+
+test("holding a tool (touch) opens its menu without picking the tool", async ({ page }) => {
+  await open(page);
+  const btn = page.getByRole("navigation", { name: "Drawing tools" }).getByRole("button", { name: "Horizontal line" });
+  const b = (await btn.boundingBox())!;
+  const at = { clientX: b.x + b.width / 2, clientY: b.y + b.height / 2, pointerType: "touch", bubbles: true, isPrimary: true, pointerId: 7 };
+  await btn.dispatchEvent("pointerdown", at);
+  await page.waitForTimeout(700);
+  await btn.dispatchEvent("pointerup", at);
+  await btn.dispatchEvent("click");
+  await expect(page.locator(".ct-toolmenu")).toBeVisible();
+  await expect(btn).toHaveAttribute("aria-pressed", "false");
+});

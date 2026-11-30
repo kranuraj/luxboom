@@ -2300,6 +2300,40 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     e.preventDefault();
     setToolMenu({ id, x: e.clientX, y: e.clientY });
   };
+  /** Phones have no right-click: holding a tool for half a second opens the same menu. */
+  const pressRef = useRef<{ timer: number; x: number; y: number; fired: boolean } | null>(null);
+  const longPress = (id: ToolId) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === "mouse") return;
+      const { clientX: x, clientY: y } = e;
+      const p = { x, y, fired: false, timer: 0 };
+      p.timer = window.setTimeout(() => {
+        p.fired = true;
+        setToolMenu({ id, x, y });
+      }, 500);
+      pressRef.current = p;
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const p = pressRef.current;
+      if (p && !p.fired && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) clearTimeout(p.timer);
+    },
+    onPointerUp: () => {
+      const p = pressRef.current;
+      if (p && !p.fired) clearTimeout(p.timer);
+    },
+    onPointerCancel: () => {
+      const p = pressRef.current;
+      if (p) clearTimeout(p.timer);
+    },
+    // A long press shouldn't also pick the tool.
+    onClickCapture: (e: React.MouseEvent) => {
+      if (pressRef.current?.fired) {
+        e.preventDefault();
+        e.stopPropagation();
+        pressRef.current = null;
+      }
+    },
+  });
   useEffect(() => {
     if (!toolMenu) return;
     const close = () => setToolMenu(null);
@@ -2346,6 +2380,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     <button
       onContextMenu={(e) => openToolMenu(e, t.id)}
       data-menu-ok=""
+      {...longPress(t.id)}
       key={t.id}
       type="button"
       className="ct-tool"
@@ -2989,11 +3024,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                     className="ct-tool"
                     aria-pressed={tool === id}
                     aria-label={t.label}
-                    title={`${t.label} (right-click to remove)`}
+                    title={`${t.label} (right-click or hold to remove)`}
                     disabled={"pro" in t && Boolean(t.pro) && !proReady}
                     onClick={() => chooseTool(tool === id ? null : id)}
                     onContextMenu={(e) => openToolMenu(e, id)}
                     data-menu-ok=""
+                    {...longPress(id)}
                   >
                     <ToolIcon id={id} />
                   </button>
