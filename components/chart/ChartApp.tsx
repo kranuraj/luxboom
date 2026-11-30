@@ -2342,6 +2342,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const toolButton = (t: { id: ToolId; label: string; pro?: boolean }) => (
     <button
       onContextMenu={(e) => openToolMenu(e, t.id)}
+      data-menu-ok=""
       key={t.id}
       type="button"
       className="ct-tool"
@@ -2989,6 +2990,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                     disabled={"pro" in t && Boolean(t.pro) && !proReady}
                     onClick={() => chooseTool(tool === id ? null : id)}
                     onContextMenu={(e) => openToolMenu(e, id)}
+                    data-menu-ok=""
                   >
                     <ToolIcon id={id} />
                   </button>

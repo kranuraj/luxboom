@@ -86,6 +86,24 @@ test("members can't select, copy, right-click or print; no on-screen watermark",
   expect(await page.evaluate(() => getComputedStyle(document.querySelector("main") ?? document.body.firstElementChild!).display)).toBe("none");
 });
 
+test("own menus (data-menu-ok) hide the browser menu without a security log entry", async ({ page }) => {
+  await page.goto("/?guard=1");
+  await expect(page.locator("tbody .symbol").first()).toBeVisible();
+  const reports: string[] = [];
+  page.on("request", (r) => r.method() === "POST" && r.headers()["next-action"] && reports.push(r.url()));
+  const prevented = await page.evaluate(() => {
+    const b = document.createElement("button");
+    b.setAttribute("data-menu-ok", "");
+    document.body.appendChild(b);
+    const menu = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    b.dispatchEvent(menu);
+    return menu.defaultPrevented;
+  });
+  expect(prevented).toBe(true);
+  await page.waitForTimeout(500);
+  expect(reports).toEqual([]);
+});
+
 test("admins (the demo viewer) aren't restricted", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("tbody .symbol").first()).toBeVisible();

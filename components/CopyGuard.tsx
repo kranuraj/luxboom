@@ -59,7 +59,12 @@ export function CopyGuard({ active }: Props) {
     };
     const onCopy = stop("copy");
     const onCut = stop("cut");
-    const onMenu = stop("right-click");
+    // Elements with their own menu (data-menu-ok) still hide the browser's menu but aren't logged.
+    const onMenu = (e: Event) => {
+      if (inField(e.target)) return;
+      e.preventDefault();
+      if (!(e.target as HTMLElement | null)?.closest?.("[data-menu-ok]")) report("right-click");
+    };
     const onDrag = stop("drag");
     const onSelect = (e: Event) => {
       if (!inField(e.target)) e.preventDefault();
