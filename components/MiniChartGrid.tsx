@@ -165,8 +165,17 @@ function draw(cv: HTMLCanvasElement, m: MiniChart) {
   g.clearRect(0, 0, w, h);
   const css = getComputedStyle(cv);
   const dark = css.getPropertyValue("--mini-dark").trim() === "1";
-  const up = dark ? "#26a69a" : "#089981";
-  const down = "#f23645";
+  // LuxBoom's candle colours, as on the chart (palette.ts vol): volume high / normal / low, up or down.
+  const VOL: Record<string, string> = {
+    Hu: dark ? "#4f7cf5" : "#1948CD",
+    Hd: dark ? "#d8414d" : "#B22833",
+    Nu: "#66BB6B",
+    Nd: "#F85260",
+    Lu: dark ? "#3e6e45" : "#A5D6A7",
+    Ld: dark ? "#9a6a2a" : "#FFB74D",
+  };
+  const purple = dark ? "#c45ad6" : "#9C27B0"; // the chart's breakout purple (palette.ts)
+  const breakoutBars = new Set(m.breakouts.map(([i]) => i));
   const n = m.c.length;
   if (!n) return;
   let lo = Infinity;
@@ -185,7 +194,8 @@ function draw(cv: HTMLCanvasElement, m: MiniChart) {
   const body = Math.max(1, step * 0.7);
   for (let i = 0; i < n; i++) {
     const rise = m.c[i] >= m.o[i];
-    g.fillStyle = g.strokeStyle = rise ? up : down;
+    const key = m.vol?.[i];
+    g.fillStyle = g.strokeStyle = breakoutBars.has(i) ? purple : key ? VOL[key] : rise ? VOL.Nu : VOL.Nd;
     g.lineWidth = 1;
     const cx = Math.round(x(i)) + 0.5;
     g.beginPath();
@@ -220,7 +230,7 @@ function draw(cv: HTMLCanvasElement, m: MiniChart) {
   };
   m.green.forEach(([i, d, v]) => dot(i, v, d ? (dark ? "#3fa648" : "#227728") : "#81C784"));
   m.red.forEach(([i, d, v]) => dot(i, v, d ? "#F85260" : "#FBA1A4"));
-  g.fillStyle = dark ? "#c45ad6" : "#9C27B0"; // the chart's breakout purple (palette.ts)
+  g.fillStyle = purple;
   m.breakouts.forEach(([i, v]) => {
     const cx = x(i);
     const cy = y(v);

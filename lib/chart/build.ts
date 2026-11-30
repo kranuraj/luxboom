@@ -241,7 +241,7 @@ const cachedMini = unstable_cache(
     const i = await chartInputs(exchange, symbol, false, undefined, await cacheClient());
     return i ? toMini(miniFrom(exchange, i.info.symbol, i.daily, tf)) : null;
   },
-  ["chart-mini-v1", PAYLOAD],
+  ["chart-mini-v2", PAYLOAD],
   { revalidate: 86_400 },
 );
 

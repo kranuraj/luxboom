@@ -125,6 +125,7 @@ export function miniFrom(exchange: Exchange, symbol: string, daily: Candles, tf:
       greenDots: at(boom.greenDot).map((k) => [k, boom.macd[k] < 0, low[k] - gap(k)]),
       redDots: at(boom.redDot).map((k) => [k, boom.macd[k] < 0, high[k] + gap(k)]),
       breakouts: at(boom.breakout).map((k) => [k, boom.breakoutFrom[k], low[k] - gap(k)]),
+      volKey: boom.volumeKey.map((k) => (k ? k.slice(0, 1).toUpperCase() + (k.endsWith("Up") ? "u" : "d") : "")),
     },
   };
 }
