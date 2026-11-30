@@ -195,6 +195,8 @@ def luxrs(df: pd.DataFrame, bench: pd.Series, year: int = YEAR) -> list[dict] | 
                 "from_high52": rounded((close[i] / highest52[i] - 1) * 100) if not math.isnan(highest52[i]) else None,
                 "rvol": rounded(volume[i] / vol_prev[i]) if vol_prev[i] and not math.isnan(vol_prev[i]) else None,
                 "rsi": rounded(rsi[i], 1),
+                # 70+: RSI first closes above 70 on this day (the chart's Momentum mark).
+                "rsi70": bool(i > 0 and rsi[i] > 70 and not rsi[i - 1] > 70),
                 "ema_order": ema_order_at(emas, i),
                 "ltp": ltp,
             }

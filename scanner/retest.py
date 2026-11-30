@@ -104,6 +104,12 @@ def _rsi(c: list[float], n: int = 14) -> float | None:
     return 100.0 if al == 0 else 100 - 100 / (1 + ag / al)
 
 
+def _rsi70(c: list[float]) -> bool:
+    """RSI (14) first closes above 70 on the latest candle (the chart's Momentum mark)."""
+    now, prev = _rsi(c), _rsi(c[:-1])
+    return bool(now is not None and now > 70 and not (prev is not None and prev > 70))
+
+
 def _r(v: float | None, p: int = 2) -> float | None:
     return round(v, p) if v is not None and math.isfinite(v) else None
 
@@ -152,6 +158,7 @@ def retests(dates, o, h, l, c, v, signals, timeframe: str = "D") -> list[dict]:
                 "inside_bar": bool(last >= 1 and h[last] <= h[last - 1] and l[last] >= l[last - 1]),
                 "close": _r(c[last]),
                 "rsi": _r(_rsi(c), 1),
+                "rsi70": _rsi70(c),
                 "rvol": _r(v[last] / avg21) if avg21 and math.isfinite(avg21) else None,
                 "ema_order": ",".join(str(k) for k in sorted(ready, key=lambda k: -vals[k])) if len(ready) >= 2 else None,
                 **tightness(o, h, l, c, v, inside_all or (h[last] <= h[last - 1] and l[last] >= l[last - 1]), timeframe),
