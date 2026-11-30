@@ -343,7 +343,9 @@ const MAX_SPACE = 50;
  */
 export function attachPinch(chart: Chart, box: HTMLElement): () => void {
   const c = chart as WithStore;
-  let pinch: { dist: number; space: number; index: number } | null = null;
+  /** `d` / `x`: the fingers' spread and midpoint, smoothed (fingers wobble a pixel or two all the time). */
+  let pinch: { dist: number; space: number; index: number; d: number; x: number } | null = null;
+  let frame = 0;
   let afterPinch = false;
   /** The finger left down after a pinch keeps panning, from where it is (no jump). */
   let lastX: number | null = null;
@@ -364,7 +366,9 @@ export function attachPinch(chart: Chart, box: HTMLElement): () => void {
     if (!ts) return;
     e.stopPropagation();
     e.preventDefault();
-    pinch = { dist: Math.max(1, spread(e.touches)), space: chart.getBarSpace(), index: ts.coordinateToFloatIndex(midX(e.touches)) };
+    const d = Math.max(1, spread(e.touches));
+    const x = midX(e.touches);
+    pinch = { dist: d, space: chart.getBarSpace(), index: ts.coordinateToFloatIndex(x), d, x };
     lastX = null;
     afterPinch = true;
     clearCrosshair();
@@ -388,16 +392,26 @@ export function attachPinch(chart: Chart, box: HTMLElement): () => void {
       lastX = x;
       return;
     }
-    let space = Math.max(MIN_SPACE, Math.min(MAX_SPACE, (pinch.space * spread(e.touches)) / pinch.dist));
-    // The library skips an unchanged width, which would drop a two-finger pan.
-    if (space === chart.getBarSpace()) space += space < MAX_SPACE ? 1e-6 : -1e-6;
-    const x = midX(e.touches);
-    const index = pinch.index;
-    ts.setBarSpace(space, () => {
-      ts._lastBarRightSideDiffBarCount += index - ts.coordinateToFloatIndex(x);
+    // Steady zoom: wobble under 3 px is ignored, the rest is smoothed, and the chart is drawn once a
+    // frame. Following every pixel made the candles shake while pinching.
+    const raw = spread(e.touches);
+    const rawX = midX(e.touches);
+    if (Math.abs(raw - pinch.d) > 3) pinch.d += (raw - pinch.d) * 0.6;
+    if (Math.abs(rawX - pinch.x) > 2) pinch.x += (rawX - pinch.x) * 0.6;
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const p = pinch;
+      if (!p) return;
+      let space = Math.max(MIN_SPACE, Math.min(MAX_SPACE, (p.space * p.d) / p.dist));
+      // The library skips an unchanged width, which would drop a two-finger pan.
+      if (space === chart.getBarSpace()) space += space < MAX_SPACE ? 1e-6 : -1e-6;
+      ts.setBarSpace(space, () => {
+        ts._lastBarRightSideDiffBarCount += p.index - ts.coordinateToFloatIndex(p.x);
+      });
+      box.dataset.barSpace = String(chart.getBarSpace());
+      clearCrosshair();
     });
-    box.dataset.barSpace = String(chart.getBarSpace());
-    clearCrosshair();
   };
   const onEnd = (e: TouchEvent) => {
     if (!afterPinch) return;
@@ -420,6 +434,7 @@ export function attachPinch(chart: Chart, box: HTMLElement): () => void {
     box.removeEventListener("touchmove", onMove, { capture: true });
     box.removeEventListener("touchend", onEnd, { capture: true });
     box.removeEventListener("touchcancel", onEnd, { capture: true });
+    cancelAnimationFrame(frame);
   };
 }
 

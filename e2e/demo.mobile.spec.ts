@@ -292,3 +292,26 @@ test("phones: a drag right after a tap scrolls the chart (not just the crosshair
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect.poll(first).toBeLessThan(before - 3);
 });
+
+test("a pinch zooms smoothly: shaky fingers never make the candles jump back and forth", async ({ page }) => {
+  await page.goto("/chart/NSE/RELIANCE");
+  await expect(page.locator(".ct-loading")).toHaveCount(0);
+  const box = (await page.getByTestId("chart").boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  const cy = box.y + box.height * 0.3;
+  const cx = box.x + box.width * 0.5;
+  const at = (d: number) => [{ x: cx - d, y: cy, id: 0 }, { x: cx + d, y: cy + 2, id: 1 }];
+  const space = () => page.evaluate(() => (window as unknown as { __lbChart: { getBarSpace(): number } }).__lbChart.getBarSpace());
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(40) });
+  const seen: number[] = [];
+  for (let k = 0; k <= 20; k++) {
+    // Fingers closing, with a pixel or two of wobble each step (as real fingers do).
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(40 - k * 1.2 + (k % 2 ? 1.5 : -1.5)) });
+    await page.waitForTimeout(20);
+    seen.push(await space());
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  // Zooming out only ever narrows the candles; it never widens them again on a wobble.
+  for (let k = 1; k < seen.length; k++) expect(seen[k], `step ${k}`).toBeLessThanOrEqual(seen[k - 1] + 1e-3);
+  expect(seen[seen.length - 1]).toBeLessThan(seen[0]);
+});

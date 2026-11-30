@@ -83,8 +83,10 @@ export function palette(theme: ChartTheme) {
     bgNeutral: dark ? "rgba(162,156,156,0.04)" : "rgba(162,156,156,0.05)",
     crossBull: "rgb(38,166,154)",
     crossBear: "rgb(255,23,68)",
-    rsNewHigh: "rgba(76,175,80,0.4)",
-    rsBefore: "rgba(76,175,80,0.6)",
+    // RS new high: a small solid green dot. RS new high before price (always on a new-high candle too):
+    // a bigger see-through blue circle underneath, so both show as a dot inside a ring.
+    rsNewHigh: "#4CAF50",
+    rsBefore: "rgba(33,150,243,0.35)",
     // LuxBoom momentum mark: light, so it never competes with the Green and Red Dots
     momentum: dark ? "rgba(125,185,255,0.75)" : "rgba(80,150,240,0.55)",
     // Candle patterns
