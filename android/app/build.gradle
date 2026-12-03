@@ -1,0 +1,53 @@
+// LuxBoom for Android: a Trusted Web Activity. The app is the LuxBoom website shown full screen in
+// Chrome (no address bar), so sign-in, member checks and data rules all stay on the server.
+plugins {
+    id "com.android.application"
+}
+
+def host = "luxboom-txfl.vercel.app"
+
+android {
+    namespace "app.luxboom.android"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "app.luxboom.android"
+        minSdk 23
+        targetSdk 34
+        versionCode (System.getenv("VERSION_CODE") ?: "1").toInteger()
+        versionName "1.0." + (System.getenv("VERSION_CODE") ?: "1")
+        manifestPlaceholders = [hostName: host, launchUrl: "https://" + host + "/"]
+        resValue "string", "app_name", "LuxBoom"
+    }
+
+    signingConfigs {
+        release {
+            // Only in the GitHub build: the key comes from the repository's encrypted secrets.
+            def ks = System.getenv("ANDROID_KEYSTORE_FILE")
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias "luxboom"
+                keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0"
+}

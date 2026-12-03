@@ -569,7 +569,7 @@ input {
   align-items: center;
   gap: 6px;
   /* Right after the tabs, in the brand green so it stands out. */
-  margin-left: 18px;
+  margin-left: 0;
   min-height: 34px;
   padding: 0 12px;
   border: 1px solid var(--green);
@@ -3632,6 +3632,8 @@ html.guarded svg { -webkit-user-drag: none; }
   .filters .chip,
   .filters .chip-menu > button,
   .filters .chips > button { height: 32px; min-height: 32px; padding-top: 0; padding-bottom: 0; }
+  .filters .view-toggle { height: 32px; }
+  .filters .view-toggle button { width: 36px; }
   .table-scroll .results-head th { height: 30px; }
 }
 
