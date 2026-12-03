@@ -37,6 +37,8 @@ export interface BoomOptions {
   pacObCount: number;
   /** Fair value gaps shown: the latest N (the server keeps 8). */
   pacFvgCount: number;
+  /** LuxRail: bars the band is moved to the right (0–5). */
+  auraOffset?: number;
   /** Candle patterns. */
   cpEngulf: boolean;
   cpHammer: boolean;
@@ -178,6 +180,7 @@ export const DEFAULT_BOOM: BoomOptions = {
   momentum: true,
   pacObCount: 2,
   pacFvgCount: 8,
+  auraOffset: 1,
   cpEngulf: true,
   cpHammer: true,
   cpInside: true,
@@ -691,9 +694,10 @@ function drawAura({ ctx, indicator, visibleRange, xAxis, yAxis }: IndicatorDrawP
   const ext = indicator.extendData as Extend | undefined;
   const a = ext?.p.aura;
   if (!ext || !a) return true;
-  const x = (i: number) => xAxis.convertToPixel(i);
+  const off = Math.max(0, Math.min(5, Math.round(ext.boom.auraOffset ?? 1)));
+  const x = (i: number) => xAxis.convertToPixel(i + off);
   const y = (v: number) => yAxis.convertToPixel(v);
-  const from = Math.max(0, visibleRange.from - 1);
+  const from = Math.max(0, visibleRange.from - 1 - off);
   const to = Math.min(a.hi.length - 1, visibleRange.to + 1);
   // Runs of bars with both edges (no gaps inside a run).
   const runs: [number, number][] = [];
