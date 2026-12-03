@@ -129,7 +129,7 @@ type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?:
 type SqzInputs = { length: number; bb: number; kc1: number; kc2: number; kc3: number; alertStart: boolean; alertFire: boolean };
 const SQZ_DEFAULTS: SqzInputs = { length: 20, bb: 2, kc1: 1, kc2: 1.5, kc3: 2, alertStart: true, alertFire: true };
 const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, cp: false, avwap: false, rs: true, rsi: false, vol: true, sqz: false, chan: true, aura: false }, styles: EMPTY_STYLES };
-const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS", rsi: "RSI", vol: "LuxVol", sqz: "TTM Squeeze", chan: "Deviation channel", aura: "LuxAura" };
+const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS", rsi: "RSI", vol: "LuxVol", sqz: "TTM Squeeze", chan: "Deviation channel", aura: "LuxRail" };
 const IND_NOTES: Record<Panel, string> = {
   boom: "Trend, signals and breakouts",
   pac: "Structure and key levels",
@@ -142,7 +142,7 @@ const IND_NOTES: Record<Panel, string> = {
   chan: "Trend channel with deviation bands",
   aura: "Soft trend channel",
 };
-const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS V05.02", rsi: "RSI 14", vol: "LuxVol V03", sqz: "TTM Squeeze", chan: "Deviation channel", aura: "LuxAura" };
+const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS V05.02", rsi: "RSI 14", vol: "LuxVol V03", sqz: "TTM Squeeze", chan: "Deviation channel", aura: "LuxRail" };
 function cleanSqzIn(raw: unknown): SqzInputs | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const r = raw as Partial<SqzInputs>;
@@ -2265,7 +2265,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     prefs.panels.vol && "LuxVol",
     prefs.panels.sqz && "TTM Squeeze",
     prefs.panels.chan && "Deviation channel",
-    prefs.panels.aura && "LuxAura",
+    prefs.panels.aura && "LuxRail",
   ].filter(Boolean) as string[];
   const toolLabel = ALL_TOOLS.find((t) => t.id === tool)?.label;
 
@@ -2641,7 +2641,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     { id: "vol", label: "LuxVol", on: prefs.panels.vol, toggle: () => panel("vol") },
     { id: "sqz", label: "TTM Squeeze", on: prefs.panels.sqz, toggle: () => panel("sqz") },
     { id: "chan", label: "Deviation channel", on: prefs.panels.chan, toggle: () => panel("chan") },
-    { id: "aura", label: "LuxAura", on: prefs.panels.aura, toggle: () => panel("aura") },
+    { id: "aura", label: "LuxRail", on: prefs.panels.aura, toggle: () => panel("aura") },
   ];
   const stars = prefs.stars ?? [];
   const toggleStar = (id: Panel) => changePrefs({ ...prefs, stars: stars.includes(id) ? stars.filter((k) => k !== id) : [...stars, id] });
