@@ -706,3 +706,37 @@ test("LuxRail offset: 0 to 5, 1 by default, remembered", async ({ page }) => {
   await seg.getByRole("radio", { name: "3" }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.auraOffset)).toBe(3);
 });
+
+test("Object tree: drag a layer under the candles and a panel up; the eye hides; saved for every stock", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Object tree" }).click();
+  const tree = page.getByRole("complementary", { name: "Object tree" });
+  const row = (name: string | RegExp) => tree.locator(".ot-row", { hasText: name });
+  const prefs = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}"));
+  const dragTo = async (from: string | RegExp, to: string | RegExp, below: boolean) => {
+    const a = (await row(from).boundingBox())!;
+    const b = (await row(to).boundingBox())!;
+    await page.mouse.move(a.x + 30, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 30, b.y + (below ? b.height - 3 : 3), { steps: 8 });
+    await page.mouse.up();
+  };
+  // LuxBoom under the candles.
+  await dragTo("LuxBoom", "RELIANCE", true);
+  await expect.poll(async () => (await prefs()).layers?.slice(-1)[0]).toBe("LUXBOOM");
+  // LuxVol's panel to just below the price panel.
+  await dragTo("LuxVol", /LuxRS/, false);
+  await expect.poll(async () => (await prefs()).paneOrder?.slice(0, 2)).toEqual(["candle_pane", "lux_vol"]);
+  // The eye hides an indicator, and its row stays (greyed).
+  await tree.getByRole("button", { name: "Hide LuxBoom V5.02" }).click();
+  await expect.poll(async () => (await prefs()).panels?.boom).toBe(false);
+  await expect(row("LuxBoom")).toHaveAttribute("data-off", "true");
+  // Another stock: the same order.
+  // Another stock: the panel stays open, in the same order.
+  await page.goto("/chart/NSE/TCS");
+  await expect(row("TCS")).toBeVisible();
+  const labels = await tree.locator(".ot-row").allTextContents();
+  expect(labels.findIndex((t) => t.includes("LuxBoom"))).toBeGreaterThan(labels.findIndex((t) => t.includes("TCS")));
+  expect(labels.findIndex((t) => t.includes("LuxVol"))).toBeLessThan(labels.findIndex((t) => t.includes("LuxRS")));
+  await page.screenshot({ path: "test-results/object-tree.png" });
+});

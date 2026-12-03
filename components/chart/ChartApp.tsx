@@ -31,6 +31,7 @@ import { ToolIcon, type CursorMode } from "./icons";
 import { applySavedSettings, initSettingsSync, markSettingsChanged, resetSettings } from "@/lib/chart/settings-sync";
 import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel, type StyleField } from "./lineStyles";
 import { EmojiPicker } from "./EmojiPicker";
+import { fullOrder, layerZ, ObjectTree, type TreePane } from "./ObjectTree";
 import { MarketsGroup, PanelIcon, PANELS, SidePanel, TabPanel, WatchPanel, type IndicatorSwitch, type PanelId } from "./SidePanel";
 import { StockLogo } from "@/components/StockLogo";
 import { matchBar, openSplitChannel, splitPaneId, type SplitMsg, type SplitOut } from "@/lib/chart/split";
@@ -56,6 +57,11 @@ type Props = { payload: ChartPayload; demo: boolean; savedSettings?: Record<stri
 
 const GROUP = "drawings";
 const PANES = { rs: "lux_rs", rsi: "lux_rsi", vol: "lux_vol", sqz: "lux_sqz" };
+/** The Object tree's defaults: the price panel's layers top to bottom (as they drew before), and the panels. */
+const LAYER_DEFAULT = ["LUXAVWAP", "LUXCP", "LUXPAC", "LUXBOOM", "LUXAURA", "LUXCHAN", "candles"];
+const PANE_DEFAULT = ["candle_pane", PANES.rs, PANES.rsi, PANES.sqz, PANES.vol];
+const LAYER_PANEL: Record<string, Panel> = { LUXAVWAP: "avwap", LUXCP: "cp", LUXPAC: "pac", LUXBOOM: "boom", LUXAURA: "aura", LUXCHAN: "chan" };
+const PANE_PANEL: Record<string, Panel> = { [PANES.rs]: "rs", [PANES.rsi]: "rsi", [PANES.sqz]: "sqz", [PANES.vol]: "vol" };
 const HEIGHTS_KEY = "lb_chart_heights";
 const TOOL_ORDER_KEY = "lb_tool_order";
 const FAV_KEY = "lb_fav_tools";
@@ -124,7 +130,7 @@ const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
 type Panels = { boom: boolean; pac: boolean; cp: boolean; avwap: boolean; rs: boolean; rsi: boolean; vol: boolean; sqz: boolean; chan: boolean; aura: boolean };
-type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** Panels top to bottom, as the member arranged them. */ paneOrder?: string[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string; /** TTM Squeeze inputs. */ sqzIn?: SqzInputs };
+type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** Panels top to bottom, as the member arranged them. */ paneOrder?: string[]; /** The price panel's layers top to bottom ("candles" for the candles). */ layers?: string[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string; /** TTM Squeeze inputs. */ sqzIn?: SqzInputs };
 /** TTM Squeeze inputs, as in the script (the sums run on the server: app/chart/actions.ts squeezeFor). */
 type SqzInputs = { length: number; bb: number; kc1: number; kc2: number; kc3: number; alertStart: boolean; alertFire: boolean };
 const SQZ_DEFAULTS: SqzInputs = { length: 20, bb: 2, kc1: 1, kc2: 1.5, kc3: 2, alertStart: true, alertFire: true };
@@ -197,7 +203,7 @@ function readPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!raw) return DEFAULT_PREFS;
-    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...(raw.panels && raw.panels.chan === undefined ? { chan: raw.boom?.channel !== false && raw.panels.boom !== false } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], paneOrder: Array.isArray(raw.paneOrder) ? raw.paneOrder.filter((k): k is string => typeof k === "string").slice(0, 8) : undefined, sqzIn: cleanSqzIn(raw.sqzIn), rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
+    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...(raw.panels && raw.panels.chan === undefined ? { chan: raw.boom?.channel !== false && raw.panels.boom !== false } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], paneOrder: Array.isArray(raw.paneOrder) ? raw.paneOrder.filter((k): k is string => typeof k === "string").slice(0, 8) : undefined, layers: Array.isArray(raw.layers) ? raw.layers.filter((k): k is string => typeof k === "string").slice(0, 12) : undefined, sqzIn: cleanSqzIn(raw.sqzIn), rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -434,9 +440,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, []);
-  const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | "watch" | "snap" | "tab" | null>(null);
+  const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | "watch" | "snap" | "tab" | "tree" | null>(null);
   /** Phones: which of the screener's lists the list sheet shows. */
-  const [phoneTab, setPhoneTab] = useState<Exclude<PanelId, "watch">>("gdb");
+  const [phoneTab, setPhoneTab] = useState<Exclude<PanelId, "watch" | "tree">>("gdb");
   const [list, setList] = useState<ChartList | null>(null);
   const [textEdit, setTextEdit] = useState<{ id: string; value: string; fresh: boolean; original?: string } | null>(null);
   /** Where the in-place text editor sits (over the text's point) and how it looks. */
@@ -1111,14 +1117,17 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     // Switching panels while one is full screen: first put the sizes back.
     // A full-screen panel stays full screen through setting changes (L, A, colours…); only a double
     // tap ends it, or a panel being switched on or off (checked below, once the panels are synced).
+    // The Object tree's stack: layers above the candles draw over them, those below draw behind them.
+    const zOf = layerZ(fullOrder(prefs.layers, LAYER_DEFAULT));
     const sync = (name: string, paneId: string, on: boolean, height: number, styles?: object) => {
       const existing = chart.getIndicatorByPaneId(paneId, name);
       if (!on) {
         if (existing) chart.removeIndicator(paneId, name);
         return;
       }
-      if (existing) chart.overrideIndicator({ name, extendData: ext, calcParams: version, styles }, paneId);
-      else if (paneId === "candle_pane") chart.createIndicator({ name, extendData: ext, calcParams: version, styles, ...(name === "LUXTABLE" ? { zLevel: 50 } : {}) }, true, { id: paneId });
+      const z = name === "LUXTABLE" ? 50 : paneId === "candle_pane" ? (zOf[name] ?? 0) : undefined;
+      if (existing) chart.overrideIndicator({ name, extendData: ext, calcParams: version, styles, ...(z !== undefined ? { zLevel: z } : {}) }, paneId);
+      else if (paneId === "candle_pane") chart.createIndicator({ name, extendData: ext, calcParams: version, styles, zLevel: z }, true, { id: paneId });
       else chart.createIndicator({ name, extendData: ext, calcParams: version, styles }, false, { id: paneId, height, minHeight: 60, gap: { ...TABLE_GAP, top: tableRoom[name] ?? TABLE_GAP.top } });
       // Room at the top for the panel's table (as tall as it draws), so the lines, bars and labels start below it.
       if (paneId !== "candle_pane") chart.setPaneOptions({ id: paneId, gap: { ...TABLE_GAP, top: tableRoom[name] ?? TABLE_GAP.top } });
@@ -1157,7 +1166,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       axis.getType = () => (on ? "log" : "normal");
       if (id === PANES.vol) chart.overrideIndicator({ name: "LUXVOL", minValue: on ? 1 : 0 }, id);
     }
-    orderPanes(chart, prefs.paneOrder ?? []);
+    orderPanes(chart, fullOrder(prefs.paneOrder, PANE_DEFAULT));
     if (maxRef.current) {
       const shown = Object.values(PANES).filter((p) => chart.getSize(p)).sort().join();
       if (shown !== Object.keys(maxRef.current.heights).sort().join() || !chart.getSize(maxRef.current.id)) restorePanes();
@@ -2086,7 +2095,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     if (splitPaneId()) return;
     const v = readLocal("lb_chart_side");
     if (v === "off") return setSidePanel(null);
-    if (PANELS.some((p) => p.id === v)) return setSidePanel(v as PanelId);
+    if (v === "tree" || PANELS.some((p) => p.id === v)) return setSidePanel(v as PanelId);
     // First visit: the list the chart came from, else the watch list.
     const t = tabForList(readList(payload.exchange, payload.symbol)?.name);
     setSidePanel(t === "all" ? "watch" : t);
@@ -2094,6 +2103,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   }, []);
   const openSide = (id: PanelId | null) => {
     setSidePanel(id);
+    // The Object tree has no stocks: the arrow keys go back to the chart's own list.
+    if (id === "tree") panelList.current = null;
     if (!splitPaneId()) writeLocal("lb_chart_side", id ?? "off");
   };
   /** The open side panel's stocks: the up / down arrow keys step through them. */
@@ -2446,7 +2457,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     if (i < 1) return;
     [ids[i - 1], ids[i]] = [ids[i], ids[i - 1]];
     orderPanes(chart, ids);
-    changePrefs({ ...prefs, paneOrder: ids });
+    // Hidden panels keep their place in the saved order (the Object tree lists them too).
+    const all = fullOrder(prefs.paneOrder, PANE_DEFAULT);
+    const shown = all.filter((p) => ids.includes(p));
+    changePrefs({ ...prefs, paneOrder: all.map((p) => (ids.includes(p) ? ids[shown.indexOf(p)] : p)) });
     requestAnimationFrame(measureScales);
   };
   const autoScale = (id: string) => {
@@ -2643,6 +2657,32 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     { id: "chan", label: "Deviation channel", on: prefs.panels.chan, toggle: () => panel("chan") },
     { id: "aura", label: "LuxRail", on: prefs.panels.aura, toggle: () => panel("aura") },
   ];
+  /** The Object tree: every panel top to bottom, the price panel with its layers. */
+  const treePanes: TreePane[] = fullOrder(prefs.paneOrder, PANE_DEFAULT).map((id) => {
+    if (id === "candle_pane") {
+      return {
+        id,
+        rows: fullOrder(prefs.layers, LAYER_DEFAULT).map((l) =>
+          l === "candles"
+            ? { id: l, label: `${symbol} · ${exchange === "MKT" ? "Markets" : exchange}, ${market ? TF_SHORT[tf] : `1${tf}`}`, on: true, candles: true }
+            : { id: l, label: PANEL_TITLES[LAYER_PANEL[l]], on: prefs.panels[LAYER_PANEL[l]], toggle: () => panel(LAYER_PANEL[l]) },
+        ),
+      };
+    }
+    const k = PANE_PANEL[id];
+    const off = k === "rs" && !payload.rs;
+    return { id, rows: [{ id, label: PANEL_TITLES[k], on: prefs.panels[k] && !off, disabled: off, toggle: () => panel(k) }] };
+  });
+  const objectTree = (
+    <ObjectTree
+      panes={treePanes}
+      onLayers={(ids) => changePrefs({ ...prefs, layers: ids })}
+      onPanes={(ids) => {
+        changePrefs({ ...prefs, paneOrder: ids });
+        requestAnimationFrame(measureScales);
+      }}
+    />
+  );
   const stars = prefs.stars ?? [];
   const toggleStar = (id: Panel) => changePrefs({ ...prefs, stars: stars.includes(id) ? stars.filter((k) => k !== id) : [...stars, id] });
   const indicatorItems = (
@@ -3201,7 +3241,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           )}
         </div>
         {!compact && (
-          <SidePanel demo={demo} exchange={listExchange} current={{ exchange, symbol }} open={sidePanel} onOpen={openSide} onGo={goFromList} onList={onPanelList} indicators={indicatorSwitches.filter((i) => stars.includes(i.id as Panel))} />
+          <SidePanel demo={demo} exchange={listExchange} current={{ exchange, symbol }} open={sidePanel} onOpen={openSide} onGo={goFromList} onList={onPanelList} indicators={indicatorSwitches.filter((i) => stars.includes(i.id as Panel))} tree={objectTree} />
         )}
       </div>
 
@@ -3311,7 +3351,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                 <ChevronRight size={17} strokeWidth={1.8} aria-hidden="true" className="mm-go" />
               </button>
               {PANELS.filter((p) => p.id !== "watch").map((p) => (
-                <button key={p.id} type="button" className="mm-item" onClick={() => { setPhoneTab(p.id as Exclude<PanelId, "watch">); setMenu("tab"); }}>
+                <button key={p.id} type="button" className="mm-item" onClick={() => { setPhoneTab(p.id as Exclude<PanelId, "watch" | "tree">); setMenu("tab"); }}>
                   <PanelIcon id={p.id} size={19} />
                   <span>{p.label} today</span>
                   <ChevronRight size={17} strokeWidth={1.8} aria-hidden="true" className="mm-go" />
@@ -3365,6 +3405,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             <section className="mm-sec">
               <h3>Settings</h3>
               {/* The theme is in Chart settings (it was here too). */}
+              <button type="button" className="mm-item" onClick={() => setMenu("tree")}>
+                <Layers size={19} strokeWidth={1.8} aria-hidden="true" />
+                <span>Object tree</span>
+                <ChevronRight size={17} strokeWidth={1.8} aria-hidden="true" className="mm-go" />
+              </button>
               <button type="button" className="mm-item" onClick={() => { setMenu(null); setSettingsOpen(true); }}>
                 <Settings size={19} strokeWidth={1.8} aria-hidden="true" />
                 <span>Chart settings</span>
@@ -3375,13 +3420,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         </div>
       )}
 
-      {(menu === "draw" || menu === "list" || menu === "tf" || menu === "watch" || menu === "tab" || (menu === "indicators" && compact)) && (
+      {(menu === "draw" || menu === "list" || menu === "tf" || menu === "watch" || menu === "tab" || menu === "tree" || (menu === "indicators" && compact)) && (
         <div className="ct-sheet-back" onClick={() => setMenu(null)}>
           <div
             className={menu === "watch" ? "ct-sheet ct-sheet-full" : menu === "tab" ? "ct-sheet ct-sheet-top" : "ct-sheet"}
             role="dialog"
             aria-label={
-              menu === "draw" ? "Drawing tools" : menu === "watch" ? "Watch list" : menu === "tab" ? (PANELS.find((p) => p.id === phoneTab)?.label ?? "List") : menu === "list" ? (list?.name ?? "Stocks") : menu === "tf" ? "Timeframe" : menu === "indicators" ? "Indicators" : "More"
+              menu === "draw" ? "Drawing tools" : menu === "watch" ? "Watch list" : menu === "tab" ? (PANELS.find((p) => p.id === phoneTab)?.label ?? "List") : menu === "list" ? (list?.name ?? "Stocks") : menu === "tf" ? "Timeframe" : menu === "indicators" ? "Indicators" : menu === "tree" ? "Object tree" : "More"
             }
             onClick={(e) => e.stopPropagation()}
           >
@@ -3416,6 +3461,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               </div>
             )}
             {menu === "indicators" && compact && <div className="ct-ind-sheet">{indicatorItems}</div>}
+            {menu === "tree" && (
+              <div className="ct-sheet-tree">
+                <h2 className="ot-title">Object tree</h2>
+                {objectTree}
+              </div>
+            )}
             {menu === "tab" && (
               <div className="ct-sheet-watch">
                 {phoneTab === "markets" ? (

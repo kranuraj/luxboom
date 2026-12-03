@@ -322,3 +322,14 @@ test("a pinch zooms smoothly: shaky fingers never make the candles jump back and
   for (let k = 1; k < seen.length; k++) expect(seen[k], `step ${k}`).toBeLessThanOrEqual(seen[k - 1] + 1e-3);
   expect(seen[seen.length - 1]).toBeLessThan(seen[0]);
 });
+
+test("phone: Object tree under More → Settings, with its layers", async ({ page }) => {
+  await page.goto("/chart/NSE/RELIANCE");
+  await expect(page.getByTestId("chart").locator("canvas").first()).toBeVisible();
+  await page.getByRole("navigation", { name: "Chart controls" }).getByRole("button", { name: "More" }).tap();
+  await page.getByRole("button", { name: "Object tree" }).tap();
+  const sheet = page.getByRole("dialog", { name: "Object tree" });
+  await expect(sheet.locator(".ot-row", { hasText: "RELIANCE" })).toBeVisible();
+  await expect(sheet.locator(".ot-row", { hasText: "LuxBoom" })).toBeVisible();
+  await page.screenshot({ path: "test-results/object-tree-phone.png" });
+});

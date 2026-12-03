@@ -1,6 +1,6 @@
 "use client";
 
-import { Blend, Bookmark, Check, Coins, ChevronDown, Circle, Diamond, GripVertical, ListPlus, Pencil, Plus, Trash2, Undo2, X } from "lucide-react";
+import { Blend, Bookmark, Layers, Check, Coins, ChevronDown, Circle, Diamond, GripVertical, ListPlus, Pencil, Plus, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StockLogo } from "@/components/StockLogo";
 import { toast } from "@/lib/toast";
@@ -27,7 +27,7 @@ import {
 // The chart's right side, as on TradingView: a strip of icons on the far right (the watch list, then
 // the screener's lists) and, beside it, the panel of the one picked. Click a stock to switch to it.
 
-export type PanelId = "watch" | "markets" | Exclude<SearchTab, "all">;
+export type PanelId = "watch" | "markets" | "tree" | Exclude<SearchTab, "all">;
 type Go = (item: WatchItem, listName: string, items: WatchItem[]) => void;
 
 export const PANELS: { id: PanelId; label: string }[] = [
@@ -61,17 +61,26 @@ type Props = {
   onList?: (name: string, items: WatchItem[]) => void;
   /** The indicators, switched on and off in one click from the bottom of the strip. */
   indicators?: IndicatorSwitch[];
+  /** The Object tree (its own icon under the lists, after a divider). */
+  tree?: React.ReactNode;
 };
 
 export type IndicatorSwitch = { id: IndicatorId; label: string; on: boolean; disabled?: boolean; toggle: () => void };
 
 /** Desktop: the icon strip and the open panel. */
-export function SidePanel({ demo, exchange, current, open, onOpen, onGo, onList, indicators = [] }: Props) {
+export function SidePanel({ demo, exchange, current, open, onOpen, onGo, onList, indicators = [], tree }: Props) {
   return (
     <div className="sp">
       {open && (
-        <aside className="sp-panel" aria-label={PANELS.find((p) => p.id === open)?.label}>
-          {open === "watch" ? (
+        <aside className="sp-panel" aria-label={open === "tree" ? "Object tree" : PANELS.find((p) => p.id === open)?.label}>
+          {open === "tree" ? (
+            <>
+              <div className="sp-head">
+                <h2 className="sp-title">Object tree</h2>
+              </div>
+              {tree}
+            </>
+          ) : open === "watch" ? (
             <WatchPanel demo={demo} exchange={exchange} current={current} onGo={onGo} onList={onList} />
           ) : open === "markets" ? (
             <MarketsGroup current={current} onGo={onGo} />
@@ -84,6 +93,14 @@ export function SidePanel({ demo, exchange, current, open, onOpen, onGo, onList,
             <PanelIcon id={p.id} />
           </button>
         ))}
+        {tree && (
+          <>
+            <span className="sp-rail-div" aria-hidden="true" />
+            <button type="button" className="sp-rail-btn" aria-pressed={open === "tree"} aria-label="Object tree" title="Object tree" onClick={() => onOpen(open === "tree" ? null : "tree")}>
+              <Layers size={18} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          </>
+        )}
         {indicators.length > 0 && (
           <div className="sp-inds" role="group" aria-label="Indicators">
             {indicators.map((i) => (
