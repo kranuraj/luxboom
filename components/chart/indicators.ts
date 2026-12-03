@@ -686,6 +686,43 @@ function reserve(i: number, below: boolean, height: number): number {
 
 // ── Deviation channel (its own indicator, on the candles; drawn behind them) ──
 
+/** LuxAura: a light band between the two edges the server sends, with thin edge lines. */
+function drawAura({ ctx, indicator, visibleRange, xAxis, yAxis }: IndicatorDrawParams): boolean {
+  const ext = indicator.extendData as Extend | undefined;
+  const a = ext?.p.aura;
+  if (!ext || !a) return true;
+  const x = (i: number) => xAxis.convertToPixel(i);
+  const y = (v: number) => yAxis.convertToPixel(v);
+  const from = Math.max(0, visibleRange.from - 1);
+  const to = Math.min(a.hi.length - 1, visibleRange.to + 1);
+  // Runs of bars with both edges (no gaps inside a run).
+  const runs: [number, number][] = [];
+  let s = -1;
+  for (let i = from; i <= to + 1; i++) {
+    const ok = i <= to && a.hi[i] != null && a.lo[i] != null;
+    if (ok && s < 0) s = i;
+    if (!ok && s >= 0) { runs.push([s, i - 1]); s = -1; }
+  }
+  const edgeW = ext.styles.widths.auraEdge ?? 1;
+  for (const [r0, r1] of runs) {
+    ctx.beginPath();
+    for (let i = r0; i <= r1; i++) (i === r0 ? ctx.moveTo : ctx.lineTo).call(ctx, x(i), y(a.hi[i] as number));
+    for (let i = r1; i >= r0; i--) ctx.lineTo(x(i), y(a.lo[i] as number));
+    ctx.closePath();
+    ctx.fillStyle = ext.pal.auraFill;
+    ctx.fill();
+    ctx.setLineDash([]);
+    ctx.lineWidth = edgeW;
+    ctx.strokeStyle = ext.pal.auraEdge;
+    for (const edge of [a.hi, a.lo]) {
+      ctx.beginPath();
+      for (let i = r0; i <= r1; i++) (i === r0 ? ctx.moveTo : ctx.lineTo).call(ctx, x(i), y(edge[i] as number));
+      ctx.stroke();
+    }
+  }
+  return true;
+}
+
 function drawChan({ ctx, indicator, bounding, xAxis, yAxis }: IndicatorDrawParams): boolean {
   const ext = indicator.extendData as Extend | undefined;
   if (!ext) return true;
@@ -1426,6 +1463,17 @@ export function registerLuxIndicators() {
   // Every indicator below goes through safeDraw.
   const registerIndicator = (t: Parameters<typeof registerKLineIndicator>[0]) =>
     registerKLineIndicator(t.draw ? { ...t, draw: safeDraw(t.name, t.draw as (p: IndicatorDrawParams) => boolean) } : t);
+
+  registerIndicator({
+    name: "LUXAURA",
+    shortName: "LuxAura",
+    series: IndicatorSeries.Price,
+    precision: 2,
+    calcParams: [0],
+    figures: [],
+    calc: (data: KLineData[]) => data.map(() => ({})),
+    draw: drawAura,
+  });
 
   registerIndicator({
     name: "LUXCHAN",
