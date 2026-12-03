@@ -42,6 +42,14 @@ test.describe("page protection", () => {
     expect(res.status()).toBe(200);
   });
 
+  test("the Android app's link file is open to everyone and names only the LuxBoom app", async ({ request }) => {
+    const res = await request.get("/.well-known/assetlinks.json", { maxRedirects: 0 });
+    expect(res.status()).toBe(200);
+    const links = await res.json();
+    expect(links).toHaveLength(1);
+    expect(links[0].target.package_name).toBe("app.luxboom.android");
+  });
+
   test("a forged access cookie doesn't get a signed-out visitor in", async ({ request }) => {
     const forged = encodeURIComponent(JSON.stringify({ u: "anyone", approved: true, admin: true, needsProfile: false, t: Date.now() }));
     const res = await request.get("/admin", { maxRedirects: 0, headers: { cookie: `lb_access=${forged}` } });

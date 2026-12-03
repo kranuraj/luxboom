@@ -1,0 +1,64 @@
+name: Android app
+
+# Builds the signed LuxBoom Android app (APK) for sharing directly with a few people.
+# Runs by hand only (Actions → Android app → Run workflow). The signing key comes from two encrypted
+# repository secrets and is never written to the repository or the build output.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Check the signing secrets are set
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$PW" ]; then
+            echo "::error::Add the repository secrets ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASSWORD first (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+      - name: Gradle
+        run: |
+          # The runner's own Java 17 and Android SDK; Gradle from gradle.org, checked against its published checksum.
+          V=8.9
+          curl -fsSLo gradle.zip "https://services.gradle.org/distributions/gradle-$V-bin.zip"
+          echo "$(curl -fsSL "https://services.gradle.org/distributions/gradle-$V-bin.zip.sha256")  gradle.zip" | sha256sum -c -
+          unzip -q gradle.zip -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-$V/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+
+      - name: Build the signed app
+        working-directory: android
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          echo "$KS" | base64 -d > "$ANDROID_KEYSTORE_FILE"
+          gradle --no-daemon assembleRelease
+          rm -f "$ANDROID_KEYSTORE_FILE"
+          APK=app/build/outputs/apk/release/app-release.apk
+          # Refuse an app that isn't signed with LuxBoom's key (the one the website trusts).
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs "$APK" | tee certs.txt
+          grep -qi "e99de0771f1aeb5f4d97c63481d502a12755d84f6476ab1a0473a2154b389e58" certs.txt
+          mkdir -p ../out
+          cp "$APK" "../out/LuxBoom-${VERSION_CODE}.apk"
+          cd ../out && sha256sum LuxBoom-*.apk | tee LuxBoom-${VERSION_CODE}.sha256.txt
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: LuxBoom-android-${{ github.run_number }}
+          path: out/
+          retention-days: 7

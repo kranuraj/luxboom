@@ -8,7 +8,8 @@ import { isTempPassword } from "@/lib/members";
 import { DEFAULT_TERMS_VERSION, TERMS_HEADER } from "@/lib/terms-default";
 import { REMEMBER_COOKIE, withRemember } from "@/lib/remember";
 
-const PUBLIC_PATHS = ["/login", "/auth", "/terms", "/privacy", "/help", "/robots.txt", "/manifest.webmanifest", "/sw.js"];
+// /.well-known/assetlinks.json: proves the Android app belongs to this site (Android checks it before showing the app full screen).
+const PUBLIC_PATHS = ["/login", "/auth", "/terms", "/privacy", "/help", "/robots.txt", "/manifest.webmanifest", "/sw.js", "/.well-known/assetlinks.json"];
 export const ACCESS_COOKIE = "lb_access";
 // How long a member's approval state is remembered before it is checked again.
 const ACCESS_TTL_MS = 2 * 60 * 1000;

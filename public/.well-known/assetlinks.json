@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.luxboom.android",
+      "sha256_cert_fingerprints": ["E9:9D:E0:77:1F:1A:EB:5F:4D:97:C6:34:81:D5:02:A1:27:55:D8:4F:64:76:AB:1A:04:73:A2:15:4B:38:9E:58"]
+    }
+  }
+]
