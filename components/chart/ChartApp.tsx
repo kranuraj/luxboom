@@ -3593,6 +3593,18 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                           </div>
                         </>
                       )}
+                      {styleOf === "aura" && group === "LuxRail" && (
+                        <div className="sd-row cs-row">
+                          <span className="sd-label">Offset</span>
+                          <div className="cs-seg" role="radiogroup" aria-label="LuxRail offset">
+                            {[0, 1, 2, 3, 4, 5].map((v) => (
+                              <button key={v} type="button" role="radio" aria-checked={(prefs.boom.auraOffset ?? 1) === v} onClick={() => changePrefs({ ...prefs, boom: { ...prefs.boom, auraOffset: v } })}>
+                                {v}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       {styleOf === "chan" && group === "Deviation channel" && (
                         <label className="sd-row sd-check sd-indent">
                           <input type="checkbox" checked={prefs.boom.channelExtend} onChange={() => boomOpt("channelExtend")} />

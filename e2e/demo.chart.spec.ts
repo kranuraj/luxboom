@@ -695,3 +695,14 @@ test("LuxRail can be turned on and is remembered", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page.screenshot({ path: "test-results/luxaura.png" });
 });
+
+test("LuxRail offset: 0 to 5, 1 by default, remembered", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("button", { name: "LuxRail settings" }).click();
+  const seg = page.getByRole("radiogroup", { name: "LuxRail offset" });
+  await expect(seg.getByRole("radio")).toHaveCount(6);
+  await expect(seg.getByRole("radio", { name: "1" })).toHaveAttribute("aria-checked", "true");
+  await seg.getByRole("radio", { name: "3" }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.auraOffset)).toBe(3);
+});
