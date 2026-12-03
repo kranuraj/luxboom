@@ -65,6 +65,8 @@ export function palette(theme: ChartTheme) {
     pacDiscount: "#08998126",
     pacFvgBull: "#00e67633",
     pacFvgBear: "#ff525233",
+    auraFill: dark ? "#7c4dff1f" : "#7c4dff14",
+    auraEdge: dark ? "#7c4dff59" : "#7c4dff40",
     channelOuter: dark ? "rgba(76,175,80,0.08)" : "rgba(76,175,80,0.05)",
     channelInner: dark ? "rgba(33,150,243,0.08)" : "rgba(33,150,243,0.05)",
     watermark: dark ? "#4a505b" : "#B0B0B0",

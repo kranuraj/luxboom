@@ -211,7 +211,7 @@ test("info table rows can be picked", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
   // The menu lists only the three indicators; table rows are in LuxBoom's settings.
-  await expect(page.getByRole("menuitemcheckbox")).toHaveCount(9);
+  await expect(page.getByRole("menuitemcheckbox")).toHaveCount(10);
   await page.getByRole("button", { name: "LuxBoom settings" }).click();
   await page.getByRole("dialog", { name: "LuxBoom V5.02" }).getByRole("checkbox", { name: "Distance from EMA 10" }).check();
   const rows = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.tableRows);
@@ -685,4 +685,13 @@ test.describe("touch", () => {
     await expect(page.locator(".ct-divider-pick")).toBeHidden();
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   });
+});
+
+test("LuxAura can be turned on and is remembered", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("menuitemcheckbox", { name: /LuxAura/ }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").panels?.aura)).toBe(true);
+  await page.keyboard.press("Escape");
+  await page.screenshot({ path: "test-results/luxaura.png" });
 });
