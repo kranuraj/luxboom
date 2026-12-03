@@ -8,7 +8,8 @@ import Link from "next/link";
 import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Blend, Circle, CircleHelp, Diamond, LayoutGrid, Search, Share2, Undo2 } from "lucide-react";
 import { ChartShortcut } from "@/components/ChartShortcut";
 import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { publishList } from "@/lib/chart/list";
+import { publishList, saveList } from "@/lib/chart/list";
+import { useRouter } from "next/navigation";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
 import { MiniChartGrid, useViewMode, ViewToggle } from "@/components/MiniChartGrid";
@@ -111,6 +112,9 @@ const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).
 
 
 
+/** The app opens the chart once per visit, not again on every return to the screener. */
+let openedChart = false;
+
 type Props = {
   rows: SignalRow[];
   today: string;
@@ -150,6 +154,23 @@ export function Screener({
   onTimeframe,
 }: Props) {
   const isWeekly = timeframe === "W";
+  const router = useRouter();
+  // The app (Android, or added to the home screen) opens on the chart: the latest session's GD Breakout
+  // stocks, first one shown, next / previous through the rest. Back returns to the screener.
+  useEffect(() => {
+    if (loading || !rows.length || openedChart) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("open") !== "chart") return;
+    openedChart = true;
+    url.searchParams.delete("open");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    const breakouts = rows.filter((r) => r.type === "breakout");
+    const latest = breakouts.reduce((d, r) => (r.date > d ? r.date : d), "");
+    const items = breakouts.filter((r) => r.date === latest).map((r) => ({ exchange: r.exchange, symbol: r.symbol }));
+    if (!items.length) return;
+    saveList("GD Breakout", items);
+    router.push(chartUrl(items[0].exchange, items[0].symbol));
+  }, [loading, rows, router]);
   const TABS = [...SIGNAL_TABS, RT_TAB, ...(showRs ? [RS_TAB] : []), ...(showThemes ? [THEMES_TAB] : [])];
   // GD Breakout opens first, unless the address names another tab.
   const [tab, setTab] = useState<Tab>(() => tabFromUrl(showThemes, showRs));

@@ -368,3 +368,17 @@ test("on a computer the charts button switches 3 and 2 in a row", async ({ page 
   await charts.click();
   await expect(grid).toHaveAttribute("data-cols", "3");
 });
+
+test("the app opens on the chart with the latest GD Breakout stocks; Back returns to the screener", async ({ page }) => {
+  await page.goto("/?open=chart");
+  await expect(page).toHaveURL(/\/chart\/(NSE|BSE)\/[^/?]+$/);
+  // Next / previous step through that day's GD Breakout list.
+  const list = await page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_list") ?? "null"));
+  expect(list?.name).toBe("GD Breakout");
+  expect(list.items.length).toBeGreaterThan(1);
+  await page.goBack();
+  await expect(page).toHaveURL(/localhost:\d+\/$/);
+  // Back on the screener it stays there.
+  await page.waitForTimeout(1500);
+  await expect(page).toHaveURL(/localhost:\d+\/$/);
+});
