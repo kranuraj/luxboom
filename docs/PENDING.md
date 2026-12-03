@@ -163,3 +163,11 @@ they confirm them.
 - [ ] Volatility-adaptive (ATR) trailing stop as an exit guide for GD Breakout signals.
 - [ ] LuxLead (leadership breakout: market filter, near 52-week high with RS near its high, tight base, breakout on volume) — concept only; backtest stopped on request.
 
+
+## Future: Alerts (planned 3 Dec, not started; waiting on the owner's 3 answers)
+
+- [ ] **Owner to decide:** (1) delivery: in-app + web push only, or Telegram too? (2) does a watch list alert count as 1 of the 50? (3) Markets (BTC, gold, EUR) near-live price alerts now, or later?
+- [ ] **Stage 1:** price alerts (above / below / crossing a price, % move in a day, near 52-week high, crossing an EMA / Anchored VWAP / LuxRail band), alerts on a drawn horizontal or trend line, the Alerts panel (bell on the right strip; under More on phones; "Alert" button in the top bar) with Alerts and Log tabs (edit, pause, delete), in-app pop-ups. Limit: 50 active alerts per member, enforced in the database. Trigger: once, or every time (at most once a day per stock); expiry (default 1 month); optional note.
+- [ ] **Stage 2:** indicator events, a few at a time: GD Breakout (purple candle), Green Dot, Red Dot, Golden Cross, Momentum ▲, A/Y/Q volume record; LuxRS new high / new high before price / crosses; LuxRail close above / below; price-action structure break; Double bottom breakout, VCP; Squeeze fires; RSI 70 / 30; pocket pivot, high-volume day. Ideas: one alert for a whole watch list; "stock entered a screener list". Indicator events only the chart code works out today must be added to the scanner.
+- [ ] **Stage 3:** web push to the browser and the Android app (free; the push keys go with the scan's secrets; Android app rebuild).
+- Design: the alert check is its own step the scan calls at the end (no extra GitHub minutes; checks only stocks someone has an alert on), so it moves unchanged to the Oracle runner. On Oracle, check every 15 minutes in market hours; near-live once the delayed-price service runs (after the NSE licence check). Alerts and log private to each member (RLS, like drawings); delete log entries after 90 days. SQL for the new tables goes in this file before any code that needs it. No email (Supabase free email allows only a few an hour).
