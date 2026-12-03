@@ -344,7 +344,9 @@ const MAX_SPACE = 50;
 export function attachPinch(chart: Chart, box: HTMLElement): () => void {
   const c = chart as WithStore;
   /** `d` / `x`: the fingers' spread and midpoint, smoothed (fingers wobble a pixel or two all the time). */
-  let pinch: { dist: number; space: number; index: number; d: number; x: number } | null = null;
+  let pinch: { dist: number; space: number; index: number; d: number; x: number; td: number; tx: number } | null = null;
+  /** Share of the way to the fingers covered each frame. */
+  const EASE = 0.45;
   let frame = 0;
   let afterPinch = false;
   /** The finger left down after a pinch keeps panning, from where it is (no jump). */
@@ -368,7 +370,7 @@ export function attachPinch(chart: Chart, box: HTMLElement): () => void {
     e.preventDefault();
     const d = Math.max(1, spread(e.touches));
     const x = midX(e.touches);
-    pinch = { dist: d, space: chart.getBarSpace(), index: ts.coordinateToFloatIndex(x), d, x };
+    pinch = { dist: d, space: chart.getBarSpace(), index: ts.coordinateToFloatIndex(x), d, x, td: d, tx: x };
     lastX = null;
     afterPinch = true;
     clearCrosshair();
@@ -392,31 +394,44 @@ export function attachPinch(chart: Chart, box: HTMLElement): () => void {
       lastX = x;
       return;
     }
-    // Steady zoom: wobble under 3 px is ignored, the rest is smoothed, and the chart is drawn once a
-    // frame. Following every pixel made the candles shake while pinching.
-    const raw = spread(e.touches);
-    const rawX = midX(e.touches);
-    if (Math.abs(raw - pinch.d) > 3) pinch.d += (raw - pinch.d) * 0.6;
-    if (Math.abs(rawX - pinch.x) > 2) pinch.x += (rawX - pinch.x) * 0.6;
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      const p = pinch;
-      if (!p) return;
-      let space = Math.max(MIN_SPACE, Math.min(MAX_SPACE, (p.space * p.d) / p.dist));
-      // The library skips an unchanged width, which would drop a two-finger pan.
-      if (space === chart.getBarSpace()) space += space < MAX_SPACE ? 1e-6 : -1e-6;
-      ts.setBarSpace(space, () => {
-        ts._lastBarRightSideDiffBarCount += p.index - ts.coordinateToFloatIndex(p.x);
-      });
-      box.dataset.barSpace = String(chart.getBarSpace());
-      clearCrosshair();
+    // Steady zoom: the fingers' spread and midpoint are targets the chart eases towards a little every
+    // frame (a low-pass filter). Following every pixel made the candles shake; a dead zone made the
+    // zoom move in steps. This moves smoothly and still ends exactly under the fingers.
+    // A small step back against the way the fingers are going is wobble, not a real change of mind.
+    const follow = (now: number, target: number, from: number, wobble: number) =>
+      Math.sign(now - target) === Math.sign(target - from) || Math.abs(now - target) > wobble ? now : target;
+    // The spread carries both fingers' wobble, so it gets twice the allowance.
+    pinch.td = follow(spread(e.touches), pinch.td, pinch.d, 6);
+    pinch.tx = follow(midX(e.touches), pinch.tx, pinch.x, 3);
+    if (!frame) frame = requestAnimationFrame(step);
+  };
+  const step = () => {
+    frame = 0;
+    const p = pinch;
+    if (!p) return;
+    const ts = c.getChartStore().getTimeScaleStore();
+    p.d += (p.td - p.d) * EASE;
+    p.x += (p.tx - p.x) * EASE;
+    let space = Math.max(MIN_SPACE, Math.min(MAX_SPACE, (p.space * p.d) / p.dist));
+    // The library skips an unchanged width, which would drop a two-finger pan.
+    if (space === chart.getBarSpace()) space += space < MAX_SPACE ? 1e-6 : -1e-6;
+    ts.setBarSpace(space, () => {
+      ts._lastBarRightSideDiffBarCount += p.index - ts.coordinateToFloatIndex(p.x);
     });
+    box.dataset.barSpace = String(chart.getBarSpace());
+    clearCrosshair();
+    // Keep easing until the chart has caught up with the fingers.
+    if (Math.abs(p.td - p.d) > 0.3 || Math.abs(p.tx - p.x) > 0.3) frame = requestAnimationFrame(step);
   };
   const onEnd = (e: TouchEvent) => {
     if (!afterPinch) return;
     // Lifts go through: KLineCharts must see its finger come up, or it ignores later touches.
-    if (e.touches.length < 2) pinch = null;
+    if (e.touches.length < 2) {
+      // The zoom stays exactly where it is when a finger lifts (no easing on afterwards).
+      pinch = null;
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
     lastX = e.touches.length === 1 ? e.touches[0].clientX : null;
     if (e.touches.length === 0) {
       afterPinch = false;
@@ -425,15 +440,21 @@ export function attachPinch(chart: Chart, box: HTMLElement): () => void {
     }
   };
 
+  // iPhone Safari zooms the whole page on its own pinch gesture as well; the chart does the zooming.
+  const noPageZoom = (e: Event) => e.preventDefault();
   box.addEventListener("touchstart", onStart, { capture: true, passive: false });
   box.addEventListener("touchmove", onMove, { capture: true, passive: false });
   box.addEventListener("touchend", onEnd, { capture: true });
   box.addEventListener("touchcancel", onEnd, { capture: true });
+  box.addEventListener("gesturestart", noPageZoom, { passive: false });
+  box.addEventListener("gesturechange", noPageZoom, { passive: false });
   return () => {
     box.removeEventListener("touchstart", onStart, { capture: true });
     box.removeEventListener("touchmove", onMove, { capture: true });
     box.removeEventListener("touchend", onEnd, { capture: true });
     box.removeEventListener("touchcancel", onEnd, { capture: true });
+    box.removeEventListener("gesturestart", noPageZoom);
+    box.removeEventListener("gesturechange", noPageZoom);
     cancelAnimationFrame(frame);
   };
 }

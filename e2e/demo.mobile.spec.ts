@@ -212,7 +212,14 @@ test("two-finger pinch zooms with the fingers and doesn't jump when they lift", 
   // Fingers twice as far apart: candles twice as wide.
   await expect.poll(space).toBeGreaterThan(before * 1.9);
   await expect.poll(space).toBeLessThan(before * 2.1);
-  const zoomed = await space();
+  // The zoom eases after the fingers for a few frames; wait until it has settled.
+  let zoomed = await space();
+  for (let i = 0; i < 30; i++) {
+    await page.waitForTimeout(100);
+    const now = await space();
+    if (now === zoomed) break;
+    zoomed = now;
+  }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [pts(120)[1]] });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(300);
