@@ -2,7 +2,7 @@
 // Anything not changed follows the theme's palette.
 import type { Palette } from "./palette";
 
-export type Panel = "boom" | "pac" | "cp" | "avwap" | "rs" | "rsi" | "vol" | "sqz" | "chan";
+export type Panel = "boom" | "pac" | "cp" | "avwap" | "rs" | "rsi" | "vol" | "sqz" | "chan" | "aura";
 
 /**
  * One editable part of an indicator: a palette colour, a thickness when it is a line, the group it
@@ -106,6 +106,10 @@ export const STYLE_FIELDS: Record<Panel, StyleField[]> = {
     { id: "channelLine", label: "Channel lines", color: "channelLine", group: "Deviation channel" },
     { id: "channelOuter", label: "Outer fill", color: "channelOuter", group: "Deviation channel" },
     { id: "channelInner", label: "Inner fill", color: "channelInner", group: "Deviation channel" },
+  ],
+  aura: [
+    { id: "auraFill", label: "Channel fill (colour and opacity)", color: "auraFill", group: "LuxAura" },
+    { id: "auraEdge", label: "Channel edges", color: "auraEdge", width: 1, group: "LuxAura" },
   ],
   sqz: [
     { id: "sqzUp", label: "Above 0, rising", color: "sqzUp", group: "Momentum histogram" },

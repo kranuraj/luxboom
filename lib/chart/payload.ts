@@ -41,6 +41,8 @@ export interface ChartPayload {
   cp: import("./patterns").Patterns;
   /** Anchored VWAPs from the latest GD Breakout, Green Dot, swing high and swing low. */
   avwap: import("./avwap").AvwapLine[];
+  /** LuxAura: the channel's upper and lower edges. */
+  aura: { hi: Num[]; lo: Num[] };
   info: { adr: Num; rsi: Num; fromHigh52: Num; high52: Num; ema10Dist: Num };
   rs: {
     rs: Num[];
