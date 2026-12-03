@@ -6,7 +6,7 @@ they confirm them.
 
 ## Needed now
 
-- [ ] **Android app (for a few friends, not the Play Store):** the app is built (`android/`, workflow "Android app"). (1) Add two repository secrets in GitHub → Settings → Secrets and variables → Actions: `ANDROID_KEYSTORE_B64` and `ANDROID_KEYSTORE_PASSWORD` (from the files Claude gave on 3 Dec). (2) Keep `luxboom-android-release-key.jks` and its password in a private place (password manager); never share them, then delete the .txt files. (3) GitHub → Actions → **Android app** → Run workflow; download `LuxBoom-N.apk` and its `.sha256.txt` (kept 7 days). (4) Send the APK privately; tell Claude if the first build fails.
+- [ ] **Android app (for a few friends, not the Play Store):** the app is built (`android/`, workflow "Android app"). (1) Add two repository secrets in GitHub → Settings → Secrets and variables → Actions: `ANDROID_KEYSTORE_B64` and `ANDROID_KEYSTORE_PASSWORD` (from the files Claude gave on 3 Dec). (2) Keep `luxboom-android-release-key.jks` and its password in a private place (password manager); never share them, then delete the .txt files. (3) GitHub → Actions → **Android app** → Run workflow; download `LuxBoom-N.apk` and its `.sha256.txt` (kept 7 days). (4) Send the APK privately; tell Claude if the first build fails. This build opens on the chart with the day's GD Breakout list (merged 3 Dec); older installs need the new APK.
 - [x] (Done 30 Nov.) **70+ filter (RSI first above 70 today):** run `supabase/rsi70.sql` in the Supabase SQL editor (adds one flag column to the six screener tables), then tell Claude. The filter code waits on `next` until then.
 - [x] Terms v7 and the updated Privacy notice (`terms-v7` branch): run `supabase/security-retention.sql` in the Supabase SQL editor (deletes security / usage log entries after 12 months, as the notice now says), (done: scheduled job 8). Then say "merge". After the deploy, members are asked to agree to version 7 on their next visit.
 - [x] (Done 29 Nov.) **Run `supabase/settings-keys.sql`** in the Supabase SQL editor (Admin → Settings → Charts and the default chart styles couldn't be saved: the database didn't allow those settings).
@@ -71,6 +71,8 @@ they confirm them.
       account: indicators, styles, tool order, cursor, chart type, panel sizes). Until then they stay in the browser.
 - [x] Check the `tools-v2` branch (new drawing tools, drag-to-draw, reorderable sidebar, cursor modes, emoji,
       Chart settings with watermark colour and reset, settings saved to the account), then say "merge".
+
+- [ ] **Opens on the chart (merged 3 Dec):** check on your phone that the app opens on the day's GD Breakout chart and that Back goes to the screener. Home-screen web app: remove it and add it again to pick this up.
 
 ## Usage safeguards (keep within the free plans)
 
