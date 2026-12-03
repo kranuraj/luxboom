@@ -4,6 +4,7 @@ import "server-only";
 import { infoValues, luxboom } from "./luxboom";
 import { pac } from "./pac";
 import { avwap } from "./avwap";
+import { aura } from "./aura";
 import { alignBenchmark, luxrs } from "./luxrs";
 import { luxvol, volStats } from "./luxvol";
 import { patterns } from "./patterns";
@@ -95,6 +96,7 @@ export function buildPayload(
     pac: pac(chart),
     cp: patterns(chart),
     avwap: avwap(chart, at(boom.breakout), at(boom.greenDot)),
+    aura: (() => { const a = aura(chart); return { hi: line(a.hi), lo: line(a.lo) }; })(),
     info: infoValues(infoDaily, chart, boom),
     rs,
     rsi: { rsi: line(r14.rsi), ma: line(r14.ma) },
