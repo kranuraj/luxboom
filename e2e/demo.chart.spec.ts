@@ -687,10 +687,10 @@ test.describe("touch", () => {
   });
 });
 
-test("LuxAura can be turned on and is remembered", async ({ page }) => {
+test("LuxRail can be turned on and is remembered", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
-  await page.getByRole("menuitemcheckbox", { name: /LuxAura/ }).click();
+  await page.getByRole("menuitemcheckbox", { name: /LuxRail/ }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").panels?.aura)).toBe(true);
   await page.keyboard.press("Escape");
   await page.screenshot({ path: "test-results/luxaura.png" });

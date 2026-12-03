@@ -2,7 +2,7 @@
 // chart's icon style. Used in the Indicators menu and on the right strip.
 export type IndicatorId = "boom" | "pac" | "cp" | "avwap" | "rs" | "rsi" | "vol" | "sqz" | "chan" | "aura";
 
-const LETTERS: Record<IndicatorId, string> = { boom: "LB", pac: "PA", cp: "CP", avwap: "AV", rs: "RS", rsi: "RSI", vol: "LV", sqz: "SQ", chan: "DC", aura: "LA" };
+const LETTERS: Record<IndicatorId, string> = { boom: "LB", pac: "PA", cp: "CP", avwap: "AV", rs: "RS", rsi: "RSI", vol: "LV", sqz: "SQ", chan: "DC", aura: "LR" };
 
 export function IndicatorIcon({ id, size = 16 }: { id: IndicatorId; size?: number }) {
   return (

@@ -686,7 +686,7 @@ function reserve(i: number, below: boolean, height: number): number {
 
 // ── Deviation channel (its own indicator, on the candles; drawn behind them) ──
 
-/** LuxAura: a light band between the two edges the server sends, with thin edge lines. */
+/** LuxRail: a light band between the two edges the server sends, with thin edge lines. */
 function drawAura({ ctx, indicator, visibleRange, xAxis, yAxis }: IndicatorDrawParams): boolean {
   const ext = indicator.extendData as Extend | undefined;
   const a = ext?.p.aura;
@@ -1466,7 +1466,7 @@ export function registerLuxIndicators() {
 
   registerIndicator({
     name: "LUXAURA",
-    shortName: "LuxAura",
+    shortName: "LuxRail",
     series: IndicatorSeries.Price,
     precision: 2,
     calcParams: [0],
