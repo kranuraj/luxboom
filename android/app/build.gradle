@@ -16,7 +16,7 @@ android {
         targetSdk 34
         versionCode (System.getenv("VERSION_CODE") ?: "1").toInteger()
         versionName "1.0." + (System.getenv("VERSION_CODE") ?: "1")
-        manifestPlaceholders = [hostName: host, launchUrl: "https://" + host + "/"]
+        manifestPlaceholders = [hostName: host, launchUrl: "https://" + host + "/?open=chart"]
         resValue "string", "app_name", "LuxBoom"
     }
 
