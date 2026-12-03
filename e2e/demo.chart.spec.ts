@@ -740,3 +740,14 @@ test("Object tree: drag a layer under the candles and a panel up; the eye hides;
   expect(labels.findIndex((t) => t.includes("LuxVol"))).toBeLessThan(labels.findIndex((t) => t.includes("LuxRS")));
   await page.screenshot({ path: "test-results/object-tree.png" });
 });
+
+test("LuxRail gradient fill: off by default, switched on and remembered", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("button", { name: "LuxRail settings" }).click();
+  const box = page.getByRole("checkbox", { name: "Gradient fill" });
+  await expect(box).not.toBeChecked();
+  await box.check();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.auraGradient)).toBe(true);
+  await expect(page.getByText("Gradient colour (bottom, when Gradient is on)")).toBeVisible();
+});

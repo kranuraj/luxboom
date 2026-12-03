@@ -3645,6 +3645,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                         </>
                       )}
                       {styleOf === "aura" && group === "LuxRail" && (
+                        <label className="sd-row sd-check sd-indent">
+                          <input type="checkbox" checked={prefs.boom.auraGradient === true} onChange={() => changePrefs({ ...prefs, boom: { ...prefs.boom, auraGradient: !prefs.boom.auraGradient } })} />
+                          Gradient fill
+                        </label>
+                      )}
+                      {styleOf === "aura" && group === "LuxRail" && (
                         <div className="sd-row cs-row">
                           <span className="sd-label">Offset</span>
                           <div className="cs-seg" role="radiogroup" aria-label="LuxRail offset">

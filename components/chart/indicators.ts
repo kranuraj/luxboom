@@ -39,6 +39,8 @@ export interface BoomOptions {
   pacFvgCount: number;
   /** LuxRail: bars the band is moved to the right (0–5). */
   auraOffset?: number;
+  /** LuxRail: fill fades from the fill colour (top) to the gradient colour (bottom). */
+  auraGradient?: boolean;
   /** Candle patterns. */
   cpEngulf: boolean;
   cpHammer: boolean;
@@ -713,7 +715,19 @@ function drawAura({ ctx, indicator, visibleRange, xAxis, yAxis }: IndicatorDrawP
     for (let i = r0; i <= r1; i++) (i === r0 ? ctx.moveTo : ctx.lineTo).call(ctx, x(i), y(a.hi[i] as number));
     for (let i = r1; i >= r0; i--) ctx.lineTo(x(i), y(a.lo[i] as number));
     ctx.closePath();
-    ctx.fillStyle = ext.pal.auraFill;
+    if (ext.boom.auraGradient) {
+      // Top to bottom over this stretch of the band: fill colour at the upper edge, gradient colour at the lower.
+      let top = Infinity;
+      let bottom = -Infinity;
+      for (let i = r0; i <= r1; i++) {
+        top = Math.min(top, y(a.hi[i] as number));
+        bottom = Math.max(bottom, y(a.lo[i] as number));
+      }
+      const g = ctx.createLinearGradient(0, top, 0, bottom > top ? bottom : top + 1);
+      g.addColorStop(0, ext.pal.auraFill);
+      g.addColorStop(1, ext.pal.auraFill2);
+      ctx.fillStyle = g;
+    } else ctx.fillStyle = ext.pal.auraFill;
     ctx.fill();
     ctx.setLineDash([]);
     ctx.lineWidth = edgeW;
