@@ -453,3 +453,22 @@ test("a long pinch never brings up the crosshair, and the zoom stays centred whe
   const idx = rec.map((r) => r[0]);
   expect(Math.max(...idx) - Math.min(...idx)).toBeLessThan(1);
 });
+
+test("phone chart settings: the same bottom sheet as the ⋯ menu", async ({ page }) => {
+  await page.goto("/chart/NSE/RELIANCE");
+  await expect(page.getByTestId("chart").locator("canvas").first()).toBeVisible();
+  await page.getByRole("navigation", { name: "Chart controls" }).getByRole("button", { name: "More" }).tap();
+  await page.getByRole("dialog", { name: "More" }).getByRole("button", { name: "Chart settings" }).tap();
+  const sheet = page.getByRole("dialog", { name: "Chart settings" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator(".mm-grab")).toBeVisible();
+  await page.waitForTimeout(300); // the slide-up
+  const box = (await sheet.boundingBox())!;
+  const vp = page.viewportSize()!;
+  expect(Math.round(box.y + box.height)).toBe(vp.height);
+  expect(box.width).toBe(vp.width);
+  expect(await sheet.evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe("18px");
+  await page.screenshot({ path: "test-results/chart-settings-phone.png" });
+  await page.getByRole("button", { name: "Close chart settings" }).tap();
+  await expect(sheet).toBeHidden();
+});

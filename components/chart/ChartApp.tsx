@@ -3905,8 +3905,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
 
       {settingsOpen && (
-        <div className="sd-back" onClick={() => setSettingsOpen(false)}>
-          <aside className="sd" role="dialog" aria-modal="true" aria-labelledby="cs-title" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && setSettingsOpen(false)}>
+        <div className="sd-back cs-back" onClick={() => setSettingsOpen(false)}>
+          <aside className="sd cs-sheet" role="dialog" aria-modal="true" aria-labelledby="cs-title" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && setSettingsOpen(false)}>
+            <span className="mm-grab cs-grab" aria-hidden="true" />
             <header className="sd-head">
               <h2 id="cs-title">Chart settings</h2>
               <button type="button" className="sd-close" aria-label="Close chart settings" autoFocus onClick={() => setSettingsOpen(false)}>
