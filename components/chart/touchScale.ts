@@ -327,7 +327,11 @@ type TimeScale = {
   setBarSpace(space: number, adjustBefore?: () => void): void;
   coordinateToFloatIndex(x: number): number;
   _lastBarRightSideDiffBarCount: number;
+  __eqvOrig?: { toIndex(x: number): number };
 };
+// Volume candles swap in an index ⇄ pixel map that depends on the very offset being set, so anchoring
+// the zoom with it flip-flopped between two answers every frame (the pinch shake). Use the plain one.
+const linearIndex = (ts: TimeScale, x: number) => (ts.__eqvOrig ? ts.__eqvOrig.toIndex(x) : ts.coordinateToFloatIndex(x));
 type WithStore = Chart & {
   getChartStore(): { getTimeScaleStore(): TimeScale; getTooltipStore(): { setCrosshair(c?: unknown): void } };
 };
@@ -424,7 +428,7 @@ export function attachPinch(chart: Chart, box: HTMLElement): () => void {
     e.preventDefault();
     const d = Math.max(1, spread(e.touches));
     const x = midX(e.touches);
-    pinch = { dist: d, space: chart.getBarSpace(), index: ts.coordinateToFloatIndex(x), d, x, td: d, tx: x };
+    pinch = { dist: d, space: chart.getBarSpace(), index: linearIndex(ts, x), d, x, td: d, tx: x };
     lastX = null;
     afterPinch = true;
     clearCrosshair();
@@ -471,7 +475,7 @@ export function attachPinch(chart: Chart, box: HTMLElement): () => void {
     // The library skips an unchanged width, which would drop a two-finger pan.
     if (space === chart.getBarSpace()) space += space < MAX_SPACE ? 1e-6 : -1e-6;
     ts.setBarSpace(space, () => {
-      ts._lastBarRightSideDiffBarCount += p.index - ts.coordinateToFloatIndex(p.x);
+      ts._lastBarRightSideDiffBarCount += p.index - linearIndex(ts, p.x);
     });
     box.dataset.barSpace = String(chart.getBarSpace());
     clearCrosshair();
