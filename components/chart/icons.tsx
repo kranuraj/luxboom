@@ -124,7 +124,7 @@ function PriceRangeIcon({ size, strokeWidth, style }: { size?: number | string; 
   );
 }
 
-export function ToolIcon({ id }: { id: ToolId | "cursor" | CursorMode }) {
+export function ToolIcon({ id, size = 18 }: { id: ToolId | "cursor" | CursorMode; size?: number }) {
   const { Icon, rotate } = ICONS[id];
-  return <Icon size={18} strokeWidth={1.8} aria-hidden="true" style={rotate ? { transform: `rotate(${rotate}deg)` } : undefined} />;
+  return <Icon size={size} strokeWidth={1.8} aria-hidden="true" style={rotate ? { transform: `rotate(${rotate}deg)` } : undefined} />;
 }

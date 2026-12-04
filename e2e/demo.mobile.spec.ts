@@ -360,6 +360,7 @@ test("phone ⋯ menu: tiles, the six lists in two rows of three, Indicators open
   await expect(lists).toHaveCount(6);
   const tops = await lists.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
   expect(new Set(tops).size).toBe(2);
+  await page.waitForTimeout(300);
   await page.screenshot({ path: "test-results/more-menu-phone.png" });
   await menu.getByRole("button", { name: "Indicators" }).tap();
   await expect(page.getByRole("dialog", { name: "Indicators" })).toBeVisible();

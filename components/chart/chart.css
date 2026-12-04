@@ -3018,26 +3018,57 @@ label.sd-row.sd-check {
 }
 
 /* ── Phones: the full-screen ⋯ menu, in sections with light dividers ── */
-.mm {
+.mm-back {
   position: fixed;
   inset: 0;
   z-index: 90;
+  background: rgba(0, 0, 0, 0.4);
+  animation: mm-fade 160ms ease-out;
+}
+@keyframes mm-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* Phones: the ⋯ menu as a bottom sheet. */
+.mm {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
   flex-direction: column;
+  max-height: 88vh;
+  border-radius: 18px 18px 0 0;
   background: var(--bg);
-  animation: mm-in 160ms ease-out;
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.25);
+  animation: mm-in 200ms ease-out;
 }
 @keyframes mm-in {
   from {
+    transform: translateY(40px);
     opacity: 0;
-    transform: translateY(12px);
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mm,
+  .mm-back {
+    animation: none;
+  }
+}
+.mm-grab {
+  align-self: center;
+  width: 40px;
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background: var(--rule-strong, var(--rule));
 }
 .mm-head {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: calc(10px + env(safe-area-inset-top)) 12px 10px 20px;
+  padding: 6px 12px 10px 20px;
   border-bottom: 1px solid var(--rule);
 }
 .mm-title {
@@ -3653,8 +3684,8 @@ label.sd-row.sd-check {
   justify-items: center;
   align-content: center;
   gap: 8px;
-  min-height: 84px;
-  padding: 12px 6px;
+  min-height: 92px;
+  padding: 14px 6px 12px;
   border: 0;
   border-radius: 14px;
   background: var(--chip);

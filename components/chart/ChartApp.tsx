@@ -3296,7 +3296,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
       {menu === "dockMore" && (
         // Phones: everything the desktop toolbar and sidebars offer, in one full-screen menu.
-        <div className="mm" role="dialog" aria-modal="true" aria-label="More">
+        <div className="mm-back" onClick={() => setMenu(null)}>
+        <div className="mm" role="dialog" aria-modal="true" aria-label="More" onClick={(e) => e.stopPropagation()}>
+          <span className="mm-grab" aria-hidden="true" />
           <header className="mm-head">
             <div className="mm-title">
               <strong>{symbol}</strong>
@@ -3316,25 +3318,25 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               <h3>Tools</h3>
               <div className="mm-tiles">
                 <button type="button" className="mm-tile" onClick={() => setMenu("indicators")}>
-                  <ChartLine size={22} strokeWidth={1.8} aria-hidden="true" />
+                  <ChartLine size={28} strokeWidth={1.8} aria-hidden="true" />
                   <span>Indicators</span>
                 </button>
                 <button type="button" className="mm-tile" aria-pressed={replay !== null} onClick={() => { setMenu(null); if (replay) endReplay(); else startReplay(); }}>
-                  <Rewind size={22} strokeWidth={1.8} aria-hidden="true" />
+                  <Rewind size={28} strokeWidth={1.8} aria-hidden="true" />
                   <span>{replay ? "Exit bar replay" : "Bar replay"}</span>
                 </button>
               </div>
               <div className="mm-tiles mm-tiles-3">
                 <button type="button" className="mm-tile" onClick={() => setMenu("tree")}>
-                  <Layers size={22} strokeWidth={1.8} aria-hidden="true" />
+                  <Layers size={28} strokeWidth={1.8} aria-hidden="true" />
                   <span>Object tree</span>
                 </button>
                 <button type="button" className="mm-tile" onClick={() => { setMenu(null); setSettingsOpen(true); }}>
-                  <Settings size={22} strokeWidth={1.8} aria-hidden="true" />
+                  <Settings size={28} strokeWidth={1.8} aria-hidden="true" />
                   <span>Chart settings</span>
                 </button>
                 <button type="button" className="mm-tile" disabled={!canRedo} onClick={redo}>
-                  <Redo2 size={22} strokeWidth={1.8} aria-hidden="true" />
+                  <Redo2 size={28} strokeWidth={1.8} aria-hidden="true" />
                   <span>Redo</span>
                 </button>
               </div>
@@ -3343,12 +3345,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               <h3>Lists</h3>
               <div className="mm-tiles mm-tiles-3">
                 <button type="button" className="mm-tile" onClick={() => setMenu("watch")}>
-                  <PanelIcon id="watch" size={22} />
+                  <PanelIcon id="watch" size={28} />
                   <span>Watch list</span>
                 </button>
                 {PANELS.filter((p) => p.id !== "watch").map((p) => (
                   <button key={p.id} type="button" className="mm-tile" onClick={() => { setPhoneTab(p.id as Exclude<PanelId, "watch" | "tree">); setMenu("tab"); }}>
-                    <PanelIcon id={p.id} size={22} />
+                    <PanelIcon id={p.id} size={28} />
                     <span>{p.label}</span>
                   </button>
                 ))}
@@ -3371,11 +3373,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               <h3>Image</h3>
               <div className="mm-tiles">
                 <button type="button" className="mm-tile" onClick={() => { setMenu(null); snapshot("copy"); }}>
-                  <Copy size={22} strokeWidth={1.8} aria-hidden="true" />
+                  <Copy size={28} strokeWidth={1.8} aria-hidden="true" />
                   <span>Copy chart image</span>
                 </button>
                 <button type="button" className="mm-tile" onClick={() => { setMenu(null); snapshot("download"); }}>
-                  <Download size={22} strokeWidth={1.8} aria-hidden="true" />
+                  <Download size={28} strokeWidth={1.8} aria-hidden="true" />
                   <span>Download chart image</span>
                 </button>
               </div>
@@ -3407,6 +3409,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             </section>
           </div>
         </div>
+        </div>
       )}
 
       {(menu === "draw" || menu === "list" || menu === "tf" || menu === "watch" || menu === "tab" || menu === "tree" || (menu === "indicators" && compact)) && (
@@ -3431,7 +3434,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                     return (
                       <div key={t.id} className="ct-draw-tile">
                         <button type="button" className="ct-draw-pick" disabled={t.pro && !proReady} aria-pressed={tool === t.id} onClick={() => { chooseTool(t.id); setMenu(null); }}>
-                          <ToolIcon id={t.id} />
+                          <ToolIcon id={t.id} size={26} />
                           <span>{t.label}</span>
                         </button>
                         <button type="button" className="ct-draw-star" aria-pressed={fav} aria-label={fav ? `Remove ${t.label} from favourites` : `Add ${t.label} to favourites`} onClick={() => toggleFav(t.id)}>
@@ -3456,7 +3459,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                           {!q && (
                             <div className="ct-draw-tile">
                               <button type="button" className="ct-draw-pick" aria-pressed={tool === null} onClick={() => { pickTool(null); setMenu(null); }}>
-                                <ToolIcon id="cursor" />
+                                <ToolIcon id="cursor" size={26} />
                                 <span>Cursor</span>
                               </button>
                             </div>
