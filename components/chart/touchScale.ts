@@ -460,8 +460,9 @@ export function attachPinch(chart: Chart, box: HTMLElement): () => void {
       Math.sign(now - target) === Math.sign(target - from) || Math.abs(now - target) > wobble ? now : target;
     // The spread carries both fingers' wobble, so it gets twice the allowance.
     pinch.td = follow(spread(e.touches), pinch.td, pinch.d, 6);
-    // The zoom stays centred where the fingers first landed (as on TradingView): following the midpoint
-    // slid the chart left and right whenever one finger moved faster than the other (the "vibration").
+    // Two fingers moved together pan the chart, as on TradingView. The same wobble allowance keeps one
+    // finger moving faster than the other from sliding it.
+    pinch.tx = follow(midX(e.touches), pinch.tx, pinch.x, 6);
     if (!frame) frame = requestAnimationFrame(step);
   };
   const step = () => {
@@ -908,5 +909,68 @@ export function touchCrosshair(chart: Chart, box: HTMLElement, panes: () => stri
     box.removeEventListener("touchstart", onStart, true);
     box.removeEventListener("touchmove", onMove, true);
     box.removeEventListener("touchend", onEnd, true);
+  };
+}
+
+/**
+ * A swipe keeps the chart gliding after the finger lifts, slowing down, as on TradingView. KLineCharts
+ * does this only for flicks shorter than 0.2 s, so this takes over for every longer swipe. Not after a
+ * pinch or while the crosshair is up; any new touch stops it.
+ */
+export function attachFling(chart: Chart, box: HTMLElement): () => void {
+  const c = chart as WithStore;
+  let track: { start: number; multi: boolean; pts: { t: number; x: number }[] } | null = null;
+  let frame = 0;
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    frame = 0;
+  };
+  const crosshairUp = () =>
+    (c.getChartStore?.().getTooltipStore() as unknown as { getCrosshair?(): { x?: number } } | undefined)?.getCrosshair?.()?.x != null;
+  const onStart = (e: TouchEvent) => {
+    stop();
+    if (onOverlay(e)) return (track = null);
+    if (!track || e.touches.length === 1) track = { start: e.timeStamp, multi: false, pts: [] };
+    if (e.touches.length > 1) track.multi = true;
+    else track.pts.push({ t: e.timeStamp, x: e.touches[0].clientX });
+  };
+  const onMove = (e: TouchEvent) => {
+    if (!track || e.touches.length !== 1) return;
+    track.pts.push({ t: e.timeStamp, x: e.touches[0].clientX });
+    while (track.pts.length > 2 && e.timeStamp - track.pts[0].t > 100) track.pts.shift();
+  };
+  const onEnd = (e: TouchEvent) => {
+    const t = track;
+    if (!t || e.touches.length > 0) return;
+    track = null;
+    if (t.multi || e.timeStamp - t.start < 200 || t.pts.length < 2 || crosshairUp()) return;
+    const a = t.pts[0];
+    const b = t.pts[t.pts.length - 1];
+    // A finger held still before lifting is a stop, not a swipe.
+    if (e.timeStamp - b.t > 60 || b.t - a.t < 10) return;
+    let v = ((b.x - a.x) / (b.t - a.t)) * 16; // px per frame
+    if (Math.abs(v) < 4) return;
+    const ts = c.getChartStore?.().getTimeScaleStore();
+    if (!ts?.startScroll || !ts.scroll) return;
+    ts.startScroll();
+    let moved = 0;
+    const run = () => {
+      moved += v;
+      ts.scroll!(moved);
+      v *= 0.95;
+      frame = Math.abs(v) < 0.5 ? 0 : requestAnimationFrame(run);
+    };
+    frame = requestAnimationFrame(run);
+  };
+  box.addEventListener("touchstart", onStart, { capture: true, passive: true });
+  box.addEventListener("touchmove", onMove, { capture: true, passive: true });
+  box.addEventListener("touchend", onEnd, { capture: true });
+  box.addEventListener("touchcancel", onEnd, { capture: true });
+  return () => {
+    stop();
+    box.removeEventListener("touchstart", onStart, { capture: true });
+    box.removeEventListener("touchmove", onMove, { capture: true });
+    box.removeEventListener("touchend", onEnd, { capture: true });
+    box.removeEventListener("touchcancel", onEnd, { capture: true });
   };
 }

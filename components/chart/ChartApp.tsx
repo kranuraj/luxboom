@@ -46,7 +46,7 @@ import { StockSearch } from "./StockSearch";
 import { preloadSearchLists } from "@/lib/chart/search-data";
 import { StockWheel } from "./StockWheel";
 import { clearTouchLog, startTouchLog, touchLogText } from "./touchLog";
-import { attachMousePan, attachPinch, attachTimeAxis, attachTouchPriceScale, hardenCanvases, MIN_PANE, touchCrosshair, unstickChart } from "./touchScale";
+import { attachFling, attachMousePan, attachPinch, attachTimeAxis, attachTouchPriceScale, hardenCanvases, MIN_PANE, touchCrosshair, unstickChart } from "./touchScale";
 import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
 import { AXIS_INK, chartStyles, palette, TV_DOWN, TV_FONT, TV_UP, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
@@ -986,6 +986,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     box.addEventListener("mouseup", onPointerUp);
     const detachTime = attachTimeAxis(chart, box);
     const detachPinch = attachPinch(chart, box);
+    const detachFling = attachFling(chart, box);
     const detachMousePan = attachMousePan(chart, box, shownPanes, () => pendingId.current !== null || selectedRef.current !== null);
     const detachLog = new URLSearchParams(window.location.search).get("debug") === "touch" ? debugTouchLog(chart, box) : () => {};
     return () => {
@@ -998,6 +999,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       detachTime();
       detachDrag();
       detachPinch();
+      detachFling();
       detachMousePan();
       box.removeEventListener("mouseup", onPointerUp);
       box.removeEventListener("pointerdown", onDown, true);

@@ -42,8 +42,10 @@ function layout(ts: TimeScale): Layout | null {
   const half = ts._barSpace / 2;
   const left = orig.toX(from) - half;
   const right = orig.toX(from + n - 1) + half;
+  // Measured against the busiest day of the whole history, not of the screen: otherwise every candle
+  // changed width whenever a big day scrolled in or out at an edge (a twitch while pinching or panning).
   let max = 0;
-  for (let i = 0; i < n; i++) max = Math.max(max, data[from + i]?.volume || 0);
+  for (let i = 0; i < data.length; i++) max = Math.max(max, data[i]?.volume || 0);
   const w = new Float64Array(n);
   let sum = 0;
   for (let i = 0; i < n; i++) {
