@@ -804,33 +804,61 @@ export function touchCrosshair(chart: Chart, box: HTMLElement, panes: () => stri
     if (!moved) hide();
     start = null;
   };
-  // A crosshair that KLineCharts put up or took down by itself: forget our copy of where it was.
-  // With none showing, a quick tap inside a panel (no drag) puts one up where the finger was.
-  let tap: { x: number; y: number; t: number } | null = null;
+  // As on TradingView: no crosshair from a tap. A long press (finger held still) puts it up under the
+  // finger; while that finger stays down it follows it and the chart stays still. Then it stays up:
+  // drag moves it, a tap takes it down.
+  const evt0 = ev() as (Ev & { tapEvent?: (e: unknown) => boolean }) | undefined;
+  const ownTap = evt0?.tapEvent?.bind(evt0);
+  if (evt0 && ownTap) {
+    evt0.tapEvent = (e: unknown) => {
+      // KLineCharts would put a crosshair up on a tap; clicks on drawings still go through.
+      if (!evt0._touchCoordinate) evt0._touchCancelCrosshair = true;
+      return ownTap(e);
+    };
+  }
+  let press: { x: number; y: number; timer: ReturnType<typeof setTimeout> | null; held: boolean } | null = null;
+  const endPress = () => {
+    if (press?.timer) clearTimeout(press.timer);
+    press = null;
+  };
   const onAnyStart = (e: TouchEvent) => {
     if (!ev()?._touchCoordinate) at = null;
-    tap = null;
+    endPress();
     if (at || onOverlay(e) || busy() || e.touches.length !== 1) return;
     const p = local(e.touches[0]);
     const first = chart.getSize(panes()[0], DomPosition.Main);
-    if (first && p.x <= first.width && paneAt(p.y)) tap = { ...p, t: e.timeStamp };
+    if (!first || p.x > first.width || !paneAt(p.y)) return;
+    const pr = { ...p, timer: null as ReturnType<typeof setTimeout> | null, held: false };
+    pr.timer = setTimeout(() => {
+      pr.timer = null;
+      if (press !== pr || busy()) return;
+      pr.held = true;
+      show(pr.x, pr.y);
+      navigator.vibrate?.(10);
+    }, 450);
+    press = pr;
   };
   const onAnyMove = (e: TouchEvent) => {
-    if (!tap) return;
+    if (!press) return;
+    if (e.touches.length !== 1) return endPress();
     const p = local(e.touches[0]);
-    if (e.touches.length !== 1 || Math.hypot(p.x - tap.x, p.y - tap.y) > 6) tap = null;
+    if (press.held) {
+      // The chart stays still; only the crosshair follows the finger.
+      e.stopImmediatePropagation();
+      if (e.cancelable) e.preventDefault();
+      show(p.x, p.y);
+      return;
+    }
+    // Moved before the press was long enough: an ordinary drag of the chart.
+    if (Math.hypot(p.x - press.x, p.y - press.y) > 8) endPress();
+    else press.x = p.x, press.y = p.y;
   };
-  const onAnyEnd = (e: TouchEvent) => {
-    const t = tap;
-    tap = null;
-    if (!t || e.timeStamp - t.t > 350 || busy()) return;
-    show(t.x, t.y);
-  };
+  const onAnyEnd = () => endPress();
   box.addEventListener("touchstart", onAnyStart, { capture: true, passive: true });
   box.addEventListener("touchstart", onStart, { capture: true, passive: true });
   box.addEventListener("touchmove", onMove, { capture: true, passive: false });
   box.addEventListener("touchend", onEnd, true);
-  box.addEventListener("touchmove", onAnyMove, { capture: true, passive: true });
+  box.addEventListener("touchmove", onAnyMove, { capture: true, passive: false });
   box.addEventListener("touchend", onAnyEnd, true);
   return () => {
     box.removeEventListener("touchmove", onAnyMove, true);
