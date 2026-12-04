@@ -3783,3 +3783,75 @@ label.sd-row.sd-check {
     animation: none;
   }
 }
+
+/* Indicators, Object tree and the lists from the ⋯ menu: the same bottom sheet as the menu. */
+.ct-sheet-back.ct-back-mm {
+  z-index: 90;
+  background: rgba(0, 0, 0, 0.4);
+  animation: mm-fade 160ms ease-out;
+}
+.ct-sheet.ct-sheet-mm {
+  position: absolute;
+  top: auto;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 88vh;
+  overflow: hidden;
+  padding: 0 0 env(safe-area-inset-bottom);
+  border: 0;
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.25);
+  animation: mm-in 200ms ease-out;
+}
+.ct-sheet-mm.ct-sheet-tall {
+  height: 88vh;
+}
+.ct-sheet-mm .mm-grab {
+  flex: none;
+}
+.ct-sheet-mm > .ct-ind-sheet,
+.ct-sheet-mm > .ct-sheet-tree {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.ct-sheet-mm > .ct-sheet-watch {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.ct-sheet-mm .sp-list {
+  flex: 1;
+  overflow-y: auto;
+}
+.ct-sheet-mm .sp-head {
+  padding: 6px 64px 10px 20px;
+  border-bottom: 1px solid var(--rule);
+}
+.ct-sheet-mm .sp-title {
+  font-size: 18px;
+  font-weight: 700;
+}
+.ct-sheet-mm .ct-sheet-close.mm-close {
+  position: absolute;
+  top: 14px;
+  right: 12px;
+  z-index: 2;
+  background: var(--chip);
+  color: var(--ink);
+}
+.ct-sheet-mm .sp-go {
+  height: 52px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-sheet-back.ct-back-mm,
+  .ct-sheet.ct-sheet-mm {
+    animation: none;
+  }
+}
+.ct-sheet-mm .ct-ind-head {
+  display: none;
+}
