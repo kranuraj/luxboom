@@ -45,6 +45,7 @@ import { WatchStar } from "@/components/WatchStar";
 import { StockSearch } from "./StockSearch";
 import { preloadSearchLists } from "@/lib/chart/search-data";
 import { StockWheel } from "./StockWheel";
+import { clearTouchLog, startTouchLog, touchLogText } from "./touchLog";
 import { attachMousePan, attachPinch, attachTimeAxis, attachTouchPriceScale, hardenCanvases, MIN_PANE, touchCrosshair, unstickChart } from "./touchScale";
 import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
 import { AXIS_INK, chartStyles, palette, TV_DOWN, TV_FONT, TV_UP, type ChartTheme } from "./palette";
@@ -986,7 +987,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const detachTime = attachTimeAxis(chart, box);
     const detachPinch = attachPinch(chart, box);
     const detachMousePan = attachMousePan(chart, box, shownPanes, () => pendingId.current !== null || selectedRef.current !== null);
+    const detachLog = new URLSearchParams(window.location.search).get("debug") === "touch" ? debugTouchLog(chart, box) : () => {};
     return () => {
+      detachLog();
       chart.unsubscribeAction(ActionType.OnCrosshairChange, onCross);
       onTableRoom(null);
       document.removeEventListener("pointerover", onHover);
@@ -4088,4 +4091,43 @@ function ShapeIcon({ shape }: { shape: (typeof MARK_SHAPES)[number]["id"] }) {
     drawMarkShape(ctx, shape, 8, 14, 6);
   }, [shape]);
   return <canvas ref={ref} aria-hidden="true" style={{ width: 16, height: 16, display: "block" }} />;
+}
+
+/** ?debug=touch: records the next gestures, with a button to copy the log (for the owner to paste in). */
+function debugTouchLog(chart: Chart, box: HTMLElement): () => void {
+  type St = { getChartStore(): { getTimeScaleStore(): { _lastBarRightSideDiffBarCount: number }; getTooltipStore(): { getCrosshair(): { x?: number } } } };
+  const c = chart as unknown as St & { getDrawPaneById(id: string): { getAxisComponent(): { getRange(): { from: number; to: number } } } | null };
+  const stop = startTouchLog(box, () => {
+    const y = c.getDrawPaneById("candle_pane")?.getAxisComponent().getRange();
+    const ts = c.getChartStore().getTimeScaleStore();
+    return [+chart.getBarSpace().toFixed(3), +ts._lastBarRightSideDiffBarCount.toFixed(3), y ? +y.from.toFixed(2) : 0, y ? +y.to.toFixed(2) : 0, c.getChartStore().getTooltipStore().getCrosshair().x == null ? 0 : 1];
+  });
+  const bar = document.createElement("div");
+  bar.style.cssText = "position:fixed;left:8px;top:8px;z-index:9999;display:flex;gap:6px;font:13px system-ui";
+  const btn = (label: string, fn: () => void) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.style.cssText = "padding:6px 10px;border-radius:8px;border:1px solid #888;background:#fff;color:#111";
+    b.onclick = fn;
+    bar.append(b);
+    return b;
+  };
+  const copy = btn("Copy touch log", async () => {
+    try {
+      await navigator.clipboard.writeText(touchLogText());
+      copy.textContent = "Copied ✓";
+    } catch {
+      copy.textContent = "Copy failed";
+    }
+  });
+  btn("Clear", () => {
+    clearTouchLog();
+    copy.textContent = "Copy touch log";
+  });
+  document.body.append(bar);
+  return () => {
+    stop();
+    bar.remove();
+  };
 }
