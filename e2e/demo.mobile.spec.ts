@@ -281,22 +281,41 @@ test("phone chart: star at the top right, the bottom ticker opens search with th
   await expect(page.getByText("Chart image copied")).toBeVisible();
 });
 
-test("phones: a drag right after a tap scrolls the chart (not just the crosshair and its date)", async ({ page, context }) => {
+test("phones: a tap shows the crosshair, a drag moves it (the chart stays still), a tap hides it and drags scroll", async ({ page, context }) => {
   await page.goto("/chart/NSE/RELIANCE");
   await expect(page.getByTestId("chart").locator("canvas").first()).toBeVisible();
   await page.waitForFunction(() => Boolean((window as unknown as { __lbChart?: unknown }).__lbChart));
+  await expect(page.locator(".ct-loading")).toHaveCount(0);
   const cdp = await context.newCDPSession(page);
   const r = (await page.getByTestId("chart").boundingBox())!;
   const x = Math.round(r.x + r.width * 0.45);
   const y = Math.round(r.y + r.height * 0.35);
-  const first = () => page.evaluate(() => (window as unknown as { __lbChart: { getVisibleRange(): { realFrom: number } } }).__lbChart.getVisibleRange().realFrom);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await page.waitForTimeout(600);
+  type C = { getVisibleRange(): { realFrom: number }; _chartEvent: { _touchCoordinate: { x: number; y: number } | null } };
+  const first = () => page.evaluate(() => (window as unknown as { __lbChart: C }).__lbChart.getVisibleRange().realFrom);
+  const cross = () => page.evaluate(() => (window as unknown as { __lbChart: C }).__lbChart._chartEvent._touchCoordinate);
+  const tap = async (tx: number, ty: number) => {
+    await page.touchscreen.tap(tx, ty);
+    await page.waitForTimeout(400);
+  };
+  const drag = async (fx: number, fy: number, dx: number, dy: number) => {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: fx, y: fy }] });
+    for (let k = 1; k <= 10; k++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: fx + (dx * k) / 10, y: fy + (dy * k) / 10 }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  await tap(x, y);
+  const c1 = await cross();
+  expect(c1).not.toBeNull();
   const before = await first();
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-  for (let k = 1; k <= 10; k++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + 15 * k, y }] });
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  // Dragged from elsewhere on the chart: the crosshair moves by the finger's movement.
+  await drag(x - 60, y + 80, 100, -40);
+  const c2 = (await cross())!;
+  expect(c2.x - c1!.x).toBeGreaterThan(80);
+  expect(await first()).toBe(before);
+  await page.screenshot({ path: "test-results/crosshair-phone.png" });
+  // A tap puts it away; then a drag scrolls.
+  await tap(x, y);
+  expect(await cross()).toBeNull();
+  await drag(x, y, 150, 0);
   await expect.poll(first).toBeLessThan(before - 3);
 });
 
@@ -340,6 +359,7 @@ test("phone: drawing sheet in three columns, starred tools on top, search", asyn
   await page.getByRole("navigation", { name: "Chart controls" }).getByRole("button", { name: "Drawing tools" }).tap();
   const sheet = page.getByRole("dialog", { name: "Drawing tools" });
   await sheet.getByRole("button", { name: "Add Rectangle to favourites" }).tap();
+  await page.waitForTimeout(300);
   const favs = sheet.getByRole("region", { name: "Favourites" });
   await expect(favs.getByRole("button", { name: "Rectangle", exact: true })).toBeVisible();
   // Three tiles a row.

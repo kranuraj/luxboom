@@ -751,3 +751,16 @@ test("LuxRail gradient fill: off by default, switched on and remembered", async 
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.auraGradient)).toBe(true);
   await expect(page.getByText("Gradient colour (bottom, when Gradient is on)")).toBeVisible();
 });
+
+test("Markets: dotted current-price line and a countdown to the next candle; stocks have no countdown", async ({ page }) => {
+  await open(page);
+  await expect(page.locator(".ct-countdown")).toHaveCount(0);
+  await page.goto("/chart/MKT/BTC?tf=15");
+  await expect(chart(page).locator("canvas").first()).toBeVisible();
+  const cd = page.locator(".ct-countdown");
+  await expect(cd).toBeVisible({ timeout: 20_000 });
+  await expect(cd).toHaveText(/^[\d,.]+\n\d{2}:\d{2}$/);
+  await expect(page.locator(".ct-loading")).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: "test-results/countdown.png" });
+});

@@ -692,3 +692,129 @@ export function unstickChart(chart: Chart): void {
   }
   chart.resize();
 }
+
+/**
+ * Crosshair on touch, as in TradingView's app: a tap brings it up (KLineCharts' own tap); while it shows,
+ * a drag anywhere on the chart moves it by as much as the finger moves (so the finger never hides it) and
+ * the chart stays still; a tap without a drag puts it away, and drags scroll the chart again.
+ */
+export function touchCrosshair(chart: Chart, box: HTMLElement, panes: () => string[], busy: () => boolean): () => void {
+  type Ev = { _touchCoordinate: { x: number; y: number } | null; _touchCancelCrosshair: boolean };
+  const ev = () => (chart as unknown as { _chartEvent?: Ev })._chartEvent;
+  const tooltip = () => (chart as WithStore).getChartStore().getTooltipStore() as { setCrosshair(c?: unknown): void };
+  /** Where the crosshair is, in the chart's own coordinates (from its top left), and its panel. */
+  let at: { x: number; y: number } | null = null;
+  let start: { x: number; y: number; cx: number; cy: number } | null = null;
+  let moved = false;
+  const local = (t: Touch) => {
+    const r = box.getBoundingClientRect();
+    return { x: t.clientX - r.left, y: t.clientY - r.top };
+  };
+  /** The panel at a height (chart coordinates), with its main area. */
+  const paneAt = (y: number) => {
+    for (const id of panes()) {
+      const b = chart.getSize(id, DomPosition.Main);
+      if (b && y >= b.top && y <= b.top + b.height) return { id, b };
+    }
+    return null;
+  };
+  const show = (x: number, y: number) => {
+    const first = chart.getSize(panes()[0], DomPosition.Main);
+    const last = chart.getSize(panes()[panes().length - 1], DomPosition.Main);
+    if (!first || !last) return;
+    const cx = Math.min(Math.max(x, 0), first.width - 1);
+    const cy = Math.min(Math.max(y, first.top), last.top + last.height - 1);
+    const p = paneAt(cy);
+    const e = ev();
+    if (!p || !e) return;
+    at = { x: cx, y: cy };
+    e._touchCoordinate = { x: cx, y: cy - p.b.top };
+    tooltip().setCrosshair({ x: cx, y: cy - p.b.top, paneId: p.id });
+  };
+  const hide = () => {
+    const e = ev();
+    at = null;
+    if (e) {
+      e._touchCoordinate = null;
+      e._touchCancelCrosshair = true;
+    }
+    tooltip().setCrosshair();
+  };
+  const onStart = (e: TouchEvent) => {
+    const evt = ev();
+    if (onOverlay(e) || busy() || e.touches.length !== 1 || !evt?._touchCoordinate) {
+      start = null;
+      return;
+    }
+    const p = local(e.touches[0]);
+    // Only inside the panels (the price and time scales keep their own drags).
+    const first = chart.getSize(panes()[0], DomPosition.Main);
+    if (!first || p.x > first.width || !paneAt(p.y)) {
+      start = null;
+      return;
+    }
+    // Where the crosshair is now: from KLineCharts' own record (relative to its panel).
+    if (!at) {
+      const b = chart.getSize(panes()[0], DomPosition.Main);
+      at = { x: evt._touchCoordinate.x, y: evt._touchCoordinate.y + (b?.top ?? 0) };
+    }
+    start = { x: p.x, y: p.y, cx: at.x, cy: at.y };
+    moved = false;
+    e.stopPropagation();
+  };
+  const onMove = (e: TouchEvent) => {
+    if (!start) return;
+    if (e.touches.length !== 1) {
+      start = null;
+      return;
+    }
+    const p = local(e.touches[0]);
+    if (!moved && Math.hypot(p.x - start.x, p.y - start.y) < 4) return;
+    moved = true;
+    e.stopPropagation();
+    if (e.cancelable) e.preventDefault();
+    show(start.cx + (p.x - start.x), start.cy + (p.y - start.y));
+  };
+  const onEnd = (e: TouchEvent) => {
+    if (!start) return;
+    e.stopPropagation();
+    if (!moved) hide();
+    start = null;
+  };
+  // A crosshair that KLineCharts put up or took down by itself: forget our copy of where it was.
+  // With none showing, a quick tap inside a panel (no drag) puts one up where the finger was.
+  let tap: { x: number; y: number; t: number } | null = null;
+  const onAnyStart = (e: TouchEvent) => {
+    if (!ev()?._touchCoordinate) at = null;
+    tap = null;
+    if (at || onOverlay(e) || busy() || e.touches.length !== 1) return;
+    const p = local(e.touches[0]);
+    const first = chart.getSize(panes()[0], DomPosition.Main);
+    if (first && p.x <= first.width && paneAt(p.y)) tap = { ...p, t: e.timeStamp };
+  };
+  const onAnyMove = (e: TouchEvent) => {
+    if (!tap) return;
+    const p = local(e.touches[0]);
+    if (e.touches.length !== 1 || Math.hypot(p.x - tap.x, p.y - tap.y) > 6) tap = null;
+  };
+  const onAnyEnd = (e: TouchEvent) => {
+    const t = tap;
+    tap = null;
+    if (!t || e.timeStamp - t.t > 350 || busy()) return;
+    show(t.x, t.y);
+  };
+  box.addEventListener("touchstart", onAnyStart, { capture: true, passive: true });
+  box.addEventListener("touchstart", onStart, { capture: true, passive: true });
+  box.addEventListener("touchmove", onMove, { capture: true, passive: false });
+  box.addEventListener("touchend", onEnd, true);
+  box.addEventListener("touchmove", onAnyMove, { capture: true, passive: true });
+  box.addEventListener("touchend", onAnyEnd, true);
+  return () => {
+    box.removeEventListener("touchmove", onAnyMove, true);
+    box.removeEventListener("touchend", onAnyEnd, true);
+    box.removeEventListener("touchstart", onAnyStart, true);
+    box.removeEventListener("touchstart", onStart, true);
+    box.removeEventListener("touchmove", onMove, true);
+    box.removeEventListener("touchend", onEnd, true);
+  };
+}

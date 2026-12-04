@@ -45,9 +45,9 @@ import { WatchStar } from "@/components/WatchStar";
 import { StockSearch } from "./StockSearch";
 import { preloadSearchLists } from "@/lib/chart/search-data";
 import { StockWheel } from "./StockWheel";
-import { attachMousePan, attachPinch, attachTimeAxis, attachDragScrolls, attachTouchPriceScale, hardenCanvases, MIN_PANE, tapHidesCrosshair, unstickChart } from "./touchScale";
+import { attachMousePan, attachPinch, attachTimeAxis, attachTouchPriceScale, hardenCanvases, MIN_PANE, touchCrosshair, unstickChart } from "./touchScale";
 import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
-import { AXIS_INK, chartStyles, palette, TV_FONT, type ChartTheme } from "./palette";
+import { AXIS_INK, chartStyles, palette, TV_DOWN, TV_FONT, TV_UP, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
 import { ALL_TOOLS, rectHandles, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
 import { DrawingBar } from "./DrawingBar";
@@ -317,6 +317,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     return () => window.clearTimeout(t);
   }, [router]);
   const boxRef = useRef<HTMLDivElement>(null);
+  /** Markets: time left in the forming candle, under the price tag. */
+  const countRef = useRef<HTMLSpanElement>(null);
   const chartRef = useRef<Chart | null>(null);
   const payloadRef = useRef(payload);
   /** Bar replay: the whole chart while a replay shows only the bars up to the replayed one. */
@@ -914,7 +916,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     // While one panel is full screen it is the only one (no borders to grab).
     // Top to bottom, in the order the member arranged them (the touch code finds borders by this order).
     const shownPanes = () => (maxRef.current ? [maxRef.current.id] : paneIds(chart).filter((id) => id === "candle_pane" || (chart.getSize(id)?.height ?? 0) > 1));
-    tapHidesCrosshair(chart);
     // Desktop: resting the mouse on a stock in a list starts loading its chart, so the click opens it at once.
     let hoverTimer = 0;
     const onHover = (e: PointerEvent) => {
@@ -980,7 +981,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     };
     box.addEventListener("mouseup", onPointerUp);
     const detachTime = attachTimeAxis(chart, box);
-    const detachDrag = attachDragScrolls(chart, box);
+    // Phones: tap for the crosshair, drag to move it (the chart stays still), tap again to put it away.
+    const detachDrag = touchCrosshair(chart, box, shownPanes, () => toolRef.current !== null || pendingId.current !== null || selectedRef.current !== null);
     const detachPinch = attachPinch(chart, box);
     const detachMousePan = attachMousePan(chart, box, shownPanes, () => pendingId.current !== null || selectedRef.current !== null);
     return () => {
@@ -1100,6 +1102,53 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [proReady]);
 
+  // Markets: a countdown to the next candle under the last-price tag (stocks arrive with the scans, so none).
+  useEffect(() => {
+    if (!market) return;
+    let raf = 0;
+    let lastText = "";
+    const step = () => {
+      raf = requestAnimationFrame(step);
+      const el = countRef.current;
+      const chart = chartRef.current;
+      const box = boxRef.current;
+      if (!el || !chart || !box) return;
+      const data = chart.getDataList();
+      const bar = data[data.length - 1];
+      const axis = chart.getSize("candle_pane", DomPosition.YAxis);
+      const pane = chart.getSize("candle_pane", DomPosition.Main);
+      const y = bar ? chart.convertToPixel({ value: bar.close }, { paneId: "candle_pane" }) : null;
+      const py = y && !Array.isArray(y) ? y.y : undefined;
+      if (!bar || !axis || !pane || py === undefined || py < 0 || py > pane.height - 30 || replayFull.current) {
+        if (!el.hidden) el.hidden = true;
+        return;
+      }
+      const t = bar.timestamp;
+      const d = new Date(t);
+      const next =
+        tf === "D" ? t + 86_400_000 : tf === "W" ? t + 7 * 86_400_000 : tf === "M" ? Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) : t + Number(tf) * 60_000;
+      const left = Math.max(0, Math.floor((next - Date.now()) / 1000));
+      const dd = Math.floor(left / 86400);
+      const hh = Math.floor((left % 86400) / 3600);
+      const mm = Math.floor((left % 3600) / 60);
+      const ss = left % 60;
+      const two = (n: number) => String(n).padStart(2, "0");
+      const text = dd > 0 ? `${dd}d ${hh}h` : hh > 0 ? `${two(hh)}:${two(mm)}:${two(ss)}` : `${two(mm)}:${two(ss)}`;
+      const both = `${price(bar.close)}\n${text}`;
+      if (both !== lastText) {
+        el.textContent = both;
+        lastText = both;
+      }
+      el.hidden = false;
+      el.style.left = `${box.offsetLeft + axis.left}px`;
+      el.style.width = `${axis.width}px`;
+      el.style.top = `${box.offsetTop + pane.top + py - (compact ? 9 : 10)}px`;
+      el.style.background = bar.close >= bar.open ? TV_UP : TV_DOWN;
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [market, tf, compact]);
+
   // Indicators, panes and styles follow the payload, theme, screen size and the member's choices.
   // Done once per frame: while a chart opens, saved settings, chart type, theme and data arrive one after
   // another, and rebuilding every indicator for each of them kept a phone busy for seconds.
@@ -1112,6 +1161,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const ext = extend(payload);
     setEquivolume(chart, kind === "volume");
     chart.setStyles(chartStyles(theme, prefs.panels.boom, compact, prefs.logScale === true, kind === "line"));
+    // Markets: the price tag is drawn with its countdown under it (ct-countdown), so not by the library.
+    if (market) chart.setStyles({ candle: { priceMark: { last: { text: { show: false } } } } });
     // Cross: TradingView's crosshair; Arrow and Demonstration: none.
     chart.setStyles({ crosshair: { show: cursorMode === "cross" } });
     const pal = ext.pal;
@@ -2997,6 +3048,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             aria-label={`${symbol} ${TF_NAME[tf].toLowerCase()} chart${shownIndicators.length ? ` with ${shownIndicators.join(", ")}` : ""}`}
           />
           <canvas ref={demoRef} className="ct-demo" aria-hidden="true" hidden={cursorMode !== "demo"} />
+          {market && <span ref={countRef} className="ct-countdown" aria-hidden="true" hidden />}
           {(paneId || split) && <span className="ct-tf-chip" aria-hidden="true">{TF_NAME[tf]}</span>}
           {replay?.phase === "on" && startX !== null && replayStart.current !== null && replayFull.current && (
             <span className="rp-start" style={{ left: startX, height: "calc(100% - 26px)" }} aria-hidden="true">
@@ -3360,10 +3412,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               <h3>Chart</h3>
               <div className="mm-row">
                 <span>Chart type</span>
-                <div className="cs-seg" role="radiogroup" aria-label="Chart type">
+                <div className="cs-seg mm-kinds" role="radiogroup" aria-label="Chart type">
                   {KINDS.map(([k, label]) => (
                     <button key={k} type="button" role="radio" aria-checked={kind === k} aria-label={label} title={label} onClick={() => pickKind(k)}>
-                      <KindIcon kind={k} />
+                      <KindIcon kind={k} size={26} />
                     </button>
                   ))}
                 </div>
@@ -3412,19 +3464,21 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         </div>
       )}
 
-      {(menu === "draw" || menu === "list" || menu === "tf" || menu === "watch" || menu === "tab" || menu === "tree" || (menu === "indicators" && compact)) && (
-        <div className="ct-sheet-back" onClick={() => setMenu(null)}>
-          <div
-            className={menu === "watch" ? "ct-sheet ct-sheet-full" : menu === "tab" ? "ct-sheet ct-sheet-top" : "ct-sheet"}
-            role="dialog"
-            aria-label={
-              menu === "draw" ? "Drawing tools" : menu === "watch" ? "Watch list" : menu === "tab" ? (PANELS.find((p) => p.id === phoneTab)?.label ?? "List") : menu === "list" ? (list?.name ?? "Stocks") : menu === "tf" ? "Timeframe" : menu === "indicators" ? "Indicators" : menu === "tree" ? "Object tree" : "More"
-            }
-            onClick={(e) => e.stopPropagation()}
-          >
-            {menu === "draw" && (
+      {menu === "draw" && (
+        // Phones: the drawing tools, in the same bottom sheet as the ⋯ menu.
+        <div className="mm-back" onClick={() => setMenu(null)}>
+          <div className="mm" role="dialog" aria-modal="true" aria-label="Drawing tools" onClick={(e) => e.stopPropagation()}>
+            <span className="mm-grab" aria-hidden="true" />
+            <header className="mm-head">
+              <div className="mm-title">
+                <strong>Drawings</strong>
+              </div>
+              <button type="button" className="mm-close" aria-label="Close drawing tools" onClick={() => setMenu(null)}>
+                <X size={20} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </header>
+            <div className="mm-body">
               <div className="ct-draw">
-                <h2 className="ct-draw-title">Drawings</h2>
                 <input className="ct-draw-search" type="search" placeholder="Search" aria-label="Search drawing tools" value={toolQuery} onChange={(e) => setToolQuery(e.target.value)} />
                 {(() => {
                   const q = toolQuery.trim().toLowerCase();
@@ -3472,7 +3526,21 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                   );
                 })()}
               </div>
-            )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {(menu === "list" || menu === "tf" || menu === "watch" || menu === "tab" || menu === "tree" || (menu === "indicators" && compact)) && (
+        <div className="ct-sheet-back" onClick={() => setMenu(null)}>
+          <div
+            className={menu === "watch" ? "ct-sheet ct-sheet-full" : menu === "tab" ? "ct-sheet ct-sheet-top" : "ct-sheet"}
+            role="dialog"
+            aria-label={
+              menu === "watch" ? "Watch list" : menu === "tab" ? (PANELS.find((p) => p.id === phoneTab)?.label ?? "List") : menu === "list" ? (list?.name ?? "Stocks") : menu === "tf" ? "Timeframe" : menu === "indicators" ? "Indicators" : menu === "tree" ? "Object tree" : "More"
+            }
+            onClick={(e) => e.stopPropagation()}
+          >
             {menu === "tf" && (
               <div className="ct-sheet-list">
                 {tfs.map((v) => (

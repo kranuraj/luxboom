@@ -3704,3 +3704,37 @@ label.sd-row.sd-check {
   opacity: 0.4;
   cursor: default;
 }
+
+/* Markets: time left in the forming candle, a tag just under the last-price tag on the price scale. */
+.ct-countdown {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  padding: 3px 4px;
+  border-radius: 2px;
+  color: #fff;
+  font-family: var(--tv-font, inherit);
+  font-size: 12px;
+  line-height: 14px;
+  white-space: pre;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.ct-countdown[hidden] {
+  display: none;
+}
+/* The ⋯ menu's chart type: big buttons filling the row. */
+.mm-kinds {
+  flex: 1;
+  max-width: 280px;
+  margin-left: 16px;
+}
+.mm-kinds button {
+  flex: 1;
+  justify-content: center;
+  min-height: 48px;
+}
+.mm .ct-draw {
+  padding: 10px 20px 0;
+}
