@@ -444,6 +444,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     return () => cancelAnimationFrame(raf);
   }, []);
   const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | "watch" | "snap" | "tab" | "tree" | null>(null);
+  /** Sheets opened from the phone ⋯ menu look like the menu itself (a full-width bottom sheet). */
+  const mmSheet = menu === "watch" || menu === "tab" || menu === "tree" || (menu === "indicators" && compact);
   /** Phones: which of the screener's lists the list sheet shows. */
   const [phoneTab, setPhoneTab] = useState<Exclude<PanelId, "watch" | "tree">>("gdb");
   const [list, setList] = useState<ChartList | null>(null);
@@ -3543,16 +3545,33 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         </div>
       )}
 
+      {/* Opened from the ⋯ menu: the same bottom sheet as the menu itself. */}
       {(menu === "list" || menu === "tf" || menu === "watch" || menu === "tab" || menu === "tree" || (menu === "indicators" && compact)) && (
-        <div className="ct-sheet-back" onClick={() => setMenu(null)}>
+        <div className={mmSheet ? "ct-sheet-back ct-back-mm" : "ct-sheet-back"} onClick={() => setMenu(null)}>
           <div
-            className={menu === "watch" ? "ct-sheet ct-sheet-full" : menu === "tab" ? "ct-sheet ct-sheet-top" : "ct-sheet"}
+            className={mmSheet ? (menu === "watch" || menu === "tab" ? "ct-sheet ct-sheet-mm ct-sheet-tall" : "ct-sheet ct-sheet-mm") : "ct-sheet"}
             role="dialog"
             aria-label={
               menu === "watch" ? "Watch list" : menu === "tab" ? (PANELS.find((p) => p.id === phoneTab)?.label ?? "List") : menu === "list" ? (list?.name ?? "Stocks") : menu === "tf" ? "Timeframe" : menu === "indicators" ? "Indicators" : menu === "tree" ? "Object tree" : "More"
             }
             onClick={(e) => e.stopPropagation()}
           >
+            {mmSheet && <span className="mm-grab" aria-hidden="true" />}
+            {(menu === "indicators" || menu === "tree") && (
+              <header className="mm-head">
+                <div className="mm-title">
+                  <strong>{menu === "tree" ? "Object tree" : "Indicators"}</strong>
+                </div>
+                <button type="button" className="mm-close" aria-label={`Close ${menu === "tree" ? "object tree" : "indicators"}`} onClick={() => setMenu(null)}>
+                  <X size={20} strokeWidth={2} aria-hidden="true" />
+                </button>
+              </header>
+            )}
+            {menu === "tab" && (
+              <button type="button" className="ct-sheet-close mm-close" aria-label="Close list" onClick={() => setMenu(null)}>
+                <X size={20} strokeWidth={2} aria-hidden="true" />
+              </button>
+            )}
             {menu === "tf" && (
               <div className="ct-sheet-list">
                 {tfs.map((v) => (
@@ -3572,7 +3591,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             {menu === "indicators" && compact && <div className="ct-ind-sheet">{indicatorItems}</div>}
             {menu === "tree" && (
               <div className="ct-sheet-tree">
-                <h2 className="ot-title">Object tree</h2>
                 {objectTree}
               </div>
             )}
@@ -3587,7 +3605,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             )}
             {menu === "watch" && (
               <div className="ct-sheet-watch">
-                <button type="button" className="ct-sheet-close" aria-label="Close watch list" onClick={() => setMenu(null)}>
+                <button type="button" className="ct-sheet-close mm-close" aria-label="Close watch list" onClick={() => setMenu(null)}>
                   <X size={20} strokeWidth={2} aria-hidden="true" />
                 </button>
                 <WatchPanel
@@ -3905,8 +3923,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
 
       {settingsOpen && (
-        <div className="sd-back" onClick={() => setSettingsOpen(false)}>
-          <aside className="sd" role="dialog" aria-modal="true" aria-labelledby="cs-title" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && setSettingsOpen(false)}>
+        <div className="sd-back cs-back" onClick={() => setSettingsOpen(false)}>
+          <aside className="sd cs-sheet" role="dialog" aria-modal="true" aria-labelledby="cs-title" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && setSettingsOpen(false)}>
+            <span className="mm-grab cs-grab" aria-hidden="true" />
             <header className="sd-head">
               <h2 id="cs-title">Chart settings</h2>
               <button type="button" className="sd-close" aria-label="Close chart settings" autoFocus onClick={() => setSettingsOpen(false)}>
