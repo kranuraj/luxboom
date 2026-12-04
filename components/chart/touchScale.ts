@@ -361,6 +361,20 @@ export function attachPinch(chart: Chart, box: HTMLElement): () => void {
   };
   const clearCrosshair = () => c.getChartStore?.().getTooltipStore().setCrosshair();
   /**
+   * KLineCharts saw only the first finger land, so half a second into a pinch it took that finger for a
+   * long press: up came the crosshair (cleared again each frame: a flicker) and its crosshair mode stayed
+   * on after the zoom. Its long-press timer is stopped as soon as the second finger lands.
+   */
+  type Syn = { _clearLongTapTimeout?: () => void; _longTapActive?: boolean };
+  type Ev = { _event?: Syn; _touchCoordinate: unknown; _touchCancelCrosshair: boolean };
+  const noLongPress = () => {
+    const ev = (chart as unknown as { _chartEvent?: Ev })._chartEvent;
+    if (!ev) return;
+    ev._event?._clearLongTapTimeout?.();
+    if (ev._event) ev._event._longTapActive = false;
+    ev._touchCoordinate = null;
+  };
+  /**
    * The price scale holds still while the fingers zoom: refitting it every frame, as bars came in and out
    * at the edges, made the candles jump up and down (the "vibration"). It fits again once the fingers lift.
    */
@@ -382,6 +396,7 @@ export function attachPinch(chart: Chart, box: HTMLElement): () => void {
   const onStart = (e: TouchEvent) => {
     if (onOverlay(e)) return;
     if (e.touches.length < 2) return;
+    noLongPress();
     holdScale();
     const ts = c.getChartStore?.().getTimeScaleStore();
     if (!ts) return;
@@ -421,7 +436,8 @@ export function attachPinch(chart: Chart, box: HTMLElement): () => void {
       Math.sign(now - target) === Math.sign(target - from) || Math.abs(now - target) > wobble ? now : target;
     // The spread carries both fingers' wobble, so it gets twice the allowance.
     pinch.td = follow(spread(e.touches), pinch.td, pinch.d, 6);
-    pinch.tx = follow(midX(e.touches), pinch.tx, pinch.x, 3);
+    // The zoom stays centred where the fingers first landed (as on TradingView): following the midpoint
+    // slid the chart left and right whenever one finger moved faster than the other (the "vibration").
     if (!frame) frame = requestAnimationFrame(step);
   };
   const step = () => {
@@ -454,6 +470,7 @@ export function attachPinch(chart: Chart, box: HTMLElement): () => void {
     lastX = e.touches.length === 1 ? e.touches[0].clientX : null;
     if (e.touches.length === 0) {
       afterPinch = false;
+      noLongPress();
       releaseScale();
       // It may treat the lift as a tap (it never saw the moves): drop the crosshair that would leave.
       window.setTimeout(clearCrosshair, 0);

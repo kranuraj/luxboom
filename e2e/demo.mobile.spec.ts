@@ -411,3 +411,45 @@ test("phone ⋯ menu: tiles, the six lists in two rows of three, Indicators open
   await menu.getByRole("button", { name: "Indicators" }).tap();
   await expect(page.getByRole("dialog", { name: "Indicators" })).toBeVisible();
 });
+
+test("a long pinch never brings up the crosshair, and the zoom stays centred where the fingers landed", async ({ page }) => {
+  await page.goto("/chart/NSE/RELIANCE");
+  await expect(page.locator(".ct-loading")).toHaveCount(0);
+  const box = (await page.getByTestId("chart").boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  const cx = box.x + box.width * 0.55;
+  const cy = box.y + box.height * 0.35;
+  type C = { getChartStore(): { getTimeScaleStore(): { coordinateToFloatIndex(x: number): number }; getTooltipStore(): { getCrosshair(): { x?: number } } }; _chartEvent: { _touchCoordinate: unknown } };
+  await page.evaluate((ax) => {
+    const w = window as unknown as { __lbChart: C; __rec: number[][] };
+    w.__rec = [];
+    const f = () => {
+      const c = w.__lbChart;
+      w.__rec.push([c.getChartStore().getTimeScaleStore().coordinateToFloatIndex(ax), c._chartEvent._touchCoordinate || c.getChartStore().getTooltipStore().getCrosshair().x != null ? 1 : 0]);
+      requestAnimationFrame(f);
+    };
+    f();
+  }, cx - box.x);
+  // Uneven fingers: the right one moves faster than the left, with a little wobble.
+  const at = (d: number, k: number) => [
+    { x: cx - d * 0.6 + (k % 3) - 1, y: cy + (k % 2), id: 0 },
+    { x: cx + d * 1.4 - (k % 2), y: cy + 10, id: 1 },
+  ];
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at(30, 0)[0]] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(30, 0) });
+  for (let k = 0; k < 50; k++) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(30 + k * 2, k) });
+    await page.waitForTimeout(16);
+  }
+  for (let k = 50; k > 0; k--) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(30 + k * 2, k) });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.waitForTimeout(200);
+  const rec = await page.evaluate(() => (window as unknown as { __rec: number[][] }).__rec);
+  expect(rec.length).toBeGreaterThan(30);
+  expect(rec.filter((r) => r[1]).length).toBe(0);
+  const idx = rec.map((r) => r[0]);
+  expect(Math.max(...idx) - Math.min(...idx)).toBeLessThan(1);
+});
