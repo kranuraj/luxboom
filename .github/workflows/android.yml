@@ -52,7 +52,7 @@ jobs:
           APK=app/build/outputs/apk/release/app-release.apk
           # Refuse an app that isn't signed with LuxBoom's key (the one the website trusts).
           "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs "$APK" | tee certs.txt
-          grep -qi "e99de0771f1aeb5f4d97c63481d502a12755d84f6476ab1a0473a2154b389e58" certs.txt
+          grep -qi "fe6fe0296b947c9c1abe0129d3b875c40e3ca86756022a2c267d7f7e9318e61e" certs.txt
           mkdir -p ../out
           cp "$APK" "../out/LuxBoom-${VERSION_CODE}.apk"
           cd ../out && sha256sum LuxBoom-*.apk | tee LuxBoom-${VERSION_CODE}.sha256.txt

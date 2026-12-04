@@ -4,7 +4,7 @@
     "target": {
       "namespace": "android_app",
       "package_name": "app.luxboom.android",
-      "sha256_cert_fingerprints": ["E9:9D:E0:77:1F:1A:EB:5F:4D:97:C6:34:81:D5:02:A1:27:55:D8:4F:64:76:AB:1A:04:73:A2:15:4B:38:9E:58"]
+      "sha256_cert_fingerprints": ["FE:6F:E0:29:6B:94:7C:9C:1A:BE:01:29:D3:B8:75:C4:0E:3C:A8:67:56:02:2A:2C:26:7D:7F:7E:93:18:E6:1E"]
     }
   }
 ]
