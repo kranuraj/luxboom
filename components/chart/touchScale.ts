@@ -360,10 +360,29 @@ export function attachPinch(chart: Chart, box: HTMLElement): () => void {
     return (t[0].clientX + t[1].clientX) / 2 - r.left - (main?.left ?? 0);
   };
   const clearCrosshair = () => c.getChartStore?.().getTooltipStore().setCrosshair();
+  /**
+   * The price scale holds still while the fingers zoom: refitting it every frame, as bars came in and out
+   * at the edges, made the candles jump up and down (the "vibration"). It fits again once the fingers lift.
+   */
+  let heldAuto = false;
+  const yAxis = () => (chart as Internal).getDrawPaneById?.(CANDLE)?.getAxisComponent() ?? null;
+  const holdScale = () => {
+    const y = yAxis();
+    if (!y || !y.getAutoCalcTickFlag()) return;
+    heldAuto = true;
+    y.setAutoCalcTickFlag(false);
+  };
+  const releaseScale = () => {
+    if (!heldAuto) return;
+    heldAuto = false;
+    yAxis()?.setAutoCalcTickFlag(true);
+    (chart as Internal).adjustPaneViewport(false, true, true, true);
+  };
 
   const onStart = (e: TouchEvent) => {
     if (onOverlay(e)) return;
     if (e.touches.length < 2) return;
+    holdScale();
     const ts = c.getChartStore?.().getTimeScaleStore();
     if (!ts) return;
     e.stopPropagation();
@@ -435,6 +454,7 @@ export function attachPinch(chart: Chart, box: HTMLElement): () => void {
     lastX = e.touches.length === 1 ? e.touches[0].clientX : null;
     if (e.touches.length === 0) {
       afterPinch = false;
+      releaseScale();
       // It may treat the lift as a tap (it never saw the moves): drop the crosshair that would leave.
       window.setTimeout(clearCrosshair, 0);
     }
@@ -742,6 +762,7 @@ export function touchCrosshair(chart: Chart, box: HTMLElement, panes: () => stri
   };
   const onStart = (e: TouchEvent) => {
     const evt = ev();
+    if (e.touches.length > 1 && evt?._touchCoordinate) hide();
     if (onOverlay(e) || busy() || e.touches.length !== 1 || !evt?._touchCoordinate) {
       start = null;
       return;
@@ -760,7 +781,8 @@ export function touchCrosshair(chart: Chart, box: HTMLElement, panes: () => stri
     }
     start = { x: p.x, y: p.y, cx: at.x, cy: at.y };
     moved = false;
-    e.stopPropagation();
+    // Nothing else sees this finger: not the chart (no scroll), not the price scale (no slide up / down).
+    e.stopImmediatePropagation();
   };
   const onMove = (e: TouchEvent) => {
     if (!start) return;
@@ -768,16 +790,17 @@ export function touchCrosshair(chart: Chart, box: HTMLElement, panes: () => stri
       start = null;
       return;
     }
+    e.stopImmediatePropagation();
+    if (e.cancelable) e.preventDefault();
     const p = local(e.touches[0]);
     if (!moved && Math.hypot(p.x - start.x, p.y - start.y) < 4) return;
     moved = true;
-    e.stopPropagation();
     if (e.cancelable) e.preventDefault();
     show(start.cx + (p.x - start.x), start.cy + (p.y - start.y));
   };
   const onEnd = (e: TouchEvent) => {
     if (!start) return;
-    e.stopPropagation();
+    e.stopImmediatePropagation();
     if (!moved) hide();
     start = null;
   };
