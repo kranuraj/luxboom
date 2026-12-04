@@ -458,6 +458,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [toolOrder, setToolOrder] = useState<ToolId[]>(MAIN_TOOLS.map((t) => t.id));
   // Favourites bar: up to eight tools in a small bar that can be dragged anywhere over the chart.
   const [favs, setFavs] = useState<ToolId[]>([]);
+  /** Phones: the drawing sheet search. */
+  const [toolQuery, setToolQuery] = useState("");
   /** Where the bar sits, as a share of the chart area (so it stays put when the window resizes). */
   const [favPos, setFavPos] = useState({ x: 0.08, y: 0.04 });
   const [toolMenu, setToolMenu] = useState<{ id: ToolId; x: number; y: number } | null>(null);
@@ -3431,17 +3433,54 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             onClick={(e) => e.stopPropagation()}
           >
             {menu === "draw" && (
-              <div className="ct-sheet-grid">
-                <button type="button" aria-pressed={tool === null} onClick={() => { pickTool(null); setMenu(null); }}>
-                  <ToolIcon id="cursor" />
-                  <span>Cursor</span>
-                </button>
-                {orderedTools.map((t) => (
-                  <button key={t.id} type="button" disabled={t.pro && !proReady} aria-pressed={tool === t.id} onClick={() => { chooseTool(t.id); setMenu(null); }}>
-                    <ToolIcon id={t.id} />
-                    <span>{t.label}</span>
-                  </button>
-                ))}
+              <div className="ct-draw">
+                <h2 className="ct-draw-title">Drawings</h2>
+                <input className="ct-draw-search" type="search" placeholder="Search" aria-label="Search drawing tools" value={toolQuery} onChange={(e) => setToolQuery(e.target.value)} />
+                {(() => {
+                  const q = toolQuery.trim().toLowerCase();
+                  const match = (t: { label: string }) => !q || t.label.toLowerCase().includes(q);
+                  const tile = (t: { id: ToolId; label: string; pro?: boolean }) => {
+                    const fav = favs.includes(t.id);
+                    return (
+                      <div key={t.id} className="ct-draw-tile">
+                        <button type="button" className="ct-draw-pick" disabled={t.pro && !proReady} aria-pressed={tool === t.id} onClick={() => { chooseTool(t.id); setMenu(null); }}>
+                          <ToolIcon id={t.id} />
+                          <span>{t.label}</span>
+                        </button>
+                        <button type="button" className="ct-draw-star" aria-pressed={fav} aria-label={fav ? `Remove ${t.label} from favourites` : `Add ${t.label} to favourites`} onClick={() => toggleFav(t.id)}>
+                          <Star size={16} strokeWidth={1.8} aria-hidden="true" />
+                        </button>
+                      </div>
+                    );
+                  };
+                  const favTools = orderedTools.filter((t) => favs.includes(t.id) && match(t));
+                  const rest = orderedTools.filter((t) => !favs.includes(t.id) && match(t));
+                  return (
+                    <>
+                      {favTools.length > 0 && (
+                        <section aria-label="Favourites">
+                          <h3 className="ct-draw-head">Favourites</h3>
+                          <div className="ct-draw-grid">{favTools.map(tile)}</div>
+                        </section>
+                      )}
+                      <section aria-label="All tools">
+                        <h3 className="ct-draw-head">{favTools.length > 0 ? "More tools" : "All tools"}</h3>
+                        <div className="ct-draw-grid">
+                          {!q && (
+                            <div className="ct-draw-tile">
+                              <button type="button" className="ct-draw-pick" aria-pressed={tool === null} onClick={() => { pickTool(null); setMenu(null); }}>
+                                <ToolIcon id="cursor" />
+                                <span>Cursor</span>
+                              </button>
+                            </div>
+                          )}
+                          {rest.map(tile)}
+                        </div>
+                        {q && favTools.length + rest.length === 0 && <p className="ct-draw-none">No tools match.</p>}
+                      </section>
+                    </>
+                  );
+                })()}
               </div>
             )}
             {menu === "tf" && (

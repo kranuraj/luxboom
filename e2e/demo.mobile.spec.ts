@@ -176,7 +176,7 @@ test("chart footer steps through the list it was opened from, and draws with und
   // Drawing tools sit under the pencil; undo removes what was drawn, and there's no redo button.
   await expect(chartTab.getByTestId("chart").locator("canvas").first()).toBeVisible();
   await dock.getByRole("button", { name: "Drawing tools" }).tap();
-  await chartTab.getByRole("dialog", { name: "Drawing tools" }).getByRole("button", { name: "Horizontal line" }).tap();
+  await chartTab.getByRole("dialog", { name: "Drawing tools" }).getByRole("button", { name: "Horizontal line", exact: true }).tap();
   const box = (await chartTab.getByTestId("chart").boundingBox())!;
   await chartTab.touchscreen.tap(box.x + box.width * 0.4, box.y + box.height * 0.3);
   const key = `lb_drawings:NSE:${nextSymbol}`;
@@ -332,4 +332,21 @@ test("phone: Object tree under More → Settings, with its layers", async ({ pag
   await expect(sheet.locator(".ot-row", { hasText: "RELIANCE" })).toBeVisible();
   await expect(sheet.locator(".ot-row", { hasText: "LuxBoom" })).toBeVisible();
   await page.screenshot({ path: "test-results/object-tree-phone.png" });
+});
+
+test("phone: drawing sheet in three columns, starred tools on top, search", async ({ page }) => {
+  await page.goto("/chart/NSE/RELIANCE");
+  await expect(page.getByTestId("chart").locator("canvas").first()).toBeVisible();
+  await page.getByRole("navigation", { name: "Chart controls" }).getByRole("button", { name: "Drawing tools" }).tap();
+  const sheet = page.getByRole("dialog", { name: "Drawing tools" });
+  await sheet.getByRole("button", { name: "Add Rectangle to favourites" }).tap();
+  const favs = sheet.getByRole("region", { name: "Favourites" });
+  await expect(favs.getByRole("button", { name: "Rectangle", exact: true })).toBeVisible();
+  // Three tiles a row.
+  const tops = await sheet.getByRole("region", { name: "All tools" }).locator(".ct-draw-tile").evaluateAll((els) => els.slice(0, 4).map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(tops[0]).toBe(tops[2]);
+  expect(tops[3]).toBeGreaterThan(tops[0]);
+  await sheet.getByRole("searchbox", { name: "Search drawing tools" }).fill("fib");
+  await expect(sheet.locator(".ct-draw-pick")).toHaveCount(1);
+  await page.screenshot({ path: "test-results/draw-sheet-phone.png" });
 });
