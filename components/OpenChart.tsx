@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { loadFeed, loadMe } from "@/lib/client-data";
 import { saveList } from "@/lib/chart/list";
 import { chartUrl } from "@/lib/chart/url";
@@ -11,6 +11,32 @@ import { DEFAULT_LOOKBACK_DAYS } from "@/lib/config";
 // the latest session's GD Breakout list on the chart. Back from the chart goes to the screener.
 export function OpenChart({ demo }: { demo: boolean }) {
   const router = useRouter();
+  const logo = useRef<HTMLDivElement>(null);
+  // The logo builds itself (circle, frame, diamond), then the diamond turns and a ripple goes out, on a
+  // loop until the chart is ready. A free, open-source Lottie player; the still logo shows until it loads.
+  useEffect(() => {
+    let anim: { destroy(): void } | null = null;
+    let gone = false;
+    (async () => {
+      const [{ default: lottie }, data] = await Promise.all([
+        import("lottie-web/build/player/lottie_light"),
+        fetch("/lottie/splash.json").then((r) => r.json()),
+      ]);
+      const box = logo.current;
+      if (gone || !box) return;
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const a = lottie.loadAnimation({ container: box, renderer: "svg", loop: false, autoplay: !still, animationData: data });
+      anim = a;
+      a.addEventListener("DOMLoaded", () => box.classList.add("splash-live"));
+      if (still) a.goToAndStop(40, true);
+      else a.addEventListener("complete", () => a.playSegments([40, 120], true));
+      a.loop = !still;
+    })().catch(() => {});
+    return () => {
+      gone = true;
+      anim?.destroy();
+    };
+  }, []);
   useEffect(() => {
     let done = false;
     const go = (to: string) => {
@@ -45,11 +71,10 @@ export function OpenChart({ demo }: { demo: boolean }) {
   return (
     <main className="splash" aria-label="Opening LuxBoom">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="splash-logo" src="/app-icons/icon-512.png" alt="" width={128} height={128} />
-      <p className="splash-name">LuxBoom</p>
-      <div className="splash-bar" aria-hidden="true">
-        <span />
+      <div ref={logo} className="splash-logo" aria-hidden="true">
+        <img src="/app-icons/icon-512.png" alt="" width={128} height={128} />
       </div>
+      <p className="splash-name">LuxBoom</p>
     </main>
   );
 }
