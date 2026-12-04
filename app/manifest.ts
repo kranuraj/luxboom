@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "LuxBoom",
     description: "GD, GD Breakout, retest, relative strength and theme screener for NSE and BSE.",
     // Opens on the chart (today's GD Breakout stocks); Back goes to the screener.
-    start_url: "/?open=chart",
+    start_url: "/open",
     scope: "/",
     display: "standalone",
     display_override: ["standalone"],

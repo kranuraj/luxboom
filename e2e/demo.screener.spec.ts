@@ -382,3 +382,16 @@ test("the app opens on the chart with the latest GD Breakout stocks; Back return
   await page.waitForTimeout(1500);
   await expect(page).toHaveURL(/localhost:\d+\/$/);
 });
+
+test("the app's start page shows the splash, then the chart straight away; Back returns to the screener", async ({ browser }) => {
+  // A fresh start, as when the app opens (no screener visited first).
+  const page = await browser.newPage();
+  await page.goto("/open");
+  await expect(page).toHaveURL(/\/chart\/(NSE|BSE)\/[^/?]+$/);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_list") ?? "null")?.name)).toBe("GD Breakout");
+  await page.goBack();
+  await expect(page).toHaveURL(/localhost:\d+\/$/);
+  await page.waitForTimeout(1500);
+  await expect(page).toHaveURL(/localhost:\d+\/$/);
+  await page.close();
+});
