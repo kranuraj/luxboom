@@ -171,7 +171,8 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
           upColor: TV_UP,
           downColor: TV_DOWN,
           noChangeColor: TV_UP,
-          line: { show: false },
+          // A short-dotted line across the chart at the current price, in the candle's colour.
+          line: { show: true, style: "dashed" as never, dashedValue: [1, 3], size: 1 },
           text: { family: TV_FONT, size: compact ? 11 : 12, weight: 400, color: "#ffffff", paddingLeft: 4, paddingRight: 4, paddingTop: 3, paddingBottom: 3, borderRadius: 2 },
         },
       },

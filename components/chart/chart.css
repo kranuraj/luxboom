@@ -3018,26 +3018,57 @@ label.sd-row.sd-check {
 }
 
 /* ── Phones: the full-screen ⋯ menu, in sections with light dividers ── */
-.mm {
+.mm-back {
   position: fixed;
   inset: 0;
   z-index: 90;
+  background: rgba(0, 0, 0, 0.4);
+  animation: mm-fade 160ms ease-out;
+}
+@keyframes mm-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* Phones: the ⋯ menu as a bottom sheet. */
+.mm {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
   flex-direction: column;
+  max-height: 88vh;
+  border-radius: 18px 18px 0 0;
   background: var(--bg);
-  animation: mm-in 160ms ease-out;
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.25);
+  animation: mm-in 200ms ease-out;
 }
 @keyframes mm-in {
   from {
+    transform: translateY(40px);
     opacity: 0;
-    transform: translateY(12px);
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mm,
+  .mm-back {
+    animation: none;
+  }
+}
+.mm-grab {
+  align-self: center;
+  width: 40px;
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background: var(--rule-strong, var(--rule));
 }
 .mm-head {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: calc(10px + env(safe-area-inset-top)) 12px 10px 20px;
+  padding: 6px 12px 10px 20px;
   border-bottom: 1px solid var(--rule);
 }
 .mm-title {
@@ -3545,4 +3576,165 @@ label.sd-row.sd-check {
   font-size: 16px;
   font-weight: 650;
   color: var(--ink);
+}
+
+/* Phones: the drawing tools sheet (favourites on top, three tiles a row, star on each tile). */
+.ct-draw {
+  display: grid;
+  gap: 10px;
+}
+.ct-draw-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.ct-draw-search {
+  width: 100%;
+  height: 42px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 21px;
+  background: var(--chip);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+.ct-draw-head {
+  margin: 6px 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.ct-draw-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.ct-draw-tile {
+  position: relative;
+}
+.ct-draw-pick {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 92px;
+  padding: 14px 6px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--chip);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+.ct-draw-pick[aria-pressed="true"] {
+  color: #2962ff;
+  box-shadow: inset 0 0 0 1.5px #2962ff;
+}
+.ct-draw-pick:disabled {
+  opacity: 0.4;
+}
+.ct-draw-star {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.ct-draw-star[aria-pressed="true"] {
+  color: #f5a623;
+}
+.ct-draw-star[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.ct-draw-none {
+  margin: 4px 2px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+/* Phones: the ⋯ menu's tiles (two a row, or three). */
+.mm-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-top: 4px;
+}
+.mm-tiles + .mm-tiles {
+  margin-top: 8px;
+}
+.mm-tiles-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+.mm-tile {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  min-height: 92px;
+  padding: 14px 6px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--chip);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+.mm-tile[aria-pressed="true"] {
+  color: #2962ff;
+  box-shadow: inset 0 0 0 1.5px #2962ff;
+}
+.mm-tile:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Markets: time left in the forming candle, a tag just under the last-price tag on the price scale. */
+.ct-countdown {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  padding: 3px 4px;
+  border-radius: 2px;
+  color: #fff;
+  font-family: var(--tv-font, inherit);
+  font-size: 12px;
+  line-height: 14px;
+  white-space: pre;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.ct-countdown[hidden] {
+  display: none;
+}
+/* The ⋯ menu's chart type: big buttons filling the row. */
+.mm-kinds {
+  flex: 1;
+  max-width: 280px;
+  margin-left: 16px;
+}
+.mm-kinds button {
+  flex: 1;
+  justify-content: center;
+  min-height: 48px;
+}
+.mm .ct-draw {
+  padding: 10px 20px 0;
 }

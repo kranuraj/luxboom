@@ -45,9 +45,9 @@ import { WatchStar } from "@/components/WatchStar";
 import { StockSearch } from "./StockSearch";
 import { preloadSearchLists } from "@/lib/chart/search-data";
 import { StockWheel } from "./StockWheel";
-import { attachMousePan, attachPinch, attachTimeAxis, attachDragScrolls, attachTouchPriceScale, hardenCanvases, MIN_PANE, tapHidesCrosshair, unstickChart } from "./touchScale";
+import { attachMousePan, attachPinch, attachTimeAxis, attachTouchPriceScale, hardenCanvases, MIN_PANE, touchCrosshair, unstickChart } from "./touchScale";
 import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
-import { AXIS_INK, chartStyles, palette, TV_FONT, type ChartTheme } from "./palette";
+import { AXIS_INK, chartStyles, palette, TV_DOWN, TV_FONT, TV_UP, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
 import { ALL_TOOLS, rectHandles, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
 import { DrawingBar } from "./DrawingBar";
@@ -317,6 +317,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     return () => window.clearTimeout(t);
   }, [router]);
   const boxRef = useRef<HTMLDivElement>(null);
+  /** Markets: time left in the forming candle, under the price tag. */
+  const countRef = useRef<HTMLSpanElement>(null);
   const chartRef = useRef<Chart | null>(null);
   const payloadRef = useRef(payload);
   /** Bar replay: the whole chart while a replay shows only the bars up to the replayed one. */
@@ -458,6 +460,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [toolOrder, setToolOrder] = useState<ToolId[]>(MAIN_TOOLS.map((t) => t.id));
   // Favourites bar: up to eight tools in a small bar that can be dragged anywhere over the chart.
   const [favs, setFavs] = useState<ToolId[]>([]);
+  /** Phones: the drawing sheet search. */
+  const [toolQuery, setToolQuery] = useState("");
   /** Where the bar sits, as a share of the chart area (so it stays put when the window resizes). */
   const [favPos, setFavPos] = useState({ x: 0.08, y: 0.04 });
   const [toolMenu, setToolMenu] = useState<{ id: ToolId; x: number; y: number } | null>(null);
@@ -912,7 +916,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     // While one panel is full screen it is the only one (no borders to grab).
     // Top to bottom, in the order the member arranged them (the touch code finds borders by this order).
     const shownPanes = () => (maxRef.current ? [maxRef.current.id] : paneIds(chart).filter((id) => id === "candle_pane" || (chart.getSize(id)?.height ?? 0) > 1));
-    tapHidesCrosshair(chart);
     // Desktop: resting the mouse on a stock in a list starts loading its chart, so the click opens it at once.
     let hoverTimer = 0;
     const onHover = (e: PointerEvent) => {
@@ -978,7 +981,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     };
     box.addEventListener("mouseup", onPointerUp);
     const detachTime = attachTimeAxis(chart, box);
-    const detachDrag = attachDragScrolls(chart, box);
+    // Phones: tap for the crosshair, drag to move it (the chart stays still), tap again to put it away.
+    const detachDrag = touchCrosshair(chart, box, shownPanes, () => toolRef.current !== null || pendingId.current !== null || selectedRef.current !== null);
     const detachPinch = attachPinch(chart, box);
     const detachMousePan = attachMousePan(chart, box, shownPanes, () => pendingId.current !== null || selectedRef.current !== null);
     return () => {
@@ -1098,6 +1102,53 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [proReady]);
 
+  // Markets: a countdown to the next candle under the last-price tag (stocks arrive with the scans, so none).
+  useEffect(() => {
+    if (!market) return;
+    let raf = 0;
+    let lastText = "";
+    const step = () => {
+      raf = requestAnimationFrame(step);
+      const el = countRef.current;
+      const chart = chartRef.current;
+      const box = boxRef.current;
+      if (!el || !chart || !box) return;
+      const data = chart.getDataList();
+      const bar = data[data.length - 1];
+      const axis = chart.getSize("candle_pane", DomPosition.YAxis);
+      const pane = chart.getSize("candle_pane", DomPosition.Main);
+      const y = bar ? chart.convertToPixel({ value: bar.close }, { paneId: "candle_pane" }) : null;
+      const py = y && !Array.isArray(y) ? y.y : undefined;
+      if (!bar || !axis || !pane || py === undefined || py < 0 || py > pane.height - 30 || replayFull.current) {
+        if (!el.hidden) el.hidden = true;
+        return;
+      }
+      const t = bar.timestamp;
+      const d = new Date(t);
+      const next =
+        tf === "D" ? t + 86_400_000 : tf === "W" ? t + 7 * 86_400_000 : tf === "M" ? Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) : t + Number(tf) * 60_000;
+      const left = Math.max(0, Math.floor((next - Date.now()) / 1000));
+      const dd = Math.floor(left / 86400);
+      const hh = Math.floor((left % 86400) / 3600);
+      const mm = Math.floor((left % 3600) / 60);
+      const ss = left % 60;
+      const two = (n: number) => String(n).padStart(2, "0");
+      const text = dd > 0 ? `${dd}d ${hh}h` : hh > 0 ? `${two(hh)}:${two(mm)}:${two(ss)}` : `${two(mm)}:${two(ss)}`;
+      const both = `${price(bar.close)}\n${text}`;
+      if (both !== lastText) {
+        el.textContent = both;
+        lastText = both;
+      }
+      el.hidden = false;
+      el.style.left = `${box.offsetLeft + axis.left}px`;
+      el.style.width = `${axis.width}px`;
+      el.style.top = `${box.offsetTop + pane.top + py - (compact ? 9 : 10)}px`;
+      el.style.background = bar.close >= bar.open ? TV_UP : TV_DOWN;
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [market, tf, compact]);
+
   // Indicators, panes and styles follow the payload, theme, screen size and the member's choices.
   // Done once per frame: while a chart opens, saved settings, chart type, theme and data arrive one after
   // another, and rebuilding every indicator for each of them kept a phone busy for seconds.
@@ -1110,6 +1161,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const ext = extend(payload);
     setEquivolume(chart, kind === "volume");
     chart.setStyles(chartStyles(theme, prefs.panels.boom, compact, prefs.logScale === true, kind === "line"));
+    // Markets: the price tag is drawn with its countdown under it (ct-countdown), so not by the library.
+    if (market) chart.setStyles({ candle: { priceMark: { last: { text: { show: false } } } } });
     // Cross: TradingView's crosshair; Arrow and Demonstration: none.
     chart.setStyles({ crosshair: { show: cursorMode === "cross" } });
     const pal = ext.pal;
@@ -2995,6 +3048,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             aria-label={`${symbol} ${TF_NAME[tf].toLowerCase()} chart${shownIndicators.length ? ` with ${shownIndicators.join(", ")}` : ""}`}
           />
           <canvas ref={demoRef} className="ct-demo" aria-hidden="true" hidden={cursorMode !== "demo"} />
+          {market && <span ref={countRef} className="ct-countdown" aria-hidden="true" hidden />}
           {(paneId || split) && <span className="ct-tf-chip" aria-hidden="true">{TF_NAME[tf]}</span>}
           {replay?.phase === "on" && startX !== null && replayStart.current !== null && replayFull.current && (
             <span className="rp-start" style={{ left: startX, height: "calc(100% - 26px)" }} aria-hidden="true">
@@ -3294,7 +3348,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
       {menu === "dockMore" && (
         // Phones: everything the desktop toolbar and sidebars offer, in one full-screen menu.
-        <div className="mm" role="dialog" aria-modal="true" aria-label="More">
+        <div className="mm-back" onClick={() => setMenu(null)}>
+        <div className="mm" role="dialog" aria-modal="true" aria-label="More" onClick={(e) => e.stopPropagation()}>
+          <span className="mm-grab" aria-hidden="true" />
           <header className="mm-head">
             <div className="mm-title">
               <strong>{symbol}</strong>
@@ -3311,71 +3367,72 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           </header>
           <div className="mm-body">
             <section className="mm-sec">
+              <h3>Tools</h3>
+              <div className="mm-tiles">
+                <button type="button" className="mm-tile" onClick={() => setMenu("indicators")}>
+                  <ChartLine size={28} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Indicators</span>
+                </button>
+                <button type="button" className="mm-tile" aria-pressed={replay !== null} onClick={() => { setMenu(null); if (replay) endReplay(); else startReplay(); }}>
+                  <Rewind size={28} strokeWidth={1.8} aria-hidden="true" />
+                  <span>{replay ? "Exit bar replay" : "Bar replay"}</span>
+                </button>
+              </div>
+              <div className="mm-tiles mm-tiles-3">
+                <button type="button" className="mm-tile" onClick={() => setMenu("tree")}>
+                  <Layers size={28} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Object tree</span>
+                </button>
+                <button type="button" className="mm-tile" onClick={() => { setMenu(null); setSettingsOpen(true); }}>
+                  <Settings size={28} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Chart settings</span>
+                </button>
+                <button type="button" className="mm-tile" disabled={!canRedo} onClick={redo}>
+                  <Redo2 size={28} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Redo</span>
+                </button>
+              </div>
+            </section>
+            <section className="mm-sec">
+              <h3>Lists</h3>
+              <div className="mm-tiles mm-tiles-3">
+                <button type="button" className="mm-tile" onClick={() => setMenu("watch")}>
+                  <PanelIcon id="watch" size={28} />
+                  <span>Watch list</span>
+                </button>
+                {PANELS.filter((p) => p.id !== "watch").map((p) => (
+                  <button key={p.id} type="button" className="mm-tile" onClick={() => { setPhoneTab(p.id as Exclude<PanelId, "watch" | "tree">); setMenu("tab"); }}>
+                    <PanelIcon id={p.id} size={28} />
+                    <span>{p.label}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+            <section className="mm-sec">
               <h3>Chart</h3>
-              {/* The timeframe: tap it in the bottom bar (its own small sheet). */}
               <div className="mm-row">
                 <span>Chart type</span>
-                <div className="cs-seg" role="radiogroup" aria-label="Chart type">
+                <div className="cs-seg mm-kinds" role="radiogroup" aria-label="Chart type">
                   {KINDS.map(([k, label]) => (
                     <button key={k} type="button" role="radio" aria-checked={kind === k} aria-label={label} title={label} onClick={() => pickKind(k)}>
-                      <KindIcon kind={k} />
+                      <KindIcon kind={k} size={26} />
                     </button>
                   ))}
                 </div>
               </div>
             </section>
             <section className="mm-sec">
-              <h3>Indicators</h3>
-              {indicatorSwitches.map((i) => (
-                <div key={i.id} className="mm-row">
-                  <span className="mm-label">
-                    <IndicatorIcon id={i.id} size={20} />
-                    {i.label}
-                  </span>
-                  <span className="mm-actions">
-                    <button type="button" className="mm-icon" aria-label={`${i.label} settings`} onClick={() => { setMenu(null); setStyleOf(i.id as Panel); }}>
-                      <Settings2 size={17} strokeWidth={1.8} aria-hidden="true" />
-                    </button>
-                    <button type="button" role="switch" className="db-toggle" aria-checked={i.on} aria-label={i.label} disabled={i.disabled} onClick={i.toggle}>
-                      <span aria-hidden="true" />
-                    </button>
-                  </span>
-                </div>
-              ))}
-            </section>
-            <section className="mm-sec">
-              <h3>Lists</h3>
-              <button type="button" className="mm-item" onClick={() => setMenu("watch")}>
-                <PanelIcon id="watch" size={19} />
-                <span>Watch list</span>
-                <ChevronRight size={17} strokeWidth={1.8} aria-hidden="true" className="mm-go" />
-              </button>
-              {PANELS.filter((p) => p.id !== "watch").map((p) => (
-                <button key={p.id} type="button" className="mm-item" onClick={() => { setPhoneTab(p.id as Exclude<PanelId, "watch" | "tree">); setMenu("tab"); }}>
-                  <PanelIcon id={p.id} size={19} />
-                  <span>{p.label} today</span>
-                  <ChevronRight size={17} strokeWidth={1.8} aria-hidden="true" className="mm-go" />
+              <h3>Image</h3>
+              <div className="mm-tiles">
+                <button type="button" className="mm-tile" onClick={() => { setMenu(null); snapshot("copy"); }}>
+                  <Copy size={28} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Copy chart image</span>
                 </button>
-              ))}
-            </section>
-            <section className="mm-sec">
-              <h3>Tools</h3>
-              <button type="button" className="mm-item" onClick={() => { setMenu(null); if (replay) endReplay(); else startReplay(); }}>
-                <Rewind size={19} strokeWidth={1.8} aria-hidden="true" />
-                <span>{replay ? "Exit bar replay" : "Bar replay"}</span>
-              </button>
-              <button type="button" className="mm-item" onClick={() => { setMenu(null); snapshot("copy"); }}>
-                <Copy size={19} strokeWidth={1.8} aria-hidden="true" />
-                <span>Copy chart image</span>
-              </button>
-              <button type="button" className="mm-item" onClick={() => { setMenu(null); snapshot("download"); }}>
-                <Download size={19} strokeWidth={1.8} aria-hidden="true" />
-                <span>Download chart image</span>
-              </button>
-              <button type="button" className="mm-item" disabled={!canRedo} onClick={redo}>
-                <Redo2 size={19} strokeWidth={1.8} aria-hidden="true" />
-                <span>Redo</span>
-              </button>
+                <button type="button" className="mm-tile" onClick={() => { setMenu(null); snapshot("download"); }}>
+                  <Download size={28} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Download chart image</span>
+                </button>
+              </div>
             </section>
             <section className="mm-sec">
               <h3>Drawings</h3>
@@ -3402,48 +3459,88 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                 <span>{confirmClear ? "Tap again to clear all drawings" : "Clear all drawings"}</span>
               </button>
             </section>
-            <section className="mm-sec">
-              <h3>Settings</h3>
-              {/* The theme is in Chart settings (it was here too). */}
-              <button type="button" className="mm-item" onClick={() => setMenu("tree")}>
-                <Layers size={19} strokeWidth={1.8} aria-hidden="true" />
-                <span>Object tree</span>
-                <ChevronRight size={17} strokeWidth={1.8} aria-hidden="true" className="mm-go" />
+          </div>
+        </div>
+        </div>
+      )}
+
+      {menu === "draw" && (
+        // Phones: the drawing tools, in the same bottom sheet as the ⋯ menu.
+        <div className="mm-back" onClick={() => setMenu(null)}>
+          <div className="mm" role="dialog" aria-modal="true" aria-label="Drawing tools" onClick={(e) => e.stopPropagation()}>
+            <span className="mm-grab" aria-hidden="true" />
+            <header className="mm-head">
+              <div className="mm-title">
+                <strong>Drawings</strong>
+              </div>
+              <button type="button" className="mm-close" aria-label="Close drawing tools" onClick={() => setMenu(null)}>
+                <X size={20} strokeWidth={2} aria-hidden="true" />
               </button>
-              <button type="button" className="mm-item" onClick={() => { setMenu(null); setSettingsOpen(true); }}>
-                <Settings size={19} strokeWidth={1.8} aria-hidden="true" />
-                <span>Chart settings</span>
-                <ChevronRight size={17} strokeWidth={1.8} aria-hidden="true" className="mm-go" />
-              </button>
-            </section>
+            </header>
+            <div className="mm-body">
+              <div className="ct-draw">
+                <input className="ct-draw-search" type="search" placeholder="Search" aria-label="Search drawing tools" value={toolQuery} onChange={(e) => setToolQuery(e.target.value)} />
+                {(() => {
+                  const q = toolQuery.trim().toLowerCase();
+                  const match = (t: { label: string }) => !q || t.label.toLowerCase().includes(q);
+                  const tile = (t: { id: ToolId; label: string; pro?: boolean }) => {
+                    const fav = favs.includes(t.id);
+                    return (
+                      <div key={t.id} className="ct-draw-tile">
+                        <button type="button" className="ct-draw-pick" disabled={t.pro && !proReady} aria-pressed={tool === t.id} onClick={() => { chooseTool(t.id); setMenu(null); }}>
+                          <ToolIcon id={t.id} size={26} />
+                          <span>{t.label}</span>
+                        </button>
+                        <button type="button" className="ct-draw-star" aria-pressed={fav} aria-label={fav ? `Remove ${t.label} from favourites` : `Add ${t.label} to favourites`} onClick={() => toggleFav(t.id)}>
+                          <Star size={16} strokeWidth={1.8} aria-hidden="true" />
+                        </button>
+                      </div>
+                    );
+                  };
+                  const favTools = orderedTools.filter((t) => favs.includes(t.id) && match(t));
+                  const rest = orderedTools.filter((t) => !favs.includes(t.id) && match(t));
+                  return (
+                    <>
+                      {favTools.length > 0 && (
+                        <section aria-label="Favourites">
+                          <h3 className="ct-draw-head">Favourites</h3>
+                          <div className="ct-draw-grid">{favTools.map(tile)}</div>
+                        </section>
+                      )}
+                      <section aria-label="All tools">
+                        <h3 className="ct-draw-head">{favTools.length > 0 ? "More tools" : "All tools"}</h3>
+                        <div className="ct-draw-grid">
+                          {!q && (
+                            <div className="ct-draw-tile">
+                              <button type="button" className="ct-draw-pick" aria-pressed={tool === null} onClick={() => { pickTool(null); setMenu(null); }}>
+                                <ToolIcon id="cursor" size={26} />
+                                <span>Cursor</span>
+                              </button>
+                            </div>
+                          )}
+                          {rest.map(tile)}
+                        </div>
+                        {q && favTools.length + rest.length === 0 && <p className="ct-draw-none">No tools match.</p>}
+                      </section>
+                    </>
+                  );
+                })()}
+              </div>
+            </div>
           </div>
         </div>
       )}
 
-      {(menu === "draw" || menu === "list" || menu === "tf" || menu === "watch" || menu === "tab" || menu === "tree" || (menu === "indicators" && compact)) && (
+      {(menu === "list" || menu === "tf" || menu === "watch" || menu === "tab" || menu === "tree" || (menu === "indicators" && compact)) && (
         <div className="ct-sheet-back" onClick={() => setMenu(null)}>
           <div
             className={menu === "watch" ? "ct-sheet ct-sheet-full" : menu === "tab" ? "ct-sheet ct-sheet-top" : "ct-sheet"}
             role="dialog"
             aria-label={
-              menu === "draw" ? "Drawing tools" : menu === "watch" ? "Watch list" : menu === "tab" ? (PANELS.find((p) => p.id === phoneTab)?.label ?? "List") : menu === "list" ? (list?.name ?? "Stocks") : menu === "tf" ? "Timeframe" : menu === "indicators" ? "Indicators" : menu === "tree" ? "Object tree" : "More"
+              menu === "watch" ? "Watch list" : menu === "tab" ? (PANELS.find((p) => p.id === phoneTab)?.label ?? "List") : menu === "list" ? (list?.name ?? "Stocks") : menu === "tf" ? "Timeframe" : menu === "indicators" ? "Indicators" : menu === "tree" ? "Object tree" : "More"
             }
             onClick={(e) => e.stopPropagation()}
           >
-            {menu === "draw" && (
-              <div className="ct-sheet-grid">
-                <button type="button" aria-pressed={tool === null} onClick={() => { pickTool(null); setMenu(null); }}>
-                  <ToolIcon id="cursor" />
-                  <span>Cursor</span>
-                </button>
-                {orderedTools.map((t) => (
-                  <button key={t.id} type="button" disabled={t.pro && !proReady} aria-pressed={tool === t.id} onClick={() => { chooseTool(t.id); setMenu(null); }}>
-                    <ToolIcon id={t.id} />
-                    <span>{t.label}</span>
-                  </button>
-                ))}
-              </div>
-            )}
             {menu === "tf" && (
               <div className="ct-sheet-list">
                 {tfs.map((v) => (

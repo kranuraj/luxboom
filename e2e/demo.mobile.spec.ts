@@ -176,7 +176,7 @@ test("chart footer steps through the list it was opened from, and draws with und
   // Drawing tools sit under the pencil; undo removes what was drawn, and there's no redo button.
   await expect(chartTab.getByTestId("chart").locator("canvas").first()).toBeVisible();
   await dock.getByRole("button", { name: "Drawing tools" }).tap();
-  await chartTab.getByRole("dialog", { name: "Drawing tools" }).getByRole("button", { name: "Horizontal line" }).tap();
+  await chartTab.getByRole("dialog", { name: "Drawing tools" }).getByRole("button", { name: "Horizontal line", exact: true }).tap();
   const box = (await chartTab.getByTestId("chart").boundingBox())!;
   await chartTab.touchscreen.tap(box.x + box.width * 0.4, box.y + box.height * 0.3);
   const key = `lb_drawings:NSE:${nextSymbol}`;
@@ -281,22 +281,41 @@ test("phone chart: star at the top right, the bottom ticker opens search with th
   await expect(page.getByText("Chart image copied")).toBeVisible();
 });
 
-test("phones: a drag right after a tap scrolls the chart (not just the crosshair and its date)", async ({ page, context }) => {
+test("phones: a tap shows the crosshair, a drag moves it (the chart stays still), a tap hides it and drags scroll", async ({ page, context }) => {
   await page.goto("/chart/NSE/RELIANCE");
   await expect(page.getByTestId("chart").locator("canvas").first()).toBeVisible();
   await page.waitForFunction(() => Boolean((window as unknown as { __lbChart?: unknown }).__lbChart));
+  await expect(page.locator(".ct-loading")).toHaveCount(0);
   const cdp = await context.newCDPSession(page);
   const r = (await page.getByTestId("chart").boundingBox())!;
   const x = Math.round(r.x + r.width * 0.45);
   const y = Math.round(r.y + r.height * 0.35);
-  const first = () => page.evaluate(() => (window as unknown as { __lbChart: { getVisibleRange(): { realFrom: number } } }).__lbChart.getVisibleRange().realFrom);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await page.waitForTimeout(600);
+  type C = { getVisibleRange(): { realFrom: number }; _chartEvent: { _touchCoordinate: { x: number; y: number } | null } };
+  const first = () => page.evaluate(() => (window as unknown as { __lbChart: C }).__lbChart.getVisibleRange().realFrom);
+  const cross = () => page.evaluate(() => (window as unknown as { __lbChart: C }).__lbChart._chartEvent._touchCoordinate);
+  const tap = async (tx: number, ty: number) => {
+    await page.touchscreen.tap(tx, ty);
+    await page.waitForTimeout(400);
+  };
+  const drag = async (fx: number, fy: number, dx: number, dy: number) => {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: fx, y: fy }] });
+    for (let k = 1; k <= 10; k++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: fx + (dx * k) / 10, y: fy + (dy * k) / 10 }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  await tap(x, y);
+  const c1 = await cross();
+  expect(c1).not.toBeNull();
   const before = await first();
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-  for (let k = 1; k <= 10; k++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + 15 * k, y }] });
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  // Dragged from elsewhere on the chart: the crosshair moves by the finger's movement.
+  await drag(x - 60, y + 80, 100, -40);
+  const c2 = (await cross())!;
+  expect(c2.x - c1!.x).toBeGreaterThan(80);
+  expect(await first()).toBe(before);
+  await page.screenshot({ path: "test-results/crosshair-phone.png" });
+  // A tap puts it away; then a drag scrolls.
+  await tap(x, y);
+  expect(await cross()).toBeNull();
+  await drag(x, y, 150, 0);
   await expect.poll(first).toBeLessThan(before - 3);
 });
 
@@ -332,4 +351,37 @@ test("phone: Object tree under More → Settings, with its layers", async ({ pag
   await expect(sheet.locator(".ot-row", { hasText: "RELIANCE" })).toBeVisible();
   await expect(sheet.locator(".ot-row", { hasText: "LuxBoom" })).toBeVisible();
   await page.screenshot({ path: "test-results/object-tree-phone.png" });
+});
+
+test("phone: drawing sheet in three columns, starred tools on top, search", async ({ page }) => {
+  await page.goto("/chart/NSE/RELIANCE");
+  await expect(page.getByTestId("chart").locator("canvas").first()).toBeVisible();
+  await page.getByRole("navigation", { name: "Chart controls" }).getByRole("button", { name: "Drawing tools" }).tap();
+  const sheet = page.getByRole("dialog", { name: "Drawing tools" });
+  await sheet.getByRole("button", { name: "Add Rectangle to favourites" }).tap();
+  await page.waitForTimeout(300);
+  const favs = sheet.getByRole("region", { name: "Favourites" });
+  await expect(favs.getByRole("button", { name: "Rectangle", exact: true })).toBeVisible();
+  // Three tiles a row.
+  const tops = await sheet.getByRole("region", { name: "All tools" }).locator(".ct-draw-tile").evaluateAll((els) => els.slice(0, 4).map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(tops[0]).toBe(tops[2]);
+  expect(tops[3]).toBeGreaterThan(tops[0]);
+  await sheet.getByRole("searchbox", { name: "Search drawing tools" }).fill("fib");
+  await expect(sheet.locator(".ct-draw-pick")).toHaveCount(1);
+  await page.screenshot({ path: "test-results/draw-sheet-phone.png" });
+});
+
+test("phone ⋯ menu: tiles, the six lists in two rows of three, Indicators opens its sheet", async ({ page }) => {
+  await page.goto("/chart/NSE/RELIANCE");
+  await expect(page.getByTestId("chart").locator("canvas").first()).toBeVisible();
+  await page.getByRole("navigation", { name: "Chart controls" }).getByRole("button", { name: "More" }).tap();
+  const menu = page.getByRole("dialog", { name: "More" });
+  const lists = menu.locator(".mm-sec", { hasText: "Lists" }).locator(".mm-tile");
+  await expect(lists).toHaveCount(6);
+  const tops = await lists.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(2);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: "test-results/more-menu-phone.png" });
+  await menu.getByRole("button", { name: "Indicators" }).tap();
+  await expect(page.getByRole("dialog", { name: "Indicators" })).toBeVisible();
 });
