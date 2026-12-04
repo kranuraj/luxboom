@@ -3313,8 +3313,49 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           </header>
           <div className="mm-body">
             <section className="mm-sec">
+              <h3>Tools</h3>
+              <div className="mm-tiles">
+                <button type="button" className="mm-tile" onClick={() => setMenu("indicators")}>
+                  <ChartLine size={22} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Indicators</span>
+                </button>
+                <button type="button" className="mm-tile" aria-pressed={replay !== null} onClick={() => { setMenu(null); if (replay) endReplay(); else startReplay(); }}>
+                  <Rewind size={22} strokeWidth={1.8} aria-hidden="true" />
+                  <span>{replay ? "Exit bar replay" : "Bar replay"}</span>
+                </button>
+              </div>
+              <div className="mm-tiles mm-tiles-3">
+                <button type="button" className="mm-tile" onClick={() => setMenu("tree")}>
+                  <Layers size={22} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Object tree</span>
+                </button>
+                <button type="button" className="mm-tile" onClick={() => { setMenu(null); setSettingsOpen(true); }}>
+                  <Settings size={22} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Chart settings</span>
+                </button>
+                <button type="button" className="mm-tile" disabled={!canRedo} onClick={redo}>
+                  <Redo2 size={22} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Redo</span>
+                </button>
+              </div>
+            </section>
+            <section className="mm-sec">
+              <h3>Lists</h3>
+              <div className="mm-tiles mm-tiles-3">
+                <button type="button" className="mm-tile" onClick={() => setMenu("watch")}>
+                  <PanelIcon id="watch" size={22} />
+                  <span>Watch list</span>
+                </button>
+                {PANELS.filter((p) => p.id !== "watch").map((p) => (
+                  <button key={p.id} type="button" className="mm-tile" onClick={() => { setPhoneTab(p.id as Exclude<PanelId, "watch" | "tree">); setMenu("tab"); }}>
+                    <PanelIcon id={p.id} size={22} />
+                    <span>{p.label}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+            <section className="mm-sec">
               <h3>Chart</h3>
-              {/* The timeframe: tap it in the bottom bar (its own small sheet). */}
               <div className="mm-row">
                 <span>Chart type</span>
                 <div className="cs-seg" role="radiogroup" aria-label="Chart type">
@@ -3327,57 +3368,17 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               </div>
             </section>
             <section className="mm-sec">
-              <h3>Indicators</h3>
-              {indicatorSwitches.map((i) => (
-                <div key={i.id} className="mm-row">
-                  <span className="mm-label">
-                    <IndicatorIcon id={i.id} size={20} />
-                    {i.label}
-                  </span>
-                  <span className="mm-actions">
-                    <button type="button" className="mm-icon" aria-label={`${i.label} settings`} onClick={() => { setMenu(null); setStyleOf(i.id as Panel); }}>
-                      <Settings2 size={17} strokeWidth={1.8} aria-hidden="true" />
-                    </button>
-                    <button type="button" role="switch" className="db-toggle" aria-checked={i.on} aria-label={i.label} disabled={i.disabled} onClick={i.toggle}>
-                      <span aria-hidden="true" />
-                    </button>
-                  </span>
-                </div>
-              ))}
-            </section>
-            <section className="mm-sec">
-              <h3>Lists</h3>
-              <button type="button" className="mm-item" onClick={() => setMenu("watch")}>
-                <PanelIcon id="watch" size={19} />
-                <span>Watch list</span>
-                <ChevronRight size={17} strokeWidth={1.8} aria-hidden="true" className="mm-go" />
-              </button>
-              {PANELS.filter((p) => p.id !== "watch").map((p) => (
-                <button key={p.id} type="button" className="mm-item" onClick={() => { setPhoneTab(p.id as Exclude<PanelId, "watch" | "tree">); setMenu("tab"); }}>
-                  <PanelIcon id={p.id} size={19} />
-                  <span>{p.label} today</span>
-                  <ChevronRight size={17} strokeWidth={1.8} aria-hidden="true" className="mm-go" />
+              <h3>Image</h3>
+              <div className="mm-tiles">
+                <button type="button" className="mm-tile" onClick={() => { setMenu(null); snapshot("copy"); }}>
+                  <Copy size={22} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Copy chart image</span>
                 </button>
-              ))}
-            </section>
-            <section className="mm-sec">
-              <h3>Tools</h3>
-              <button type="button" className="mm-item" onClick={() => { setMenu(null); if (replay) endReplay(); else startReplay(); }}>
-                <Rewind size={19} strokeWidth={1.8} aria-hidden="true" />
-                <span>{replay ? "Exit bar replay" : "Bar replay"}</span>
-              </button>
-              <button type="button" className="mm-item" onClick={() => { setMenu(null); snapshot("copy"); }}>
-                <Copy size={19} strokeWidth={1.8} aria-hidden="true" />
-                <span>Copy chart image</span>
-              </button>
-              <button type="button" className="mm-item" onClick={() => { setMenu(null); snapshot("download"); }}>
-                <Download size={19} strokeWidth={1.8} aria-hidden="true" />
-                <span>Download chart image</span>
-              </button>
-              <button type="button" className="mm-item" disabled={!canRedo} onClick={redo}>
-                <Redo2 size={19} strokeWidth={1.8} aria-hidden="true" />
-                <span>Redo</span>
-              </button>
+                <button type="button" className="mm-tile" onClick={() => { setMenu(null); snapshot("download"); }}>
+                  <Download size={22} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Download chart image</span>
+                </button>
+              </div>
             </section>
             <section className="mm-sec">
               <h3>Drawings</h3>
@@ -3402,20 +3403,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               <button type="button" className={confirmClear ? "mm-item danger" : "mm-item"} onClick={clearAll}>
                 <Trash2 size={19} strokeWidth={1.8} aria-hidden="true" />
                 <span>{confirmClear ? "Tap again to clear all drawings" : "Clear all drawings"}</span>
-              </button>
-            </section>
-            <section className="mm-sec">
-              <h3>Settings</h3>
-              {/* The theme is in Chart settings (it was here too). */}
-              <button type="button" className="mm-item" onClick={() => setMenu("tree")}>
-                <Layers size={19} strokeWidth={1.8} aria-hidden="true" />
-                <span>Object tree</span>
-                <ChevronRight size={17} strokeWidth={1.8} aria-hidden="true" className="mm-go" />
-              </button>
-              <button type="button" className="mm-item" onClick={() => { setMenu(null); setSettingsOpen(true); }}>
-                <Settings size={19} strokeWidth={1.8} aria-hidden="true" />
-                <span>Chart settings</span>
-                <ChevronRight size={17} strokeWidth={1.8} aria-hidden="true" className="mm-go" />
               </button>
             </section>
           </div>

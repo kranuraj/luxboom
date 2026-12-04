@@ -3634,3 +3634,42 @@ label.sd-row.sd-check {
   font-size: 13px;
   color: var(--ink-3);
 }
+
+/* Phones: the ⋯ menu's tiles (two a row, or three). */
+.mm-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-top: 4px;
+}
+.mm-tiles + .mm-tiles {
+  margin-top: 8px;
+}
+.mm-tiles-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+.mm-tile {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  min-height: 84px;
+  padding: 12px 6px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--chip);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+.mm-tile[aria-pressed="true"] {
+  color: #2962ff;
+  box-shadow: inset 0 0 0 1.5px #2962ff;
+}
+.mm-tile:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

@@ -350,3 +350,17 @@ test("phone: drawing sheet in three columns, starred tools on top, search", asyn
   await expect(sheet.locator(".ct-draw-pick")).toHaveCount(1);
   await page.screenshot({ path: "test-results/draw-sheet-phone.png" });
 });
+
+test("phone ⋯ menu: tiles, the six lists in two rows of three, Indicators opens its sheet", async ({ page }) => {
+  await page.goto("/chart/NSE/RELIANCE");
+  await expect(page.getByTestId("chart").locator("canvas").first()).toBeVisible();
+  await page.getByRole("navigation", { name: "Chart controls" }).getByRole("button", { name: "More" }).tap();
+  const menu = page.getByRole("dialog", { name: "More" });
+  const lists = menu.locator(".mm-sec", { hasText: "Lists" }).locator(".mm-tile");
+  await expect(lists).toHaveCount(6);
+  const tops = await lists.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(2);
+  await page.screenshot({ path: "test-results/more-menu-phone.png" });
+  await menu.getByRole("button", { name: "Indicators" }).tap();
+  await expect(page.getByRole("dialog", { name: "Indicators" })).toBeVisible();
+});
