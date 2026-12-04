@@ -4095,12 +4095,12 @@ function ShapeIcon({ shape }: { shape: (typeof MARK_SHAPES)[number]["id"] }) {
 
 /** ?debug=touch: records the next gestures, with a button to copy the log (for the owner to paste in). */
 function debugTouchLog(chart: Chart, box: HTMLElement): () => void {
-  type St = { getChartStore(): { getTimeScaleStore(): { _lastBarRightSideDiffBarCount: number }; getTooltipStore(): { getCrosshair(): { x?: number } } } };
+  type St = { getChartStore(): { getTimeScaleStore(): { _lastBarRightSideDiffBarCount: number; _totalBarSpace: number }; getTooltipStore(): { getCrosshair(): { x?: number } } } };
   const c = chart as unknown as St & { getDrawPaneById(id: string): { getAxisComponent(): { getRange(): { from: number; to: number } } } | null };
   const stop = startTouchLog(box, () => {
     const y = c.getDrawPaneById("candle_pane")?.getAxisComponent().getRange();
     const ts = c.getChartStore().getTimeScaleStore();
-    return [+chart.getBarSpace().toFixed(3), +ts._lastBarRightSideDiffBarCount.toFixed(3), y ? +y.from.toFixed(2) : 0, y ? +y.to.toFixed(2) : 0, c.getChartStore().getTooltipStore().getCrosshair().x == null ? 0 : 1];
+    return [+chart.getBarSpace().toFixed(3), +ts._lastBarRightSideDiffBarCount.toFixed(3), y ? +y.from.toFixed(2) : 0, y ? +y.to.toFixed(2) : 0, c.getChartStore().getTooltipStore().getCrosshair().x == null ? 0 : 1, Math.round(ts._totalBarSpace * 10) / 10];
   });
   const bar = document.createElement("div");
   bar.style.cssText = "position:fixed;left:8px;top:8px;z-index:9999;display:flex;gap:6px;font:13px system-ui";

@@ -386,7 +386,26 @@ export function attachPinch(chart: Chart, box: HTMLElement): () => void {
     heldAuto = true;
     y.setAutoCalcTickFlag(false);
   };
+  /**
+   * The price scale's width holds too. It follows its widest label, and the labels of the lower panels
+   * change as candles come in and out at the edges: the candle area grew and shrank by a few pixels on
+   * alternate frames, so the candles jumped sideways back and forth (seen in a log from a real phone).
+   */
+  let heldWidth: unknown = null;
+  const holdWidth = () => {
+    if (heldWidth !== null) return;
+    const w = chart.getSize(CANDLE, DomPosition.YAxis)?.width;
+    if (!w) return;
+    heldWidth = (chart.getStyles().yAxis as { size?: unknown }).size ?? "auto";
+    chart.setStyles({ yAxis: { size: Math.ceil(w) } } as never);
+  };
+  const releaseWidth = () => {
+    if (heldWidth === null) return;
+    chart.setStyles({ yAxis: { size: heldWidth } } as never);
+    heldWidth = null;
+  };
   const releaseScale = () => {
+    releaseWidth();
     if (!heldAuto) return;
     heldAuto = false;
     yAxis()?.setAutoCalcTickFlag(true);
@@ -397,6 +416,7 @@ export function attachPinch(chart: Chart, box: HTMLElement): () => void {
     if (onOverlay(e)) return;
     if (e.touches.length < 2) return;
     noLongPress();
+    holdWidth();
     holdScale();
     const ts = c.getChartStore?.().getTimeScaleStore();
     if (!ts) return;
