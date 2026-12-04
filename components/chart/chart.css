@@ -3855,3 +3855,78 @@ label.sd-row.sd-check {
 .ct-sheet-mm .ct-ind-head {
   display: none;
 }
+
+/* Phone sheets: content kept 20px off the screen edges, with more room between rows and sections. */
+@media (max-width: 720px) {
+  .mm-head,
+  .cs-sheet .sd-head,
+  .ct-sheet-mm .mm-head {
+    padding: 8px 16px 14px 24px;
+  }
+  .mm-sec {
+    padding: 20px 24px 16px;
+  }
+  .mm-sec h3,
+  .sd-group h3 {
+    margin-bottom: 12px;
+  }
+  .mm-tiles {
+    gap: 12px;
+  }
+  .mm-tiles + .mm-tiles {
+    margin-top: 12px;
+  }
+  .cs-sheet .sd-body {
+    padding: 8px 24px 28px;
+  }
+  .cs-sheet .sd-group {
+    padding: 20px 0 14px;
+  }
+  .cs-sheet .sd-row {
+    min-height: 52px;
+  }
+  .ct-sheet-mm .ct-ind-list {
+    gap: 4px;
+    padding: 8px 12px 24px;
+  }
+  .ct-sheet-mm .ct-ind-list .ct-check {
+    min-height: 60px;
+    gap: 14px;
+    padding: 10px 12px;
+  }
+  .ct-sheet-mm .ct-sheet-tree {
+    padding-bottom: 24px;
+  }
+  .ct-sheet-mm .ot-hint {
+    padding: 14px 24px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .ct-sheet-mm .ot-row {
+    min-height: 52px;
+    gap: 12px;
+    padding: 0 16px 0 18px;
+  }
+  .ct-sheet-mm .sp-head {
+    min-height: 56px;
+    padding: 8px 68px 12px 24px;
+  }
+  .ct-sheet-mm .sp-list {
+    padding: 6px 0 24px;
+  }
+  .ct-sheet-mm .sp-go {
+    height: 56px;
+    gap: 14px;
+    padding: 0 8px 0 24px;
+  }
+  .ct-sheet-mm .sp-row {
+    padding-right: 16px;
+  }
+  .ct-sheet-mm .sp-empty {
+    padding: 20px 24px;
+  }
+  .ct-sheet-mm .ct-sheet-close.mm-close {
+    top: 16px;
+    right: 16px;
+  }
+}
