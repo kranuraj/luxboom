@@ -46,7 +46,7 @@ import { StockSearch } from "./StockSearch";
 import { preloadSearchLists } from "@/lib/chart/search-data";
 import { StockWheel } from "./StockWheel";
 import { clearTouchLog, startTouchLog, touchLogText } from "./touchLog";
-import { attachMousePan, attachPinch, attachTimeAxis, attachTouchPriceScale, hardenCanvases, MIN_PANE, touchCrosshair, unstickChart } from "./touchScale";
+import { attachFling, attachMousePan, attachPinch, attachTimeAxis, attachTouchPriceScale, hardenCanvases, MIN_PANE, touchCrosshair, unstickChart } from "./touchScale";
 import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
 import { AXIS_INK, chartStyles, palette, TV_DOWN, TV_FONT, TV_UP, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
@@ -984,8 +984,15 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       if (moved) requestAnimationFrame(() => unstickChart(chart));
     };
     box.addEventListener("mouseup", onPointerUp);
-    const detachTime = attachTimeAxis(chart, box);
+    const detachTime = attachTimeAxis(chart, box, () => {
+      const phone = window.matchMedia("(max-width: 720px)").matches;
+      const width = box.clientWidth;
+      chart.setBarSpace(phone ? Math.max(6, Math.min(40, (width - 100) / 22)) : Math.max(4, Math.min(12, width / 140)));
+      box.dataset.barSpace = String(chart.getBarSpace());
+      chart.scrollToRealTime(200);
+    });
     const detachPinch = attachPinch(chart, box);
+    const detachFling = attachFling(chart, box);
     const detachMousePan = attachMousePan(chart, box, shownPanes, () => pendingId.current !== null || selectedRef.current !== null);
     const detachLog = new URLSearchParams(window.location.search).get("debug") === "touch" ? debugTouchLog(chart, box) : () => {};
     return () => {
@@ -998,6 +1005,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       detachTime();
       detachDrag();
       detachPinch();
+      detachFling();
       detachMousePan();
       box.removeEventListener("mouseup", onPointerUp);
       box.removeEventListener("pointerdown", onDown, true);

@@ -246,8 +246,10 @@ export function attachTouchPriceScale(
  * out, keeping the newest candle where it is.
  * (KLineCharts zooms the other way round, around the pressed point.)
  */
-export function attachTimeAxis(chart: Chart, box: HTMLElement): () => void {
+export function attachTimeAxis(chart: Chart, box: HTMLElement, resetZoom?: () => void): () => void {
   let startX: number | null = null;
+  /** A double tap on the dates puts the zoom back to the start (TradingView's app). */
+  let lastTap = 0;
   let startSpace = 0;
 
   const onAxis = (clientX: number, clientY: number) => {
@@ -295,6 +297,12 @@ export function attachTimeAxis(chart: Chart, box: HTMLElement): () => void {
     }
     e.stopPropagation();
     e.preventDefault();
+    if (resetZoom && e.timeStamp - lastTap < DOUBLE_TAP_MS) {
+      lastTap = 0;
+      resetZoom();
+      return;
+    }
+    lastTap = e.timeStamp;
     begin(e.touches[0].clientX);
   };
   const onTouchMove = (e: TouchEvent) => {
@@ -460,8 +468,9 @@ export function attachPinch(chart: Chart, box: HTMLElement): () => void {
       Math.sign(now - target) === Math.sign(target - from) || Math.abs(now - target) > wobble ? now : target;
     // The spread carries both fingers' wobble, so it gets twice the allowance.
     pinch.td = follow(spread(e.touches), pinch.td, pinch.d, 6);
-    // The zoom stays centred where the fingers first landed (as on TradingView): following the midpoint
-    // slid the chart left and right whenever one finger moved faster than the other (the "vibration").
+    // Two fingers moved together pan the chart, as on TradingView. The same wobble allowance keeps one
+    // finger moving faster than the other from sliding it.
+    pinch.tx = follow(midX(e.touches), pinch.tx, pinch.x, 6);
     if (!frame) frame = requestAnimationFrame(step);
   };
   const step = () => {
@@ -530,15 +539,14 @@ export function attachMousePan(chart: Chart, box: HTMLElement, panes: () => stri
   const c = chart as Internal & WithStore;
   let drag: { pane: string; x0: number; y0: number; engaged: boolean; start: Range | null; ex: number; ey: number } | null = null;
 
-  const local = (e: MouseEvent) => {
+  const local = (e: { clientX: number; clientY: number }) => {
     const r = box.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
-  const onDown = (e: MouseEvent) => {
+  const down = (e: Event, pt: { clientX: number; clientY: number }) => {
     drag = null;
-    if (onOverlay(e)) return;
-    if (e.button !== 0 || busy()) return;
-    const p = local(e);
+    if (onOverlay(e) || busy()) return;
+    const p = local(pt);
     for (const id of panes()) {
       const m = chart.getSize(id, DomPosition.Main);
       if (m && p.x >= m.left && p.x <= m.left + m.width && p.y >= m.top && p.y <= m.top + m.height) {
@@ -550,20 +558,41 @@ export function attachMousePan(chart: Chart, box: HTMLElement, panes: () => stri
       }
     }
   };
+  const onDown = (e: MouseEvent) => {
+    if (e.button === 0) down(e, e);
+    else drag = null;
+  };
   const onMove = (e: MouseEvent) => {
-    if (!drag || (e.buttons & 1) === 0) return;
-    const p = local(e);
+    if ((e.buttons & 1) === 0) return;
+    move(e, e);
+  };
+  // On a phone the same: a drag up or down moves the chart up or down (TradingView's app).
+  const onTouchStart = (e: TouchEvent) => {
+    if (e.touches.length === 1) down(e, e.touches[0]);
+    else drag = null;
+  };
+  const onTouchMove = (e: TouchEvent) => {
+    if (e.touches.length !== 1) return (drag = null);
+    if (move(e, e.touches[0])) e.preventDefault();
+  };
+  const move = (e: Event, pt: { clientX: number; clientY: number }): boolean => {
+    if (!drag) return false;
+    const p = local(pt);
     const axis = c.getDrawPaneById?.(drag.pane)?.getAxisComponent();
     const main = chart.getSize(drag.pane, DomPosition.Main);
-    if (!axis || !main) return;
+    if (!axis || !main) return false;
     if (!drag.engaged) {
       const ady = Math.abs(p.y - drag.y0);
-      if (ady < 12 || ady < Math.abs(p.x - drag.x0) * 0.6) return;
+      if (ady < 12 || ady < Math.abs(p.x - drag.x0) * 0.6) return false;
       drag.engaged = true;
       drag.start = { ...axis.getRange() };
       drag.ex = p.x;
       drag.ey = p.y;
       c.getChartStore().getTimeScaleStore().startScroll?.();
+      // The library no longer sees this finger move, so it would take it for a long press.
+      const ev = (chart as unknown as { _chartEvent?: { _event?: { _clearLongTapTimeout?: () => void }; _touchCoordinate: unknown } })._chartEvent;
+      ev?._event?._clearLongTapTimeout?.();
+      if (ev) ev._touchCoordinate = null;
     }
     // From here on this drag is ours (the library would replay it from the press point).
     e.stopPropagation();
@@ -577,6 +606,7 @@ export function attachMousePan(chart: Chart, box: HTMLElement, panes: () => stri
     axis.setRange({ from, to, range: to - from, realFrom, realTo, realRange: realTo - realFrom });
     c.getChartStore().getTimeScaleStore().scroll?.(p.x - drag.ex);
     c.adjustPaneViewport(false, true, true, true);
+    return true;
   };
   const onUp = () => {
     drag = null;
@@ -584,7 +614,15 @@ export function attachMousePan(chart: Chart, box: HTMLElement, panes: () => stri
   box.addEventListener("mousedown", onDown, { capture: true });
   window.addEventListener("mousemove", onMove, { capture: true });
   window.addEventListener("mouseup", onUp, { capture: true });
+  box.addEventListener("touchstart", onTouchStart, { capture: true, passive: true });
+  box.addEventListener("touchmove", onTouchMove, { capture: true, passive: false });
+  box.addEventListener("touchend", onUp, { capture: true });
+  box.addEventListener("touchcancel", onUp, { capture: true });
   return () => {
+    box.removeEventListener("touchstart", onTouchStart, { capture: true });
+    box.removeEventListener("touchmove", onTouchMove, { capture: true });
+    box.removeEventListener("touchend", onUp, { capture: true });
+    box.removeEventListener("touchcancel", onUp, { capture: true });
     box.removeEventListener("mousedown", onDown, { capture: true });
     window.removeEventListener("mousemove", onMove, { capture: true });
     window.removeEventListener("mouseup", onUp, { capture: true });
@@ -908,5 +946,68 @@ export function touchCrosshair(chart: Chart, box: HTMLElement, panes: () => stri
     box.removeEventListener("touchstart", onStart, true);
     box.removeEventListener("touchmove", onMove, true);
     box.removeEventListener("touchend", onEnd, true);
+  };
+}
+
+/**
+ * A swipe keeps the chart gliding after the finger lifts, slowing down, as on TradingView. KLineCharts
+ * does this only for flicks shorter than 0.2 s, so this takes over for every longer swipe. Not after a
+ * pinch or while the crosshair is up; any new touch stops it.
+ */
+export function attachFling(chart: Chart, box: HTMLElement): () => void {
+  const c = chart as WithStore;
+  let track: { start: number; multi: boolean; pts: { t: number; x: number }[] } | null = null;
+  let frame = 0;
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    frame = 0;
+  };
+  const crosshairUp = () =>
+    (c.getChartStore?.().getTooltipStore() as unknown as { getCrosshair?(): { x?: number } } | undefined)?.getCrosshair?.()?.x != null;
+  const onStart = (e: TouchEvent) => {
+    stop();
+    if (onOverlay(e)) return (track = null);
+    if (!track || e.touches.length === 1) track = { start: e.timeStamp, multi: false, pts: [] };
+    if (e.touches.length > 1) track.multi = true;
+    else track.pts.push({ t: e.timeStamp, x: e.touches[0].clientX });
+  };
+  const onMove = (e: TouchEvent) => {
+    if (!track || e.touches.length !== 1) return;
+    track.pts.push({ t: e.timeStamp, x: e.touches[0].clientX });
+    while (track.pts.length > 2 && e.timeStamp - track.pts[0].t > 100) track.pts.shift();
+  };
+  const onEnd = (e: TouchEvent) => {
+    const t = track;
+    if (!t || e.touches.length > 0) return;
+    track = null;
+    if (t.multi || e.timeStamp - t.start < 200 || t.pts.length < 2 || crosshairUp()) return;
+    const a = t.pts[0];
+    const b = t.pts[t.pts.length - 1];
+    // A finger held still before lifting is a stop, not a swipe.
+    if (e.timeStamp - b.t > 60 || b.t - a.t < 10) return;
+    let v = ((b.x - a.x) / (b.t - a.t)) * 16; // px per frame
+    if (Math.abs(v) < 4) return;
+    const ts = c.getChartStore?.().getTimeScaleStore();
+    if (!ts?.startScroll || !ts.scroll) return;
+    ts.startScroll();
+    let moved = 0;
+    const run = () => {
+      moved += v;
+      ts.scroll!(moved);
+      v *= 0.95;
+      frame = Math.abs(v) < 0.5 ? 0 : requestAnimationFrame(run);
+    };
+    frame = requestAnimationFrame(run);
+  };
+  box.addEventListener("touchstart", onStart, { capture: true, passive: true });
+  box.addEventListener("touchmove", onMove, { capture: true, passive: true });
+  box.addEventListener("touchend", onEnd, { capture: true });
+  box.addEventListener("touchcancel", onEnd, { capture: true });
+  return () => {
+    stop();
+    box.removeEventListener("touchstart", onStart, { capture: true });
+    box.removeEventListener("touchmove", onMove, { capture: true });
+    box.removeEventListener("touchend", onEnd, { capture: true });
+    box.removeEventListener("touchcancel", onEnd, { capture: true });
   };
 }
