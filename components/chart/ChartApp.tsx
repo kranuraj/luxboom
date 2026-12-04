@@ -938,6 +938,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         if (tableRoom[name] && chart.getIndicatorByPaneId(id, name)) chart.setPaneOptions({ id, gap: { top: tableRoom[name], bottom: 0.1 } });
       }
     });
+    // Phones: tap for the crosshair, drag to move it (the chart stays still), tap again to put it away.
+    // First of the touch handlers, so while the crosshair is up no other one sees the finger.
+    const detachDrag = touchCrosshair(chart, box, shownPanes, () => toolRef.current !== null || pendingId.current !== null || selectedRef.current !== null);
     const detachTouch = attachTouchPriceScale(chart, box, shownPanes, () => pendingId.current !== null || selectedRef.current !== null, saveHeight, (id) => toggleMaxRef.current(id));
     // Desktop: a double-click inside a panel (not while drawing or with a drawing selected) does the same.
     const onDbl = (e: MouseEvent) => {
@@ -981,8 +984,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     };
     box.addEventListener("mouseup", onPointerUp);
     const detachTime = attachTimeAxis(chart, box);
-    // Phones: tap for the crosshair, drag to move it (the chart stays still), tap again to put it away.
-    const detachDrag = touchCrosshair(chart, box, shownPanes, () => toolRef.current !== null || pendingId.current !== null || selectedRef.current !== null);
     const detachPinch = attachPinch(chart, box);
     const detachMousePan = attachMousePan(chart, box, shownPanes, () => pendingId.current !== null || selectedRef.current !== null);
     return () => {

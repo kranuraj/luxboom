@@ -306,8 +306,11 @@ test("phones: a tap shows the crosshair, a drag moves it (the chart stays still)
   const c1 = await cross();
   expect(c1).not.toBeNull();
   const before = await first();
-  // Dragged from elsewhere on the chart: the crosshair moves by the finger's movement.
-  await drag(x - 60, y + 80, 100, -40);
+  const yRange = () => page.evaluate(() => JSON.stringify((window as unknown as { __lbChart: { getDrawPaneById(id: string): { getAxisComponent(): { getRange(): unknown } } } }).__lbChart.getDrawPaneById("candle_pane").getAxisComponent().getRange()));
+  const yBefore = await yRange();
+  // Dragged from elsewhere on the chart: the crosshair moves by the finger's movement (mostly up and down).
+  await drag(x - 60, y + 80, 100, -140);
+  expect(await yRange()).toBe(yBefore);
   const c2 = (await cross())!;
   expect(c2.x - c1!.x).toBeGreaterThan(80);
   expect(await first()).toBe(before);
@@ -328,15 +331,24 @@ test("a pinch zooms smoothly: shaky fingers never make the candles jump back and
   const cx = box.x + box.width * 0.5;
   const at = (d: number) => [{ x: cx - d, y: cy, id: 0 }, { x: cx + d, y: cy + 2, id: 1 }];
   const space = () => page.evaluate(() => (window as unknown as { __lbChart: { getBarSpace(): number } }).__lbChart.getBarSpace());
+  const yRange = () => page.evaluate(() => JSON.stringify((window as unknown as { __lbChart: { getDrawPaneById(id: string): { getAxisComponent(): { getRange(): unknown } } } }).__lbChart.getDrawPaneById("candle_pane").getAxisComponent().getRange()));
+  const auto = () => page.evaluate(() => (window as unknown as { __lbChart: { getDrawPaneById(id: string): { getAxisComponent(): { getAutoCalcTickFlag(): boolean } } } }).__lbChart.getDrawPaneById("candle_pane").getAxisComponent().getAutoCalcTickFlag());
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(40) });
+  const y0 = await yRange();
   const seen: number[] = [];
+  const ys = new Set<string>();
   for (let k = 0; k <= 20; k++) {
     // Fingers closing, with a pixel or two of wobble each step (as real fingers do).
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(40 - k * 1.2 + (k % 2 ? 1.5 : -1.5)) });
     await page.waitForTimeout(20);
     seen.push(await space());
+    ys.add(await yRange());
   }
+  // The price scale holds still while zooming (no candles jumping up and down) ...
+  expect([...ys]).toEqual([y0]);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  // ... and fits the candles again once the fingers lift.
+  await expect.poll(auto).toBe(true);
   // Zooming out only ever narrows the candles; it never widens them again on a wobble.
   for (let k = 1; k < seen.length; k++) expect(seen[k], `step ${k}`).toBeLessThanOrEqual(seen[k - 1] + 1e-3);
   expect(seen[seen.length - 1]).toBeLessThan(seen[0]);
