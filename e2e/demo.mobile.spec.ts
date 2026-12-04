@@ -281,7 +281,7 @@ test("phone chart: star at the top right, the bottom ticker opens search with th
   await expect(page.getByText("Chart image copied")).toBeVisible();
 });
 
-test("phones: a tap shows the crosshair, a drag moves it (the chart stays still), a tap hides it and drags scroll", async ({ page, context }) => {
+test("phones: no crosshair from a tap; a long press shows it and the held finger moves it with the chart still; a tap hides it", async ({ page, context }) => {
   await page.goto("/chart/NSE/RELIANCE");
   await expect(page.getByTestId("chart").locator("canvas").first()).toBeVisible();
   await page.waitForFunction(() => Boolean((window as unknown as { __lbChart?: unknown }).__lbChart));
@@ -302,10 +302,24 @@ test("phones: a tap shows the crosshair, a drag moves it (the chart stays still)
     for (let k = 1; k <= 10; k++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: fx + (dx * k) / 10, y: fy + (dy * k) / 10 }] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   };
+  // A tap: no crosshair.
   await tap(x, y);
-  const c1 = await cross();
-  expect(c1).not.toBeNull();
+  expect(await cross()).toBeNull();
   const before = await first();
+  const yR0 = await page.evaluate(() => JSON.stringify((window as unknown as { __lbChart: { getDrawPaneById(id: string): { getAxisComponent(): { getRange(): unknown } } } }).__lbChart.getDrawPaneById("candle_pane").getAxisComponent().getRange()));
+  // A long press: the crosshair under the finger; moving the held finger moves it, the chart stays put.
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  await page.waitForTimeout(700);
+  const c0 = (await cross())!;
+  expect(c0).not.toBeNull();
+  for (let k = 1; k <= 10; k++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - 8 * k, y: y + 6 * k }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.waitForTimeout(300);
+  const c1 = (await cross())!;
+  expect(c1).not.toBeNull();
+  expect(c0.x - c1.x).toBeGreaterThan(60);
+  expect(await first()).toBe(before);
+  expect(await page.evaluate(() => JSON.stringify((window as unknown as { __lbChart: { getDrawPaneById(id: string): { getAxisComponent(): { getRange(): unknown } } } }).__lbChart.getDrawPaneById("candle_pane").getAxisComponent().getRange()))).toBe(yR0);
   const yRange = () => page.evaluate(() => JSON.stringify((window as unknown as { __lbChart: { getDrawPaneById(id: string): { getAxisComponent(): { getRange(): unknown } } } }).__lbChart.getDrawPaneById("candle_pane").getAxisComponent().getRange()));
   const yBefore = await yRange();
   // Dragged from elsewhere on the chart: the crosshair moves by the finger's movement (mostly up and down).
