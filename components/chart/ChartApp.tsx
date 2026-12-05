@@ -349,7 +349,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const splitStart = useRef(payload.symbol);
   if (!split) splitStart.current = payload.symbol;
   /** The channel this chart talks on: as the bare side, or as the page with its split on. */
-  const chanId = paneId ?? (split ? splitId : null);
+  // The other side starts loading when the split button is hovered, so it is usually ready by the click.
+  const [splitWarm, setSplitWarm] = useState(false);
+  const [otherReady, setOtherReady] = useState(false);
+  const chanId = paneId ?? (split || splitWarm ? splitId : null);
   const post = (m: SplitOut) => splitCh.current?.postMessage({ ...m, from: selfId.current });
   const pendingId = useRef<string | null>(null);
   const saveTimer = useRef<number | null>(null);
@@ -2538,6 +2541,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         unplaced.current = [];
         restore(c, m.list as SavedDrawing[]);
         snap.current = serialize();
+      } else if (m.t === "ready") {
+        setOtherReady(true);
       } else if (m.t === "tool") {
         if (m.id !== toolRef.current) pickToolRef.current(m.id as ToolId | null);
       } else if (m.t === "stock") {
@@ -2551,6 +2556,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chanId]);
+  // The bare side tells the page once its chart is drawn, so the page can drop its spinner.
+  useEffect(() => {
+    if (paneId && settled) post({ t: "ready" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paneId, settled]);
+  const otherSrc = `${otherTf}:${split ? splitStart.current : payload.symbol}`;
+  useEffect(() => setOtherReady(false), [otherSrc]);
   const goTo = (item: { exchange: string; symbol: string } | null) => {
     if (!item) return;
     setMenu(null);
@@ -3404,6 +3416,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                 className="tb-btn tb-icon tb-split"
                 aria-pressed={split}
                 aria-label={split ? "One chart" : "Split view: weekly and daily"}
+                onPointerEnter={() => setSplitWarm(true)}
+                onFocus={() => setSplitWarm(true)}
                 data-tip={split ? "One chart" : "Split view: weekly | daily"}
                 onClick={() => {
                   setSplit(!split);
@@ -3775,13 +3789,20 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             )}
           </div>
         </div>
-          {split && !paneId && (
-            <iframe
-              key={`${splitId}:${otherTf}`}
-              className="ct-other"
-              src={`/chart/${exchange}/${encodeURIComponent(splitStart.current)}?tf=${otherTf}&pane=${splitId}`}
-              title={`${symbol} ${otherTf === "W" ? "weekly" : "daily"} chart`}
-            />
+          {(split || splitWarm) && !paneId && (
+            <div className="ct-other" data-warm={split ? undefined : ""} aria-hidden={split ? undefined : true}>
+              <iframe
+                key={`${splitId}:${otherTf}`}
+                src={`/chart/${exchange}/${encodeURIComponent(splitStart.current)}?tf=${otherTf}&pane=${splitId}`}
+                title={`${symbol} ${otherTf === "W" ? "weekly" : "daily"} chart`}
+                tabIndex={split ? undefined : -1}
+              />
+              {!otherReady && (
+                <div className="ct-loading" aria-hidden="true">
+                  <span className="ct-spinner" aria-hidden="true" />
+                </div>
+              )}
+            </div>
           )}
         </div>
         {!compact && (

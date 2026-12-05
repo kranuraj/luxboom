@@ -954,3 +954,17 @@ test("Object tree → Drawings: this stock's drawings, hide one (saved), delete 
   await expect.poll(async () => (await drawings()).length).toBe(1);
   await expect(tree.getByRole("tab", { name: "Drawings (1)" })).toBeVisible();
 });
+
+test("split view: the other side loads on hover and shows a spinner until its chart is drawn", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await open(page);
+  const btn = page.getByRole("button", { name: "Split view: weekly and daily" });
+  await btn.hover();
+  const other = page.locator(".ct-other");
+  await expect(other).toHaveAttribute("data-warm", "");
+  await btn.click();
+  await expect(other).not.toHaveAttribute("data-warm", "");
+  await expect(other.locator("iframe")).toBeVisible();
+  await expect(other.locator(".ct-loading")).toHaveCount(0, { timeout: 15_000 });
+  await page.getByRole("button", { name: "One chart" }).click();
+});

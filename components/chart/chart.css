@@ -4040,3 +4040,8 @@ label.sd-row.sd-check {
 @media (max-width: 720px) {
   .al-field { grid-template-columns: 1fr; gap: 4px; }
 }
+
+/* Split view: the other side sits in a box with its own spinner; hovering the split button loads it out of sight. */
+.ct-other { position: relative; }
+.ct-other > iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; }
+.ct-other[data-warm] { position: fixed; left: -10000px; top: 0; width: 50vw; height: 80vh; visibility: hidden; pointer-events: none; }
