@@ -9,7 +9,9 @@ export type SplitMsg =
   | { t: "draw"; from: string; ex: string; sym: string; list: unknown[] }
   | { t: "stock"; from: string; ex: string; sym: string }
   /** The drawing tool picked on either side (null: none), so the shared tool rail works on both. */
-  | { t: "tool"; from: string; id: string | null };
+  | { t: "tool"; from: string; id: string | null }
+  /** The bare side's chart is drawn. */
+  | { t: "ready"; from: string };
 
 /** This chart's split id, when it is one side of a split view (?pane=<id>). */
 export function splitPaneId(): string | null {

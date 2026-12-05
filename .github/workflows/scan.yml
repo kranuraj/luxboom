@@ -110,6 +110,15 @@ jobs:
           LUXBOOM_ENGINE_KEY: ${{ secrets.LUXBOOM_ENGINE_KEY }}
           SCHEDULED_RUN: ${{ github.event_name == 'schedule' || inputs.automatic == true }}
         run: python scan.py BSE
+      # Members' alerts, against the prices just stored (only stocks someone has an alert on).
+      - name: Check alerts
+        if: ${{ !cancelled() && steps.plan.outputs.exchanges != '' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python alerts.py
       - name: Store NSE price files
         if: ${{ !cancelled() && contains(steps.plan.outputs.exchanges, 'NSE') }}
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0

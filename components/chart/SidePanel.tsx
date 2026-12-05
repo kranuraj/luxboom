@@ -1,6 +1,6 @@
 "use client";
 
-import { Blend, Bookmark, Layers, Check, Coins, ChevronDown, Circle, Diamond, GripVertical, ListPlus, Pencil, Plus, Trash2, Undo2, X } from "lucide-react";
+import { AlarmClock, Blend, Bookmark, Layers, Check, Coins, ChevronDown, Circle, Diamond, GripVertical, ListPlus, Pencil, Plus, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StockLogo } from "@/components/StockLogo";
 import { toast } from "@/lib/toast";
@@ -27,7 +27,7 @@ import {
 // The chart's right side, as on TradingView: a strip of icons on the far right (the watch list, then
 // the screener's lists) and, beside it, the panel of the one picked. Click a stock to switch to it.
 
-export type PanelId = "watch" | "markets" | "tree" | Exclude<SearchTab, "all">;
+export type PanelId = "watch" | "markets" | "tree" | "alerts" | Exclude<SearchTab, "all">;
 type Go = (item: WatchItem, listName: string, items: WatchItem[]) => void;
 
 export const PANELS: { id: PanelId; label: string }[] = [
@@ -63,17 +63,27 @@ type Props = {
   indicators?: IndicatorSwitch[];
   /** The Object tree (its own icon under the lists, after a divider). */
   tree?: React.ReactNode;
+  /** The Alerts panel and how many alerts went off unseen. */
+  alerts?: React.ReactNode;
+  alertsNew?: number;
 };
 
 export type IndicatorSwitch = { id: IndicatorId; label: string; on: boolean; disabled?: boolean; toggle: () => void };
 
 /** Desktop: the icon strip and the open panel. */
-export function SidePanel({ demo, exchange, current, open, onOpen, onGo, onList, indicators = [], tree }: Props) {
+export function SidePanel({ demo, exchange, current, open, onOpen, onGo, onList, indicators = [], tree, alerts, alertsNew = 0 }: Props) {
   return (
     <div className="sp">
       {open && (
-        <aside className="sp-panel" aria-label={open === "tree" ? "Object tree" : PANELS.find((p) => p.id === open)?.label}>
-          {open === "tree" ? (
+        <aside className="sp-panel" aria-label={open === "tree" ? "Object tree" : open === "alerts" ? "Alerts" : PANELS.find((p) => p.id === open)?.label}>
+          {open === "alerts" ? (
+            <>
+              <div className="sp-head">
+                <h2 className="sp-title">Alerts</h2>
+              </div>
+              {alerts}
+            </>
+          ) : open === "tree" ? (
             <>
               <div className="sp-head">
                 <h2 className="sp-title">Object tree</h2>
@@ -100,6 +110,12 @@ export function SidePanel({ demo, exchange, current, open, onOpen, onGo, onList,
               <Layers size={18} strokeWidth={1.8} aria-hidden="true" />
             </button>
           </>
+        )}
+        {alerts && (
+          <button type="button" className="sp-rail-btn sp-alerts" aria-pressed={open === "alerts"} aria-label={alertsNew ? `Alerts, ${alertsNew} new` : "Alerts"} title="Alerts" onClick={() => onOpen(open === "alerts" ? null : "alerts")}>
+            <AlarmClock size={18} strokeWidth={1.8} aria-hidden="true" />
+            {alertsNew > 0 && <span className="tb-badge sp-badge">{alertsNew > 9 ? "9+" : alertsNew}</span>}
+          </button>
         )}
         {indicators.length > 0 && (
           <div className="sp-inds" role="group" aria-label="Indicators">

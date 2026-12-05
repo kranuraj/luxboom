@@ -76,6 +76,8 @@ they confirm them.
 
 - [x] (Done 5 Dec.) **Earnings dates on the chart:** run `supabase/earnings.sql` in the Supabase SQL editor (one members-only table), then tell Claude. Claude then fills it once (GitHub Actions → Earnings dates, about 20 minutes) and the chart code waits on `next` until then.
 
+- [x] (Done 5 Dec, schedule 15.) **Alerts:** run `supabase/alerts.sql` in the Supabase SQL editor (each member's alerts and alert log, 50 active each, log kept 90 days), then tell Claude. The alerts code waits on `next` until then.
+
 ## Usage safeguards (keep within the free plans)
 
 - [ ] GitHub → Settings → Billing → Actions spending limit: keep it at **$0**, so scans pause instead of charging.
@@ -168,7 +170,7 @@ they confirm them.
 
 ## Future: Alerts (planned 3 Dec, not started; waiting on the owner's 3 answers)
 
-- [ ] **Owner to decide:** (1) delivery: in-app + web push only, or Telegram too? (2) does a watch list alert count as 1 of the 50? (3) Markets (BTC, gold, EUR) near-live price alerts now, or later?
+- [x] **Owner decided (5 Dec):** (1) in the app and browser notifications only (no Telegram); (2) a watch list alert counts as 1 of the 50; (3) Markets (BTC, gold, EUR) alerts later. Follow TradingView's alert features.
 - [ ] **Stage 1:** price alerts (above / below / crossing a price, % move in a day, near 52-week high, crossing an EMA / Anchored VWAP / LuxRail band), alerts on a drawn horizontal or trend line, the Alerts panel (bell on the right strip; under More on phones; "Alert" button in the top bar) with Alerts and Log tabs (edit, pause, delete), in-app pop-ups. Limit: 50 active alerts per member, enforced in the database. Trigger: once, or every time (at most once a day per stock); expiry (default 1 month); optional note.
 - [ ] **Stage 2:** indicator events, a few at a time: GD Breakout (purple candle), Green Dot, Red Dot, Golden Cross, Momentum ▲, A/Y/Q volume record; LuxRS new high / new high before price / crosses; LuxRail close above / below; price-action structure break; Double bottom breakout, VCP; Squeeze fires; RSI 70 / 30; pocket pivot, high-volume day. Ideas: one alert for a whole watch list; "stock entered a screener list". Indicator events only the chart code works out today must be added to the scanner.
 - [ ] **Stage 3:** web push to the browser and the Android app (free; the push keys go with the scan's secrets; Android app rebuild).

@@ -70,7 +70,7 @@ test("top toolbar: daily, weekly and monthly candles, chart types, and coming-so
   await expect(bar.getByRole("radio", { name: "Line" })).toHaveAttribute("aria-checked", "true");
   await bar.getByRole("radio", { name: "Candles", exact: true }).click();
 
-  for (const name of ["4h: coming soon", "Alert: coming soon"]) {
+  for (const name of ["4h: coming soon"]) {
     await bar.getByRole("button", { name }).click({ force: true });
     await expect(bar.getByRole("button", { name })).toHaveAttribute("aria-disabled", "true");
   }
@@ -896,9 +896,9 @@ test("candle colours: body, borders and wick in Chart settings; LuxBoom's colour
   await open(page);
   await page.getByRole("button", { name: "Chart settings" }).evaluate((e) => (e as HTMLElement).click());
   const dialog = page.getByRole("dialog", { name: "Chart settings" });
-  // LuxBoom is on by default: the candle colours wait.
-  await expect(dialog.getByText("LuxBoom is on, so candles use LuxBoom's colours")).toBeVisible();
-  await expect(dialog.getByRole("checkbox", { name: "Wick" })).toBeDisabled();
+  // LuxBoom is on by default: LuxBoom colours the candles, the settings stay editable.
+  await expect(dialog.getByText("LuxBoom is on, so it colours the candles for now")).toBeVisible();
+  await expect(dialog.getByRole("checkbox", { name: "Wick" })).toBeEnabled();
   await page.evaluate(() => {
     const p = JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}");
     localStorage.setItem("lb_chart_prefs", JSON.stringify({ ...p, panels: { ...(p.panels ?? {}), boom: false } }));
@@ -923,4 +923,84 @@ test("earnings: E markers on by default, switched off in Chart settings and reme
   await page.reload();
   await page.getByRole("button", { name: "Chart settings" }).evaluate((e) => (e as HTMLElement).click());
   await expect(page.getByRole("dialog", { name: "Chart settings" }).getByRole("checkbox", { name: /Earnings/ })).not.toBeChecked();
+});
+
+test("Object tree → Drawings: this stock's drawings, hide one (saved), delete one", async ({ page }) => {
+  await open(page);
+  const drawings = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]"));
+  const box = (await chart(page).boundingBox())!;
+  const drag = async (fx0: number, fy0: number, fx1: number, fy1: number) => {
+    await page.waitForTimeout(600);
+    await page.mouse.move(box.x + box.width * fx0, box.y + box.height * fy0);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * fx1, box.y + box.height * fy1, { steps: 8 });
+    await page.mouse.up();
+  };
+  await expect(page.getByRole("button", { name: "Rectangle" })).toBeEnabled();
+  await page.getByRole("button", { name: "Rectangle" }).click();
+  await drag(0.3, 0.2, 0.45, 0.35);
+  await page.getByRole("button", { name: "Trend line" }).click();
+  await drag(0.2, 0.5, 0.5, 0.3);
+  await expect.poll(async () => (await drawings()).length).toBe(2);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Object tree" }).click();
+  const tree = page.getByRole("complementary", { name: "Object tree" });
+  await tree.getByRole("tab", { name: "Drawings (2)" }).click();
+  // Newest on top.
+  await expect(tree.locator(".ot-row .ot-label")).toHaveText(["Trend line", "Rectangle"]);
+  await tree.getByRole("button", { name: "Hide Rectangle" }).click();
+  await expect.poll(async () => (await drawings()).find((d: { name: string }) => d.name === "rect")?.hidden).toBe(true);
+  await tree.getByRole("button", { name: "Delete Trend line" }).click();
+  await expect.poll(async () => (await drawings()).length).toBe(1);
+  await expect(tree.getByRole("tab", { name: "Drawings (1)" })).toBeVisible();
+});
+
+test("split view: the other side loads on hover and shows a spinner until its chart is drawn", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await open(page);
+  const btn = page.getByRole("button", { name: "Split view: weekly and daily" });
+  await btn.hover();
+  const other = page.locator(".ct-other");
+  await expect(other).toHaveAttribute("data-warm", "");
+  await btn.click();
+  await expect(other).not.toHaveAttribute("data-warm", "");
+  await expect(other.locator("iframe")).toBeVisible();
+  await expect(other.locator(".ct-loading")).toHaveCount(0, { timeout: 15_000 });
+  await page.getByRole("button", { name: "One chart" }).click();
+});
+
+test("alerts: create on the stock, see it in the panel, pause and delete it", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await open(page);
+  await page.getByRole("button", { name: "Create alert" }).click();
+  const dialog = page.getByRole("dialog", { name: /Create alert on RELIANCE/ });
+  await dialog.getByRole("spinbutton", { name: "Value" }).fill("1000");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: "Alerts", exact: true }).click();
+  const panel = page.getByRole("complementary", { name: "Alerts" });
+  await expect(panel.getByText("Alerts (1/50)")).toBeVisible();
+  const item = panel.locator(".al-item").first();
+  await expect(item).toContainText("RELIANCE");
+  await item.getByRole("button", { name: /^Pause / }).click();
+  await expect(panel.getByText("Alerts (0/50)")).toBeVisible();
+  await expect(item).toContainText("Paused");
+  await item.getByRole("button", { name: /^Delete / }).click();
+  await expect(panel.locator(".al-item")).toHaveCount(0);
+});
+
+test("alerts: a horizontal line offers an alert on its price", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await open(page);
+  await page.evaluate(() => localStorage.removeItem("lb_demo_alerts"));
+  await page.getByRole("button", { name: "Horizontal line" }).click();
+  await clickAt(page, 0.5, 0.3);
+  const add = page.getByRole("button", { name: "Add alert on drawing" });
+  if (!(await add.isVisible())) await clickAt(page, 0.5, 0.3);
+  await add.click();
+  const dialog = page.getByRole("dialog", { name: /Create alert/ });
+  await expect(dialog.getByLabel("Compared with")).toHaveValue("value");
+  await expect(dialog.getByRole("spinbutton", { name: "Value" })).not.toHaveValue("");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByText("Alert created").first()).toBeVisible();
 });

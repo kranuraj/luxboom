@@ -20,7 +20,7 @@ permissions:
 jobs:
   earnings:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: scanner

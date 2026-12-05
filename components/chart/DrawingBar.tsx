@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Copy, Lock, LockOpen, Trash2 } from "lucide-react";
+import { AlarmClockPlus, Copy, Lock, LockOpen, Trash2 } from "lucide-react";
 import { ColorPicker } from "./ColorPicker";
 import { markSettingsChanged } from "@/lib/chart/settings-sync";
 import { SHAPES, SIZED, type DrawStyle, type ToolId } from "./tools";
@@ -27,9 +27,11 @@ type Props = {
   onClone: () => void;
   locked: boolean;
   onLock: () => void;
+  /** Lines and channels: make a price alert on this drawing. */
+  onAlert?: () => void;
 };
 
-export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked, onLock }: Props) {
+export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked, onLock, onAlert }: Props) {
   const shape = SHAPES.has(tool);
   const text = tool === "lbText";
   const emoji = tool === "lbEmoji";
@@ -197,6 +199,11 @@ export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked
         </label>
       )}
       <div className="db-group">
+        {onAlert && (
+          <button type="button" className="db-btn" aria-label="Add alert on drawing" title="Add alert" onClick={onAlert}>
+            <AlarmClockPlus size={16} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+        )}
         <button type="button" className="db-btn" aria-label={locked ? "Unlock drawing" : "Lock drawing"} aria-pressed={locked} title={locked ? "Unlock" : "Lock"} onClick={onLock}>
           {locked ? <Lock size={16} strokeWidth={1.8} aria-hidden="true" /> : <LockOpen size={16} strokeWidth={1.8} aria-hidden="true" />}
         </button>

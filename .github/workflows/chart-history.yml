@@ -18,6 +18,7 @@ on:
         default: all
   schedule:
     - cron: "17 3 * * 0" # Sundays 08:47 IST: new and restated stocks only
+    - cron: "47 15 * * 1-5" # weekdays 21:17 IST, after the evening scan: new listings only
 
 permissions:
   contents: read
@@ -56,8 +57,17 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: .venv/bin/python chart_history.py "${{ inputs.exchange }}" "${{ inputs.mode }}"
+      - name: Nightly new listings
+        if: ${{ github.event_name == 'schedule' && github.event.schedule != '17 3 * * 0' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          for ex in NSE BSE; do
+            .venv/bin/python chart_history.py "$ex" missing
+          done
       - name: Weekly upkeep
-        if: ${{ github.event_name == 'schedule' }}
+        if: ${{ github.event_name == 'schedule' && github.event.schedule == '17 3 * * 0' }}
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
