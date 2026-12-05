@@ -67,6 +67,7 @@ def main() -> int:
     symbols = chart_symbols("NSE")
     log(f"{len(symbols)} NSE stocks")
     found = 0
+    failed = 0
     for k, sym in enumerate(symbols, 1):
         past, upcoming = dates_for(sym)
         if past or upcoming:
@@ -74,14 +75,19 @@ def main() -> int:
             rows = [{"exchange": "NSE", "symbol": sym, "day": d, "upcoming": False} for d in past]
             if upcoming:
                 rows.append({"exchange": "NSE", "symbol": sym, "day": upcoming, "upcoming": True})
-            # Replace the stock's dates (an expected date moves as the company announces it).
-            requests.delete(f"{url}/rest/v1/earnings?exchange=eq.NSE&symbol=eq.{sym}", headers=head, timeout=60).raise_for_status()
-            requests.post(f"{url}/rest/v1/earnings", headers=head, json=rows, timeout=60).raise_for_status()
+            # Replace the stock's dates (an expected date moves as the company announces it). The symbol goes
+            # as a query parameter so names like M&M are encoded; one stock's failure doesn't stop the run.
+            try:
+                requests.delete(f"{url}/rest/v1/earnings", params={"exchange": "eq.NSE", "symbol": f"eq.{sym}"}, headers=head, timeout=60).raise_for_status()
+                requests.post(f"{url}/rest/v1/earnings", headers=head, json=rows, timeout=60).raise_for_status()
+            except requests.RequestException as e:
+                failed += 1
+                log(f"  {sym}: not saved ({e})")
         if k % 100 == 0:
             log(f"  {k}/{len(symbols)}: {found} with dates")
         time.sleep(0.2)
-    log(f"Done: {found} of {len(symbols)} stocks have earnings dates.")
-    return 0
+    log(f"Done: {found} of {len(symbols)} stocks have earnings dates; {failed} not saved.")
+    return 1 if failed > 50 else 0
 
 
 if __name__ == "__main__":
