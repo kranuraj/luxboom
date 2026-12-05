@@ -14,6 +14,8 @@ from datetime import date, datetime, timezone
 
 import requests
 
+import push
+
 URL = os.environ["SUPABASE_URL"].rstrip("/")
 KEY = os.environ["SUPABASE_SERVICE_KEY"]
 HEAD = {"apikey": KEY, "Authorization": f"Bearer {KEY}", "Content-Type": "application/json"}
@@ -53,8 +55,9 @@ def get(path: str) -> list[dict]:
         start += 1000
 
 
-def send(method: str, path: str, body=None) -> None:
-    requests.request(method, f"{URL}/rest/v1/{path}", headers={**HEAD, "Prefer": "return=minimal"}, json=body, timeout=60).raise_for_status()
+def send(method: str, path: str, body=None, upsert: bool = False) -> None:
+    prefer = "return=minimal" + (",resolution=merge-duplicates" if upsert else "")
+    requests.request(method, f"{URL}/rest/v1/{path}", headers={**HEAD, "Prefer": prefer}, json=body, timeout=60).raise_for_status()
 
 
 def candles(exchange: str, symbol: str, long: bool) -> dict[str, list[float]] | None:
@@ -151,6 +154,13 @@ def check(a: dict, c: dict, prev_price: float | None) -> tuple[bool, float, str]
 
 
 def main() -> int:
+    # The push key goes out first, so members can turn notifications on before any alert fires.
+    try:
+        priv, public_key = push.keys(KEY)
+        push.publish(get, send, public_key)
+    except Exception as e:  # noqa: BLE001
+        priv = None
+        log(f"Push key not published ({e})")
     try:
         alerts = get("alerts?active=eq.true&select=*")
     except requests.HTTPError as e:
@@ -219,6 +229,11 @@ def main() -> int:
     for start in range(0, len(logs), 200):
         send("POST", "alert_log", logs[start : start + 200])
     log(f"{len(live)} alerts checked, {fired_n} fired ({len(logs)} log entries).")
+    if priv is not None:
+        try:
+            push.deliver(get, send, priv, logs, log)
+        except Exception as e:  # noqa: BLE001 - before supabase/push.sql, or any push problem
+            log(f"Push not sent ({e})")
     return 0
 
 

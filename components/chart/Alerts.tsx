@@ -4,6 +4,7 @@ import { Bell, Pause, Pencil, Play, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CONDITIONS, conditionKind, deleteAlert, describe, clearLog, MAX_ALERTS, saveAlert, setAlertActive, type Alert, type AlertCondition, type AlertInput, type AlertLog, type AlertTarget, type Level } from "@/lib/alerts";
 import { toast } from "@/lib/toast";
+import { disablePush, enablePush, pushState, type PushState } from "@/lib/push";
 
 // TradingView's alerts: the Create alert dialog and the Alerts panel (Alerts and Log tabs).
 
@@ -83,8 +84,11 @@ export function AlertDialog({ demo, seed, onClose, onSaved }: { demo: boolean; s
     try {
       const a = await saveAlert(demo, input, e?.id);
       toast(e ? "Alert changed" : "Alert created");
-      // Browser notifications, asked once when the first alert is made.
-      if (typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission().catch(() => undefined);
+      // Notifications (also with the site / app closed), asked once when the first alert is made.
+      if (typeof Notification !== "undefined" && Notification.permission === "default") {
+        if (demo) void Notification.requestPermission().catch(() => undefined);
+        else void enablePush().catch(() => undefined);
+      }
       onSaved(a);
       onClose();
     } catch (err) {
@@ -237,6 +241,20 @@ export function AlertsPanel({
     }
     onChanged();
   };
+  const [push, setPush] = useState<PushState | null>(null);
+  useEffect(() => {
+    if (!demo) void pushState().then(setPush).catch(() => setPush("unsupported"));
+  }, [demo]);
+  const flipPush = async () => {
+    try {
+      const next = push === "on" ? await disablePush() : await enablePush();
+      setPush(next);
+      if (next === "on") toast("Notifications on for this device");
+      else if (next === "blocked") toast("Notifications are blocked. Allow them for this site in your browser or phone settings.", { tone: "error" });
+    } catch (err) {
+      toast((err as Error).message, { tone: "error" });
+    }
+  };
   const expired = (a: Alert) => Boolean(a.expires_at && new Date(a.expires_at) < new Date());
   return (
     <div className="ot-wrap al-panel">
@@ -248,6 +266,16 @@ export function AlertsPanel({
           Log{unseen ? ` (${unseen} new)` : ""}
         </button>
       </div>
+      {push && push !== "unsupported" && (
+        <div className="al-push">
+          <span>{push === "on" ? "Notifications on for this device, also when LuxBoom is closed." : push === "blocked" ? "Notifications are blocked for this site." : "Get alerts on this device even when LuxBoom is closed."}</span>
+          {push !== "blocked" && (
+            <button type="button" className="sd-reset" onClick={() => void flipPush()}>
+              {push === "on" ? "Turn off" : "Turn on"}
+            </button>
+          )}
+        </div>
+      )}
       {tab === "alerts" ? (
         alerts.length ? (
           <ul className="al-list">
