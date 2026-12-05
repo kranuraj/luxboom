@@ -174,8 +174,9 @@ def from_nse(exchange: str, syms: list[str], start: date, cut: pd.Timestamp) -> 
         return 0
     since = date.fromisoformat(os.environ.get("NSE_FROM", "1995-01-01"))
     hist = nse_prices.history(since, cut.date(), log=log, symbols=todo)
-    if len(hist) < len(todo) // 5:
+    if not hist:
         # NSE's files didn't come through (blocked or down): mark nothing, so a later run can try again.
+        # (Few found is fine: most of these are new listings with nothing before the chart's window.)
         log(f"Only {len(hist)} of {len(todo)} stocks found in NSE's files: stopping without changes.")
         return 1
     done = empty = 0
