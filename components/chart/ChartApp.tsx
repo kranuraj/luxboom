@@ -1423,6 +1423,45 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [market, symbol, tf, kind]);
 
+  // Drawings follow the member across devices: when this tab comes back into view (or the window
+  // gets focus), fetch the saved copy again and show it if another device changed it. Skipped while
+  // a change here is still waiting to be saved, or something is being drawn, picked or typed.
+  const busyRef = useRef(false);
+  busyRef.current = Boolean(tool || selected || textEdit);
+  useEffect(() => {
+    let last = 0;
+    const sync = () => {
+      const chart = chartRef.current;
+      if (document.hidden || !chart || !loaded.current || saveTimer.current || busyRef.current) return;
+      if (Date.now() - last < 3000) return;
+      last = Date.now();
+      const p = payloadRef.current;
+      loadDrawings(demo || p.exchange === "MKT", p.exchange, p.symbol).then(
+        (list) => {
+          const now = payloadRef.current;
+          if (now.exchange !== p.exchange || now.symbol !== p.symbol || saveTimer.current || busyRef.current) return;
+          if (JSON.stringify(list) === JSON.stringify(serialize())) return;
+          const old = [...ids.current];
+          ids.current.clear();
+          for (const id of old) chart.removeOverlay(id);
+          unplaced.current = [];
+          restore(chart, list);
+          snap.current = serialize();
+          undoStack.current = [];
+          redoStack.current = [];
+          setHistoryTick((n) => n + 1);
+        },
+        (e) => console.error("sync drawings:", e),
+      );
+    };
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+    };
+  }, [demo, restore, serialize]);
+
   // Quiet refresh every 30 minutes (the scan stores new candles a few times a day).
   useEffect(() => {
     // Fresh candles for the stock on screen, swapped in place like a switch (no page rebuild). Only
