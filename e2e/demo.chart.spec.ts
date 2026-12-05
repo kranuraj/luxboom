@@ -70,7 +70,7 @@ test("top toolbar: daily, weekly and monthly candles, chart types, and coming-so
   await expect(bar.getByRole("radio", { name: "Line" })).toHaveAttribute("aria-checked", "true");
   await bar.getByRole("radio", { name: "Candles", exact: true }).click();
 
-  for (const name of ["4h: coming soon", "Alert: coming soon"]) {
+  for (const name of ["4h: coming soon"]) {
     await bar.getByRole("button", { name }).click({ force: true });
     await expect(bar.getByRole("button", { name })).toHaveAttribute("aria-disabled", "true");
   }
@@ -896,9 +896,9 @@ test("candle colours: body, borders and wick in Chart settings; LuxBoom's colour
   await open(page);
   await page.getByRole("button", { name: "Chart settings" }).evaluate((e) => (e as HTMLElement).click());
   const dialog = page.getByRole("dialog", { name: "Chart settings" });
-  // LuxBoom is on by default: the candle colours wait.
-  await expect(dialog.getByText("LuxBoom is on, so candles use LuxBoom's colours")).toBeVisible();
-  await expect(dialog.getByRole("checkbox", { name: "Wick" })).toBeDisabled();
+  // LuxBoom is on by default: LuxBoom colours the candles, the settings stay editable.
+  await expect(dialog.getByText("LuxBoom is on, so it colours the candles for now")).toBeVisible();
+  await expect(dialog.getByRole("checkbox", { name: "Wick" })).toBeEnabled();
   await page.evaluate(() => {
     const p = JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}");
     localStorage.setItem("lb_chart_prefs", JSON.stringify({ ...p, panels: { ...(p.panels ?? {}), boom: false } }));
@@ -967,4 +967,40 @@ test("split view: the other side loads on hover and shows a spinner until its ch
   await expect(other.locator("iframe")).toBeVisible();
   await expect(other.locator(".ct-loading")).toHaveCount(0, { timeout: 15_000 });
   await page.getByRole("button", { name: "One chart" }).click();
+});
+
+test("alerts: create on the stock, see it in the panel, pause and delete it", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await open(page);
+  await page.getByRole("button", { name: "Create alert" }).click();
+  const dialog = page.getByRole("dialog", { name: /Create alert on RELIANCE/ });
+  await dialog.getByRole("spinbutton", { name: "Value" }).fill("1000");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: "Alerts", exact: true }).click();
+  const panel = page.getByRole("complementary", { name: "Alerts" });
+  await expect(panel.getByText("Alerts (1/50)")).toBeVisible();
+  const item = panel.locator(".al-item").first();
+  await expect(item).toContainText("RELIANCE");
+  await item.getByRole("button", { name: /^Pause / }).click();
+  await expect(panel.getByText("Alerts (0/50)")).toBeVisible();
+  await expect(item).toContainText("Paused");
+  await item.getByRole("button", { name: /^Delete / }).click();
+  await expect(panel.locator(".al-item")).toHaveCount(0);
+});
+
+test("alerts: a horizontal line offers an alert on its price", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await open(page);
+  await page.evaluate(() => localStorage.removeItem("lb_demo_alerts"));
+  await page.getByRole("button", { name: "Horizontal line" }).click();
+  await clickAt(page, 0.5, 0.3);
+  const add = page.getByRole("button", { name: "Add alert on drawing" });
+  if (!(await add.isVisible())) await clickAt(page, 0.5, 0.3);
+  await add.click();
+  const dialog = page.getByRole("dialog", { name: /Create alert/ });
+  await expect(dialog.getByLabel("Compared with")).toHaveValue("value");
+  await expect(dialog.getByRole("spinbutton", { name: "Value" })).not.toHaveValue("");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByText("Alert created").first()).toBeVisible();
 });

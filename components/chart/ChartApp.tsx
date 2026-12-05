@@ -35,7 +35,9 @@ import { fullOrder, layerZ, ObjectTree, type DrawingRow, type TreePane } from ".
 import { MarketsGroup, PanelIcon, PANELS, SidePanel, TabPanel, WatchPanel, type IndicatorSwitch, type PanelId } from "./SidePanel";
 import { StockLogo } from "@/components/StockLogo";
 import { matchBar, openSplitChannel, splitPaneId, type SplitMsg, type SplitOut } from "@/lib/chart/split";
-import { ArrowLeftRight, ArrowUp, Columns2 } from "lucide-react";
+import { AlarmClock, ArrowLeftRight, ArrowUp, Columns2 } from "lucide-react";
+import { AlertDialog, AlertsPanel, type AlertSeed } from "./Alerts";
+import { listAlerts, listLog, markSeen, type Alert, type AlertLog, type Level } from "@/lib/alerts";
 import { orderPanes, paneIds } from "./paneOrder";
 import { setEquivolume } from "./equivolume";
 import { IndicatorIcon } from "./IndicatorIcon";
@@ -449,11 +451,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, []);
-  const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | "watch" | "snap" | "tab" | "tree" | null>(null);
+  const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | "watch" | "snap" | "tab" | "tree" | "alerts" | null>(null);
   /** Sheets opened from the phone ⋯ menu look like the menu itself (a full-width bottom sheet). */
-  const mmSheet = menu === "watch" || menu === "tab" || menu === "tree" || (menu === "indicators" && compact);
+  const mmSheet = menu === "watch" || menu === "tab" || menu === "tree" || menu === "alerts" || (menu === "indicators" && compact);
   /** Phones: which of the screener's lists the list sheet shows. */
-  const [phoneTab, setPhoneTab] = useState<Exclude<PanelId, "watch" | "tree">>("gdb");
+  const [phoneTab, setPhoneTab] = useState<Exclude<PanelId, "watch" | "tree" | "alerts">>("gdb");
   const [list, setList] = useState<ChartList | null>(null);
   const [textEdit, setTextEdit] = useState<{ id: string; value: string; fresh: boolean; original?: string } | null>(null);
   /** Where the in-place text editor sits (over the text's point) and how it looks. */
@@ -3214,6 +3216,105 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const off = k === "rs" && !payload.rs;
     return { id, rows: [{ id, label: PANEL_TITLES[k], on: prefs.panels[k] && !off, disabled: off, toggle: () => panel(k) }] };
   });
+  // Alerts (TradingView's): made here, checked by the scanner after each scan; what went off is polled
+  // from the log and shown as a pop-up and, when allowed, a browser notification.
+  const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [alertLog, setAlertLog] = useState<AlertLog[]>([]);
+  const [alertSeed, setAlertSeed] = useState<AlertSeed | null>(null);
+  const seenLog = useRef<Set<number> | null>(null);
+  const loadAlerts = useCallback(async () => {
+    try {
+      const [a, l] = await Promise.all([listAlerts(demo), listLog(demo)]);
+      setAlerts(a);
+      setAlertLog(l);
+      const fresh = l.filter((x) => !x.seen && seenLog.current && !seenLog.current.has(x.id));
+      seenLog.current = new Set(l.map((x) => x.id));
+      for (const x of fresh.slice(0, 3)) {
+        toast(x.message, { action: { label: "Open", run: () => switchRef.current(x.exchange, x.symbol, payloadRef.current.tf) }, ms: 10000 });
+        if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden) {
+          const opts = { body: x.message, tag: `lb-alert-${x.id}`, icon: "/app-icons/icon-192.png", data: { url: `/chart/${x.exchange}/${encodeURIComponent(x.symbol)}` } };
+          // Phones (and the Android app) only notify through the service worker.
+          void navigator.serviceWorker?.getRegistration().then((reg) => {
+            if (reg) return reg.showNotification("LuxBoom alert", opts);
+            new Notification("LuxBoom alert", opts);
+          }).catch(() => undefined);
+        }
+      }
+    } catch {
+      /* not signed in or offline: try again next time */
+    }
+  }, [demo]);
+  useEffect(() => {
+    if (paneId) return;
+    void loadAlerts();
+    const t = window.setInterval(() => !document.hidden && void loadAlerts(), 60_000);
+    const vis = () => !document.hidden && void loadAlerts();
+    document.addEventListener("visibilitychange", vis);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", vis);
+    };
+  }, [loadAlerts, paneId]);
+  const alertsNew = alertLog.filter((l) => !l.seen).length;
+  const lastPrice = () => {
+    const c = payload.candles.close;
+    return c[c.length - 1] ?? 0;
+  };
+  const newAlert = (extra: Partial<AlertSeed> = {}) => {
+    setMenu(null);
+    setAlertSeed({ exchange, symbol, price: lastPrice(), ...extra });
+  };
+  /** The selected drawing as an alert's level: horizontal lines as a value, sloped lines as a line, boxes and channels as two edges. */
+  const drawingLevel = (): Partial<AlertSeed> | null => {
+    const o = selected ? chartRef.current?.getOverlayById(selected) : null;
+    const pts = (o?.points ?? []) as Array<{ timestamp?: number; value?: number }>;
+    const ok = (p?: { timestamp?: number; value?: number }) => p?.value != null && Number.isFinite(p.value);
+    if (!o || !ok(pts[0])) return null;
+    const line = (a: { timestamp?: number; value?: number }, b: { timestamp?: number; value?: number }, shift = 0): Level => ({ type: "line", t1: a.timestamp!, v1: a.value! + shift, t2: b.timestamp!, v2: b.value! + shift });
+    const sloped = (a: { timestamp?: number }, b: { timestamp?: number }) => a.timestamp != null && b.timestamp != null && a.timestamp !== b.timestamp;
+    switch (o.name) {
+      case "horizontalStraightLine":
+      case "horizontalRayLine":
+      case "priceLine":
+        return { line: { type: "value", value: pts[0].value! }, drawingKey: selected! };
+      case "segment":
+      case "rayLine":
+      case "arrow":
+        if (!ok(pts[1]) || !sloped(pts[0], pts[1])) return null;
+        return { line: line(pts[0], pts[1]), drawingKey: selected! };
+      case "rect": {
+        if (!ok(pts[1])) return null;
+        const [hi, lo] = [Math.max(pts[0].value!, pts[1].value!), Math.min(pts[0].value!, pts[1].value!)];
+        return { channel: { upper: { type: "value", value: hi }, lower: { type: "value", value: lo } }, drawingKey: selected! };
+      }
+      case "parallelStraightLine": {
+        if (!ok(pts[1]) || !ok(pts[2]) || !sloped(pts[0], pts[1])) return null;
+        const at = pts[0].value! + ((pts[1].value! - pts[0].value!) * (pts[2].timestamp! - pts[0].timestamp!)) / (pts[1].timestamp! - pts[0].timestamp!);
+        const d = pts[2].value! - at;
+        const a = line(pts[0], pts[1]);
+        const b = line(pts[0], pts[1], d);
+        return { channel: d > 0 ? { upper: b, lower: a } : { upper: a, lower: b }, drawingKey: selected! };
+      }
+    }
+    return null;
+  };
+  const selLevel = !market && !paneId ? drawingLevel() : null;
+  const alertsPanel = market ? null : (
+    <AlertsPanel
+      demo={demo}
+      alerts={alerts}
+      log={alertLog}
+      onChanged={() => {
+        const unseen = alertLog.filter((l) => !l.seen).map((l) => l.id);
+        void (unseen.length ? markSeen(demo, unseen) : Promise.resolve()).catch(() => undefined).then(loadAlerts);
+      }}
+      onEdit={(a) => newAlert({ exchange: a.exchange ?? exchange, symbol: a.symbol ?? symbol, edit: a })}
+      onGo={(ex, sym) => {
+        setMenu(null);
+        if (ex !== exchange || sym !== symbol) switchTo(ex, sym, tf);
+      }}
+    />
+  );
   const objectTree = (
     <ObjectTree
       drawings={drawingRows}
@@ -3393,10 +3494,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             )}
           </div>
           <span className="tb-sep" aria-hidden="true" />
-          <button type="button" className="tb-btn tb-wide tb-soon" aria-disabled="true" data-tip="Coming soon" aria-label="Alert: coming soon">
-            <AlarmClockPlus size={18} strokeWidth={1.8} aria-hidden="true" />
-            <span>Alert</span>
-          </button>
+          {!market && (
+            <button type="button" className="tb-btn tb-wide" data-tip="Create alert" aria-label="Create alert" onClick={() => newAlert()}>
+              <AlarmClockPlus size={18} strokeWidth={1.8} aria-hidden="true" />
+              <span>Alert</span>
+            </button>
+          )}
           <button type="button" className="tb-btn tb-wide" aria-pressed={replay !== null} data-tip="Bar replay" aria-label="Replay" onClick={() => (replay ? endReplay() : startReplay())}>
             <Rewind size={18} strokeWidth={1.8} aria-hidden="true" />
             <span>Replay</span>
@@ -3718,6 +3821,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               onChange={restyleSelected}
               onDelete={removeSelected}
               onClone={cloneSelected}
+              onAlert={selLevel ? () => newAlert(selLevel) : undefined}
               locked={selInfo.locked}
               onLock={lockSelected}
             />
@@ -3806,7 +3910,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           )}
         </div>
         {!compact && (
-          <SidePanel demo={demo} exchange={listExchange} current={{ exchange, symbol }} open={sidePanel} onOpen={openSide} onGo={goFromList} onList={onPanelList} indicators={indicatorSwitches.filter((i) => stars.includes(i.id as Panel))} tree={objectTree} />
+          <SidePanel demo={demo} exchange={listExchange} current={{ exchange, symbol }} open={sidePanel} onOpen={openSide} onGo={goFromList} onList={onPanelList} indicators={indicatorSwitches.filter((i) => stars.includes(i.id as Panel))} tree={objectTree} alerts={alertsPanel} alertsNew={alertsNew} />
         )}
       </div>
 
@@ -3890,6 +3994,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                 </button>
               </div>
               <div className="mm-tiles mm-tiles-3">
+                {!market && (
+                  <button type="button" className="mm-tile" onClick={() => setMenu("alerts")}>
+                    <AlarmClock size={28} strokeWidth={1.8} aria-hidden="true" />
+                    <span>Alerts{alertsNew ? ` (${alertsNew} new)` : ""}</span>
+                  </button>
+                )}
                 <button type="button" className="mm-tile" onClick={() => setMenu("tree")}>
                   <Layers size={28} strokeWidth={1.8} aria-hidden="true" />
                   <span>Object tree</span>
@@ -3912,7 +4022,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                   <span>Watch list</span>
                 </button>
                 {PANELS.filter((p) => p.id !== "watch").map((p) => (
-                  <button key={p.id} type="button" className="mm-tile" onClick={() => { setPhoneTab(p.id as Exclude<PanelId, "watch" | "tree">); setMenu("tab"); }}>
+                  <button key={p.id} type="button" className="mm-tile" onClick={() => { setPhoneTab(p.id as Exclude<PanelId, "watch" | "tree" | "alerts">); setMenu("tab"); }}>
                     <PanelIcon id={p.id} size={28} />
                     <span>{p.label}</span>
                   </button>
@@ -4043,18 +4153,18 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       )}
 
       {/* Opened from the ⋯ menu: the same bottom sheet as the menu itself. */}
-      {(menu === "list" || menu === "tf" || menu === "watch" || menu === "tab" || menu === "tree" || (menu === "indicators" && compact)) && (
+      {(menu === "list" || menu === "tf" || menu === "watch" || menu === "tab" || menu === "tree" || menu === "alerts" || (menu === "indicators" && compact)) && (
         <div className={mmSheet ? "ct-sheet-back ct-back-mm" : "ct-sheet-back"} onClick={() => setMenu(null)}>
           <div
             className={mmSheet ? (menu === "watch" || menu === "tab" ? "ct-sheet ct-sheet-mm ct-sheet-tall" : "ct-sheet ct-sheet-mm") : "ct-sheet"}
             role="dialog"
             aria-label={
-              menu === "watch" ? "Watch list" : menu === "tab" ? (PANELS.find((p) => p.id === phoneTab)?.label ?? "List") : menu === "list" ? (list?.name ?? "Stocks") : menu === "tf" ? "Timeframe" : menu === "indicators" ? "Indicators" : menu === "tree" ? "Object tree" : "More"
+              menu === "watch" ? "Watch list" : menu === "tab" ? (PANELS.find((p) => p.id === phoneTab)?.label ?? "List") : menu === "list" ? (list?.name ?? "Stocks") : menu === "tf" ? "Timeframe" : menu === "indicators" ? "Indicators" : menu === "tree" ? "Object tree" : menu === "alerts" ? "Alerts" : "More"
             }
             onClick={(e) => e.stopPropagation()}
           >
             {mmSheet && <span className="mm-grab" aria-hidden="true" />}
-            {(menu === "indicators" || menu === "tree") && (
+            {(menu === "indicators" || menu === "tree" || menu === "alerts") && (
               <header className="mm-head">
                 <div className="mm-title">
                   <strong>{menu === "tree" ? "Object tree" : "Indicators"}</strong>
@@ -4086,6 +4196,14 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               </div>
             )}
             {menu === "indicators" && compact && <div className="ct-ind-sheet">{indicatorItems}</div>}
+            {menu === "alerts" && (
+              <div className="ct-sheet-tree">
+                <button type="button" className="button primary al-new" onClick={() => newAlert()}>
+                  Create alert on {symbol}
+                </button>
+                {alertsPanel}
+              </div>
+            )}
             {menu === "tree" && (
               <div className="ct-sheet-tree">
                 {objectTree}
@@ -4419,6 +4537,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       )}
 
 
+      {alertSeed && <AlertDialog demo={demo} seed={alertSeed} onClose={() => setAlertSeed(null)} onSaved={() => void loadAlerts()} />}
       {settingsOpen && (
         <div className="sd-back cs-back" onClick={() => setSettingsOpen(false)}>
           <aside className="sd cs-sheet" role="dialog" aria-modal="true" aria-labelledby="cs-title" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && setSettingsOpen(false)}>
@@ -4455,8 +4574,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               </section>
               <section className="sd-group">
                 <h3>Candles</h3>
-                {prefs.panels.boom && <p className="sd-note">LuxBoom is on, so candles use LuxBoom&apos;s colours. Turn LuxBoom off to use these.</p>}
-                <fieldset className="cs-candles" disabled={prefs.panels.boom}>
+                {prefs.panels.boom && <p className="sd-note">LuxBoom is on, so it colours the candles for now. Your colours here are kept and show when LuxBoom is off.</p>}
+                <fieldset className="cs-candles">
                   {([["body", "Body"], ["border", "Borders"], ["wick", "Wick"]] as const).map(([k, label]) => {
                     const c = prefs.candles ?? defaultCandles(theme);
                     const set = (part: Partial<CandleColors["body"]>) => changePrefs({ ...prefs, candles: { ...c, [k]: { ...c[k], ...part } } });

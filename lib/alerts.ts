@@ -51,10 +51,10 @@ export const CONDITIONS: { id: AlertCondition; label: string; kind: "level" | "c
 export const conditionKind = (c: AlertCondition) => CONDITIONS.find((x) => x.id === c)?.kind ?? "level";
 
 const levelText = (l: Level) => (l.type === "value" ? l.value.toLocaleString("en-IN", { maximumFractionDigits: 4 }) : l.type === "ema" ? `EMA ${l.period}` : "Trend line");
-/** "RELIANCE Crossing up 1,350.00", "Watch list Moving up % 5% in 3 days". */
+/** "RELIANCE Crossing up 1,350.00", "Watch list Moving up 5% in 3 days". */
 export function describe(a: Pick<Alert, "scope" | "symbol" | "condition" | "target">): string {
   const who = a.scope === "watchlist" ? "Watch list" : a.symbol ?? "";
-  const cond = CONDITIONS.find((x) => x.id === a.condition)?.label ?? a.condition;
+  const cond = (CONDITIONS.find((x) => x.id === a.condition)?.label ?? a.condition).replace(" %", "");
   const t = a.target;
   const what =
     t.type === "channel" ? `${levelText(t.lower)} – ${levelText(t.upper)}` : t.type === "move" ? `${t.amount}${a.condition.endsWith("_pct") ? "%" : ""} in ${t.bars} day${t.bars > 1 ? "s" : ""}` : levelText(t);
