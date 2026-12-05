@@ -142,10 +142,35 @@ export const TV_DOWN = "#f23645";
 /** KLineCharts styles for the whole chart in one theme. `volumeCandles` hides the stock candles so
  * LuxBoom can draw them in volume colours. */
 /** `line`: a line through the closes instead of candles (TradingView's Line chart type). */
-export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: boolean, logScale = false, line = false): DeepPartial<Styles> {
+/** The member's own candle colours (Chart settings → Candles), used while LuxBoom is off. */
+export type CandlePart = { on: boolean; up: string; down: string };
+export type CandleColors = { body: CandlePart; border: CandlePart; wick: CandlePart };
+export function defaultCandles(theme: ChartTheme): CandleColors {
   const p = palette(theme);
-  const up = volumeCandles ? "rgba(0,0,0,0)" : p.vol.Nu;
-  const down = volumeCandles ? "rgba(0,0,0,0)" : p.vol.Nd;
+  const part = { on: true, up: p.vol.Nu, down: p.vol.Nd };
+  return { body: { ...part }, border: { ...part }, wick: { ...part } };
+}
+const HEX = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
+export function cleanCandles(raw: unknown): CandleColors | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, Partial<CandlePart> | undefined>;
+  const out = {} as CandleColors;
+  for (const k of ["body", "border", "wick"] as const) {
+    const v = r[k];
+    if (!v || typeof v.on !== "boolean" || typeof v.up !== "string" || typeof v.down !== "string" || !HEX.test(v.up) || !HEX.test(v.down)) return undefined;
+    out[k] = { on: v.on, up: v.up, down: v.down };
+  }
+  return out;
+}
+
+export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: boolean, logScale = false, line = false, candles?: CandleColors): DeepPartial<Styles> {
+  const p = palette(theme);
+  const CLEAR = "rgba(0,0,0,0)";
+  const c = candles ?? defaultCandles(theme);
+  // LuxBoom on: it draws the candles itself, in its volume colours.
+  const col = (part: CandlePart, up: boolean) => (volumeCandles || !part.on ? CLEAR : up ? part.up : part.down);
+  const up = col(c.body, true);
+  const down = col(c.body, false);
   const font = TV_FONT;
   const axisText = { color: p.muted, size: compact ? 10 : 11, family: font };
   // The price scale the way TradingView draws it: its font, darker and a little larger
@@ -160,8 +185,8 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
       area: { lineSize: 2, lineColor: "#2962ff", value: "close", backgroundColor: [{ offset: 0, color: "rgba(41,98,255,0)" }, { offset: 1, color: "rgba(41,98,255,0)" }] },
       bar: {
         upColor: up, downColor: down, noChangeColor: up,
-        upBorderColor: up, downBorderColor: down, noChangeBorderColor: up,
-        upWickColor: up, downWickColor: down, noChangeWickColor: up,
+        upBorderColor: col(c.border, true), downBorderColor: col(c.border, false), noChangeBorderColor: col(c.border, true),
+        upWickColor: col(c.wick, true), downWickColor: col(c.wick, false), noChangeWickColor: col(c.wick, true),
       },
       priceMark: {
         high: { show: false },
