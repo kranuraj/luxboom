@@ -1528,6 +1528,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const toolStyleRef = useRef(toolStyle);
   toolStyleRef.current = toolStyle;
   const finishDrawing = useRef<(id: string) => void>(() => undefined);
+  /** Shift is down (desktop brush: straight lines). */
+  const shiftRef = useRef(false);
   finishDrawing.current = (id: string) => {
     ids.current.add(id);
     pendingId.current = null;
@@ -1622,6 +1624,21 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         if (!drag.overlay) return false;
         addBrushPoint(chart, { x: drag.x0, y: drag.y0 }, main);
       }
+      // Shift held (desktop): a straight line from where the stroke began, as on TradingView; close to
+      // level it goes exactly sideways, close to upright exactly up or down.
+      if (shiftRef.current) {
+        const dx = p.x - drag.x0;
+        const dy = p.y - drag.y0;
+        const ang = Math.abs((Math.atan2(dy, dx) * 180) / Math.PI);
+        const q = ang < 12 || ang > 168 ? { x: p.x, y: drag.y0 } : Math.abs(ang - 90) < 12 ? { x: drag.x0, y: p.y } : p;
+        drag.path = [];
+        drag.pts = [{ x: drag.x0, y: drag.y0 }, q];
+        addBrushPoint(chart, { x: drag.x0, y: drag.y0 }, main);
+        addBrushPoint(chart, q, main);
+        const o = chart.getOverlayById(drag.overlay);
+        chart.overrideOverlay({ id: drag.overlay, extendData: { ...(o?.extendData as object), path: [...drag.path] } });
+        return true;
+      }
       const last = drag.pts[drag.pts.length - 1];
       if (Math.hypot(p.x - last.x, p.y - last.y) < 1 || drag.path!.length >= MAX_PATH) return true;
       drag.pts.push(p);
@@ -1643,15 +1660,31 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       finishDrawing.current(d.overlay);
       return true;
     };
+    let downAt: { x: number; y: number } | null = null;
     const onDown = (e: MouseEvent) => {
+      downAt = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
       if (e.button === 0) start(e.clientX, e.clientY);
     };
+    // A plain click on empty chart (no drawing under it) puts the selected drawing down and hides its
+    // bar. KLineCharts only says so for a drawing it picked itself, not one just drawn.
+    const deselectOnEmpty = (e: MouseEvent) => {
+      const d = downAt;
+      downAt = null;
+      if (!d || toolRef.current || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
+      if ((e.target as HTMLElement | null)?.closest?.(".db, textarea")) return;
+      window.setTimeout(() => {
+        const chart = chartRef.current as unknown as { getChartStore?(): { getOverlayStore(): { getClickInstanceInfo(): { instance: unknown } } } } | null;
+        if (!chart?.getChartStore?.().getOverlayStore().getClickInstanceInfo().instance) setSelected(null);
+      }, 0);
+    };
     const onMove = (e: MouseEvent) => {
+      shiftRef.current = e.shiftKey;
       if (drag && move(e.clientX, e.clientY)) e.stopPropagation();
     };
     // The release goes through: KLineCharts must see its button come up.
-    const onUp = () => {
+    const onUp = (e: MouseEvent) => {
       end();
+      deselectOnEmpty(e);
     };
     const onTStart = (e: TouchEvent) => {
       if (e.touches.length === 1) start(e.touches[0].clientX, e.touches[0].clientY);
@@ -2005,6 +2038,27 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     setSelInfo({ ...selInfo, style: st });
     rememberStyle(selInfo.tool, st);
     scheduleSave();
+  };
+  /** A copy of the selected drawing in the same place, selected, ready to drag away (TradingView). */
+  const cloneSelected = () => {
+    const chart = chartRef.current;
+    const o = selected ? chart?.getOverlayById(selected) : null;
+    if (!chart || !o) return;
+    const id = chart.createOverlay({
+      name: o.name,
+      groupId: GROUP,
+      points: o.points.map((p) => ({ ...p })),
+      extendData: JSON.parse(JSON.stringify(o.extendData ?? {})),
+      styles: o.styles ?? undefined,
+      lock: false,
+      ...handlers,
+    } as OverlayCreate) as string | null;
+    if (!id) return;
+    ids.current.add(id);
+    scheduleSave();
+    chart.overrideOverlay({ id: o.id, extendData: { ...((o.extendData as object | null) ?? {}), handles: false } });
+    setSelected(id);
+    toast("Drawing cloned");
   };
   const lockSelected = () => {
     const chart = chartRef.current;
@@ -2371,6 +2425,52 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const saveFavs = (next: ToolId[]) => {
     setFavs(next);
     writeLocal(FAV_KEY, JSON.stringify(next));
+  };
+  /**
+   * Drag a tool sideways along the favourites bar to change its place (mouse or finger). A press that
+   * doesn't move is still a click; holding still is still "remove" (long press).
+   */
+  const favDragged = useRef(false);
+  const dragFavTool = (e: React.PointerEvent, id: ToolId) => {
+    if (e.button !== 0) return;
+    const bar = favRef.current;
+    if (!bar) return;
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    let order = favs;
+    let moving = false;
+    favDragged.current = false;
+    const move = (ev: PointerEvent) => {
+      if (!moving) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return;
+        moving = true;
+        favDragged.current = true;
+        bar.setAttribute("data-sorting", "");
+      }
+      ev.preventDefault();
+      const btns = [...bar.querySelectorAll<HTMLElement>("[data-fav]")];
+      const at = btns.findIndex((b) => {
+        const r = b.getBoundingClientRect();
+        return ev.clientX < r.left + r.width / 2;
+      });
+      const rest = order.filter((f) => f !== id);
+      const restIdx = at === -1 ? rest.length : Math.min(rest.length, btns.slice(0, at).filter((b) => b.dataset.fav !== id).length);
+      const next = [...rest.slice(0, restIdx), id, ...rest.slice(restIdx)];
+      if (next.join() !== order.join()) {
+        order = next;
+        setFavs(next);
+      }
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      bar.removeAttribute("data-sorting");
+      if (moving) saveFavs(order);
+    };
+    window.addEventListener("pointermove", move, { passive: false });
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
   };
   const toggleFav = (id: ToolId) => {
     if (favs.includes(id)) saveFavs(favs.filter((f) => f !== id));
@@ -3145,10 +3245,16 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                     aria-label={t.label}
                     title={`${t.label} (right-click or hold to remove)`}
                     disabled={"pro" in t && Boolean(t.pro) && !proReady}
-                    onClick={() => chooseTool(tool === id ? null : id)}
+                    onClick={() => {
+                      // The end of a drag to reorder is not a click.
+                      if (favDragged.current) return void (favDragged.current = false);
+                      chooseTool(tool === id ? null : id);
+                    }}
                     onContextMenu={(e) => openToolMenu(e, id)}
                     data-menu-ok=""
+                    data-fav={id}
                     {...longPress(id)}
+                    onPointerDownCapture={(e) => dragFavTool(e, id)}
                   >
                     <ToolIcon id={id} />
                   </button>
@@ -3232,6 +3338,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               style={selInfo.style}
               onChange={restyleSelected}
               onDelete={removeSelected}
+              onClone={cloneSelected}
+              locked={selInfo.locked}
+              onLock={lockSelected}
             />
           )}
           {textEdit && textAt && (
