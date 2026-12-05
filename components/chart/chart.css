@@ -1645,6 +1645,10 @@ label.sd-row.sd-check {
     flex: none;
     width: 440px;
   }
+  /* Markets: bigger prices (BTC 44,785.96) need a wider price line. */
+  .ct-head > .ct-title[data-market] {
+    width: 540px;
+  }
   /* The price line (and the hovered candle's O / H / L / C) stays on one row, so the header never
      changes height and the chart below never moves. */
   .ct-head > .ct-title .ct-legend {
@@ -3995,3 +3999,10 @@ label.sd-row.sd-check {
   cursor: grabbing;
   transition: transform 120ms ease-out;
 }
+
+/* The pointer over a selected drawing's resize handle: arrows for the way it resizes. */
+.ct-chart[data-handle-cursor="nwse-resize"], .ct-chart[data-handle-cursor="nwse-resize"] * { cursor: nwse-resize !important; }
+.ct-chart[data-handle-cursor="nesw-resize"], .ct-chart[data-handle-cursor="nesw-resize"] * { cursor: nesw-resize !important; }
+.ct-chart[data-handle-cursor="ew-resize"], .ct-chart[data-handle-cursor="ew-resize"] * { cursor: ew-resize !important; }
+.ct-chart[data-handle-cursor="ns-resize"], .ct-chart[data-handle-cursor="ns-resize"] * { cursor: ns-resize !important; }
+.ct-chart[data-handle-cursor="move"], .ct-chart[data-handle-cursor="move"] * { cursor: move !important; }
