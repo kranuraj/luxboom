@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Trash2 } from "lucide-react";
-import { ColorPicker, WidthPicker } from "./ColorPicker";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Copy, Lock, LockOpen, Trash2 } from "lucide-react";
+import { ColorPicker } from "./ColorPicker";
 import { markSettingsChanged } from "@/lib/chart/settings-sync";
 import { SHAPES, SIZED, type DrawStyle, type ToolId } from "./tools";
 
-// The bar over a selected drawing, kept simple: a colour and a 1 or 2 px line. Shapes: outline
-// on/off with its colour, inside fill on/off with its colour (the colour picker has opacity).
+// The bar over a selected drawing, as on TradingView: colour, line width (1–4 px), line style, lock,
+// clone and delete. Shapes: outline on/off with its colour, inside fill on/off with its colour.
+// It always stays inside the chart, however it's dragged or the screen turns.
 
 const POS_KEY = "lb_db_pos";
 const SIZES = [10, 12, 14, 16, 20, 24, 28, 32, 40, 48];
@@ -17,13 +18,17 @@ type Props = {
   style: DrawStyle;
   onChange: (s: DrawStyle) => void;
   onDelete: () => void;
+  onClone: () => void;
+  locked: boolean;
+  onLock: () => void;
 };
 
-export function DrawingBar({ tool, style: s, onChange, onDelete }: Props) {
+export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked, onLock }: Props) {
   const shape = SHAPES.has(tool);
   const text = tool === "lbText";
   const emoji = tool === "lbEmoji";
-  const set = (patch: Partial<DrawStyle>) => onChange({ ...s, ...patch, dash: "solid" });
+  const set = (patch: Partial<DrawStyle>) => onChange({ ...s, ...patch });
+  const [open, setOpen] = useState<"width" | "dash" | null>(null);
 
   // Dragged anywhere over the chart by its grip; the place is remembered (a share of the chart area).
   const ref = useRef<HTMLDivElement>(null);
@@ -36,6 +41,34 @@ export function DrawingBar({ tool, style: s, onChange, onDelete }: Props) {
       // none saved
     }
   }, []);
+  // Kept fully inside the chart: after any change of size (a phone turning, the bar growing) it's
+  // pulled back in from whichever edge it went past.
+  useLayoutEffect(() => {
+    const fit = () => {
+      const bar = ref.current;
+      const stage = bar?.offsetParent as HTMLElement | null;
+      if (!bar || !stage) return;
+      const st = stage.getBoundingClientRect();
+      const b = bar.getBoundingClientRect();
+      const x = Math.min(Math.max(b.left - st.left, 4), Math.max(4, st.width - b.width - 4));
+      const y = Math.min(Math.max(b.top - st.top, 4), Math.max(4, st.height - b.height - 4));
+      if (Math.abs(x - (b.left - st.left)) > 0.5 || Math.abs(y - (b.top - st.top)) > 0.5) {
+        bar.style.left = `${x}px`;
+        bar.style.top = `${y}px`;
+        bar.style.transform = "none";
+      }
+    };
+    fit();
+    const stage = ref.current?.offsetParent as HTMLElement | null;
+    const ro = new ResizeObserver(fit);
+    if (stage) ro.observe(stage);
+    if (ref.current) ro.observe(ref.current);
+    window.addEventListener("resize", fit);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  });
   const drag = (e: React.PointerEvent) => {
     const bar = ref.current;
     const stage = bar?.offsetParent as HTMLElement | null;
@@ -48,8 +81,8 @@ export function DrawingBar({ tool, style: s, onChange, onDelete }: Props) {
     const dy = e.clientY - b.top;
     let last = pos;
     const move = (ev: PointerEvent) => {
-      const x = Math.min(Math.max(ev.clientX - dx - st.left, 0), Math.max(0, st.width - b.width));
-      const y = Math.min(Math.max(ev.clientY - dy - st.top, 0), Math.max(0, st.height - b.height));
+      const x = Math.min(Math.max(ev.clientX - dx - st.left, 4), Math.max(4, st.width - b.width - 4));
+      const y = Math.min(Math.max(ev.clientY - dy - st.top, 4), Math.max(4, st.height - b.height - 4));
       last = { x: x / st.width, y: y / st.height };
       bar.style.left = `${x}px`;
       bar.style.top = `${y}px`;
@@ -78,7 +111,7 @@ export function DrawingBar({ tool, style: s, onChange, onDelete }: Props) {
       role="toolbar"
       aria-label="Drawing style"
       onMouseDown={(e) => e.stopPropagation()}
-      style={pos ? { left: `min(${(pos.x * 100).toFixed(2)}%, calc(100% - 60px))`, top: `min(${(pos.y * 100).toFixed(2)}%, calc(100% - 46px))`, transform: "none" } : undefined}
+      style={pos ? { left: `${(pos.x * 100).toFixed(2)}%`, top: `${(pos.y * 100).toFixed(2)}%`, transform: "none" } : undefined}
     >
       <span className="db-grip" onPointerDown={drag} title="Drag to move" aria-hidden="true">
         <svg width="8" height="16" viewBox="0 0 8 16"><g fill="currentColor"><circle cx="2" cy="3" r="1.3" /><circle cx="6" cy="3" r="1.3" /><circle cx="2" cy="8" r="1.3" /><circle cx="6" cy="8" r="1.3" /><circle cx="2" cy="13" r="1.3" /><circle cx="6" cy="13" r="1.3" /></g></svg>
@@ -96,8 +129,38 @@ export function DrawingBar({ tool, style: s, onChange, onDelete }: Props) {
         </div>
       )}
       {!text && !emoji && (
-        <div className="db-group">
-          <WidthPicker label={shape ? "Outline" : "Line"} widths={[1, 2]} value={s.width >= 2 ? 2 : 1} onChange={(width) => set({ width })} />
+        <div className="db-group db-menu">
+          <button type="button" className="db-btn db-wide" aria-label="Line width" aria-haspopup="true" aria-expanded={open === "width"} title="Line width" onClick={() => setOpen(open === "width" ? null : "width")}>
+            <span className="db-line" style={{ height: s.width }} aria-hidden="true" />
+            {s.width}px
+          </button>
+          {open === "width" && (
+            <div className="db-pop" role="menu">
+              {[1, 2, 3, 4].map((w) => (
+                <button key={w} type="button" role="menuitemradio" aria-checked={s.width === w} onClick={() => { set({ width: w }); setOpen(null); }}>
+                  <span className="db-line" style={{ height: w }} aria-hidden="true" />
+                  {w}px
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {!text && !emoji && (
+        <div className="db-group db-menu">
+          <button type="button" className="db-btn" aria-label="Line style" aria-haspopup="true" aria-expanded={open === "dash"} title="Line style" onClick={() => setOpen(open === "dash" ? null : "dash")}>
+            <DashIcon dash={s.dash} />
+          </button>
+          {open === "dash" && (
+            <div className="db-pop" role="menu">
+              {(["solid", "dashed", "dotted"] as const).map((d) => (
+                <button key={d} type="button" role="menuitemradio" aria-checked={s.dash === d} onClick={() => { set({ dash: d }); setOpen(null); }}>
+                  <DashIcon dash={d} />
+                  {d === "solid" ? "Line" : d === "dashed" ? "Dashed line" : "Dotted line"}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
       {SIZED.has(tool) && (
@@ -112,6 +175,12 @@ export function DrawingBar({ tool, style: s, onChange, onDelete }: Props) {
         </label>
       )}
       <div className="db-group">
+        <button type="button" className="db-btn" aria-label={locked ? "Unlock drawing" : "Lock drawing"} aria-pressed={locked} title={locked ? "Unlock" : "Lock"} onClick={onLock}>
+          {locked ? <Lock size={16} strokeWidth={1.8} aria-hidden="true" /> : <LockOpen size={16} strokeWidth={1.8} aria-hidden="true" />}
+        </button>
+        <button type="button" className="db-btn" aria-label="Clone drawing" title="Clone" onClick={onClone}>
+          <Copy size={16} strokeWidth={1.8} aria-hidden="true" />
+        </button>
         <button type="button" className="db-btn" aria-label="Delete drawing" title="Delete" onClick={onDelete}>
           <Trash2 size={16} strokeWidth={1.8} aria-hidden="true" />
         </button>
@@ -125,5 +194,13 @@ function Toggle({ on, label, onClick }: { on: boolean; label: string; onClick: (
     <button type="button" role="switch" className="db-toggle" aria-checked={on} aria-label={label} title={`${label} ${on ? "on" : "off"}`} onClick={onClick}>
       <span aria-hidden="true" />
     </button>
+  );
+}
+
+function DashIcon({ dash }: { dash: DrawStyle["dash"] }) {
+  return (
+    <svg width="22" height="10" viewBox="0 0 22 10" aria-hidden="true">
+      <line x1="1" y1="5" x2="21" y2="5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray={dash === "dashed" ? "5 3" : dash === "dotted" ? "0.1 4" : undefined} />
+    </svg>
   );
 }

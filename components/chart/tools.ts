@@ -1,6 +1,6 @@
 // Drawing tools: KLineCharts' own overlays, KLineCharts Pro's extra ones (rectangle, arrow, Fibonacci
 // extension, triangle, circle) and a text label of our own.
-import { registerOverlay, type OverlayCreate } from "klinecharts";
+import { getFigureClass, registerFigure, registerOverlay, type OverlayCreate } from "klinecharts";
 import { TV_FONT } from "./palette";
 import { registerVolumeTools } from "./volumeTools";
 
@@ -145,9 +145,8 @@ export function cleanStyle(raw: unknown): DrawStyle | undefined {
   const o = raw as DrawStyle;
   if (typeof o.color !== "string" || !COLOR.test(o.color)) return undefined;
   if (!Number.isFinite(o.width) || o.width < 1 || o.width > 4) return undefined;
-  // Only solid lines, 1 or 2 px, now.
   if (o.dash !== "solid" && o.dash !== "dashed" && o.dash !== "dotted") return undefined;
-  const out: DrawStyle = { color: o.color, width: o.width >= 2 ? 2 : 1, dash: "solid" };
+  const out: DrawStyle = { color: o.color, width: Math.round(o.width), dash: o.dash };
   if (typeof o.fill === "string" && COLOR.test(o.fill)) out.fill = o.fill;
   if (typeof o.fillOn === "boolean") out.fillOn = o.fillOn;
   if (typeof o.lineOn === "boolean") out.lineOn = o.lineOn;
@@ -169,7 +168,34 @@ function textWidth(text: string, size: number): number {
 }
 
 /** A text label at one point; its words live in extendData.text. */
+/** How close (px) a click must come to a drawn line to pick it: KLineCharts allows 2, TradingView about 6. */
+const HIT = 6;
+let wideLines = false;
+/** Lines (trend lines, brush strokes, rays…) pick up a click within HIT px, not only right on them. */
+function widenLineHits() {
+  if (wideLines) return;
+  const Line = getFigureClass("line");
+  if (!Line) return;
+  wideLines = true;
+  type Attrs = { coordinates: Pt[] };
+  const near = (c: Pt, a: Pt, b: Pt) => {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, ((c.x - a.x) * dx + (c.y - a.y) * dy) / l2)) : 0;
+    return Math.hypot(c.x - (a.x + t * dx), c.y - (a.y + t * dy)) <= HIT;
+  };
+  registerFigure({
+    name: "line",
+    checkEventOn: (c: Pt, attrs: Attrs | Attrs[]) =>
+      ([] as Attrs[]).concat(attrs).some(({ coordinates: p }) => p.some((pt, k) => k > 0 && near(c, p[k - 1], pt))),
+    draw: (ctx: CanvasRenderingContext2D, attrs: unknown, styles: unknown) =>
+      new (Line as unknown as new (f: { attrs: unknown; styles: unknown }) => { draw(c: CanvasRenderingContext2D): void })({ attrs, styles }).draw(ctx),
+  } as never);
+}
+
 export function registerTextOverlay() {
+  widenLineHits();
   if (textRegistered) return;
   textRegistered = true;
   registerVolumeTools();

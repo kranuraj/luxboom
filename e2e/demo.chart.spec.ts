@@ -122,7 +122,7 @@ test("text is typed right on the chart, with no dialog", async ({ page }) => {
   expect(saved[0]).toMatchObject({ name: "lbText", text: "Base breakout" });
 });
 
-test("a selected drawing gets a simple style bar: outline, fill, colour with opacity, 1 or 2 px", async ({ page }) => {
+test("a selected drawing gets a style bar: outline, fill, colour with opacity, line width", async ({ page }) => {
   await open(page);
   const drawings = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]"));
   await expect(page.getByRole("button", { name: "Rectangle" })).toBeEnabled();
@@ -133,8 +133,8 @@ test("a selected drawing gets a simple style bar: outline, fill, colour with opa
   // A new drawing stays selected, with its style bar.
   const bar = page.getByRole("toolbar", { name: "Drawing style" });
   await expect(bar).toBeVisible();
-  await expect(bar.getByRole("radio")).toHaveCount(2);
-  await bar.getByRole("radio", { name: "2 px" }).click();
+  await bar.getByRole("button", { name: "Line width" }).click();
+  await bar.getByRole("menuitemradio", { name: "2px" }).click();
   await bar.getByRole("switch", { name: "Fill" }).click();
   await bar.getByRole("button", { name: "Outline colour" }).click();
   await page.getByRole("option", { name: "#f23645" }).first().click();
@@ -763,4 +763,58 @@ test("Markets: dotted current-price line and a countdown to the next candle; sto
   await expect(page.locator(".ct-loading")).toHaveCount(0);
   await page.waitForTimeout(1500);
   await page.screenshot({ path: "test-results/countdown.png" });
+});
+
+test("drawings like TradingView: Shift makes the brush straight, a click near a thin line picks it, the bar sets width / style, clones and stays on screen", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("lb_db_pos", JSON.stringify({ x: 0.97, y: 0.97 })));
+  await open(page);
+  const drawings = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]"));
+  const box = (await chart(page).boundingBox())!;
+  const P = (fx: number, fy: number) => [box.x + box.width * fx, box.y + box.height * fy] as const;
+  const bar = page.getByRole("toolbar", { name: "Drawing style" });
+
+  // Brush with Shift: a level straight line, however the hand wobbles.
+  await page.waitForTimeout(600);
+  await page.getByRole("button", { name: "Brush" }).click();
+  await page.keyboard.down("Shift");
+  await page.mouse.move(...P(0.2, 0.4));
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.4 + 6, { steps: 5 });
+  await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.4 + 9, { steps: 5 });
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  await expect.poll(async () => (await drawings()).length).toBe(1);
+  const path: number[] = (await drawings())[0].path;
+  const prices = path.filter((_, k) => k % 2 === 1);
+  expect(prices.length).toBe(2);
+  expect(prices[0]).toBe(prices[1]);
+
+  // The bar never leaves the chart, even from a place saved at the far corner.
+  await expect(bar).toBeVisible();
+  const bb = (await bar.boundingBox())!;
+  expect(bb.x + bb.width).toBeLessThanOrEqual(box.x + box.width + 1);
+  expect(bb.y + bb.height).toBeLessThanOrEqual(box.y + box.height + 1);
+
+  // Cross cursor: a click 4 px off the stroke still picks it.
+  await page.getByRole("button", { name: "Cross", exact: true }).click();
+  await page.mouse.click(...P(0.7, 0.7));
+  await expect(bar).toBeHidden();
+  // (Two clicks within half a second count as a double-click in KLineCharts, even far apart.)
+  await page.waitForTimeout(600);
+  await page.mouse.click(box.x + box.width * 0.33, box.y + box.height * 0.4 + 4);
+  await expect(bar).toBeVisible();
+
+  // Width 3 px and dashed, saved with the drawing.
+  await bar.getByRole("button", { name: "Line width" }).click();
+  await bar.getByRole("menuitemradio", { name: "3px" }).click();
+  await bar.getByRole("button", { name: "Line style" }).click();
+  await bar.getByRole("menuitemradio", { name: "Dashed line" }).click();
+  await expect.poll(async () => (await drawings())[0].style).toMatchObject({ width: 3, dash: "dashed" });
+
+  // Clone: a second, identical drawing.
+  await bar.getByRole("button", { name: "Clone drawing" }).click();
+  await expect.poll(async () => (await drawings()).length).toBe(2);
+  const [a, b] = await drawings();
+  expect(b.path).toEqual(a.path);
+  expect(b.style).toMatchObject({ width: 3, dash: "dashed" });
 });

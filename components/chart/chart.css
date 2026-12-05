@@ -3930,3 +3930,60 @@ label.sd-row.sd-check {
     right: 16px;
   }
 }
+
+/* Drawing bar, TradingView-style: width and line-style menus drop down under their button. */
+.db {
+  overflow: visible;
+  flex-wrap: wrap;
+  max-width: calc(100% - 8px);
+}
+.db-menu {
+  position: relative;
+}
+.db-wide {
+  display: flex;
+  gap: 6px;
+  width: auto;
+  padding: 0 8px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.db-line {
+  display: inline-block;
+  width: 18px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.db-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 5;
+  display: grid;
+  min-width: 150px;
+  padding: 6px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+.db-pop button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+}
+.db-pop button:hover {
+  background: var(--chip);
+}
+.db-pop button[aria-checked="true"] {
+  background: color-mix(in srgb, #2962ff 12%, transparent);
+  color: #2962ff;
+}
