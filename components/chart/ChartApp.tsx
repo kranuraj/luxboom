@@ -1857,7 +1857,16 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       const xa = chartRef.current?.getSize("x_axis_pane", DomPosition.Root);
       const lp = local(cx, cy);
       const onTime = !toolRef.current && xa && lp.y >= xa.top && lp.y <= xa.top + xa.height && lp.x >= xa.left && lp.x <= xa.left + xa.width;
-      const want = g && k >= 0 ? cursorFor(g, k) : onTime ? "ew-resize" : "";
+      // Each panel's price scale drags up and down: up-down arrows over it.
+      const ch = chartRef.current;
+      const onScale =
+        !toolRef.current &&
+        !!ch &&
+        paneIds(ch).some((id) => {
+          const ya = ch.getSize(id, DomPosition.YAxis);
+          return !!ya && ya.height > 1 && lp.x >= ya.left && lp.x <= ya.left + ya.width && lp.y >= ya.top && lp.y <= ya.top + ya.height;
+        });
+      const want = g && k >= 0 ? cursorFor(g, k) : onTime ? "ew-resize" : onScale ? "ns-resize" : "";
       if ((box.dataset.handleCursor ?? "") !== want) {
         if (want) box.dataset.handleCursor = want;
         else delete box.dataset.handleCursor;

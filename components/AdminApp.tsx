@@ -3,7 +3,7 @@
 import { termsOutdated } from "@/lib/terms-check";
 import Link from "next/link";
 import { ArrowLeft, ChartCandlestick, ChevronLeft, ChevronRight, Globe, History, Info, Layers, TrendingUp } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { ChartLinksForm } from "@/app/admin/chart-links-form";
 import { ExchangesForm } from "@/app/admin/exchanges-form";
 import { LookbackForm } from "@/app/admin/lookback-form";
@@ -15,7 +15,7 @@ import { AdminTerms } from "@/components/AdminTerms";
 import { AdminThemes } from "@/components/AdminThemes";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TopBar } from "@/components/TopBar";
-import { cache, loadMe, loadPeople, type Me } from "@/lib/client-data";
+import { cache, readMeSnapshot, loadMe, loadPeople, type Me } from "@/lib/client-data";
 import type { Person } from "@/lib/types";
 
 type Tab = "people" | "settings" | "lab" | "terms" | "security";
@@ -49,6 +49,14 @@ export function AdminApp({ demo }: { demo: boolean }) {
     window.scrollTo({ top: 0 });
   };
   const [me, setMe] = useState<Me | undefined>(cache.me);
+  // A refresh paints this device's last-known profile at once (same avatar and tabs); the fresh copy
+  // replaces it as soon as it loads.
+  // (Admin: only the avatar; the settings forms wait for the fresh copy.)
+  const [snap, setSnap] = useState<Me | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (!cache.me && !demo) setSnap(readMeSnapshot());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [people, setPeople] = useState<Person[] | undefined>(cache.people);
   const [error, setError] = useState<string | null>(null);
 
@@ -84,7 +92,7 @@ export function AdminApp({ demo }: { demo: boolean }) {
 
   return (
     <>
-      <TopBar isAdmin viewer={me?.viewer ?? null} demo={demo} />
+      <TopBar isAdmin viewer={me?.viewer ?? snap?.viewer ?? null} demo={demo} />
       <main className="wrap admin">
         <Link href="/" className="back-link">
           <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />

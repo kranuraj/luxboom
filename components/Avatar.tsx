@@ -104,7 +104,8 @@ export function Avatar({ id, size = 36, face }: { name?: string | null; id: stri
       </defs>
       <g clipPath={`url(#${clip})`}>
         <rect width={100} height={100} fill={INK} />
-        {FACES[face ?? faceFor(id)]}
+        {/* No face until we know who it is (no "guest" face that then changes). */}
+        {face !== undefined ? FACES[face] : id ? FACES[faceFor(id)] : null}
       </g>
     </svg>
   );
