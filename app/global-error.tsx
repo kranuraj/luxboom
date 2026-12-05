@@ -1,7 +1,7 @@
 "use client";
 
 // Last resort when the root layout itself fails: no stylesheet, so the few styles are inline.
-export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function GlobalError() {
   return (
     <html lang="en-IN">
       <body style={{ margin: 0, fontFamily: "system-ui, sans-serif", background: "#fff", color: "#0b0b0c" }}>
@@ -10,7 +10,7 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
           <p style={{ color: "#626a78", lineHeight: 1.5 }}>
             LuxBoom couldn&apos;t load this page. Try again, and if it keeps happening, contact the admin.
           </p>
-          <button type="button" onClick={reset} style={{ font: "inherit", padding: "10px 16px", borderRadius: 10, border: "1px solid #0b0b0c", background: "#0b0b0c", color: "#fff" }}>
+          <button type="button" onClick={() => window.location.reload()} style={{ font: "inherit", padding: "10px 16px", borderRadius: 10, border: "1px solid #0b0b0c", background: "#0b0b0c", color: "#fff" }}>
             Try again
           </button>
         </main>

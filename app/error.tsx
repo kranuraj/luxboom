@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { Wordmark } from "@/components/Marks";
 
-export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function ErrorPage({ error }: { error: Error & { digest?: string } }) {
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -21,7 +21,9 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
           <h1>Something went wrong</h1>
           <p className="login-sub">LuxBoom couldn&apos;t load this page. Try again, and if it keeps happening, contact the admin.</p>
           <div className="pending-actions">
-            <button type="button" className="button primary" onClick={reset}>
+            {/* A full reload: "reset" only redraws in the browser, so a page whose server part failed (or one
+                left open across a deploy) would fail again straight away. */}
+            <button type="button" className="button primary" onClick={() => window.location.reload()}>
               Try again
             </button>
             <Link className="button" href="/">
