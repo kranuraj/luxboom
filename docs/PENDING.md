@@ -15,7 +15,7 @@ they confirm them.
 - [x] **(Resolved: scans running again since 27 Nov after the owner added credit.) GitHub Actions stopped (26 Nov, from about 4:15 pm IST):** scans and every other workflow are refused with "recent account payments have failed or your spending limit needs to be increased". Check github.com → Settings → Billing and plans: the month's included minutes used up (they reset at the start of the next billing cycle) or a failed payment. Then re-run "Scan NSE and BSE" and the "Stock logos" workflow (push to the logos branch).
 - [x] **Sign-in never refused (critical, done 26 Nov):** run `supabase/device-newest-wins.sql` in the Supabase SQL editor. Up to 3 devices stay signed in; a sign-in on a new device always works and signs out the least recently used one, so no member is locked out as a "third device" again.
 - [x] **Sign-in lockouts (urgent, done 26 Nov):** run `supabase/device-heal.sql` in the Supabase SQL editor. Members whose device cookie was lost (cleared browsing data, cleaner apps, new browser profile) were being refused as a "third device" on their own computer. After it runs, the same browser on the same system takes its old slot back, and a device unused for 30 days frees its slot. The last query in the file lists the members refused in the past week and their devices.
-- [ ] Re-run **Chart history** for **INDEX** (all): the earlier run failed on the "^" in index symbols, which is now fixed on main. BSE run still to do as well.
+- [x] Chart history for INDEX re-run (5 Dec). BSE waits until BSE scans are switched on in Admin → Exchanges (no BSE charts until then).
 - [x] Run `supabase/member-access.sql` in the Supabase SQL editor (the page guard's three database calls become one; works without it, just slower).
 - [x] Full chart history (`chart-history` branch): run `supabase/chart-history.sql` in the Supabase SQL editor,
       merge, then GitHub → Actions → **Chart history** → Run workflow three times: NSE / all, then BSE / all, then
@@ -95,7 +95,7 @@ they confirm them.
 ## Lower priority
 
 - [ ] Supabase Auth: limit the redirect list to the live site; token lifetime about 600 seconds.
-- [ ] GitHub: turn on email alerts for failed workflow runs.
+- [x] GitHub: failed scheduled jobs now open an issue (GitHub emails you).
 - [x] Optional: drop the unused Performance table in Supabase (SQL editor: `drop table if exists public.perf_feed;`).
 - [x] Delete merged branches on GitHub (done; `weekly` merged, delete it too).
 - [ ] Yearly reminder: renew the GitHub token the Supabase scheduler uses.

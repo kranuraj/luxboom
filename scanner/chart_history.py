@@ -65,7 +65,9 @@ def rest(path: str) -> list[dict]:
 def window_start(exchange: str) -> date:
     rows = rest(f"chart_meta?exchange=eq.{'NSE' if exchange == 'INDEX' else exchange}&select=window_start")
     if not rows or not rows[0].get("window_start"):
-        raise SystemExit(f"No chart window for {exchange} yet: run a scan first.")
+        # Not an error: the exchange isn't being scanned (switched off in Admin), so it has no charts.
+        print(f"No chart window for {exchange} yet (not scanned): nothing to do.", flush=True)
+        raise SystemExit(0)
     return date.fromisoformat(rows[0]["window_start"])
 
 
