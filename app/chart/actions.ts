@@ -149,3 +149,29 @@ export async function volumeToolFor(
   const nRows = Number.isFinite(rows) ? Math.min(200, Math.max(4, Math.round(rows))) : 24;
   return { ok: true, profile: volumeProfile(bars, nRows) };
 }
+
+/**
+ * Earnings dates for the chart's E markers (supabase/earnings.sql): past results days and the next
+ * expected one, as epoch ms (UTC midnight). Members only: the table's own rule refuses anyone else.
+ * Empty before the table exists.
+ */
+export async function earningsFor(exchangeIn: string, symbolIn: string): Promise<{ past: number[]; next: number | null }> {
+  const none = { past: [], next: null };
+  const exchange = String(exchangeIn).toUpperCase();
+  const symbol = String(symbolIn).toUpperCase();
+  if ((exchange !== "NSE" && exchange !== "BSE") || !SYMBOL_RE.test(symbol)) return none;
+  const ms = (day: string) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
+  if (isDemo) {
+    // A sample: one results day a quarter for three years, and the next one six weeks out.
+    const end = Date.UTC(2026, 10, 20);
+    const past = Array.from({ length: 12 }, (_, k) => end - (k * 91 + 30) * 86_400_000);
+    return { past, next: end + 42 * 86_400_000 };
+  }
+  const { createClient } = await import("@/lib/supabase/server");
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("earnings").select("day, upcoming").eq("exchange", exchange).eq("symbol", symbol).order("day").limit(40);
+  if (error || !data) return none;
+  const rows = data as { day: string; upcoming: boolean }[];
+  const up = rows.find((r) => r.upcoming);
+  return { past: rows.filter((r) => !r.upcoming).map((r) => ms(r.day)), next: up ? ms(up.day) : null };
+}

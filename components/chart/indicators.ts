@@ -881,7 +881,8 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     }
   }
 
-  // EMAs.
+  // EMAs: plain solid lines (a dash left set by an earlier drawing made them look dotted).
+  ctx.setLineDash([]);
   b.ema.forEach((s, k) => {
     if (o.emas[k]) strokeSeries(ctx, s, from, to, x, y, pal.ema[k], lw(ext, `ema${k}`));
   });

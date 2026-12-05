@@ -485,6 +485,29 @@ export function registerTextOverlay() {
     createYAxisFigures: priceTag,
   });
 
+  // Earnings: TradingView's small boxed "E" at the bottom of the price panel on each results day; the
+  // next expected one as a pink "≈E". Not a drawing: never saved, can't be picked or moved.
+  registerOverlay({
+    name: "lbEarnings",
+    totalStep: 2,
+    lock: true,
+    needDefaultPointFigure: false,
+    needDefaultXAxisFigure: false,
+    needDefaultYAxisFigure: false,
+    createPointFigures: ({ coordinates, overlay, bounding }) => {
+      if (!coordinates[0]) return [];
+      const next = Boolean((overlay.extendData as { next?: boolean } | null)?.next);
+      // Colours and box come from the overlay's text style (ChartApp sets them).
+      return [
+        {
+          type: "text",
+          ignoreEvent: true,
+          attrs: { x: coordinates[0].x, y: bounding.height - 6, text: next ? "≈E" : "E", align: "center", baseline: "bottom" },
+        },
+      ] as never;
+    },
+  });
+
   // Emoji: one character at a point, from the picker (extendData.emoji).
   registerOverlay({
     name: "lbEmoji",
