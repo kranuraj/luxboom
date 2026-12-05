@@ -924,3 +924,33 @@ test("earnings: E markers on by default, switched off in Chart settings and reme
   await page.getByRole("button", { name: "Chart settings" }).evaluate((e) => (e as HTMLElement).click());
   await expect(page.getByRole("dialog", { name: "Chart settings" }).getByRole("checkbox", { name: /Earnings/ })).not.toBeChecked();
 });
+
+test("Object tree → Drawings: this stock's drawings, hide one (saved), delete one", async ({ page }) => {
+  await open(page);
+  const drawings = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]"));
+  const box = (await chart(page).boundingBox())!;
+  const drag = async (fx0: number, fy0: number, fx1: number, fy1: number) => {
+    await page.waitForTimeout(600);
+    await page.mouse.move(box.x + box.width * fx0, box.y + box.height * fy0);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * fx1, box.y + box.height * fy1, { steps: 8 });
+    await page.mouse.up();
+  };
+  await expect(page.getByRole("button", { name: "Rectangle" })).toBeEnabled();
+  await page.getByRole("button", { name: "Rectangle" }).click();
+  await drag(0.3, 0.2, 0.45, 0.35);
+  await page.getByRole("button", { name: "Trend line" }).click();
+  await drag(0.2, 0.5, 0.5, 0.3);
+  await expect.poll(async () => (await drawings()).length).toBe(2);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Object tree" }).click();
+  const tree = page.getByRole("complementary", { name: "Object tree" });
+  await tree.getByRole("tab", { name: "Drawings (2)" }).click();
+  // Newest on top.
+  await expect(tree.locator(".ot-row .ot-label")).toHaveText(["Trend line", "Rectangle"]);
+  await tree.getByRole("button", { name: "Hide Rectangle" }).click();
+  await expect.poll(async () => (await drawings()).find((d: { name: string }) => d.name === "rect")?.hidden).toBe(true);
+  await tree.getByRole("button", { name: "Delete Trend line" }).click();
+  await expect.poll(async () => (await drawings()).length).toBe(1);
+  await expect(tree.getByRole("tab", { name: "Drawings (1)" })).toBeVisible();
+});

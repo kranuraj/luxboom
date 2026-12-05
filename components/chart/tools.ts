@@ -708,6 +708,8 @@ export interface SavedDrawing {
   fx?: number;
   /** Rectangle: the same, for each corner. */
   fxs?: number[];
+  /** Hidden from the Object tree's Drawings tab (kept, not shown). */
+  hidden?: boolean;
 }
 
 export const MAX_PATH = 1600;
@@ -744,6 +746,7 @@ export function cleanDrawings(raw: unknown): SavedDrawing[] {
         ...(style ? { style } : {}),
         ...(d.path ? { path: d.path } : {}),
         ...(Number.isFinite(d.fx) && Math.abs(d.fx!) < 1000 ? { fx: d.fx } : {}),
+        ...(d.hidden === true ? { hidden: true } : {}),
         ...(Array.isArray(d.fxs) && d.fxs.length <= 2 && d.fxs.every((f) => Number.isFinite(f) && Math.abs(f) < 1) ? { fxs: d.fxs } : {}),
       };
     });

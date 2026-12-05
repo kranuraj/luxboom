@@ -31,7 +31,7 @@ import { ToolIcon, type CursorMode } from "./icons";
 import { applySavedSettings, initSettingsSync, markSettingsChanged, resetSettings } from "@/lib/chart/settings-sync";
 import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel, type StyleField } from "./lineStyles";
 import { EmojiPicker } from "./EmojiPicker";
-import { fullOrder, layerZ, ObjectTree, type TreePane } from "./ObjectTree";
+import { fullOrder, layerZ, ObjectTree, type DrawingRow, type TreePane } from "./ObjectTree";
 import { MarketsGroup, PanelIcon, PANELS, SidePanel, TabPanel, WatchPanel, type IndicatorSwitch, type PanelId } from "./SidePanel";
 import { StockLogo } from "@/components/StockLogo";
 import { matchBar, openSplitChannel, splitPaneId, type SplitMsg, type SplitOut } from "@/lib/chart/split";
@@ -653,14 +653,14 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         return { t: lastT, v, a: ahead };
       });
       if (points.some((pt) => !Number.isFinite(pt.v))) continue;
-      const ext = o.extendData as { text?: string; emoji?: string; style?: DrawStyle; path?: number[]; fx?: number; fxs?: number[] } | null;
+      const ext = o.extendData as { text?: string; emoji?: string; style?: DrawStyle; path?: number[]; fx?: number; fxs?: number[]; hidden?: boolean } | null;
       const fxs = ext?.fxs?.some((f) => f) ? ext.fxs : undefined;
       const fx = Number(ext?.fx);
       const text = ext?.text;
       const emoji = ext?.emoji;
       const style = ext?.style;
       const path = ext?.path;
-      out.push({ name: o.name as ToolId, points, ...(text ? { text } : {}), ...(emoji ? { emoji } : {}), ...(o.lock ? { lock: true } : {}), ...(style ? { style } : {}), ...(path ? { path } : {}), ...(fx ? { fx } : {}), ...(fxs ? { fxs } : {}) });
+      out.push({ name: o.name as ToolId, points, ...(text ? { text } : {}), ...(emoji ? { emoji } : {}), ...(o.lock ? { lock: true } : {}), ...(style ? { style } : {}), ...(path ? { path } : {}), ...(fx ? { fx } : {}), ...(fxs ? { fxs } : {}), ...(ext?.hidden ? { hidden: true } : {}) });
     }
     return [...out, ...unplaced.current].slice(0, 200);
   }, []);
@@ -725,6 +725,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           });
         }
         ids.current.add(id);
+        chartRef.current?.overrideOverlay({ id, zLevel: ids.current.size });
         pendingId.current = null;
         setTool(null);
         if (e.overlay.name === "lbText") setTextEdit({ id, value: "", fresh: true });
@@ -816,12 +817,16 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           name: d.name,
           groupId: GROUP,
           points: d.points.map((pt) => (pt.a ? { dataIndex: lastIdx + pt.a, value: pt.v } : { timestamp: pt.t, value: pt.v })),
-          extendData: { ...(d.text ? { text: d.text } : {}), ...(d.emoji ? { emoji: d.emoji } : {}), ...(d.path ? { path: d.path } : {}), ...(d.fx ? { fx: d.fx } : {}), ...(d.fxs ? { fxs: d.fxs } : {}), style: d.style ?? defaultStyle(d.name) },
+          extendData: { ...(d.text ? { text: d.text } : {}), ...(d.emoji ? { emoji: d.emoji } : {}), ...(d.path ? { path: d.path } : {}), ...(d.fx ? { fx: d.fx } : {}), ...(d.fxs ? { fxs: d.fxs } : {}), ...(d.hidden ? { hidden: true } : {}), style: d.style ?? defaultStyle(d.name) },
           styles: overlayStyles(d.name, d.style ?? defaultStyle(d.name)),
           lock: d.lock ?? false,
+          visible: !d.hidden,
           ...handlers,
         }) as string | null;
-        if (id) ids.current.add(id);
+        if (id) {
+          ids.current.add(id);
+          chart.overrideOverlay({ id, zLevel: ids.current.size });
+        }
       }
     },
     [handlers],
@@ -1639,6 +1644,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const shiftRef = useRef(false);
   finishDrawing.current = (id: string) => {
     ids.current.add(id);
+    chartRef.current?.overrideOverlay({ id, zLevel: ids.current.size });
     pendingId.current = null;
     scheduleSave();
     const name = chartRef.current?.getOverlayById(id)?.name as ToolId | undefined;
@@ -2128,7 +2134,58 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const chart = chartRef.current;
     if (!chart) return;
     chart.overrideOverlay({ groupId: GROUP, visible: hidden });
+    // Shown again: drawings hidden one by one in the Object tree stay hidden.
+    if (hidden) for (const id of ids.current) if ((chart.getOverlayById(id)?.extendData as { hidden?: boolean } | null)?.hidden) chart.overrideOverlay({ id, visible: false });
     setHidden(!hidden);
+  };
+
+  // ── Object tree → Drawings: this stock's drawings, top (drawn last) first ──
+  const drawingRows = (() => {
+    const chart = chartRef.current;
+    if (!chart) return [];
+    const rows: DrawingRow[] = [];
+    for (const id of ids.current) {
+      const o = chart.getOverlayById(id);
+      if (!o) continue;
+      const ext = (o.extendData ?? {}) as { text?: string; emoji?: string; hidden?: boolean };
+      const tool = ALL_TOOLS.find((t) => t.id === o.name);
+      const extra = o.name === "lbText" && ext.text ? `: ${ext.text.split("\n")[0].slice(0, 30)}` : o.name === "lbEmoji" && ext.emoji ? ` ${ext.emoji}` : "";
+      rows.push({ id, tool: o.name as ToolId, label: `${tool?.label ?? o.name}${extra}`, hidden: Boolean(ext.hidden), locked: Boolean(o.lock), selected: selected === id });
+    }
+    return rows.reverse();
+  })();
+  const drawingAction = (action: "select" | "toggle" | "delete" | "lock", id: string) => {
+    const chart = chartRef.current;
+    const o = chart?.getOverlayById(id);
+    if (!chart || !o) return;
+    const ext = (o.extendData ?? {}) as { hidden?: boolean };
+    if (action === "delete") {
+      chart.removeOverlay(id);
+      toast("Drawing deleted", { action: { label: "Undo", run: () => undoRef.current() } });
+      return;
+    }
+    if (action === "lock") chart.overrideOverlay({ id, lock: !o.lock });
+    if (action === "toggle") {
+      chart.overrideOverlay({ id, visible: ext.hidden === true && !hidden, extendData: { ...ext, hidden: !ext.hidden } });
+      if (!ext.hidden && selected === id) setSelected(null);
+    }
+    if (action === "select") {
+      if (ext.hidden) return;
+      if (selected && selected !== id) chart.overrideOverlay({ id: selected, extendData: { ...((chart.getOverlayById(selected)?.extendData as object | null) ?? {}), handles: false } });
+      if (BOXED.has(o.name)) chart.overrideOverlay({ id, extendData: { ...ext, handles: true } });
+      setSelected(id);
+      return;
+    }
+    scheduleSave();
+  };
+  /** New order, top first: later in the list draws on top, and that order is saved. */
+  const reorderDrawings = (topFirst: string[]) => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const bottomFirst = [...topFirst].reverse().filter((id) => ids.current.has(id));
+    ids.current = new Set([...bottomFirst, ...[...ids.current].filter((id) => !bottomFirst.includes(id))]);
+    [...ids.current].forEach((id, k) => chart.overrideOverlay({ id, zLevel: k + 1 }));
+    scheduleSave();
   };
 
   const toggleMagnet = () => {
@@ -2353,6 +2410,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     } as OverlayCreate) as string | null;
     if (!id) return;
     ids.current.add(id);
+    chart.overrideOverlay({ id, zLevel: ids.current.size });
     scheduleSave();
     chart.overrideOverlay({ id: o.id, extendData: { ...((o.extendData as object | null) ?? {}), handles: false } });
     setSelected(id);
@@ -3146,6 +3204,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   });
   const objectTree = (
     <ObjectTree
+      drawings={drawingRows}
+      onDrawing={drawingAction}
+      onDrawingOrder={reorderDrawings}
       panes={treePanes}
       onLayers={(ids) => changePrefs({ ...prefs, layers: ids })}
       onPanes={(ids) => {

@@ -4010,3 +4010,13 @@ label.sd-row.sd-check {
 /* Chart settings → Candles: rows like the others; dimmed while LuxBoom draws the candles. */
 .cs-candles { border: 0; margin: 0; padding: 0; min-width: 0; }
 .cs-candles:disabled { opacity: 0.5; }
+
+/* Object tree: Layers / Drawings tabs */
+.ot-tabs { display: flex; gap: 4px; padding: 4px 4px 8px; border-bottom: 1px solid var(--rule); margin-bottom: 6px; }
+.ot-tabs button {
+  flex: 1; padding: 6px 8px; border: 0; border-radius: 6px; background: none; color: var(--ink-2);
+  font: inherit; font-size: 13px; cursor: pointer;
+}
+.ot-tabs button[aria-selected="true"] { background: var(--chip); color: var(--ink); font-weight: 600; }
+.ot-row[data-selected] { background: rgba(41, 98, 255, 0.12); }
+.ot-row .ot-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
