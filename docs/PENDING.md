@@ -76,7 +76,7 @@ they confirm them.
 
 - [x] (Done 5 Dec.) **Earnings dates on the chart:** run `supabase/earnings.sql` in the Supabase SQL editor (one members-only table), then tell Claude. Claude then fills it once (GitHub Actions → Earnings dates, about 20 minutes) and the chart code waits on `next` until then.
 
-- [ ] **Alerts (5 Dec):** run `supabase/alerts.sql` in the Supabase SQL editor (each member's alerts and alert log, 50 active each, log kept 90 days), then tell Claude. The alerts code waits on `next` until then.
+- [x] (Done 5 Dec, schedule 15.) **Alerts:** run `supabase/alerts.sql` in the Supabase SQL editor (each member's alerts and alert log, 50 active each, log kept 90 days), then tell Claude. The alerts code waits on `next` until then.
 
 ## Usage safeguards (keep within the free plans)
 
