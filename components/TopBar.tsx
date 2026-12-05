@@ -5,6 +5,7 @@ import { CircleHelp, LogOut, Settings2, UserRound } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { signOut } from "@/app/actions";
 import { cacheClear } from "@/lib/local-cache";
+import { forgetMeSnapshot } from "@/lib/client-data";
 import { Avatar } from "@/components/Avatar";
 import { Wordmark } from "@/components/Marks";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
@@ -77,7 +78,7 @@ export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo,
           {children}
           <details className="menu" ref={menuRef}>
             <summary aria-label="Account menu">
-              <Avatar name={viewer?.name ?? viewer?.email ?? null} id={viewer?.id ?? "guest"} />
+              <Avatar name={viewer?.name ?? viewer?.email ?? null} id={viewer?.id ?? ""} />
             </summary>
             <div className="menu-panel">
               <div className="menu-who">
@@ -118,7 +119,10 @@ export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo,
                 </Link>
               )}
               {!demo && (
-                <form action={signOut} onSubmit={() => void cacheClear()}>
+                <form action={signOut} onSubmit={() => {
+                  forgetMeSnapshot();
+                  void cacheClear();
+                }}>
                   <button type="submit" className="menu-item">
                     <LogOut size={16} strokeWidth={1.75} />
                     Sign out

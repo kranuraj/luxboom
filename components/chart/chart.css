@@ -4006,3 +4006,7 @@ label.sd-row.sd-check {
 .ct-chart[data-handle-cursor="ew-resize"], .ct-chart[data-handle-cursor="ew-resize"] * { cursor: ew-resize !important; }
 .ct-chart[data-handle-cursor="ns-resize"], .ct-chart[data-handle-cursor="ns-resize"] * { cursor: ns-resize !important; }
 .ct-chart[data-handle-cursor="move"], .ct-chart[data-handle-cursor="move"] * { cursor: move !important; }
+
+/* Chart settings → Candles: rows like the others; dimmed while LuxBoom draws the candles. */
+.cs-candles { border: 0; margin: 0; padding: 0; min-width: 0; }
+.cs-candles:disabled { opacity: 0.5; }

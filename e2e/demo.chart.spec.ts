@@ -891,3 +891,24 @@ test("favourites bar: drag a tool sideways to change its place", async ({ page }
   // The drag didn't pick the tool.
   await expect(bar.locator('[data-fav="segment"]')).toHaveAttribute("aria-pressed", "false");
 });
+
+test("candle colours: body, borders and wick in Chart settings; LuxBoom's colours while it is on", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Chart settings" }).evaluate((e) => (e as HTMLElement).click());
+  const dialog = page.getByRole("dialog", { name: "Chart settings" });
+  // LuxBoom is on by default: the candle colours wait.
+  await expect(dialog.getByText("LuxBoom is on, so candles use LuxBoom's colours")).toBeVisible();
+  await expect(dialog.getByRole("checkbox", { name: "Wick" })).toBeDisabled();
+  await page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}");
+    localStorage.setItem("lb_chart_prefs", JSON.stringify({ ...p, panels: { ...(p.panels ?? {}), boom: false } }));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Chart settings" }).evaluate((e) => (e as HTMLElement).click());
+  await dialog.getByRole("checkbox", { name: "Wick" }).click();
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").candles?.wick?.on))
+    .toBe(false);
+  await dialog.getByRole("button", { name: "Reset candle colours" }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").candles)).toBeUndefined();
+});

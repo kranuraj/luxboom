@@ -65,7 +65,10 @@ export async function loadMe(demo: boolean): Promise<Me> {
   let { data: session } = await supabase.auth.getSession();
   if (!session.session) ({ data: session } = await supabase.auth.refreshSession());
   const user = session.session?.user;
-  if (!user) throw SIGNED_OUT;
+  if (!user) {
+    forgetMeSnapshot();
+    throw SIGNED_OUT;
+  }
 
   type Profile = { is_admin?: boolean; full_name?: string | null; terms_version?: number | null };
   const [profileResult, settings, latestTerms, holidayRows] = await Promise.all([
@@ -78,13 +81,16 @@ export async function loadMe(demo: boolean): Promise<Me> {
   // A failed read would otherwise be remembered as "not an admin, default settings" for the whole visit.
   if (profileResult?.error) throw profileResult.error;
   // Refused as a visitor who isn't signed in (42501): the sign-in ended, e.g. on another device.
-  if (settings.error) throw settings.error.code === "42501" ? SIGNED_OUT : settings.error;
+  if (settings.error) {
+    if (settings.error.code === "42501") forgetMeSnapshot();
+    throw settings.error.code === "42501" ? SIGNED_OUT : settings.error;
+  }
   const profile = (profileResult?.data ?? null) as Profile | null;
 
   const setting = (key: string) => settings.data?.find((s) => s.key === key)?.value;
   const days = Number(setting("lookback_days"));
   const latest = latestTerms.data?.version as number | undefined;
-  return {
+  const me: Me = {
     viewer: user ? { id: user.id, name: profile?.full_name ?? null, email: displayLogin(user.email) } : null,
     isAdmin: Boolean(profile?.is_admin),
     lookbackDays: Number.isFinite(days) && days > 0 ? days : DEFAULT_LOOKBACK_DAYS,
@@ -96,6 +102,9 @@ export async function loadMe(demo: boolean): Promise<Me> {
     chartLinks: parseChartLinks(setting("chart_links")),
     holidays: holidayRows.error ? [] : ((holidayRows.data ?? []) as { day: string; name: string | null }[]),
   };
+  saveMeSnapshot(me);
+  return me;
+
 }
 
 function parseBenchmark(value: unknown): { symbol: string; name: string } {
@@ -140,4 +149,34 @@ export async function loadPeople(demo: boolean): Promise<Person[]> {
     tradingview_username: null,
     ...p,
   })) as Person[];
+}
+
+// The last profile and settings this browser loaded, so a refresh paints the same avatar, tabs and
+// links at once instead of a guest face first (the fresh copy replaces it a moment later). Kept on
+// this device only, without the email; never used to decide access (the database does that).
+const ME_KEY = "lb_me";
+function saveMeSnapshot(m: Me) {
+  try {
+    const keep = { ...m, viewer: m.viewer ? { id: m.viewer.id, name: m.viewer.name, email: null } : null, termsOutdated: false };
+    window.localStorage.setItem(ME_KEY, JSON.stringify(keep));
+  } catch {
+    // private mode: nothing kept
+  }
+}
+export function forgetMeSnapshot() {
+  try {
+    window.localStorage.removeItem(ME_KEY);
+  } catch {
+    // ignore
+  }
+}
+/** The last profile saved on this device, for the first paint only. */
+export function readMeSnapshot(): Me | undefined {
+  try {
+    const m = JSON.parse(window.localStorage.getItem(ME_KEY) ?? "null") as Me | null;
+    if (!m || typeof m !== "object" || !Array.isArray(m.exchanges) || !Array.isArray(m.chartLinks) || !Array.isArray(m.holidays)) return undefined;
+    return { ...m, termsOutdated: false };
+  } catch {
+    return undefined;
+  }
 }

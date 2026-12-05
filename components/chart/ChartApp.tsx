@@ -48,7 +48,7 @@ import { StockWheel } from "./StockWheel";
 import { clearTouchLog, startTouchLog, touchLogText } from "./touchLog";
 import { attachFling, attachMousePan, attachPinch, attachTimeAxis, attachTouchPriceScale, hardenCanvases, MIN_PANE, touchCrosshair, unstickChart } from "./touchScale";
 import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
-import { AXIS_INK, chartStyles, palette, TV_DOWN, TV_FONT, TV_UP, type ChartTheme } from "./palette";
+import { AXIS_INK, chartStyles, cleanCandles, defaultCandles, palette, type CandleColors, TV_DOWN, TV_FONT, TV_UP, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
 import { ALL_TOOLS, bboxOf, circleHandles, smoothPath, rectHandles, emojiCorners, emojiSizeFor, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, textLineHeight, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
 import { DrawingBar } from "./DrawingBar";
@@ -133,7 +133,7 @@ const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
 type Panels = { boom: boolean; pac: boolean; cp: boolean; avwap: boolean; rs: boolean; rsi: boolean; vol: boolean; sqz: boolean; chan: boolean; aura: boolean };
-type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** Panels top to bottom, as the member arranged them. */ paneOrder?: string[]; /** The price panel's layers top to bottom ("candles" for the candles). */ layers?: string[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string; /** TTM Squeeze inputs. */ sqzIn?: SqzInputs };
+type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** Panels top to bottom, as the member arranged them. */ paneOrder?: string[]; /** The price panel's layers top to bottom ("candles" for the candles). */ layers?: string[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string; /** TTM Squeeze inputs. */ sqzIn?: SqzInputs; /** Own candle colours (used while LuxBoom is off). */ candles?: CandleColors };
 /** TTM Squeeze inputs, as in the script (the sums run on the server: app/chart/actions.ts squeezeFor). */
 type SqzInputs = { length: number; bb: number; kc1: number; kc2: number; kc3: number; alertStart: boolean; alertFire: boolean };
 const SQZ_DEFAULTS: SqzInputs = { length: 20, bb: 2, kc1: 1, kc2: 1.5, kc3: 2, alertStart: true, alertFire: true };
@@ -206,7 +206,7 @@ function readPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!raw) return DEFAULT_PREFS;
-    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...(raw.panels && raw.panels.chan === undefined ? { chan: raw.boom?.channel !== false && raw.panels.boom !== false } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], paneOrder: Array.isArray(raw.paneOrder) ? raw.paneOrder.filter((k): k is string => typeof k === "string").slice(0, 8) : undefined, layers: Array.isArray(raw.layers) ? raw.layers.filter((k): k is string => typeof k === "string").slice(0, 12) : undefined, sqzIn: cleanSqzIn(raw.sqzIn), rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
+    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...(raw.panels && raw.panels.chan === undefined ? { chan: raw.boom?.channel !== false && raw.panels.boom !== false } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], paneOrder: Array.isArray(raw.paneOrder) ? raw.paneOrder.filter((k): k is string => typeof k === "string").slice(0, 8) : undefined, layers: Array.isArray(raw.layers) ? raw.layers.filter((k): k is string => typeof k === "string").slice(0, 12) : undefined, sqzIn: cleanSqzIn(raw.sqzIn), candles: cleanCandles(raw.candles), rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -889,7 +889,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       locale: "en-US",
       // Never "0.0₃4": small values (LuxRS of a low-priced stock) are written out in full.
       decimalFoldThreshold: 12,
-      styles: chartStyles(resolvedTheme(), readPrefs().panels.boom, narrow, readPrefs().logScale === true, readKind() === "line"),
+      styles: chartStyles(resolvedTheme(), readPrefs().panels.boom, narrow, readPrefs().logScale === true, readKind() === "line", readPrefs().candles),
       customApi: {
         formatDate: (_f, ts, _fmt, type) => (type === 2 ? fmtAxis(ts) : fmtWhen(ts)),
       },
@@ -1183,7 +1183,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const yAx = (chart as Chart & { getDrawPaneById?(id: string): { getAxisComponent(): { getAutoCalcTickFlag(): boolean; setAutoCalcTickFlag(on: boolean): void } } | null }).getDrawPaneById?.("candle_pane")?.getAxisComponent();
     const manual = yAx ? !yAx.getAutoCalcTickFlag() && logRef.current === (prefs.logScale === true) : false;
     logRef.current = prefs.logScale === true;
-    chart.setStyles(chartStyles(theme, prefs.panels.boom, compact, prefs.logScale === true, kind === "line"));
+    chart.setStyles(chartStyles(theme, prefs.panels.boom, compact, prefs.logScale === true, kind === "line", prefs.candles));
     if (manual) yAx?.setAutoCalcTickFlag(false);
     // Markets: the price tag is drawn with its countdown under it (ct-countdown), so not by the library.
     if (market) chart.setStyles({ candle: { priceMark: { last: { text: { show: false } } } } });
@@ -1857,7 +1857,16 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       const xa = chartRef.current?.getSize("x_axis_pane", DomPosition.Root);
       const lp = local(cx, cy);
       const onTime = !toolRef.current && xa && lp.y >= xa.top && lp.y <= xa.top + xa.height && lp.x >= xa.left && lp.x <= xa.left + xa.width;
-      const want = g && k >= 0 ? cursorFor(g, k) : onTime ? "ew-resize" : "";
+      // Each panel's price scale drags up and down: up-down arrows over it.
+      const ch = chartRef.current;
+      const onScale =
+        !toolRef.current &&
+        !!ch &&
+        paneIds(ch).some((id) => {
+          const ya = ch.getSize(id, DomPosition.YAxis);
+          return !!ya && ya.height > 1 && lp.x >= ya.left && lp.x <= ya.left + ya.width && lp.y >= ya.top && lp.y <= ya.top + ya.height;
+        });
+      const want = g && k >= 0 ? cursorFor(g, k) : onTime ? "ew-resize" : onScale ? "ns-resize" : "";
       if ((box.dataset.handleCursor ?? "") !== want) {
         if (want) box.dataset.handleCursor = want;
         else delete box.dataset.handleCursor;
@@ -4294,6 +4303,31 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                     ))}
                   </div>
                 </div>
+              </section>
+              <section className="sd-group">
+                <h3>Candles</h3>
+                {prefs.panels.boom && <p className="sd-note">LuxBoom is on, so candles use LuxBoom&apos;s colours. Turn LuxBoom off to use these.</p>}
+                <fieldset className="cs-candles" disabled={prefs.panels.boom}>
+                  {([["body", "Body"], ["border", "Borders"], ["wick", "Wick"]] as const).map(([k, label]) => {
+                    const c = prefs.candles ?? defaultCandles(theme);
+                    const set = (part: Partial<CandleColors["body"]>) => changePrefs({ ...prefs, candles: { ...c, [k]: { ...c[k], ...part } } });
+                    return (
+                      <div key={k} className="sd-row">
+                        <label className="sd-label sd-check">
+                          <input type="checkbox" checked={c[k].on} onChange={() => set({ on: !c[k].on })} />
+                          {label}
+                        </label>
+                        <ColorPicker value={c[k].up} label={`${label} up`} onChange={(v) => set({ up: v.slice(0, 7) })} />
+                        <ColorPicker value={c[k].down} label={`${label} down`} onChange={(v) => set({ down: v.slice(0, 7) })} />
+                      </div>
+                    );
+                  })}
+                  {prefs.candles && (
+                    <button type="button" className="sd-reset" onClick={() => changePrefs({ ...prefs, candles: undefined })}>
+                      Reset candle colours
+                    </button>
+                  )}
+                </fieldset>
               </section>
               <section className="sd-group">
                 <h3>Watermark</h3>

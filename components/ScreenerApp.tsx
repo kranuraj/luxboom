@@ -2,7 +2,7 @@
 
 import { termsOutdated } from "@/lib/terms-check";
 import { Info } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Screener } from "@/components/Screener";
 import { TableLoader } from "@/components/TableLoader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -12,7 +12,7 @@ import { PinnedHead } from "@/components/PinnedHead";
 import { SearchToggle } from "@/components/SearchToggle";
 import { TopBar } from "@/components/TopBar";
 import { freshnessNote, StaleNotice, UpdateClock } from "@/components/UpdateClock";
-import { cache, FRESH_MS, loadFeed, loadMe, loadWeeklyFeed, SIGNED_OUT, type Feed, type Me } from "@/lib/client-data";
+import { cache, readMeSnapshot, FRESH_MS, loadFeed, loadMe, loadWeeklyFeed, SIGNED_OUT, type Feed, type Me } from "@/lib/client-data";
 import { signOut } from "@/app/actions";
 import { DEFAULT_LOOKBACK_DAYS } from "@/lib/config";
 import { shortDate } from "@/lib/dates";
@@ -52,6 +52,15 @@ export function ScreenerApp(props: Props) {
   const [weekly, setWeekly] = useState(cache.weekly);
   const [weeklyError, setWeeklyError] = useState(false);
   const [me, setMe] = useState<Me | undefined>(cache.me);
+  // A refresh paints this device's last-known profile at once (same avatar and tabs); the fresh copy
+  // replaces it as soon as it loads.
+  useLayoutEffect(() => {
+    if (!cache.me && !demo) {
+      const snap = readMeSnapshot();
+      if (snap) setMe((m) => m ?? snap);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [feeds, setFeeds] = useState(cache.feeds);
   const [loading, setLoading] = useState<Exchange | null>(null);
   const [error, setError] = useState<string | null>(null);
