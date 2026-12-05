@@ -4365,9 +4365,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               <section className="sd-group">
                 <h3>Events</h3>
                 <div className="sd-row">
-                  <label className="sd-label sd-check">
+                  <label className="sd-label sd-check" title="E on results days, ≈E on the next expected one">
                     <input type="checkbox" checked={prefs.earnings !== false} onChange={() => changePrefs({ ...prefs, earnings: prefs.earnings === false ? undefined : false })} />
-                    Earnings (E on results days, ≈E on the next expected one)
+                    Earnings
                   </label>
                 </div>
               </section>
