@@ -27,3 +27,21 @@ self.addEventListener("notificationclick", (event) => {
     }),
   );
 });
+
+// Alerts sent while the site or app is closed (Web Push from the alert check).
+self.addEventListener("push", (event) => {
+  let d = {};
+  try {
+    d = event.data ? event.data.json() : {};
+  } catch {
+    d = { body: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(
+    self.registration.showNotification(d.title || "LuxBoom alert", {
+      body: d.body || "An alert went off.",
+      tag: d.tag,
+      icon: "/app-icons/icon-192.png",
+      data: { url: d.url || "/" },
+    }),
+  );
+});
