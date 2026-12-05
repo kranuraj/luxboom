@@ -14,7 +14,7 @@ import { cache, loadMe, type Me } from "@/lib/client-data";
 import { readList, saveList, type ChartList } from "@/lib/chart/list";
 import { loadSearchLists } from "@/lib/chart/search-data";
 import { addRecent, tabForList } from "@/lib/chart/search-data";
-import { chartData, chartReplay, squeezeFor, volumeToolFor } from "@/app/chart/actions";
+import { chartData, chartReplay, earningsFor, squeezeFor, volumeToolFor } from "@/app/chart/actions";
 import { setVolumeToolFetcher } from "./volumeTools";
 import { reloadIfStale } from "@/lib/stale";
 import { cachedChart, prefetchChart } from "@/lib/chart/chart-cache";
@@ -133,7 +133,7 @@ const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
 type Panels = { boom: boolean; pac: boolean; cp: boolean; avwap: boolean; rs: boolean; rsi: boolean; vol: boolean; sqz: boolean; chan: boolean; aura: boolean };
-type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** Panels top to bottom, as the member arranged them. */ paneOrder?: string[]; /** The price panel's layers top to bottom ("candles" for the candles). */ layers?: string[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string; /** TTM Squeeze inputs. */ sqzIn?: SqzInputs; /** Own candle colours (used while LuxBoom is off). */ candles?: CandleColors };
+type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** Panels top to bottom, as the member arranged them. */ paneOrder?: string[]; /** The price panel's layers top to bottom ("candles" for the candles). */ layers?: string[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string; /** TTM Squeeze inputs. */ sqzIn?: SqzInputs; /** Own candle colours (used while LuxBoom is off). */ candles?: CandleColors; /** Earnings markers (on unless switched off). */ earnings?: boolean };
 /** TTM Squeeze inputs, as in the script (the sums run on the server: app/chart/actions.ts squeezeFor). */
 type SqzInputs = { length: number; bb: number; kc1: number; kc2: number; kc3: number; alertStart: boolean; alertFire: boolean };
 const SQZ_DEFAULTS: SqzInputs = { length: 20, bb: 2, kc1: 1, kc2: 1.5, kc3: 2, alertStart: true, alertFire: true };
@@ -206,7 +206,7 @@ function readPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!raw) return DEFAULT_PREFS;
-    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...(raw.panels && raw.panels.chan === undefined ? { chan: raw.boom?.channel !== false && raw.panels.boom !== false } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], paneOrder: Array.isArray(raw.paneOrder) ? raw.paneOrder.filter((k): k is string => typeof k === "string").slice(0, 8) : undefined, layers: Array.isArray(raw.layers) ? raw.layers.filter((k): k is string => typeof k === "string").slice(0, 12) : undefined, sqzIn: cleanSqzIn(raw.sqzIn), candles: cleanCandles(raw.candles), rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
+    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...(raw.panels && raw.panels.chan === undefined ? { chan: raw.boom?.channel !== false && raw.panels.boom !== false } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], paneOrder: Array.isArray(raw.paneOrder) ? raw.paneOrder.filter((k): k is string => typeof k === "string").slice(0, 8) : undefined, layers: Array.isArray(raw.layers) ? raw.layers.filter((k): k is string => typeof k === "string").slice(0, 12) : undefined, sqzIn: cleanSqzIn(raw.sqzIn), candles: cleanCandles(raw.candles), earnings: raw.earnings === false ? false : undefined, rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -1109,6 +1109,64 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [payload, kind]);
+
+  // ── Earnings: a boxed E at the bottom of the price panel on each results day, ≈E on the next
+  //    expected one (TradingView). Its own request, members only; Chart settings can hide them. ──
+  const [earn, setEarn] = useState<{ key: string; past: number[]; next: number | null } | null>(null);
+  const earnOn = prefs.earnings !== false && !market;
+  useEffect(() => {
+    if (!earnOn) return;
+    const key = `${payload.exchange}:${payload.symbol}`;
+    if (earn?.key === key) return;
+    let live = true;
+    earningsFor(payload.exchange, payload.symbol)
+      .then((e) => live && setEarn({ key, ...e }))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [earnOn, payload.exchange, payload.symbol]);
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    chart.removeOverlay({ groupId: "earnings" });
+    if (!earnOn || !earn || earn.key !== `${payload.exchange}:${payload.symbol}`) return;
+    const time = payloadRef.current.candles.time;
+    const last = time.length - 1;
+    if (last < 0) return;
+    const daily = payload.tf === "D";
+    const place = (t: number, next: boolean) => {
+      let point: { timestamp: number } | { dataIndex: number } | null = null;
+      if (t <= time[last]) {
+        // Daily: the results day, or the next session if it fell on a holiday; weekly / monthly: its bar.
+        const k = daily ? time.findIndex((x) => x >= t) : time.findLastIndex((x) => x <= t);
+        if (k >= 0) point = { timestamp: time[k] };
+      } else {
+        // Past the last candle: weekdays (daily) or weeks ahead, in the empty space on the right.
+        let n = 0;
+        if (daily) for (let d = time[last] + 86_400_000; d <= t; d += 86_400_000) n += [0, 6].includes(new Date(d).getUTCDay()) ? 0 : 1;
+        else n = Math.max(1, Math.round((t - time[last]) / ((payload.tf === "W" ? 7 : 30.4) * 86_400_000)));
+        point = { dataIndex: last + n };
+      }
+      if (!point) return;
+      const color = next ? "#e040fb" : "#787b86";
+      chart.createOverlay(
+        {
+          name: "lbEarnings",
+          groupId: "earnings",
+          lock: true,
+          points: [{ ...point, value: 0 }],
+          extendData: { next },
+          styles: { text: { style: "stroke_fill", color, size: 12, weight: 700, family: TV_FONT, backgroundColor: palette(theme).bg, borderColor: color, borderSize: 1.5, borderRadius: 3, paddingLeft: 4, paddingRight: 4, paddingTop: 3, paddingBottom: 2 } },
+        } as OverlayCreate,
+        "candle_pane",
+      );
+    };
+    const seen = new Set<number>();
+    for (const t of earn.past) if (!seen.has(t)) (seen.add(t), place(t, false));
+    if (earn.next) place(earn.next, true);
+  }, [earn, earnOn, payload, kind, theme]);
 
   // Pro's overlays arrive after the first paint: place the saved drawings that need them.
   useEffect(() => {
@@ -4302,6 +4360,15 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                       </button>
                     ))}
                   </div>
+                </div>
+              </section>
+              <section className="sd-group">
+                <h3>Events</h3>
+                <div className="sd-row">
+                  <label className="sd-label sd-check">
+                    <input type="checkbox" checked={prefs.earnings !== false} onChange={() => changePrefs({ ...prefs, earnings: prefs.earnings === false ? undefined : false })} />
+                    Earnings (E on results days, ≈E on the next expected one)
+                  </label>
                 </div>
               </section>
               <section className="sd-group">

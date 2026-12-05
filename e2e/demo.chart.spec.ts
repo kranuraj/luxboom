@@ -912,3 +912,15 @@ test("candle colours: body, borders and wick in Chart settings; LuxBoom's colour
   await dialog.getByRole("button", { name: "Reset candle colours" }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").candles)).toBeUndefined();
 });
+
+test("earnings: E markers on by default, switched off in Chart settings and remembered", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Chart settings" }).evaluate((e) => (e as HTMLElement).click());
+  const box = page.getByRole("dialog", { name: "Chart settings" }).getByRole("checkbox", { name: /Earnings/ });
+  await expect(box).toBeChecked();
+  await box.click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").earnings)).toBe(false);
+  await page.reload();
+  await page.getByRole("button", { name: "Chart settings" }).evaluate((e) => (e as HTMLElement).click());
+  await expect(page.getByRole("dialog", { name: "Chart settings" }).getByRole("checkbox", { name: /Earnings/ })).not.toBeChecked();
+});
