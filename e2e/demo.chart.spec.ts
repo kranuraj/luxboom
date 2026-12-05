@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { expect, test, type Page } from "@playwright/test";
 
 // The in-app chart (demo build: real candles from tests/fixtures/charts, drawings in the browser).
@@ -114,12 +115,46 @@ test("text is typed right on the chart, with no dialog", async ({ page }) => {
   await clickAt(page, 0.5, 0.3);
   const editor = page.getByRole("textbox", { name: "Text on the chart" });
   await expect(editor).toBeFocused();
-  await page.keyboard.type("Base breakout");
+  // Enter starts a new line; a click elsewhere finishes.
+  await page.keyboard.type("Base");
   await page.keyboard.press("Enter");
+  await page.keyboard.type("breakout");
+  await expect(editor).toBeVisible();
+  await clickAt(page, 0.8, 0.8);
   await expect(editor).toHaveCount(0);
   await expect(page.getByText("Drawings saved")).toBeVisible();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]"));
-  expect(saved[0]).toMatchObject({ name: "lbText", text: "Base breakout" });
+  expect(saved[0]).toMatchObject({ name: "lbText", text: "Base\nbreakout" });
+
+  // Double-clicking it to edit doesn't move the words: the ink is in the same place in the editor.
+  const box = (await chart(page).boundingBox())!;
+  const at = { x: box.x + box.width * 0.5, y: box.y + box.height * 0.3 };
+  const clip = { x: at.x - 10, y: at.y - 10, width: 120, height: 60 };
+  await page.mouse.move(box.x + 5, box.y + box.height - 5);
+  await page.waitForTimeout(300);
+  const inkTop = async (png: Buffer) => {
+    const { data, info } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
+    let top = -1, left = 1e9;
+    // Inside the editor's border (inset 4 px) only.
+    for (let y = 14; y < info.height - 4; y++)
+      for (let x = 12; x < info.width - 4; x++) {
+        const i = (y * info.width + x) * info.channels;
+        if (data[i + 2] > 180 && data[i] < 140 && data[i + 1] < 170) {
+          if (top < 0) top = y;
+          left = Math.min(left, x);
+        }
+      }
+    return { top, left };
+  };
+  const before = await inkTop(await page.screenshot({ clip }));
+  await page.waitForTimeout(600);
+  await page.mouse.dblclick(at.x + 12, at.y + 8);
+  await expect(editor).toBeFocused();
+  await page.waitForTimeout(200);
+  const after = await inkTop(await page.screenshot({ clip }));
+  expect(before.top).toBeGreaterThan(0);
+  expect(Math.abs(after.top - before.top)).toBeLessThanOrEqual(1);
+  expect(Math.abs(after.left - before.left)).toBeLessThanOrEqual(1);
 });
 
 test("a selected drawing gets a style bar: outline, fill, colour with opacity, line width", async ({ page }) => {
@@ -408,6 +443,25 @@ test("emoji panel opens beside the tool bar, scrolls down, and places the emoji"
   await expect(panel).toHaveCount(0);
   await clickAt(page, 0.5, 0.3);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]")[0]?.emoji)).toBe("👍");
+
+  // Selected, it gets a box with corner handles (no size list); dragging a corner makes it bigger.
+  const bar = page.getByRole("toolbar", { name: "Drawing style" });
+  if (!(await bar.isVisible())) await clickAt(page, 0.5, 0.3);
+  await expect(bar).toBeVisible();
+  await expect(bar.getByRole("combobox", { name: "Size" })).toHaveCount(0);
+  const box = (await chart(page).boundingBox())!;
+  const c = { x: box.x + box.width * 0.5, y: box.y + box.height * 0.3 };
+  const corner = 28 * 0.6 + 2;
+  await page.waitForTimeout(600);
+  await page.mouse.move(c.x + corner, c.y + corner);
+  await page.mouse.down();
+  await page.mouse.move(c.x + corner + 10, c.y + corner + 10, { steps: 3 });
+  await page.mouse.move(c.x + 40, c.y + 40, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]")[0]?.style?.size)).toBeGreaterThan(50);
+  // It stayed where it was.
+  const pt = await page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]")[0]?.points?.length);
+  expect(pt).toBe(1);
 });
 
 test("deviation channel: its own indicator; can extend right, kept with the settings, kept with the settings", async ({ page }) => {

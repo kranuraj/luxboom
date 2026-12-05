@@ -92,6 +92,8 @@ export interface DrawStyle {
   lineOn?: boolean;
   /** Text and emoji. */
   size?: number;
+  /** Text: 300 small, 400 regular (default), 600 semi-bold, 700 bold. */
+  weight?: number;
 }
 
 /** Shapes with an outline and a fill. */
@@ -129,7 +131,7 @@ export function overlayStyles(tool: ToolId, s: DrawStyle): OverlayCreate["styles
     text: {
       color: s.color,
       size: s.size ?? 14,
-      weight: 500,
+      weight: s.weight ?? 400,
       // The same font as the text editor, so double-clicking to edit doesn't shift the words.
       family: TV_FONT,
       backgroundColor: tool === "lbText" && s.fillOn ? (s.fill ?? CLEAR) : CLEAR,
@@ -150,7 +152,8 @@ export function cleanStyle(raw: unknown): DrawStyle | undefined {
   if (typeof o.fill === "string" && COLOR.test(o.fill)) out.fill = o.fill;
   if (typeof o.fillOn === "boolean") out.fillOn = o.fillOn;
   if (typeof o.lineOn === "boolean") out.lineOn = o.lineOn;
-  if (Number.isFinite(o.size) && o.size! >= 8 && o.size! <= 72) out.size = Math.round(o.size!);
+  if (Number.isFinite(o.size) && o.size! >= 8 && o.size! <= 160) out.size = Math.round(o.size!);
+  if (o.weight === 300 || o.weight === 400 || o.weight === 600 || o.weight === 700) out.weight = o.weight;
   return out;
 }
 
@@ -159,12 +162,34 @@ const extOf = (o: { extendData: unknown }) => (o.extendData ?? {}) as Ext;
 
 let measureCtx: CanvasRenderingContext2D | null = null;
 /** A line's width in pixels at the chart's text size (for the selection box). */
-function textWidth(text: string, size: number): number {
+function textWidth(text: string, size: number, weight = 400): number {
   if (typeof document === "undefined") return text.length * size * 0.6;
   measureCtx ??= document.createElement("canvas").getContext("2d");
   if (!measureCtx) return text.length * size * 0.6;
-  measureCtx.font = `500 ${size}px ${TV_FONT}`;
+  measureCtx.font = `${weight} ${size}px ${TV_FONT}`;
   return measureCtx.measureText(text).width;
+}
+
+/** Each line's height for text of this size (the editor uses the same). */
+export const textLineHeight = (size: number) => Math.round(size * 1.3);
+
+/**
+ * How far below a line's top the chart must start the words so they sit exactly where the editor
+ * (an HTML text box with the same line height) puts them: HTML centres the font's ascent + descent in
+ * the line, the chart draws from the top of the em box. Without this, double-clicking a text to edit
+ * it made the words jump a pixel or two.
+ */
+export function textTopOffset(size: number, weight = 400): number {
+  if (typeof document === "undefined") return 2;
+  measureCtx ??= document.createElement("canvas").getContext("2d");
+  if (!measureCtx) return 2;
+  measureCtx.font = `${weight} ${size}px ${TV_FONT}`;
+  const m = measureCtx.measureText("Hg");
+  const a = m.fontBoundingBoxAscent;
+  const d = m.fontBoundingBoxDescent;
+  const em = m.emHeightAscent;
+  if (!Number.isFinite(a) || !Number.isFinite(d)) return 2;
+  return (textLineHeight(size) - (a + d)) / 2 + a - (Number.isFinite(em) ? em : size * 0.8);
 }
 
 /** A text label at one point; its words live in extendData.text. */
@@ -194,8 +219,29 @@ function widenLineHits() {
   } as never);
 }
 
+/** Phones and tablets: a finger is far less exact than a mouse, so the small round handles at a
+ *  drawing's points (KLineCharts' circles up to 10 px) answer to a touch up to 22 px away. The
+ *  handles look the same; only the invisible area around them grows. Big circles are unchanged. */
+let wideHandles = false;
+function widenHandleHits() {
+  if (wideHandles || typeof window === "undefined") return;
+  const Circle = getFigureClass("circle");
+  if (!Circle) return;
+  wideHandles = true;
+  type Attrs = { x: number; y: number; r: number };
+  const coarse = () => window.matchMedia("(pointer: coarse)").matches;
+  registerFigure({
+    name: "circle",
+    checkEventOn: (c: Pt, attrs: Attrs | Attrs[]) =>
+      ([] as Attrs[]).concat(attrs).some(({ x, y, r }) => Math.hypot(c.x - x, c.y - y) <= (r <= 10 && coarse() ? 22 : r)),
+    draw: (ctx: CanvasRenderingContext2D, attrs: unknown, styles: unknown) =>
+      new (Circle as unknown as new (f: { attrs: unknown; styles: unknown }) => { draw(c: CanvasRenderingContext2D): void })({ attrs, styles }).draw(ctx),
+  } as never);
+}
+
 export function registerTextOverlay() {
   widenLineHits();
+  widenHandleHits();
   if (textRegistered) return;
   textRegistered = true;
   registerVolumeTools();
@@ -212,17 +258,20 @@ export function registerTextOverlay() {
       if (ext.editing) return [];
       const lines = String(ext.text || "Text").split("\n");
       const size = ext.style?.size ?? 14;
-      const lineH = Math.round(size * 1.3);
+      const weight = ext.style?.weight ?? 400;
+      const lineH = textLineHeight(size);
+      // Lines sit at the same places as in the editor: its words start 2 px in from the point.
+      const top = textTopOffset(size, weight);
       const figures: object[] = lines.map((text, k) => ({
         type: "text",
-        attrs: { x: x0, y: coordinates[0].y + k * lineH, text, align: "left", baseline: "top" },
+        attrs: { x: x0, y: coordinates[0].y + k * lineH + top - 2, text, align: "left", baseline: "top" },
         styles: { paddingLeft: 2, paddingRight: 2, paddingTop: 2, paddingBottom: 2 },
       }));
       // Selected (or being moved): TradingView's thin blue box around the words.
       // Hovered: the same box in a lighter blue.
       const box = (ext as { handles?: boolean }).handles ? "#2962ff" : (ext as { hover?: boolean }).hover ? "rgba(41,98,255,0.4)" : null;
       if (box) {
-        const w = Math.max(...lines.map((l) => textWidth(l, size))) + 4;
+        const w = Math.max(...lines.map((l) => textWidth(l, size, weight))) + 4;
         figures.unshift({
           type: "rect",
           ignoreEvent: true,
@@ -437,13 +486,29 @@ export function registerTextOverlay() {
     needDefaultPointFigure: false,
     needDefaultXAxisFigure: false,
     needDefaultYAxisFigure: false,
-    createPointFigures: ({ coordinates, overlay, barSpace }) => [
-      {
-        type: "text",
-        attrs: { x: coordinates[0].x + (extOf(overlay).fx ?? 0) * barSpace.bar, y: coordinates[0].y, text: String((overlay.extendData as { emoji?: string } | null)?.emoji ?? "🙂"), align: "center", baseline: "middle" },
-        styles: { color: "#000000", paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0 },
-      },
-    ],
+    createPointFigures: ({ coordinates, overlay, barSpace }) => {
+      const ext = extOf(overlay);
+      const cx = coordinates[0].x + (ext.fx ?? 0) * barSpace.bar;
+      const figures: object[] = [
+        {
+          type: "text",
+          attrs: { x: cx, y: coordinates[0].y, text: String(ext.emoji ?? "🙂"), align: "center", baseline: "middle" },
+          styles: { color: "#000000", paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0 },
+        },
+      ];
+      // Selected: TradingView's box with a round handle at each corner; dragging one resizes it.
+      if ((ext as { handles?: boolean }).handles) {
+        const c = emojiCorners({ x: cx, y: coordinates[0].y }, ext.style?.size ?? 28);
+        figures.push({
+          type: "rect",
+          ignoreEvent: true,
+          attrs: { x: c[0].x, y: c[0].y, width: c[3].x - c[0].x, height: c[3].y - c[0].y },
+          styles: { style: "stroke", borderColor: "#2962ff", borderSize: 1, color: "rgba(0,0,0,0)" },
+        });
+        for (const p of c) figures.push({ type: "circle", ignoreEvent: true, attrs: { x: p.x, y: p.y, r: 4.5 }, styles: { style: "stroke_fill", color: "#ffffff", borderColor: "#2962ff", borderSize: 1.5 } });
+      }
+      return figures as never;
+    },
   });
 }
 
@@ -510,6 +575,14 @@ export function loadProOverlays(): Promise<boolean> {
 
 /** The 8 handles of a rectangle (TradingView's): corners, then the middles of the left, right, top and
  *  bottom edges. Pixel positions from its two saved corners. */
+/** An emoji's box corners (top-left, top-right, bottom-left, bottom-right) around its centre. */
+export function emojiCorners(c: Pt, size: number): Pt[] {
+  const h = size * 0.6 + 2;
+  return [{ x: c.x - h, y: c.y - h }, { x: c.x + h, y: c.y - h }, { x: c.x - h, y: c.y + h }, { x: c.x + h, y: c.y + h }];
+}
+/** The emoji size whose box corner sits at this distance from the centre (inverse of emojiCorners). */
+export const emojiSizeFor = (half: number) => Math.round(Math.max(12, Math.min(160, (half - 2) / 0.6)));
+
 export function rectHandles(a: Pt, b: Pt): Pt[] {
   const [x0, x1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
   const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];

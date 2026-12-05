@@ -11,6 +11,12 @@ import { SHAPES, SIZED, type DrawStyle, type ToolId } from "./tools";
 // It always stays inside the chart, however it's dragged or the screen turns.
 
 const POS_KEY = "lb_db_pos";
+const WEIGHTS = [
+  { w: 300, label: "Small" },
+  { w: 400, label: "Regular" },
+  { w: 600, label: "Semi-bold" },
+  { w: 700, label: "Bold" },
+];
 const SIZES = [10, 12, 14, 16, 20, 24, 28, 32, 40, 48];
 
 type Props = {
@@ -28,7 +34,7 @@ export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked
   const text = tool === "lbText";
   const emoji = tool === "lbEmoji";
   const set = (patch: Partial<DrawStyle>) => onChange({ ...s, ...patch });
-  const [open, setOpen] = useState<"width" | "dash" | null>(null);
+  const [open, setOpen] = useState<"width" | "dash" | "weight" | null>(null);
 
   // Dragged anywhere over the chart by its grip; the place is remembered (a share of the chart area).
   const ref = useRef<HTMLDivElement>(null);
@@ -163,7 +169,23 @@ export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked
           )}
         </div>
       )}
-      {SIZED.has(tool) && (
+      {text && (
+        <div className="db-group db-menu">
+          <button type="button" className="db-btn db-wide" aria-label="Font weight" aria-haspopup="true" aria-expanded={open === "weight"} title="Font weight" onClick={() => setOpen(open === "weight" ? null : "weight")}>
+            <span style={{ fontWeight: s.weight ?? 400 }}>{WEIGHTS.find((w) => w.w === (s.weight ?? 400))?.label}</span>
+          </button>
+          {open === "weight" && (
+            <div className="db-pop" role="menu">
+              {WEIGHTS.map(({ w, label }) => (
+                <button key={w} type="button" role="menuitemradio" aria-checked={(s.weight ?? 400) === w} onClick={() => { set({ weight: w }); setOpen(null); }}>
+                  <span style={{ fontWeight: w }}>{label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {SIZED.has(tool) && !emoji && (
         <label className="db-group db-size" title="Size">
           <select value={s.size ?? (emoji ? 28 : 14)} onChange={(e) => set({ size: Number(e.target.value) })} aria-label="Size">
             {SIZES.map((n) => (

@@ -50,7 +50,7 @@ import { attachFling, attachMousePan, attachPinch, attachTimeAxis, attachTouchPr
 import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
 import { AXIS_INK, chartStyles, palette, TV_DOWN, TV_FONT, TV_UP, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
-import { ALL_TOOLS, rectHandles, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
+import { ALL_TOOLS, rectHandles, emojiCorners, emojiSizeFor, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, textLineHeight, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
 import { DrawingBar } from "./DrawingBar";
 import "./chart.css";
 
@@ -321,6 +321,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   /** Markets: time left in the forming candle, under the price tag. */
   const countRef = useRef<HTMLSpanElement>(null);
   const chartRef = useRef<Chart | null>(null);
+  const logRef = useRef(false);
   const payloadRef = useRef(payload);
   /** Bar replay: the whole chart while a replay shows only the bars up to the replayed one. */
   const replayFull = useRef<ChartPayload | null>(null);
@@ -781,12 +782,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       onSelected: (e) => {
         setSelected(e.overlay.id);
         // A rectangle shows its 8 resize handles while selected.
-        if ((e.overlay.name === "rect" || e.overlay.name === "lbText")) chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), handles: true } });
+        if ((e.overlay.name === "rect" || e.overlay.name === "lbText" || e.overlay.name === "lbEmoji")) chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), handles: true } });
         return false;
       },
       onDeselected: (e) => {
         setSelected((s) => (s === e.overlay.id ? null : s));
-        if ((e.overlay.name === "rect" || e.overlay.name === "lbText")) chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), handles: false } });
+        if ((e.overlay.name === "rect" || e.overlay.name === "lbText" || e.overlay.name === "lbEmoji")) chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), handles: false } });
         return false;
       },
       onDoubleClick: (e) => {
@@ -1174,7 +1175,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     if (!chart) return;
     const ext = extend(payload);
     setEquivolume(chart, kind === "volume");
+    // Setting the styles turns the price scale's auto-fit back on (a KLineCharts rule for yAxis.type).
+    // A scale the member set by hand stays put, as on TradingView, unless the log setting changed.
+    const yAx = (chart as Chart & { getDrawPaneById?(id: string): { getAxisComponent(): { getAutoCalcTickFlag(): boolean; setAutoCalcTickFlag(on: boolean): void } } | null }).getDrawPaneById?.("candle_pane")?.getAxisComponent();
+    const manual = yAx ? !yAx.getAutoCalcTickFlag() && logRef.current === (prefs.logScale === true) : false;
+    logRef.current = prefs.logScale === true;
     chart.setStyles(chartStyles(theme, prefs.panels.boom, compact, prefs.logScale === true, kind === "line"));
+    if (manual) yAx?.setAutoCalcTickFlag(false);
     // Markets: the price tag is drawn with its countdown under it (ct-countdown), so not by the library.
     if (market) chart.setStyles({ candle: { priceMark: { last: { text: { show: false } } } } });
     // Cross: TradingView's crosshair; Arrow and Demonstration: none.
@@ -1422,6 +1429,45 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [market, symbol, tf, kind]);
+
+  // Drawings follow the member across devices: when this tab comes back into view (or the window
+  // gets focus), fetch the saved copy again and show it if another device changed it. Skipped while
+  // a change here is still waiting to be saved, or something is being drawn, picked or typed.
+  const busyRef = useRef(false);
+  busyRef.current = Boolean(tool || selected || textEdit);
+  useEffect(() => {
+    let last = 0;
+    const sync = () => {
+      const chart = chartRef.current;
+      if (document.hidden || !chart || !loaded.current || saveTimer.current || busyRef.current) return;
+      if (Date.now() - last < 3000) return;
+      last = Date.now();
+      const p = payloadRef.current;
+      loadDrawings(demo || p.exchange === "MKT", p.exchange, p.symbol).then(
+        (list) => {
+          const now = payloadRef.current;
+          if (now.exchange !== p.exchange || now.symbol !== p.symbol || saveTimer.current || busyRef.current) return;
+          if (JSON.stringify(list) === JSON.stringify(serialize())) return;
+          const old = [...ids.current];
+          ids.current.clear();
+          for (const id of old) chart.removeOverlay(id);
+          unplaced.current = [];
+          restore(chart, list);
+          snap.current = serialize();
+          undoStack.current = [];
+          redoStack.current = [];
+          setHistoryTick((n) => n + 1);
+        },
+        (e) => console.error("sync drawings:", e),
+      );
+    };
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+    };
+  }, [demo, restore, serialize]);
 
   // Quiet refresh every 30 minutes (the scan stores new candles a few times a day).
   useEffect(() => {
@@ -1722,7 +1768,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const box = boxRef.current;
     if (!box) return;
     type Pt = { x: number; y: number };
-    let rs: { id: string; handle: number; a: Pt; b: Pt } | null = null;
+    let rs: { id: string; handle: number; a: Pt; b: Pt; emoji?: Pt } | null = null;
     const main = () => chartRef.current?.getSize("candle_pane", DomPosition.Main) ?? null;
     const local = (cx: number, cy: number) => {
       const r = box.getBoundingClientRect();
@@ -1737,13 +1783,32 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       if (px.some((q) => typeof q.x !== "number" || typeof q.y !== "number")) return null;
       return [{ x: px[0].x! + m.left, y: px[0].y! + m.top }, { x: px[1].x! + m.left, y: px[1].y! + m.top }] as [Pt, Pt];
     };
+    // The emoji's centre on screen, when it's the selected drawing.
+    const emojiAt = (id: string) => {
+      const chart = chartRef.current;
+      const m = main();
+      const o = chart?.getOverlayById(id);
+      if (!chart || !m || !o || o.name !== "lbEmoji" || o.lock || !o.points[0]) return null;
+      const px = chart.convertToPixel(o.points[0] as never, { paneId: "candle_pane" }) as { x?: number; y?: number };
+      if (typeof px.x !== "number" || typeof px.y !== "number") return null;
+      const ext = (o.extendData ?? {}) as { fx?: number; style?: DrawStyle };
+      return { c: { x: px.x + m.left + (Number(ext.fx) || 0) * chart.getBarSpace(), y: px.y + m.top }, size: ext.style?.size ?? 28 };
+    };
     const start = (cx: number, cy: number) => {
       const id = selectedRef.current;
       if (!id || toolRef.current) return false;
+      const p = local(cx, cy);
+      // Fingers get a wider invisible area around each handle than the mouse does.
+      const touch = matchMedia("(pointer: coarse)").matches ? 22 : 7;
+      const em = emojiAt(id);
+      if (em) {
+        const k = emojiCorners(em.c, em.size).findIndex((h) => Math.abs(h.x - p.x) <= touch && Math.abs(h.y - p.y) <= touch);
+        if (k < 0) return false;
+        rs = { id, handle: k, a: em.c, b: em.c, emoji: em.c };
+        return true;
+      }
       const c = corners(id);
       if (!c) return false;
-      const p = local(cx, cy);
-      const touch = matchMedia("(pointer: coarse)").matches ? 14 : 7;
       const handle = rectHandles(c[0], c[1]).findIndex((h) => Math.abs(h.x - p.x) <= touch && Math.abs(h.y - p.y) <= touch);
       if (handle < 0) return false;
       const x0 = Math.min(c[0].x, c[1].x), x1 = Math.max(c[0].x, c[1].x), y0 = Math.min(c[0].y, c[1].y), y1 = Math.max(c[0].y, c[1].y);
@@ -1755,6 +1820,15 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       const m = main();
       if (!rs || !chart || !m) return;
       const p = local(cx, cy);
+      if (rs.emoji) {
+        // Resized about its centre, the same on every side (an emoji keeps its shape).
+        const size = emojiSizeFor(Math.max(Math.abs(p.x - rs.emoji.x), Math.abs(p.y - rs.emoji.y)));
+        const o = chart.getOverlayById(rs.id);
+        const ext = (o?.extendData ?? {}) as { style?: DrawStyle };
+        const st = { ...(ext.style ?? defaultStyle("lbEmoji")), size };
+        chart.overrideOverlay({ id: rs.id, styles: overlayStyles("lbEmoji", st), extendData: { ...ext, style: st } });
+        return;
+      }
       let { a, b } = rs;
       // handles: 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right, 4 left, 5 right, 6 top, 7 bottom
       const left = [0, 2, 4].includes(rs.handle), right = [1, 3, 5].includes(rs.handle);
@@ -1998,7 +2072,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   };
 
   // Text is typed where it goes: an editor over the text's point, in its colour and size, with the
-  // drawing itself hidden until it's done (Enter or a click elsewhere; Shift+Enter for a new line).
+  // drawing itself hidden until it's done (a click elsewhere, or Ctrl / ⌘ + Enter; Enter starts a new line).
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart || !textEdit) return;
@@ -3359,13 +3433,15 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                 fontFamily: TV_FONT,
                 color: textAt.style.color,
                 fontSize: textAt.style.size ?? 14,
-                lineHeight: `${Math.round((textAt.style.size ?? 14) * 1.3)}px`,
+                fontWeight: textAt.style.weight ?? 400,
+                lineHeight: `${textLineHeight(textAt.style.size ?? 14)}px`,
                 background: textAt.style.fillOn ? textAt.style.fill : "transparent",
               }}
               onChange={(e) => setTextEdit({ ...textEdit, value: e.target.value })}
               onKeyDown={(e) => {
                 e.stopPropagation();
-                if (e.key === "Enter" && !e.shiftKey) {
+                // Enter starts a new line (as on TradingView); a click elsewhere, or Ctrl / ⌘ + Enter, finishes.
+                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
                   e.preventDefault();
                   saveText(textEdit.value);
                 } else if (e.key === "Escape") {
