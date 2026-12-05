@@ -50,7 +50,7 @@ import { attachFling, attachMousePan, attachPinch, attachTimeAxis, attachTouchPr
 import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
 import { AXIS_INK, chartStyles, palette, TV_DOWN, TV_FONT, TV_UP, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
-import { ALL_TOOLS, rectHandles, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, textLineHeight, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
+import { ALL_TOOLS, rectHandles, emojiCorners, emojiSizeFor, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, textLineHeight, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
 import { DrawingBar } from "./DrawingBar";
 import "./chart.css";
 
@@ -782,12 +782,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       onSelected: (e) => {
         setSelected(e.overlay.id);
         // A rectangle shows its 8 resize handles while selected.
-        if ((e.overlay.name === "rect" || e.overlay.name === "lbText")) chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), handles: true } });
+        if ((e.overlay.name === "rect" || e.overlay.name === "lbText" || e.overlay.name === "lbEmoji")) chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), handles: true } });
         return false;
       },
       onDeselected: (e) => {
         setSelected((s) => (s === e.overlay.id ? null : s));
-        if ((e.overlay.name === "rect" || e.overlay.name === "lbText")) chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), handles: false } });
+        if ((e.overlay.name === "rect" || e.overlay.name === "lbText" || e.overlay.name === "lbEmoji")) chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), handles: false } });
         return false;
       },
       onDoubleClick: (e) => {
@@ -1768,7 +1768,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const box = boxRef.current;
     if (!box) return;
     type Pt = { x: number; y: number };
-    let rs: { id: string; handle: number; a: Pt; b: Pt } | null = null;
+    let rs: { id: string; handle: number; a: Pt; b: Pt; emoji?: Pt } | null = null;
     const main = () => chartRef.current?.getSize("candle_pane", DomPosition.Main) ?? null;
     const local = (cx: number, cy: number) => {
       const r = box.getBoundingClientRect();
@@ -1783,13 +1783,32 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       if (px.some((q) => typeof q.x !== "number" || typeof q.y !== "number")) return null;
       return [{ x: px[0].x! + m.left, y: px[0].y! + m.top }, { x: px[1].x! + m.left, y: px[1].y! + m.top }] as [Pt, Pt];
     };
+    // The emoji's centre on screen, when it's the selected drawing.
+    const emojiAt = (id: string) => {
+      const chart = chartRef.current;
+      const m = main();
+      const o = chart?.getOverlayById(id);
+      if (!chart || !m || !o || o.name !== "lbEmoji" || o.lock || !o.points[0]) return null;
+      const px = chart.convertToPixel(o.points[0] as never, { paneId: "candle_pane" }) as { x?: number; y?: number };
+      if (typeof px.x !== "number" || typeof px.y !== "number") return null;
+      const ext = (o.extendData ?? {}) as { fx?: number; style?: DrawStyle };
+      return { c: { x: px.x + m.left + (Number(ext.fx) || 0) * chart.getBarSpace(), y: px.y + m.top }, size: ext.style?.size ?? 28 };
+    };
     const start = (cx: number, cy: number) => {
       const id = selectedRef.current;
       if (!id || toolRef.current) return false;
+      const p = local(cx, cy);
+      // Fingers get a wider invisible area around each handle than the mouse does.
+      const touch = matchMedia("(pointer: coarse)").matches ? 22 : 7;
+      const em = emojiAt(id);
+      if (em) {
+        const k = emojiCorners(em.c, em.size).findIndex((h) => Math.abs(h.x - p.x) <= touch && Math.abs(h.y - p.y) <= touch);
+        if (k < 0) return false;
+        rs = { id, handle: k, a: em.c, b: em.c, emoji: em.c };
+        return true;
+      }
       const c = corners(id);
       if (!c) return false;
-      const p = local(cx, cy);
-      const touch = matchMedia("(pointer: coarse)").matches ? 14 : 7;
       const handle = rectHandles(c[0], c[1]).findIndex((h) => Math.abs(h.x - p.x) <= touch && Math.abs(h.y - p.y) <= touch);
       if (handle < 0) return false;
       const x0 = Math.min(c[0].x, c[1].x), x1 = Math.max(c[0].x, c[1].x), y0 = Math.min(c[0].y, c[1].y), y1 = Math.max(c[0].y, c[1].y);
@@ -1801,6 +1820,15 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       const m = main();
       if (!rs || !chart || !m) return;
       const p = local(cx, cy);
+      if (rs.emoji) {
+        // Resized about its centre, the same on every side (an emoji keeps its shape).
+        const size = emojiSizeFor(Math.max(Math.abs(p.x - rs.emoji.x), Math.abs(p.y - rs.emoji.y)));
+        const o = chart.getOverlayById(rs.id);
+        const ext = (o?.extendData ?? {}) as { style?: DrawStyle };
+        const st = { ...(ext.style ?? defaultStyle("lbEmoji")), size };
+        chart.overrideOverlay({ id: rs.id, styles: overlayStyles("lbEmoji", st), extendData: { ...ext, style: st } });
+        return;
+      }
       let { a, b } = rs;
       // handles: 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right, 4 left, 5 right, 6 top, 7 bottom
       const left = [0, 2, 4].includes(rs.handle), right = [1, 3, 5].includes(rs.handle);

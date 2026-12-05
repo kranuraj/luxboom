@@ -443,6 +443,25 @@ test("emoji panel opens beside the tool bar, scrolls down, and places the emoji"
   await expect(panel).toHaveCount(0);
   await clickAt(page, 0.5, 0.3);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]")[0]?.emoji)).toBe("👍");
+
+  // Selected, it gets a box with corner handles (no size list); dragging a corner makes it bigger.
+  const bar = page.getByRole("toolbar", { name: "Drawing style" });
+  if (!(await bar.isVisible())) await clickAt(page, 0.5, 0.3);
+  await expect(bar).toBeVisible();
+  await expect(bar.getByRole("combobox", { name: "Size" })).toHaveCount(0);
+  const box = (await chart(page).boundingBox())!;
+  const c = { x: box.x + box.width * 0.5, y: box.y + box.height * 0.3 };
+  const corner = 28 * 0.6 + 2;
+  await page.waitForTimeout(600);
+  await page.mouse.move(c.x + corner, c.y + corner);
+  await page.mouse.down();
+  await page.mouse.move(c.x + corner + 10, c.y + corner + 10, { steps: 3 });
+  await page.mouse.move(c.x + 40, c.y + 40, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]")[0]?.style?.size)).toBeGreaterThan(50);
+  // It stayed where it was.
+  const pt = await page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]")[0]?.points?.length);
+  expect(pt).toBe(1);
 });
 
 test("deviation channel: its own indicator; can extend right, kept with the settings, kept with the settings", async ({ page }) => {

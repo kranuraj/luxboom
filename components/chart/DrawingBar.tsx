@@ -185,7 +185,7 @@ export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked
           )}
         </div>
       )}
-      {SIZED.has(tool) && (
+      {SIZED.has(tool) && !emoji && (
         <label className="db-group db-size" title="Size">
           <select value={s.size ?? (emoji ? 28 : 14)} onChange={(e) => set({ size: Number(e.target.value) })} aria-label="Size">
             {SIZES.map((n) => (
