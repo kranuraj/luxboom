@@ -321,6 +321,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   /** Markets: time left in the forming candle, under the price tag. */
   const countRef = useRef<HTMLSpanElement>(null);
   const chartRef = useRef<Chart | null>(null);
+  const logRef = useRef(false);
   const payloadRef = useRef(payload);
   /** Bar replay: the whole chart while a replay shows only the bars up to the replayed one. */
   const replayFull = useRef<ChartPayload | null>(null);
@@ -1174,7 +1175,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     if (!chart) return;
     const ext = extend(payload);
     setEquivolume(chart, kind === "volume");
+    // Setting the styles turns the price scale's auto-fit back on (a KLineCharts rule for yAxis.type).
+    // A scale the member set by hand stays put, as on TradingView, unless the log setting changed.
+    const yAx = (chart as Chart & { getDrawPaneById?(id: string): { getAxisComponent(): { getAutoCalcTickFlag(): boolean; setAutoCalcTickFlag(on: boolean): void } } | null }).getDrawPaneById?.("candle_pane")?.getAxisComponent();
+    const manual = yAx ? !yAx.getAutoCalcTickFlag() && logRef.current === (prefs.logScale === true) : false;
+    logRef.current = prefs.logScale === true;
     chart.setStyles(chartStyles(theme, prefs.panels.boom, compact, prefs.logScale === true, kind === "line"));
+    if (manual) yAx?.setAutoCalcTickFlag(false);
     // Markets: the price tag is drawn with its countdown under it (ct-countdown), so not by the library.
     if (market) chart.setStyles({ candle: { priceMark: { last: { text: { show: false } } } } });
     // Cross: TradingView's crosshair; Arrow and Demonstration: none.
