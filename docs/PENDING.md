@@ -6,7 +6,7 @@ they confirm them.
 
 ## Needed now
 
-- [ ] **Run `supabase/push.sql`** (push notifications for alerts, 5 Dec): Supabase → SQL Editor → paste the file → Run. Then tell Claude "push sql done". Until then the push code stays on `next`.
+- [x] **Ran `supabase/push.sql`** (owner, 5 Dec) (push notifications for alerts, 5 Dec): Supabase → SQL Editor → paste the file → Run. Then tell Claude "push sql done". Until then the push code stays on `next`.
 - [ ] **After push is merged:** rebuild the Android app (GitHub → Actions → Android app → Run workflow) and install the new version, so alerts show as LuxBoom notifications with the app closed.
 
 - [x] (Done 5 Dec.) **Android app (for a few friends, not the Play Store):** the app is built (`android/`, workflow "Android app"). (1) Add two repository secrets in GitHub → Settings → Secrets and variables → Actions: `ANDROID_KEYSTORE_B64` and `ANDROID_KEYSTORE_PASSWORD` (from the files Claude gave on 4 Dec: a new key; the 3 Dec one was lost, so phones with an older install must uninstall it before installing the new APK). (2) Keep `luxboom-android-release-key.jks` and its password in a private place (password manager); never share them, then delete the .txt files. (3) GitHub → Actions → **Android app** → Run workflow; download `LuxBoom-N.apk` and its `.sha256.txt` (kept 7 days). (4) Send the APK privately; tell Claude if the first build fails. This build opens on the chart with the day's GD Breakout list (merged 3 Dec); older installs need the new APK.
