@@ -28,3 +28,6 @@ drop policy if exists "members own push subscriptions" on public.push_subscripti
 create policy "members own push subscriptions" on public.push_subscriptions for all
   using (user_id = auth.uid() and public.is_member())
   with check (user_id = auth.uid() and public.is_member());
+
+grant select, insert, update, delete on public.push_subscriptions to authenticated;
+grant all on public.push_subscriptions to service_role;
