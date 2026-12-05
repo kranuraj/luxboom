@@ -74,7 +74,7 @@ they confirm them.
 
 - [ ] **Opens on the chart (merged 3 Dec):** check on your phone that the app opens on the day's GD Breakout chart and that Back goes to the screener. Home-screen web app: remove it and add it again to pick this up.
 
-- [ ] **Earnings dates on the chart (5 Dec):** run `supabase/earnings.sql` in the Supabase SQL editor (one members-only table), then tell Claude. Claude then fills it once (GitHub Actions → Earnings dates, about 20 minutes) and the chart code waits on `next` until then.
+- [x] (Done 5 Dec.) **Earnings dates on the chart:** run `supabase/earnings.sql` in the Supabase SQL editor (one members-only table), then tell Claude. Claude then fills it once (GitHub Actions → Earnings dates, about 20 minutes) and the chart code waits on `next` until then.
 
 ## Usage safeguards (keep within the free plans)
 
