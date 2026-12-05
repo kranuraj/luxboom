@@ -818,3 +818,21 @@ test("drawings like TradingView: Shift makes the brush straight, a click near a 
   expect(b.path).toEqual(a.path);
   expect(b.style).toMatchObject({ width: 3, dash: "dashed" });
 });
+
+test("favourites bar: drag a tool sideways to change its place", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("lb_fav_tools", JSON.stringify(["segment", "rect", "lbBrush"])));
+  await open(page);
+  const bar = page.getByRole("toolbar", { name: "Favourite tools" });
+  const labels = () => bar.locator("[data-fav]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.fav));
+  await expect.poll(labels).toEqual(["segment", "rect", "lbBrush"]);
+  const a = (await bar.locator('[data-fav="segment"]').boundingBox())!;
+  const c = (await bar.locator('[data-fav="lbBrush"]').boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(c.x + c.width - 2, c.y + c.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(labels).toEqual(["rect", "lbBrush", "segment"]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("lb_fav_tools") ?? "[]"))).toEqual(["rect", "lbBrush", "segment"]);
+  // The drag didn't pick the tool.
+  await expect(bar.locator('[data-fav="segment"]')).toHaveAttribute("aria-pressed", "false");
+});

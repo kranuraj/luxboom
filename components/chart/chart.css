@@ -3987,3 +3987,12 @@ label.sd-row.sd-check {
   background: color-mix(in srgb, #2962ff 12%, transparent);
   color: #2962ff;
 }
+
+/* Favourites bar: tools can be dragged sideways to reorder (finger too). */
+.ct-favbar .ct-tool {
+  touch-action: none;
+}
+.ct-favbar[data-sorting] .ct-tool {
+  cursor: grabbing;
+  transition: transform 120ms ease-out;
+}

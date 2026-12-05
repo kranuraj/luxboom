@@ -2426,6 +2426,52 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     setFavs(next);
     writeLocal(FAV_KEY, JSON.stringify(next));
   };
+  /**
+   * Drag a tool sideways along the favourites bar to change its place (mouse or finger). A press that
+   * doesn't move is still a click; holding still is still "remove" (long press).
+   */
+  const favDragged = useRef(false);
+  const dragFavTool = (e: React.PointerEvent, id: ToolId) => {
+    if (e.button !== 0) return;
+    const bar = favRef.current;
+    if (!bar) return;
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    let order = favs;
+    let moving = false;
+    favDragged.current = false;
+    const move = (ev: PointerEvent) => {
+      if (!moving) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return;
+        moving = true;
+        favDragged.current = true;
+        bar.setAttribute("data-sorting", "");
+      }
+      ev.preventDefault();
+      const btns = [...bar.querySelectorAll<HTMLElement>("[data-fav]")];
+      const at = btns.findIndex((b) => {
+        const r = b.getBoundingClientRect();
+        return ev.clientX < r.left + r.width / 2;
+      });
+      const rest = order.filter((f) => f !== id);
+      const restIdx = at === -1 ? rest.length : Math.min(rest.length, btns.slice(0, at).filter((b) => b.dataset.fav !== id).length);
+      const next = [...rest.slice(0, restIdx), id, ...rest.slice(restIdx)];
+      if (next.join() !== order.join()) {
+        order = next;
+        setFavs(next);
+      }
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      bar.removeAttribute("data-sorting");
+      if (moving) saveFavs(order);
+    };
+    window.addEventListener("pointermove", move, { passive: false });
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  };
   const toggleFav = (id: ToolId) => {
     if (favs.includes(id)) saveFavs(favs.filter((f) => f !== id));
     else if (favs.length >= FAV_MAX) toast(`The favourites bar holds ${FAV_MAX} tools; remove one first`, { tone: "error" });
@@ -3199,10 +3245,16 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                     aria-label={t.label}
                     title={`${t.label} (right-click or hold to remove)`}
                     disabled={"pro" in t && Boolean(t.pro) && !proReady}
-                    onClick={() => chooseTool(tool === id ? null : id)}
+                    onClick={() => {
+                      // The end of a drag to reorder is not a click.
+                      if (favDragged.current) return void (favDragged.current = false);
+                      chooseTool(tool === id ? null : id);
+                    }}
                     onContextMenu={(e) => openToolMenu(e, id)}
                     data-menu-ok=""
+                    data-fav={id}
                     {...longPress(id)}
+                    onPointerDownCapture={(e) => dragFavTool(e, id)}
                   >
                     <ToolIcon id={id} />
                   </button>

@@ -282,14 +282,19 @@ export function registerTextOverlay() {
       const pct = v0 ? (diff / v0) * 100 : 0;
       const up = diff >= 0;
       // The member's colour (the style bar), else TradingView's blue.
-      const color = (extOf(overlay).style?.color ?? "#2962ff").slice(0, 7);
+      const full = extOf(overlay).style?.color ?? "#2962ff";
+      // The colour's opacity (the picker's slider) applies to the whole tool: lines, arrow and the
+      // light fill behind them (12% of it).
+      const alpha = full.length === 9 ? parseInt(full.slice(7), 16) / 255 : 1;
+      const color = full.slice(0, 7) + (alpha < 1 ? full.slice(7) : "");
+      const fill = full.slice(0, 7) + Math.round(alpha * 0x1f).toString(16).padStart(2, "0");
       const x = (a.x + b.x) / 2;
       const label = `${up ? "+" : "−"}${Math.abs(diff).toFixed(precision.price)} (${up ? "+" : "−"}${Math.abs(pct).toFixed(2)}%)`;
       return [
         {
           type: "polygon",
           attrs: { coordinates: [{ x: a.x, y: a.y }, { x: b.x, y: a.y }, { x: b.x, y: b.y }, { x: a.x, y: b.y }] },
-          styles: { style: "fill", color: `${color}1f`, borderSize: 0 },
+          styles: { style: "fill", color: fill, borderSize: 0 },
           ignoreEvent: false,
         },
         { type: "line", attrs: { coordinates: [{ x, y: a.y }, { x, y: b.y }] }, styles: { color, dashedValue: [], style: "solid" } },
@@ -321,7 +326,12 @@ export function registerTextOverlay() {
       const v1 = Number(p1?.value);
       const diff = v1 - v0;
       const pct = v0 ? (diff / v0) * 100 : 0;
-      const color = (extOf(overlay).style?.color ?? "#2962ff").slice(0, 7);
+      const full = extOf(overlay).style?.color ?? "#2962ff";
+      // The colour's opacity (the picker's slider) applies to the whole tool: lines, arrow and the
+      // light fill behind them (12% of it).
+      const alpha = full.length === 9 ? parseInt(full.slice(7), 16) / 255 : 1;
+      const color = full.slice(0, 7) + (alpha < 1 ? full.slice(7) : "");
+      const fill = full.slice(0, 7) + Math.round(alpha * 0x1f).toString(16).padStart(2, "0");
       // Time span and volume from the chart's candles.
       const chart = (xAxis as unknown as { getParent?(): { getChart(): { getDataList(): { timestamp: number; volume?: number }[] } } } | null)?.getParent?.().getChart();
       const data = chart?.getDataList() ?? [];
