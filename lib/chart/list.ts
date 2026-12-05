@@ -65,7 +65,7 @@ export function readList(exchange: string, symbol: string): ChartList | null {
     const raw = JSON.parse(window.localStorage.getItem(KEY) ?? "null") as ChartList | null;
     if (!raw || !Array.isArray(raw.items) || typeof raw.name !== "string") return null;
     const items = raw.items
-      .filter((i) => i && (i.exchange === "NSE" || i.exchange === "BSE") && typeof i.symbol === "string" && /^[A-Z0-9&._-]{1,40}$/i.test(i.symbol))
+      .filter((i) => i && (i.exchange === "NSE" || i.exchange === "BSE" || i.exchange === "MKT") && typeof i.symbol === "string" && /^[A-Z0-9&._-]{1,40}$/i.test(i.symbol))
       .slice(0, MAX);
     if (!items.some((i) => i.exchange === exchange && i.symbol === symbol)) return null;
     return { name: raw.name.slice(0, 40), items, at: Number(raw.at) || 0 };
