@@ -10,9 +10,9 @@ on:
         type: choice
         options: [probe, all]
         default: probe
-  push:
-    branches: [next]
-    paths: [scanner/earnings.py]
+  # Sundays 6:41 am IST: picks up newly announced results dates.
+  schedule:
+    - cron: "11 1 * * 0"
 
 permissions:
   contents: read
@@ -36,4 +36,4 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-        run: python earnings.py "${{ inputs.mode || 'probe' }}"
+        run: python earnings.py "${{ github.event_name == 'schedule' && 'all' || inputs.mode || 'probe' }}"
