@@ -3983,7 +3983,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           <div className="mm-body">
             <section className="mm-sec">
               <h3>Tools</h3>
-              <div className="mm-tiles">
+              <div className="mm-tiles mm-tiles-3">
                 <button type="button" className="mm-tile" onClick={() => setMenu("indicators")}>
                   <ChartLine size={28} strokeWidth={1.8} aria-hidden="true" />
                   <span>Indicators</span>
@@ -3992,8 +3992,6 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                   <Rewind size={28} strokeWidth={1.8} aria-hidden="true" />
                   <span>{replay ? "Exit bar replay" : "Bar replay"}</span>
                 </button>
-              </div>
-              <div className="mm-tiles mm-tiles-3">
                 {!market && (
                   <button type="button" className="mm-tile" onClick={() => setMenu("alerts")}>
                     <AlarmClock size={28} strokeWidth={1.8} aria-hidden="true" />
