@@ -156,9 +156,45 @@ def upload(exchange: str, sym: str, df: pd.DataFrame) -> None:
     r.raise_for_status()
 
 
+def from_nse(exchange: str, syms: list[str], start: date, cut: pd.Timestamp) -> int:
+    """NSE stocks Yahoo couldn't give: their history from NSE's own daily price files (one-time job).
+
+    Reads every trading day from NSE_FROM (default 1995) up to the chart's window, keeping only the
+    stocks without a history file yet. Adjusted for splits and bonuses the same way as the scan.
+    """
+    import nse_prices  # noqa: PLC0415
+
+    if exchange != "NSE":
+        log("The nse mode is for NSE only.")
+        return 2
+    have = existing(exchange)
+    todo = {s for s in syms if s not in have}
+    log(f"NSE files: {len(todo)} stocks have no history file yet")
+    if not todo:
+        return 0
+    since = date.fromisoformat(os.environ.get("NSE_FROM", "1995-01-01"))
+    hist = nse_prices.history(since, cut.date(), log=log, symbols=todo)
+    if len(hist) < len(todo) // 5:
+        # NSE's files didn't come through (blocked or down): mark nothing, so a later run can try again.
+        log(f"Only {len(hist)} of {len(todo)} stocks found in NSE's files: stopping without changes.")
+        return 1
+    done = empty = 0
+    for sym in sorted(todo):
+        df = hist.get(sym)
+        if df is None or (df.index < pd.Timestamp(start)).sum() < MIN_OLDER:
+            # Nothing older than the chart's window in NSE's files either: mark as done.
+            upload(exchange, sym, (df if df is not None else pd.DataFrame(columns=["Open", "High", "Low", "Close", "Volume"])).iloc[0:0])
+            empty += 1
+            continue
+        upload(exchange, sym, df[df.index < cut])
+        done += 1
+    log(f"Done: {done} history files stored from NSE's files, {empty} had nothing older.")
+    return 0
+
+
 def main() -> int:
     exchange, mode = (sys.argv[1:3] + ["missing"])[:2]
-    if exchange not in SUFFIX or mode not in ("all", "missing", "stale"):
+    if exchange not in SUFFIX or mode not in ("all", "missing", "stale", "nse"):
         print(__doc__)
         return 2
     start = window_start(exchange)
@@ -170,6 +206,8 @@ def main() -> int:
         syms = [s for s in syms if s not in have]
     elif mode == "stale":
         syms = [s for s in stale(exchange) if s in set(syms)] if exchange != "INDEX" else stale(exchange)
+    if mode == "nse":
+        return from_nse(exchange, syms, start, cut)
     log(f"{exchange} {mode}: {len(syms)} stocks")
     done = skipped = 0
     for i in range(0, len(syms), BATCH):

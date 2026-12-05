@@ -12,9 +12,9 @@ on:
         options: [NSE, BSE, INDEX]
         default: NSE
       mode:
-        description: "all (first time), missing, or stale"
+        description: "all (first time), missing, stale, or nse (NSE stocks Yahoo lacks, from NSE's own files)"
         type: choice
-        options: [all, missing, stale]
+        options: [all, missing, stale, nse]
         default: all
   schedule:
     - cron: "17 3 * * 0" # Sundays 08:47 IST: new and restated stocks only
@@ -30,7 +30,7 @@ concurrency:
 jobs:
   history:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 330 # the one-time nse mode reads ~7,800 days of NSE files
     defaults:
       run:
         working-directory: scanner
@@ -51,6 +51,13 @@ jobs:
       - name: Install packages
         if: ${{ steps.venv.outputs.cache-hit != 'true' }}
         run: python -m venv .venv && .venv/bin/pip install --disable-pip-version-check -q -r requirements.txt
+      - name: Restore NSE price files
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'nse' }}
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: scanner/nse-prices
+          key: nse-prices-${{ github.run_id }}
+          restore-keys: nse-prices-
       - name: Store history (by hand)
         if: ${{ github.event_name == 'workflow_dispatch' }}
         env:

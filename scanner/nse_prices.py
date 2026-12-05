@@ -131,8 +131,10 @@ def fetch_day(d: date) -> pd.DataFrame | None:
     return out.drop_duplicates("symbol", keep="first").reset_index(drop=True)
 
 
-def history(start: date, end: date, log=print) -> dict[str, pd.DataFrame]:
+def history(start: date, end: date, log=print, symbols: set[str] | None = None) -> dict[str, pd.DataFrame]:
     """Every stock's daily candles from start to end, adjusted for splits and bonuses.
+
+    `symbols`: only these stocks (keeps memory small over many years).
 
     Each frame has the columns the scan expects (Open, High, Low, Close, Volume) indexed by date.
     """
@@ -142,7 +144,9 @@ def history(start: date, end: date, log=print) -> dict[str, pd.DataFrame]:
     while d <= end:
         if d.weekday() < 5:
             day = fetch_day(d)
-            if day is not None:
+            if day is not None and symbols is not None:
+                day = day[day["symbol"].isin(symbols)]
+            if day is not None and len(day):
                 day = day.assign(date=pd.Timestamp(d))
                 frames.append(day)
             fetched += 1
