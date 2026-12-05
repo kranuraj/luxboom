@@ -50,7 +50,7 @@ import { attachFling, attachMousePan, attachPinch, attachTimeAxis, attachTouchPr
 import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
 import { AXIS_INK, chartStyles, palette, TV_DOWN, TV_FONT, TV_UP, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
-import { ALL_TOOLS, rectHandles, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
+import { ALL_TOOLS, rectHandles, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, textLineHeight, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
 import { DrawingBar } from "./DrawingBar";
 import "./chart.css";
 
@@ -2044,7 +2044,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   };
 
   // Text is typed where it goes: an editor over the text's point, in its colour and size, with the
-  // drawing itself hidden until it's done (Enter or a click elsewhere; Shift+Enter for a new line).
+  // drawing itself hidden until it's done (a click elsewhere, or Ctrl / ⌘ + Enter; Enter starts a new line).
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart || !textEdit) return;
@@ -3405,13 +3405,15 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                 fontFamily: TV_FONT,
                 color: textAt.style.color,
                 fontSize: textAt.style.size ?? 14,
-                lineHeight: `${Math.round((textAt.style.size ?? 14) * 1.3)}px`,
+                fontWeight: textAt.style.weight ?? 400,
+                lineHeight: `${textLineHeight(textAt.style.size ?? 14)}px`,
                 background: textAt.style.fillOn ? textAt.style.fill : "transparent",
               }}
               onChange={(e) => setTextEdit({ ...textEdit, value: e.target.value })}
               onKeyDown={(e) => {
                 e.stopPropagation();
-                if (e.key === "Enter" && !e.shiftKey) {
+                // Enter starts a new line (as on TradingView); a click elsewhere, or Ctrl / ⌘ + Enter, finishes.
+                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
                   e.preventDefault();
                   saveText(textEdit.value);
                 } else if (e.key === "Escape") {

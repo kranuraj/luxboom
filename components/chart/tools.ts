@@ -92,6 +92,8 @@ export interface DrawStyle {
   lineOn?: boolean;
   /** Text and emoji. */
   size?: number;
+  /** Text: 300 small, 400 regular (default), 600 semi-bold, 700 bold. */
+  weight?: number;
 }
 
 /** Shapes with an outline and a fill. */
@@ -129,7 +131,7 @@ export function overlayStyles(tool: ToolId, s: DrawStyle): OverlayCreate["styles
     text: {
       color: s.color,
       size: s.size ?? 14,
-      weight: 500,
+      weight: s.weight ?? 400,
       // The same font as the text editor, so double-clicking to edit doesn't shift the words.
       family: TV_FONT,
       backgroundColor: tool === "lbText" && s.fillOn ? (s.fill ?? CLEAR) : CLEAR,
@@ -151,6 +153,7 @@ export function cleanStyle(raw: unknown): DrawStyle | undefined {
   if (typeof o.fillOn === "boolean") out.fillOn = o.fillOn;
   if (typeof o.lineOn === "boolean") out.lineOn = o.lineOn;
   if (Number.isFinite(o.size) && o.size! >= 8 && o.size! <= 72) out.size = Math.round(o.size!);
+  if (o.weight === 300 || o.weight === 400 || o.weight === 600 || o.weight === 700) out.weight = o.weight;
   return out;
 }
 
@@ -159,12 +162,34 @@ const extOf = (o: { extendData: unknown }) => (o.extendData ?? {}) as Ext;
 
 let measureCtx: CanvasRenderingContext2D | null = null;
 /** A line's width in pixels at the chart's text size (for the selection box). */
-function textWidth(text: string, size: number): number {
+function textWidth(text: string, size: number, weight = 400): number {
   if (typeof document === "undefined") return text.length * size * 0.6;
   measureCtx ??= document.createElement("canvas").getContext("2d");
   if (!measureCtx) return text.length * size * 0.6;
-  measureCtx.font = `500 ${size}px ${TV_FONT}`;
+  measureCtx.font = `${weight} ${size}px ${TV_FONT}`;
   return measureCtx.measureText(text).width;
+}
+
+/** Each line's height for text of this size (the editor uses the same). */
+export const textLineHeight = (size: number) => Math.round(size * 1.3);
+
+/**
+ * How far below a line's top the chart must start the words so they sit exactly where the editor
+ * (an HTML text box with the same line height) puts them: HTML centres the font's ascent + descent in
+ * the line, the chart draws from the top of the em box. Without this, double-clicking a text to edit
+ * it made the words jump a pixel or two.
+ */
+export function textTopOffset(size: number, weight = 400): number {
+  if (typeof document === "undefined") return 2;
+  measureCtx ??= document.createElement("canvas").getContext("2d");
+  if (!measureCtx) return 2;
+  measureCtx.font = `${weight} ${size}px ${TV_FONT}`;
+  const m = measureCtx.measureText("Hg");
+  const a = m.fontBoundingBoxAscent;
+  const d = m.fontBoundingBoxDescent;
+  const em = m.emHeightAscent;
+  if (!Number.isFinite(a) || !Number.isFinite(d)) return 2;
+  return (textLineHeight(size) - (a + d)) / 2 + a - (Number.isFinite(em) ? em : size * 0.8);
 }
 
 /** A text label at one point; its words live in extendData.text. */
@@ -212,17 +237,20 @@ export function registerTextOverlay() {
       if (ext.editing) return [];
       const lines = String(ext.text || "Text").split("\n");
       const size = ext.style?.size ?? 14;
-      const lineH = Math.round(size * 1.3);
+      const weight = ext.style?.weight ?? 400;
+      const lineH = textLineHeight(size);
+      // Lines sit at the same places as in the editor: its words start 2 px in from the point.
+      const top = textTopOffset(size, weight);
       const figures: object[] = lines.map((text, k) => ({
         type: "text",
-        attrs: { x: x0, y: coordinates[0].y + k * lineH, text, align: "left", baseline: "top" },
+        attrs: { x: x0, y: coordinates[0].y + k * lineH + top - 2, text, align: "left", baseline: "top" },
         styles: { paddingLeft: 2, paddingRight: 2, paddingTop: 2, paddingBottom: 2 },
       }));
       // Selected (or being moved): TradingView's thin blue box around the words.
       // Hovered: the same box in a lighter blue.
       const box = (ext as { handles?: boolean }).handles ? "#2962ff" : (ext as { hover?: boolean }).hover ? "rgba(41,98,255,0.4)" : null;
       if (box) {
-        const w = Math.max(...lines.map((l) => textWidth(l, size))) + 4;
+        const w = Math.max(...lines.map((l) => textWidth(l, size, weight))) + 4;
         figures.unshift({
           type: "rect",
           ignoreEvent: true,
