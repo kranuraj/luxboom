@@ -865,11 +865,12 @@ test("drawings like TradingView: Shift makes the brush straight, a click near a 
   await bar.getByRole("menuitemradio", { name: "Dashed line" }).click();
   await expect.poll(async () => (await drawings())[0].style).toMatchObject({ width: 3, dash: "dashed" });
 
-  // Clone: a second, identical drawing.
+  // Clone: a second drawing of the same shape, placed beside the first (not on top of it).
   await bar.getByRole("button", { name: "Clone drawing" }).click();
   await expect.poll(async () => (await drawings()).length).toBe(2);
   const [a, b] = await drawings();
-  expect(b.path).toEqual(a.path);
+  expect(b.path.filter((_: number, k: number) => k % 2 === 0)).toEqual(a.path.filter((_: number, k: number) => k % 2 === 0));
+  expect(b.path[1] !== a.path[1] || b.points[0].t !== a.points[0].t).toBe(true);
   expect(b.style).toMatchObject({ width: 3, dash: "dashed" });
 });
 

@@ -157,7 +157,7 @@ export function cleanStyle(raw: unknown): DrawStyle | undefined {
   return out;
 }
 
-type Ext = { text?: string; emoji?: string; style?: DrawStyle; path?: number[]; editing?: boolean; fx?: number };
+type Ext = { text?: string; emoji?: string; style?: DrawStyle; path?: number[]; editing?: boolean; fx?: number; fxs?: number[]; handles?: boolean };
 const extOf = (o: { extendData: unknown }) => (o.extendData ?? {}) as Ext;
 
 let measureCtx: CanvasRenderingContext2D | null = null;
@@ -451,7 +451,13 @@ export function registerTextOverlay() {
       const x0 = coordinates[0].x;
       const pts: Pt[] = [];
       for (let k = 0; k + 1 < path.length; k += 2) pts.push({ x: x0 + path[k] * barSpace.bar, y: yAxis.convertToPixel(path[k + 1]) });
-      return [{ type: "line", attrs: { coordinates: smoothPath(pts) }, styles: { smooth: false } }];
+      const figures: object[] = [{ type: "line", attrs: { coordinates: smoothPath(pts) }, styles: { smooth: false } }];
+      // Selected: a box around the stroke with 8 round handles; dragging one stretches the stroke.
+      if (extOf(overlay).handles) {
+        const [a, b] = bboxOf(pts);
+        figures.push(...boxFigures(a, b, rectHandles(a, b)));
+      }
+      return figures as never;
     },
   });
 
@@ -566,6 +572,7 @@ export function loadProOverlays(): Promise<boolean> {
   proLoaded ??= import("@klinecharts/pro").then(
     () => {
       registerRect();
+      registerCircle();
       return true;
     },
     () => false,
@@ -594,6 +601,44 @@ export function rectHandles(a: Pt, b: Pt): Pt[] {
   ];
 }
 
+/** The smallest box around the points: top-left, bottom-right. */
+export function bboxOf(pts: Pt[]): [Pt, Pt] {
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  return [{ x: Math.min(...xs), y: Math.min(...ys) }, { x: Math.max(...xs), y: Math.max(...ys) }];
+}
+/** A round white handle with a blue ring (every drawing's resize handles look the same). */
+export const handleFigure = (p: Pt) => ({ type: "circle", ignoreEvent: true, attrs: { x: p.x, y: p.y, r: 4.5 }, styles: { style: "stroke_fill", color: "#ffffff", borderColor: "#2962ff", borderSize: 1.5 } });
+function boxFigures(a: Pt, b: Pt, handles: Pt[]): object[] {
+  return [
+    { type: "rect", ignoreEvent: true, attrs: { x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y }, styles: { style: "stroke", borderColor: "#2962ff", borderSize: 1, borderStyle: "dashed", borderDashedValue: [3, 3], color: "rgba(0,0,0,0)" } },
+    ...handles.map(handleFigure),
+  ];
+}
+/** A circle's 4 handles on its ring: left, right, top, bottom. */
+export function circleHandles(c: Pt, r: number): Pt[] {
+  return [{ x: c.x - r, y: c.y }, { x: c.x + r, y: c.y }, { x: c.x, y: c.y - r }, { x: c.x, y: c.y + r }];
+}
+
+/** The circle: its centre, and a point on the ring. Drag inside to move it; when selected, 4 round
+ *  handles on the ring resize it (no handle in the centre). ChartApp does the resizing. */
+function registerCircle() {
+  registerOverlay({
+    name: "circle",
+    totalStep: 3,
+    needDefaultPointFigure: false,
+    needDefaultXAxisFigure: false,
+    needDefaultYAxisFigure: false,
+    styles: { circle: { color: "rgba(22, 119, 255, 0.15)" } },
+    createPointFigures: ({ overlay, coordinates: e }) => {
+      if (e.length < 2) return [];
+      const r = Math.hypot(e[1].x - e[0].x, e[1].y - e[0].y);
+      const figures: object[] = [{ type: "circle", attrs: { x: e[0].x, y: e[0].y, r }, styles: { style: "stroke_fill" } }];
+      if (extOf(overlay).handles) for (const p of circleHandles(e[0], r)) figures.push(handleFigure(p));
+      return figures as never;
+    },
+  });
+}
+
 /** The rectangle as on TradingView: drag inside to move it; when selected, 8 square handles (corners
  *  resize both ways, side edges the width, top / bottom edges the height; ChartApp does the dragging).
  *  Still two corner points, so saved rectangles load as before. */
@@ -605,21 +650,16 @@ function registerRect() {
     needDefaultXAxisFigure: true,
     needDefaultYAxisFigure: true,
     styles: { polygon: { color: "rgba(22, 119, 255, 0.15)" } },
-    createPointFigures: ({ overlay, coordinates: e }) => {
-      if (e.length < 2) return [];
+    createPointFigures: ({ overlay, coordinates, barSpace }) => {
+      if (coordinates.length < 2) return [];
+      const fxs = extOf(overlay).fxs ?? [];
+      // Each corner may sit part way between bars (resized freely, not snapped to candles).
+      const e = coordinates.map((c, k) => ({ x: c.x + (Number(fxs[k]) || 0) * barSpace.bar, y: c.y }));
       const figures: object[] = [
         { type: "polygon", attrs: { coordinates: [e[0], { x: e[1].x, y: e[0].y }, e[1], { x: e[0].x, y: e[1].y }] }, styles: { style: "stroke_fill" } },
       ];
       if ((overlay.extendData as { handles?: boolean } | null)?.handles) {
-        const h = 7;
-        for (const p of rectHandles(e[0], e[1])) {
-          figures.push({
-            type: "rect",
-            attrs: { x: p.x - h / 2, y: p.y - h / 2, width: h, height: h },
-            styles: { style: "stroke_fill", color: "#ffffff", borderColor: "#2962ff", borderSize: 1.5 },
-            ignoreEvent: true,
-          });
-        }
+        for (const p of rectHandles(e[0], e[1])) figures.push(handleFigure(p));
       }
       return figures as never;
     },
@@ -643,6 +683,8 @@ export interface SavedDrawing {
   path?: number[];
   /** Text, emoji: how far past its bar, in bars (moved freely, not snapped to a candle). */
   fx?: number;
+  /** Rectangle: the same, for each corner. */
+  fxs?: number[];
 }
 
 export const MAX_PATH = 1600;
@@ -679,6 +721,7 @@ export function cleanDrawings(raw: unknown): SavedDrawing[] {
         ...(style ? { style } : {}),
         ...(d.path ? { path: d.path } : {}),
         ...(Number.isFinite(d.fx) && Math.abs(d.fx!) < 1000 ? { fx: d.fx } : {}),
+        ...(Array.isArray(d.fxs) && d.fxs.length <= 2 && d.fxs.every((f) => Number.isFinite(f) && Math.abs(f) < 1) ? { fxs: d.fxs } : {}),
       };
     });
 }

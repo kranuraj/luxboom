@@ -50,7 +50,7 @@ import { attachFling, attachMousePan, attachPinch, attachTimeAxis, attachTouchPr
 import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
 import { AXIS_INK, chartStyles, palette, TV_DOWN, TV_FONT, TV_UP, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
-import { ALL_TOOLS, rectHandles, emojiCorners, emojiSizeFor, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, textLineHeight, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
+import { ALL_TOOLS, bboxOf, circleHandles, smoothPath, rectHandles, emojiCorners, emojiSizeFor, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, textLineHeight, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
 import { DrawingBar } from "./DrawingBar";
 import "./chart.css";
 
@@ -69,6 +69,8 @@ const FAV_KEY = "lb_fav_tools";
 const FAV_POS_KEY = "lb_fav_pos";
 const FAV_MAX = 8;
 const CURSOR_KEY = "lb_cursor";
+/** Drawings that show a box with resize handles while selected. */
+const BOXED = new Set(["rect", "lbText", "lbEmoji", "lbBrush", "circle"]);
 const TOOL_STYLES_KEY = "lb_tool_styles";
 const CURSORS: [CursorMode, string][] = [
   ["cross", "Cross"],
@@ -651,13 +653,14 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         return { t: lastT, v, a: ahead };
       });
       if (points.some((pt) => !Number.isFinite(pt.v))) continue;
-      const ext = o.extendData as { text?: string; emoji?: string; style?: DrawStyle; path?: number[]; fx?: number } | null;
+      const ext = o.extendData as { text?: string; emoji?: string; style?: DrawStyle; path?: number[]; fx?: number; fxs?: number[] } | null;
+      const fxs = ext?.fxs?.some((f) => f) ? ext.fxs : undefined;
       const fx = Number(ext?.fx);
       const text = ext?.text;
       const emoji = ext?.emoji;
       const style = ext?.style;
       const path = ext?.path;
-      out.push({ name: o.name as ToolId, points, ...(text ? { text } : {}), ...(emoji ? { emoji } : {}), ...(o.lock ? { lock: true } : {}), ...(style ? { style } : {}), ...(path ? { path } : {}), ...(fx ? { fx } : {}) });
+      out.push({ name: o.name as ToolId, points, ...(text ? { text } : {}), ...(emoji ? { emoji } : {}), ...(o.lock ? { lock: true } : {}), ...(style ? { style } : {}), ...(path ? { path } : {}), ...(fx ? { fx } : {}), ...(fxs ? { fxs } : {}) });
     }
     return [...out, ...unplaced.current].slice(0, 200);
   }, []);
@@ -782,12 +785,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       onSelected: (e) => {
         setSelected(e.overlay.id);
         // A rectangle shows its 8 resize handles while selected.
-        if ((e.overlay.name === "rect" || e.overlay.name === "lbText" || e.overlay.name === "lbEmoji")) chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), handles: true } });
+        if (BOXED.has(e.overlay.name)) chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), handles: true } });
         return false;
       },
       onDeselected: (e) => {
         setSelected((s) => (s === e.overlay.id ? null : s));
-        if ((e.overlay.name === "rect" || e.overlay.name === "lbText" || e.overlay.name === "lbEmoji")) chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), handles: false } });
+        if (BOXED.has(e.overlay.name)) chartRef.current?.overrideOverlay({ id: e.overlay.id, extendData: { ...((e.overlay.extendData as object | null) ?? {}), handles: false } });
         return false;
       },
       onDoubleClick: (e) => {
@@ -813,7 +816,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           name: d.name,
           groupId: GROUP,
           points: d.points.map((pt) => (pt.a ? { dataIndex: lastIdx + pt.a, value: pt.v } : { timestamp: pt.t, value: pt.v })),
-          extendData: { ...(d.text ? { text: d.text } : {}), ...(d.emoji ? { emoji: d.emoji } : {}), ...(d.path ? { path: d.path } : {}), ...(d.fx ? { fx: d.fx } : {}), style: d.style ?? defaultStyle(d.name) },
+          extendData: { ...(d.text ? { text: d.text } : {}), ...(d.emoji ? { emoji: d.emoji } : {}), ...(d.path ? { path: d.path } : {}), ...(d.fx ? { fx: d.fx } : {}), ...(d.fxs ? { fxs: d.fxs } : {}), style: d.style ?? defaultStyle(d.name) },
           styles: overlayStyles(d.name, d.style ?? defaultStyle(d.name)),
           lock: d.lock ?? false,
           ...handlers,
@@ -1768,77 +1771,177 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const box = boxRef.current;
     if (!box) return;
     type Pt = { x: number; y: number };
-    let rs: { id: string; handle: number; a: Pt; b: Pt; emoji?: Pt } | null = null;
+    type Geo =
+      | { kind: "rect"; a: Pt; b: Pt; handles: Pt[] }
+      | { kind: "brush"; a: Pt; b: Pt; handles: Pt[]; pts: Pt[]; anchor: Pt }
+      | { kind: "circle"; c: Pt; r: number; handles: Pt[] }
+      | { kind: "emoji"; c: Pt; size: number; handles: Pt[] }
+      | { kind: "points"; handles: Pt[] };
+    let rs: { id: string; handle: number; g: Geo } | null = null;
     const main = () => chartRef.current?.getSize("candle_pane", DomPosition.Main) ?? null;
     const local = (cx: number, cy: number) => {
       const r = box.getBoundingClientRect();
       return { x: cx - r.left, y: cy - r.top };
     };
-    const corners = (id: string) => {
+    const toPx = (pt: unknown): Pt | null => {
       const chart = chartRef.current;
       const m = main();
-      const o = chart?.getOverlayById(id);
-      if (!chart || !m || !o || o.name !== "rect" || o.lock || o.points.length < 2) return null;
-      const px = chart.convertToPixel(o.points as never, { paneId: "candle_pane" }) as { x?: number; y?: number }[];
-      if (px.some((q) => typeof q.x !== "number" || typeof q.y !== "number")) return null;
-      return [{ x: px[0].x! + m.left, y: px[0].y! + m.top }, { x: px[1].x! + m.left, y: px[1].y! + m.top }] as [Pt, Pt];
+      if (!chart || !m) return null;
+      const q = chart.convertToPixel(pt as never, { paneId: "candle_pane" }) as { x?: number; y?: number };
+      return typeof q.x === "number" && typeof q.y === "number" ? { x: q.x + m.left, y: q.y + m.top } : null;
     };
-    // The emoji's centre on screen, when it's the selected drawing.
-    const emojiAt = (id: string) => {
+    /** A point (bar + price) for a place on screen, and how far past that bar it sits (in bars). */
+    const fromPx = (p: Pt) => {
       const chart = chartRef.current;
       const m = main();
+      if (!chart || !m) return null;
+      const [q] = chart.convertFromPixel([{ x: p.x - m.left, y: p.y - m.top }], { paneId: "candle_pane" }) as { timestamp?: number; dataIndex?: number; value?: number }[];
+      if (!q || typeof q.value !== "number") return null;
+      const point = typeof q.timestamp === "number" ? { timestamp: q.timestamp, value: q.value } : { dataIndex: q.dataIndex, value: q.value };
+      const at = toPx(point);
+      return { point, fx: at ? Math.round(((p.x - at.x) / chart.getBarSpace()) * 1000) / 1000 : 0 };
+    };
+    // Where the selected drawing's handles are on screen.
+    const geo = (id: string): Geo | null => {
+      const chart = chartRef.current;
       const o = chart?.getOverlayById(id);
-      if (!chart || !m || !o || o.name !== "lbEmoji" || o.lock || !o.points[0]) return null;
-      const px = chart.convertToPixel(o.points[0] as never, { paneId: "candle_pane" }) as { x?: number; y?: number };
-      if (typeof px.x !== "number" || typeof px.y !== "number") return null;
-      const ext = (o.extendData ?? {}) as { fx?: number; style?: DrawStyle };
-      return { c: { x: px.x + m.left + (Number(ext.fx) || 0) * chart.getBarSpace(), y: px.y + m.top }, size: ext.style?.size ?? 28 };
+      if (!chart || !o || o.lock || !o.points[0]) return null;
+      const ext = (o.extendData ?? {}) as { fx?: number; fxs?: number[]; style?: DrawStyle; path?: number[] };
+      const bar = chart.getBarSpace();
+      const pts = o.points.map(toPx);
+      if (pts.some((q) => !q)) return null;
+      const P = pts as Pt[];
+      if (o.name === "rect" && P.length >= 2) {
+        const e = P.map((q, k) => ({ x: q.x + (Number(ext.fxs?.[k]) || 0) * bar, y: q.y }));
+        const [a, b] = bboxOf(e);
+        return { kind: "rect", a, b, handles: rectHandles(a, b) };
+      }
+      if (o.name === "circle" && P.length >= 2) {
+        const r = Math.hypot(P[1].x - P[0].x, P[1].y - P[0].y);
+        return { kind: "circle", c: P[0], r, handles: circleHandles(P[0], r) };
+      }
+      if (o.name === "lbEmoji") {
+        const c = { x: P[0].x + (Number(ext.fx) || 0) * bar, y: P[0].y };
+        const size = ext.style?.size ?? 28;
+        return { kind: "emoji", c, size, handles: emojiCorners(c, size) };
+      }
+      if (o.name === "lbBrush" && ext.path && ext.path.length >= 4) {
+        const m = main();
+        if (!m) return null;
+        const bp: Pt[] = [];
+        for (let k = 0; k + 1 < ext.path.length; k += 2) {
+          const y = chart.convertToPixel([{ value: ext.path[k + 1] }] as never, { paneId: "candle_pane" }) as { y?: number }[];
+          if (typeof y[0]?.y !== "number") return null;
+          bp.push({ x: P[0].x + ext.path[k] * bar, y: y[0].y + m.top });
+        }
+        const [a, b] = bboxOf(smoothPath(bp));
+        return { kind: "brush", a, b, handles: rectHandles(a, b), pts: bp, anchor: P[0] };
+      }
+      if (o.name === "lbText" || o.name === "lbAvwap" || o.name === "lbAvp") return null;
+      // Lines and the rest: KLineCharts' own round handles at each point.
+      return { kind: "points", handles: P };
+    };
+    const hit = (g: Geo, p: Pt) => {
+      // Fingers get a wider invisible area around each handle than the mouse does.
+      const touch = matchMedia("(pointer: coarse)").matches ? 22 : 7;
+      return g.handles.findIndex((h) => Math.abs(h.x - p.x) <= touch && Math.abs(h.y - p.y) <= touch);
+    };
+    // The mouse pointer over a handle: arrows that show which way it resizes.
+    const BOX_CURSOR = ["nwse-resize", "nesw-resize", "nesw-resize", "nwse-resize", "ew-resize", "ew-resize", "ns-resize", "ns-resize"];
+    const cursorFor = (g: Geo, k: number) => (g.kind === "rect" || g.kind === "brush" ? BOX_CURSOR[k] : g.kind === "emoji" ? BOX_CURSOR[k] : g.kind === "circle" ? (k < 2 ? "ew-resize" : "ns-resize") : "move");
+    const hover = (cx: number, cy: number) => {
+      const id = selectedRef.current;
+      const g = id && !toolRef.current ? geo(id) : null;
+      const k = g ? hit(g, local(cx, cy)) : -1;
+      // The time scale along the bottom drags sideways: left-right arrows over it (desktop).
+      const xa = chartRef.current?.getSize("x_axis_pane", DomPosition.Root);
+      const lp = local(cx, cy);
+      const onTime = !toolRef.current && xa && lp.y >= xa.top && lp.y <= xa.top + xa.height && lp.x >= xa.left && lp.x <= xa.left + xa.width;
+      const want = g && k >= 0 ? cursorFor(g, k) : onTime ? "ew-resize" : "";
+      if ((box.dataset.handleCursor ?? "") !== want) {
+        if (want) box.dataset.handleCursor = want;
+        else delete box.dataset.handleCursor;
+      }
     };
     const start = (cx: number, cy: number) => {
       const id = selectedRef.current;
       if (!id || toolRef.current) return false;
-      const p = local(cx, cy);
-      // Fingers get a wider invisible area around each handle than the mouse does.
-      const touch = matchMedia("(pointer: coarse)").matches ? 22 : 7;
-      const em = emojiAt(id);
-      if (em) {
-        const k = emojiCorners(em.c, em.size).findIndex((h) => Math.abs(h.x - p.x) <= touch && Math.abs(h.y - p.y) <= touch);
-        if (k < 0) return false;
-        rs = { id, handle: k, a: em.c, b: em.c, emoji: em.c };
-        return true;
-      }
-      const c = corners(id);
-      if (!c) return false;
-      const handle = rectHandles(c[0], c[1]).findIndex((h) => Math.abs(h.x - p.x) <= touch && Math.abs(h.y - p.y) <= touch);
+      const g = geo(id);
+      // Points of lines are dragged by KLineCharts itself.
+      if (!g || g.kind === "points") return false;
+      const handle = hit(g, local(cx, cy));
       if (handle < 0) return false;
-      const x0 = Math.min(c[0].x, c[1].x), x1 = Math.max(c[0].x, c[1].x), y0 = Math.min(c[0].y, c[1].y), y1 = Math.max(c[0].y, c[1].y);
-      rs = { id, handle, a: { x: x0, y: y0 }, b: { x: x1, y: y1 } };
+      rs = { id, handle, g };
       return true;
     };
-    const move = (cx: number, cy: number) => {
+    /** The new box for a box handle dragged to p; Shift keeps the box's shape (corners only). */
+    const newBox = (a: Pt, b: Pt, handle: number, p: Pt, keep: boolean): [Pt, Pt] => {
+      // handles: 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right, 4 left, 5 right, 6 top, 7 bottom
+      const left = [0, 2, 4].includes(handle), right = [1, 3, 5].includes(handle);
+      const top = [0, 1, 6].includes(handle), bottom = [2, 3, 7].includes(handle);
+      let na = { x: left ? p.x : a.x, y: top ? p.y : a.y };
+      let nb = { x: right ? p.x : b.x, y: bottom ? p.y : b.y };
+      if (keep && handle < 4 && b.x - a.x > 0 && b.y - a.y > 0) {
+        const ratio = (b.y - a.y) / (b.x - a.x);
+        const w = Math.max(Math.abs(nb.x - na.x), Math.abs(nb.y - na.y) / ratio);
+        const h = w * ratio;
+        // The corner opposite the handle stays put.
+        const fx = left ? b.x : a.x, fy = top ? b.y : a.y;
+        const sx = left ? -1 : 1, sy = top ? -1 : 1;
+        const ox = fx + sx * w, oy = fy + sy * h;
+        na = { x: Math.min(fx, ox), y: Math.min(fy, oy) };
+        nb = { x: Math.max(fx, ox), y: Math.max(fy, oy) };
+      }
+      return [na, nb];
+    };
+    const move = (cx: number, cy: number, keep: boolean) => {
       const chart = chartRef.current;
       const m = main();
       if (!rs || !chart || !m) return;
       const p = local(cx, cy);
-      if (rs.emoji) {
+      const { g } = rs;
+      const o = chart.getOverlayById(rs.id);
+      if (!o) return;
+      const ext = (o.extendData ?? {}) as { style?: DrawStyle };
+      if (g.kind === "emoji") {
         // Resized about its centre, the same on every side (an emoji keeps its shape).
-        const size = emojiSizeFor(Math.max(Math.abs(p.x - rs.emoji.x), Math.abs(p.y - rs.emoji.y)));
-        const o = chart.getOverlayById(rs.id);
-        const ext = (o?.extendData ?? {}) as { style?: DrawStyle };
+        const size = emojiSizeFor(Math.max(Math.abs(p.x - g.c.x), Math.abs(p.y - g.c.y)));
         const st = { ...(ext.style ?? defaultStyle("lbEmoji")), size };
         chart.overrideOverlay({ id: rs.id, styles: overlayStyles("lbEmoji", st), extendData: { ...ext, style: st } });
         return;
       }
-      let { a, b } = rs;
-      // handles: 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right, 4 left, 5 right, 6 top, 7 bottom
-      const left = [0, 2, 4].includes(rs.handle), right = [1, 3, 5].includes(rs.handle);
-      const top = [0, 1, 6].includes(rs.handle), bottom = [2, 3, 7].includes(rs.handle);
-      a = { x: left ? p.x : a.x, y: top ? p.y : a.y };
-      b = { x: right ? p.x : b.x, y: bottom ? p.y : b.y };
-      const pts = chart.convertFromPixel([{ x: a.x - m.left, y: a.y - m.top }, { x: b.x - m.left, y: b.y - m.top }], { paneId: "candle_pane" }) as { timestamp?: number; dataIndex?: number; value?: number }[];
-      if (pts.some((q) => typeof q.value !== "number")) return;
-      const points = pts.map((q) => (typeof q.timestamp === "number" ? { timestamp: q.timestamp, value: q.value! } : { dataIndex: q.dataIndex, value: q.value! }));
-      chart.overrideOverlay({ id: rs.id, points });
+      if (g.kind === "circle") {
+        // Only the ring changes: the second point sits straight above the centre, so the radius
+        // follows the mouse exactly (a price, never snapped to a bar).
+        const r = Math.max(3, Math.hypot(p.x - g.c.x, p.y - g.c.y));
+        const [q] = chart.convertFromPixel([{ x: 0, y: g.c.y - r - m.top }], { paneId: "candle_pane" }) as { value?: number }[];
+        if (typeof q?.value !== "number") return;
+        chart.overrideOverlay({ id: rs.id, points: [o.points[0], { ...o.points[0], value: q.value }] });
+        return;
+      }
+      if (g.kind === "rect") {
+        const [a, b] = newBox(g.a, g.b, rs.handle, p, keep);
+        const ca = fromPx(a), cb = fromPx(b);
+        if (!ca || !cb) return;
+        chart.overrideOverlay({ id: rs.id, points: [ca.point, cb.point], extendData: { ...ext, fxs: [ca.fx, cb.fx] } });
+        return;
+      }
+      if (g.kind === "brush") {
+        // Every point of the stroke stretches with its box; it stays anchored where it was drawn.
+        const [a, b] = newBox(g.a, g.b, rs.handle, p, keep);
+        const sx = g.b.x - g.a.x ? (b.x - a.x) / (g.b.x - g.a.x) : 1;
+        const sy = g.b.y - g.a.y ? (b.y - a.y) / (g.b.y - g.a.y) : 1;
+        const bar = chart.getBarSpace();
+        const path: number[] = [];
+        for (const q of g.pts) {
+          const x = a.x + (q.x - g.a.x) * sx;
+          const y = a.y + (q.y - g.a.y) * sy;
+          const [v] = chart.convertFromPixel([{ x: 0, y: y - m.top }], { paneId: "candle_pane" }) as { value?: number }[];
+          if (typeof v?.value !== "number") return;
+          path.push(Math.round(((x - g.anchor.x) / bar) * 1000) / 1000, v.value);
+        }
+        chart.overrideOverlay({ id: rs.id, extendData: { ...ext, path } });
+      }
     };
     const end = () => {
       if (!rs) return false;
@@ -1854,9 +1957,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     };
     const onMove = (e: MouseEvent) => {
       if (rs) {
-        move(e.clientX, e.clientY);
+        move(e.clientX, e.clientY, e.shiftKey);
         e.stopPropagation();
-      }
+      } else if (e.buttons === 0) hover(e.clientX, e.clientY);
     };
     const onUp = (e: MouseEvent) => {
       if (end()) e.stopPropagation();
@@ -1866,7 +1969,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     };
     const onTMove = (e: TouchEvent) => {
       if (rs && e.touches.length === 1) {
-        move(e.touches[0].clientX, e.touches[0].clientY);
+        move(e.touches[0].clientX, e.touches[0].clientY, false);
         e.stopPropagation();
         e.preventDefault();
       }
@@ -2113,16 +2216,70 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     rememberStyle(selInfo.tool, st);
     scheduleSave();
   };
-  /** A copy of the selected drawing in the same place, selected, ready to drag away (TradingView). */
+  /** A copy of the selected drawing next to it (below, else above, right or left: wherever the chart
+   *  has room), selected, ready to drag or change. */
   const cloneSelected = () => {
     const chart = chartRef.current;
     const o = selected ? chart?.getOverlayById(selected) : null;
-    if (!chart || !o) return;
+    const size = chart?.getSize("candle_pane", DomPosition.Main);
+    if (!chart || !o || !size) return;
+    const px = chart.convertToPixel(o.points as never, { paneId: "candle_pane" }) as { x?: number; y?: number }[];
+    const xs = px.map((q) => q.x).filter((v): v is number => typeof v === "number");
+    const ys = px.map((q) => q.y).filter((v): v is number => typeof v === "number");
+    let points = o.points.map((p) => ({ ...p }));
+    const extCopy = JSON.parse(JSON.stringify(o.extendData ?? {})) as { path?: number[] };
+    if (xs.length === px.length && ys.length === px.length) {
+      const ext = (o.extendData ?? {}) as { style?: DrawStyle; path?: number[] };
+      const sizePx = o.name === "lbEmoji" ? (ext.style?.size ?? 28) * 1.2 : o.name === "lbText" ? (ext.style?.size ?? 14) * 1.6 : 0;
+      const x0 = Math.min(...xs), x1 = Math.max(...xs) + sizePx;
+      let y0 = Math.min(...ys), y1 = Math.max(...ys) + sizePx;
+      if (o.name === "circle" && px.length > 1) {
+        const r = Math.hypot(xs[1] - xs[0], ys[1] - ys[0]);
+        y0 = ys[0] - r;
+        y1 = ys[0] + r;
+      }
+      if (ext.path) {
+        for (let k = 1; k < ext.path.length; k += 2) {
+          const y = (chart.convertToPixel([{ value: ext.path[k] }] as never, { paneId: "candle_pane" }) as { y?: number }[])[0]?.y;
+          if (typeof y === "number") {
+            y0 = Math.min(y0, y);
+            y1 = Math.max(y1, y);
+          }
+        }
+      }
+      const gap = 16;
+      const h = Math.max(24, y1 - y0) + gap;
+      const bar = chart.getBarSpace();
+      const bars = Math.max(1, Math.ceil((Math.max(24, x1 - x0) + gap) / bar));
+      const dirs: [number, number][] = [[0, h], [0, -h], [bars, 0], [-bars, 0]];
+      const [db, dy] =
+        dirs.find(([b, d]) => y0 + d >= 0 && y1 + d <= size.height && x0 + b * bar >= 0 && x1 + b * bar <= size.width) ?? [0, h];
+      // A brush stroke keeps its prices in its path: those move by the same distance.
+      if (dy && extCopy.path) {
+        for (let k = 1; k < extCopy.path.length; k += 2) {
+          const y = (chart.convertToPixel([{ value: extCopy.path[k] }] as never, { paneId: "candle_pane" }) as { y?: number }[])[0]?.y;
+          const [q] = typeof y === "number" ? (chart.convertFromPixel([{ x: 0, y: y + dy }], { paneId: "candle_pane" }) as { value?: number }[]) : [];
+          if (typeof q?.value === "number") extCopy.path[k] = q.value;
+        }
+      }
+      points = o.points.map((p, k) => {
+        const y = ys[k] + dy;
+        const [q] = chart.convertFromPixel([{ x: 0, y }], { paneId: "candle_pane" }) as { value?: number }[];
+        const value = typeof q?.value === "number" ? q.value : p.value;
+        // Sideways by whole bars, so a point's share of a bar (fx) stays as it was.
+        if (!db) return { ...p, value };
+        const idx = typeof p.dataIndex === "number" ? p.dataIndex : chart.getDataList().findIndex((d) => d.timestamp === p.timestamp);
+        if (idx < 0) return { ...p, value };
+        const ni = idx + db;
+        const t = chart.getDataList()[ni]?.timestamp;
+        return typeof t === "number" ? { timestamp: t, value } : { dataIndex: ni, value };
+      });
+    }
     const id = chart.createOverlay({
       name: o.name,
       groupId: GROUP,
-      points: o.points.map((p) => ({ ...p })),
-      extendData: JSON.parse(JSON.stringify(o.extendData ?? {})),
+      points,
+      extendData: extCopy,
       styles: o.styles ?? undefined,
       lock: false,
       ...handlers,
@@ -2150,7 +2307,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   // No list to step through (opened from search's All, a link or a bookmark): take the first of the
   // screener's lists that has this stock, else every ranked stock, so the wheel always swipes.
   useEffect(() => {
-    if (at >= 0 || market) return;
+    if (at >= 0) return;
+    // Markets: the wheel steps through the market pairs (BTC/USD, BTC/USDT, ETH/USDT, gold, EUR).
+    if (market) {
+      const items = Object.keys(MARKET_PAIRS).map((s) => ({ exchange: "MKT", symbol: s }));
+      if (items.some((i) => i.symbol === symbol)) setList(saveList("Markets", items) ?? { name: "Markets", items, at: 0 });
+      return;
+    }
     let live = true;
     void loadSearchLists(demo, listExchange)
       .then((l) => {
@@ -3004,7 +3167,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         }}>
           <ArrowLeft size={20} strokeWidth={1.9} aria-hidden="true" />
         </Link>
-        <div className="ct-title ct-menu-wrap">
+        <div className="ct-title ct-menu-wrap" data-market={market ? "" : undefined}>
           <h1>
             <button
               type="button"
