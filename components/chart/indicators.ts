@@ -37,9 +37,9 @@ export interface BoomOptions {
   pacObCount: number;
   /** Fair value gaps shown: the latest N (the server keeps 8). */
   pacFvgCount: number;
-  /** LuxRail: bars the band is moved to the right (0–5). */
+  /** LuxSuper: bars the band is moved to the right (0–5). */
   auraOffset?: number;
-  /** LuxRail: fill fades from the fill colour (top) to the gradient colour (bottom). */
+  /** LuxSuper: fill fades from the fill colour (top) to the gradient colour (bottom). */
   auraGradient?: boolean;
   /** Candle patterns. */
   cpEngulf: boolean;
@@ -691,7 +691,7 @@ function reserve(i: number, below: boolean, height: number): number {
 
 // ── Deviation channel (its own indicator, on the candles; drawn behind them) ──
 
-/** LuxRail: a light band between the two edges the server sends, with thin edge lines. */
+/** LuxSuper: a light band between the two edges the server sends, with thin edge lines. */
 function drawAura({ ctx, indicator, visibleRange, xAxis, yAxis }: IndicatorDrawParams): boolean {
   const ext = indicator.extendData as Extend | undefined;
   const a = ext?.p.aura;
@@ -1490,7 +1490,7 @@ export function registerLuxIndicators() {
 
   registerIndicator({
     name: "LUXAURA",
-    shortName: "LuxRail",
+    shortName: "LuxSuper",
     series: IndicatorSeries.Price,
     precision: 2,
     calcParams: [0],

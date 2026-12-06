@@ -108,9 +108,9 @@ export const STYLE_FIELDS: Record<Panel, StyleField[]> = {
     { id: "channelInner", label: "Inner fill", color: "channelInner", group: "Deviation channel" },
   ],
   aura: [
-    { id: "auraFill", label: "Channel fill (colour and opacity)", color: "auraFill", group: "LuxRail" },
-    { id: "auraFill2", label: "Gradient colour (bottom, when Gradient is on)", color: "auraFill2", group: "LuxRail" },
-    { id: "auraEdge", label: "Channel edges", color: "auraEdge", width: 1, group: "LuxRail" },
+    { id: "auraFill", label: "Channel fill (colour and opacity)", color: "auraFill", group: "LuxSuper" },
+    { id: "auraFill2", label: "Gradient colour (bottom, when Gradient is on)", color: "auraFill2", group: "LuxSuper" },
+    { id: "auraEdge", label: "Channel edges", color: "auraEdge", width: 1, group: "LuxSuper" },
   ],
   sqz: [
     { id: "sqzUp", label: "Above 0, rising", color: "sqzUp", group: "Momentum histogram" },

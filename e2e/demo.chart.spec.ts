@@ -741,20 +741,20 @@ test.describe("touch", () => {
   });
 });
 
-test("LuxRail can be turned on and is remembered", async ({ page }) => {
+test("LuxSuper can be turned on and is remembered", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
-  await page.getByRole("menuitemcheckbox", { name: /LuxRail/ }).click();
+  await page.getByRole("menuitemcheckbox", { name: /LuxSuper/ }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").panels?.aura)).toBe(true);
   await page.keyboard.press("Escape");
   await page.screenshot({ path: "test-results/luxaura.png" });
 });
 
-test("LuxRail offset: 0 to 5, 1 by default, remembered", async ({ page }) => {
+test("LuxSuper offset: 0 to 5, 1 by default, remembered", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
-  await page.getByRole("button", { name: "LuxRail settings" }).click();
-  const seg = page.getByRole("radiogroup", { name: "LuxRail offset" });
+  await page.getByRole("button", { name: "LuxSuper settings" }).click();
+  const seg = page.getByRole("radiogroup", { name: "LuxSuper offset" });
   await expect(seg.getByRole("radio")).toHaveCount(6);
   await expect(seg.getByRole("radio", { name: "1" })).toHaveAttribute("aria-checked", "true");
   await seg.getByRole("radio", { name: "3" }).click();
@@ -795,10 +795,10 @@ test("Object tree: drag a layer under the candles and a panel up; the eye hides;
   await page.screenshot({ path: "test-results/object-tree.png" });
 });
 
-test("LuxRail gradient fill: off by default, switched on and remembered", async ({ page }) => {
+test("LuxSuper gradient fill: off by default, switched on and remembered", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
-  await page.getByRole("button", { name: "LuxRail settings" }).click();
+  await page.getByRole("button", { name: "LuxSuper settings" }).click();
   const box = page.getByRole("checkbox", { name: "Gradient fill" });
   await expect(box).not.toBeChecked();
   await box.check();
