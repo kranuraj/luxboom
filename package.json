@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/copy-tesseract.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/copy-tesseract.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
@@ -14,6 +16,7 @@
     "@klinecharts/pro": "0.1.1",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.2",
+    "@tesseract.js-data/eng": "1.0.0",
     "klinecharts": "9.8.12",
     "lottie-web": "^5.13.0",
     "lucide-react": "0.545.0",
@@ -21,7 +24,8 @@
     "react": "19.3.1",
     "react-colorful": "5.8.1",
     "react-dom": "19.3.1",
-    "server-only": "0.0.1"
+    "server-only": "0.0.1",
+    "tesseract.js": "7.0.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

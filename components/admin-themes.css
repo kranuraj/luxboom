@@ -321,6 +321,7 @@
 .settings-menu { display: grid; gap: 10px; }
 @media (min-width: 760px) { .settings-menu { grid-template-columns: 1fr 1fr; } }
 .settings-entry {
+  text-decoration: none;
   display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px;
   border: 1px solid var(--rule); border-radius: 14px; background: var(--bg);
   color: var(--ink); font: inherit; text-align: left; cursor: pointer;

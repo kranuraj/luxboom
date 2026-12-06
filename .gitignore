@@ -16,3 +16,6 @@ playwright-report
 /.next-*/
 scanner/price-cache/
 scanner/.venv/
+
+# Copied from node_modules before dev / build (scripts/copy-tesseract.mjs)
+/public/tesseract/

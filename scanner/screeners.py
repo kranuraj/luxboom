@@ -1,0 +1,425 @@
+"""The admin's screeners (supabase/screeners.sql, Admin → Screeners), run at the end of each scan on the
+candles the scan just stored (scanner/price-cache), so nothing extra is downloaded. Each switched-on
+screener's matches replace the last ones. Rule screeners are the tree lib/screeners/rules.ts reads from
+the admin's criteria; built-in ones (VCP) are worked out here. Never fails the scan.
+
+Usage: python screeners.py NSE
+"""
+
+from __future__ import annotations
+
+import gzip
+import math
+import os
+import pickle
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import requests
+
+CACHE = Path(os.environ.get("PRICE_CACHE_DIR", Path(__file__).with_name("price-cache")))
+MAX_HITS = 500
+
+
+def log(msg: str) -> None:
+    print(msg, flush=True)
+
+
+# ── Candles ──────────────────────────────────────────────────────────────────────────────────────────
+
+def load_candles(exchange: str) -> dict[str, pd.DataFrame]:
+    try:
+        with gzip.open(CACHE / f"{exchange}.pkl.gz", "rb") as f:
+            return pickle.load(f).get("data") or {}
+    except Exception as e:  # noqa: BLE001
+        log(f"No stored candles for {exchange}: {e}")
+        return {}
+
+
+def resample(df: pd.DataFrame, tf: str) -> pd.DataFrame:
+    """Weekly (Monday–Friday) or monthly candles, each dated by its last trading day; the current one is
+    provisional, as on the chart."""
+    if tf == "D":
+        return df
+    per = pd.DatetimeIndex(df.index).to_period("W-FRI" if tf == "W" else "M")
+    g = df.groupby(per)
+    out = g.agg({"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"})
+    out.index = pd.DatetimeIndex(g.apply(lambda x: x.index[-1]).to_numpy())
+    return out.dropna(subset=["Open", "High", "Low", "Close"])
+
+
+# ── Indicators (TradingView's definitions) ───────────────────────────────────────────────────────────
+
+def rma(s: pd.Series, n: int) -> pd.Series:
+    """Wilder's average, seeded with the simple average of the first n values."""
+    a = s.to_numpy(dtype=float)
+    out = np.full(len(a), np.nan)
+    start = next((i for i in range(len(a)) if not math.isnan(a[i])), len(a))
+    if len(a) - start < n:
+        return pd.Series(out, index=s.index)
+    prev = float(np.mean(a[start : start + n]))
+    out[start + n - 1] = prev
+    for i in range(start + n, len(a)):
+        prev = (prev * (n - 1) + a[i]) / n
+        out[i] = prev
+    return pd.Series(out, index=s.index)
+
+
+def ema(s: pd.Series, n: int) -> pd.Series:
+    """Seeded with the simple average of the first n values, as TradingView does."""
+    a = s.to_numpy(dtype=float)
+    out = np.full(len(a), np.nan)
+    if len(a) < n:
+        return pd.Series(out, index=s.index)
+    k = 2 / (n + 1)
+    prev = float(np.mean(a[:n]))
+    out[n - 1] = prev
+    for i in range(n, len(a)):
+        prev = a[i] * k + prev * (1 - k)
+        out[i] = prev
+    return pd.Series(out, index=s.index)
+
+
+def wma(s: pd.Series, n: int) -> pd.Series:
+    w = np.arange(1, n + 1, dtype=float)
+    return s.rolling(n).apply(lambda x: float(np.dot(x, w) / w.sum()), raw=True)
+
+
+def true_range(df: pd.DataFrame) -> pd.Series:
+    pc = df["Close"].shift(1)
+    return pd.concat([df["High"] - df["Low"], (df["High"] - pc).abs(), (df["Low"] - pc).abs()], axis=1).max(axis=1)
+
+
+def rsi(close: pd.Series, n: int) -> pd.Series:
+    d = close.diff()
+    up = rma(d.clip(lower=0).fillna(0).iloc[1:], n).reindex(close.index)
+    dn = rma((-d).clip(lower=0).fillna(0).iloc[1:], n).reindex(close.index)
+    return pd.Series(np.where(dn == 0, 100.0, 100 - 100 / (1 + up / dn.replace(0, np.nan))), index=close.index).where(up.notna())
+
+
+def adx(df: pd.DataFrame, n: int) -> pd.Series:
+    up = df["High"].diff()
+    dn = -df["Low"].diff()
+    plus = pd.Series(np.where((up > dn) & (up > 0), up, 0.0), index=df.index).iloc[1:]
+    minus = pd.Series(np.where((dn > up) & (dn > 0), dn, 0.0), index=df.index).iloc[1:]
+    tr = rma(true_range(df).iloc[1:], n)
+    pdi = 100 * rma(plus, n) / tr
+    mdi = 100 * rma(minus, n) / tr
+    dx = 100 * (pdi - mdi).abs() / (pdi + mdi).replace(0, np.nan)
+    return rma(dx.fillna(0), n).reindex(df.index)
+
+
+# ── Rules (the tree from lib/screeners/rules.ts) ─────────────────────────────────────────────────────
+
+FIELD = {"open": "Open", "high": "High", "low": "Low", "close": "Close", "volume": "Volume"}
+
+
+class Stock:
+    """One stock's candles in each timeframe, and every series a rule asks for, worked out once."""
+
+    def __init__(self, df: pd.DataFrame):
+        self.tf = {"D": df}
+        self.memo: dict[str, pd.Series] = {}
+
+    def frame(self, tf: str) -> pd.DataFrame:
+        if tf not in self.tf:
+            self.tf[tf] = resample(self.tf["D"], tf)
+        return self.tf[tf]
+
+    def series(self, node: dict) -> pd.Series:
+        """The node's value on every bar of its own timeframe (ago not applied)."""
+        k = node["k"]
+        if k == "field":
+            return self.frame(node["tf"])[FIELD[node["f"]]].astype(float)
+        if k == "fn":
+            key = repr(sorted((a, repr(b)) for a, b in node.items() if a != "ago"))
+            if key in self.memo:
+                return self.memo[key]
+            tf, n, fn = node["tf"], int(node["n"]), node["fn"]
+            df = self.frame(tf)
+            src = self.at_tf(node["of"], tf) if node.get("of") else df["Close"].astype(float)
+            out = {
+                "ema": lambda: ema(src, n),
+                "sma": lambda: src.rolling(n).mean(),
+                "avg": lambda: src.rolling(n).mean(),
+                "wma": lambda: wma(src, n),
+                "max": lambda: src.rolling(n).max(),
+                "min": lambda: src.rolling(n).min(),
+                "abs": lambda: src.abs(),
+                "rsi": lambda: rsi(df["Close"].astype(float), n),
+                "atr": lambda: rma(true_range(df).iloc[1:], n).reindex(df.index),
+                "adx": lambda: adx(df, n),
+            }[fn]()
+            self.memo[key] = out
+            return out
+        raise ValueError(k)
+
+    def at_tf(self, node: dict, tf: str) -> pd.Series:
+        """A node as a series on timeframe tf's bars (for a function's input), with its ago applied."""
+        if node["k"] == "num":
+            return pd.Series(float(node["v"]), index=self.frame(tf).index)
+        if node["k"] == "bin":
+            return arith(node["o"], self.at_tf(node["l"], tf), self.at_tf(node["r"], tf))
+        s = self.series(node).shift(int(node.get("ago", 0)))
+        if node["tf"] == tf:
+            return s
+        # Another timeframe's value as of each bar (the last finished-or-current one).
+        return s.reindex(self.frame(tf).index, method="ffill")
+
+    def value(self, node: dict) -> float:
+        k = node["k"]
+        if k == "num":
+            return float(node["v"])
+        if k == "bin":
+            return float(arith(node["o"], self.value(node["l"]), self.value(node["r"])))
+        s = self.series(node)
+        i = len(s) - 1 - int(node.get("ago", 0))
+        return float(s.iloc[i]) if 0 <= i < len(s) else math.nan
+
+    def test(self, cond: dict) -> bool:
+        k = cond["k"]
+        if k == "and":
+            return all(self.test(c) for c in cond["parts"])
+        if k == "or":
+            return any(self.test(c) for c in cond["parts"])
+        if k == "skip":
+            return True
+        a, b = self.value(cond["l"]), self.value(cond["r"])
+        if math.isnan(a) or math.isnan(b):
+            return False
+        return {">": a > b, ">=": a >= b, "<": a < b, "<=": a <= b, "=": abs(a - b) <= 1e-9 * max(1.0, abs(b))}[cond["o"]]
+
+
+def arith(o: str, a, b):
+    if o == "+":
+        return a + b
+    if o == "-":
+        return a - b
+    if o == "*":
+        return a * b
+    if isinstance(b, pd.Series):
+        return a / b.replace(0, np.nan)
+    return a / b if b else math.nan
+
+
+# ── VCP (the same finder as the chart: lib/chart/patterns.ts vcps, docs/vcp.md) ─────────────────────
+
+def swings(h, l, cl):
+    n = len(cl)
+    out = []
+    if n < 3:
+        return out
+    atr = h[0] - l[0]
+    d = 0
+    hi_bar, hi_p, lo_bar, lo_p = 0, h[0], 0, l[0]
+    for i in range(1, n):
+        tr = max(h[i] - l[i], abs(h[i] - cl[i - 1]), abs(l[i] - cl[i - 1]))
+        atr = (atr * 13 + tr) / 14
+
+        def th(p):
+            return max(0.03 * p, 1.5 * atr)
+
+        if d >= 0 and h[i] > hi_p:
+            hi_bar, hi_p = i, h[i]
+        if d <= 0 and l[i] < lo_p:
+            lo_bar, lo_p = i, l[i]
+        if d >= 0 and hi_bar < i and l[i] < hi_p - th(hi_p):
+            out.append((hi_bar, hi_p, True))
+            d = -1
+            lo_bar, lo_p = i, l[i]
+        elif d <= 0 and lo_bar < i and h[i] > lo_p + th(lo_p):
+            out.append((lo_bar, lo_p, False))
+            d = 1
+            hi_bar, hi_p = i, h[i]
+    out.append((hi_bar, hi_p, True) if d > 0 else (lo_bar, lo_p, False))
+    return out
+
+
+def vcps(df: pd.DataFrame) -> list[dict]:
+    h = df["High"].to_numpy(float)
+    l = df["Low"].to_numpy(float)
+    cl = df["Close"].to_numpy(float)
+    v = np.nan_to_num(df["Volume"].to_numpy(float))
+    n = len(cl)
+    sw = swings(h, l, cl)
+
+    def sma(src, length, i):
+        if i < length - 1:
+            return math.nan
+        return float(np.sum(np.nan_to_num(src[i - length + 1 : i + 1]))) / length
+
+    def avg_vol(a, b):
+        return float(np.sum(v[a : b + 1])) / max(1, b - a + 1)
+
+    out = []
+    busy = -1
+    for s in range(len(sw)):
+        b0, h0, is_high = sw[s]
+        if not is_high or b0 <= busy:
+            continue
+        prior_low = float(np.min(l[max(0, b0 - 120) : b0])) if b0 > 0 else math.inf
+        s50 = sma(cl, 50, b0)
+        if not (h0 >= prior_low * 1.25) or not (cl[b0] > s50):
+            continue
+        pts = [(b0, h0)]
+        depths: list[float] = []
+        best = None
+        k = s + 1
+        while k + 1 <= len(sw):
+            lo = sw[k] if k < len(sw) else None
+            if not lo or lo[2]:
+                break
+            prev_high = pts[-1][1]
+            dd = (prev_high - lo[1]) / prev_high * 100
+            prev_low = pts[-2][1] if len(pts) > 1 else -math.inf
+            if (dd < 6 or dd > 50) if not depths else (dd > depths[-1] * 1.2 or lo[1] < prev_low * 0.98):
+                break
+            if lo[0] - b0 > 300:
+                break
+            pts.append((lo[0], lo[1]))
+            depths.append(dd)
+            if len(depths) >= 2 and dd <= 15 and dd <= depths[0] * 0.7 and lo[0] - b0 >= 10:
+                best = (list(pts), list(depths))
+            hi = sw[k + 1] if k + 1 < len(sw) else None
+            if not hi or not hi[2] or hi[1] > h0 * 1.03 or hi[1] > prev_high * 1.03 or len(depths) >= 6:
+                break
+            pts.append((hi[0], hi[1]))
+            k += 2
+        if not best:
+            continue
+        bpts, bdepths = best
+        last_low = bpts[-1]
+        e = last_low[0]
+        hi52 = float(np.max(h[max(0, e - 250) : e + 1]))
+        lo52 = float(np.min(l[max(0, e - 250) : e + 1]))
+        a50, a200, a200ago = sma(cl, 50, e), sma(cl, 200, e), sma(cl, 200, e - 25)
+        trend_ok = (
+            cl[e] >= 0.75 * hi52
+            and cl[e] >= 1.3 * lo52
+            and cl[e] > a50 * 0.97
+            and (math.isnan(a200) or (a50 > a200 and (math.isnan(a200ago) or a200 >= a200ago)))
+        )
+        if not trend_ok:
+            continue
+        pivot_pt = bpts[-2]
+        pivot = pivot_pt[1]
+        first = bpts[1][0]
+        dry = avg_vol(bpts[-2][0], e) / max(1.0, avg_vol(b0, first))
+        if not (dry < 1):
+            continue
+        brk = -1
+        dead = False
+        for kk in range(e + 1, min(n, e + 31)):
+            if cl[kk] < last_low[1]:
+                dead = True
+                break
+            if cl[kk] > pivot:
+                brk = kk
+                break
+        if dead or (brk < 0 and n - 1 > e + 30):
+            continue
+        av50 = sma(v, 50, brk - 1) if brk >= 0 else math.nan
+        out.append({
+            "depths": [round(float(x), 1) for x in bdepths],
+            "pivot": float(pivot),
+            "brk": brk,
+            "brkVol": round(float(v[brk] / av50), 1) if brk >= 0 and av50 > 0 else 0,
+            "dry": round(float(dry), 2),
+            "start": b0,
+        })
+        busy = brk if brk >= 0 else n
+    return out
+
+
+def vcp_hit(df: pd.DataFrame, kind: str) -> dict | None:
+    """The latest VCP, if it is forming now (vcp_forming) or broke out on the last bar (vcp_breakout)."""
+    found = vcps(df)
+    if not found:
+        return None
+    p = found[-1]
+    last = len(df) - 1
+    if kind == "vcp_breakout" and p["brk"] != last:
+        return None
+    if kind == "vcp_forming" and p["brk"] != -1:
+        return None
+    weeks = max(1, round((last if p["brk"] < 0 else p["brk"]) - p["start"]) // 5)
+    return {
+        "t": len(p["depths"]),
+        "depths": p["depths"],
+        "pivot": round(float(p["pivot"]), 2),
+        "dry": p["dry"],
+        "weeks": weeks,
+        **({"vol": p["brkVol"]} if kind == "vcp_breakout" else {}),
+    }
+
+
+# ── Running them ─────────────────────────────────────────────────────────────────────────────────────
+
+def run(screener: dict, data: dict[str, pd.DataFrame]) -> list[tuple[str, dict]]:
+    hits: list[tuple[str, dict]] = []
+    builtin = screener.get("builtin")
+    for sym, df in data.items():
+        if df is None or len(df) < 30:
+            continue
+        try:
+            if builtin in ("vcp_forming", "vcp_breakout"):
+                info = vcp_hit(df, builtin)
+                if info is not None:
+                    hits.append((sym, info))
+            elif screener.get("ast"):
+                if Stock(df).test(screener["ast"]):
+                    hits.append((sym, {}))
+        except Exception:  # noqa: BLE001  (one odd stock never stops the screener)
+            continue
+    for sym, info in hits:
+        last = data[sym].iloc[-1]
+        prev = data[sym]["Close"].iloc[-2] if len(data[sym]) > 1 else math.nan
+        info["close"] = round(float(last["Close"]), 2)
+        info["chg"] = round((float(last["Close"]) / float(prev) - 1) * 100, 2) if prev == prev and prev else None
+    return hits[:MAX_HITS]
+
+
+def main() -> int:
+    exchange = (sys.argv[1] if len(sys.argv) > 1 else "NSE").upper()
+    url = os.environ["SUPABASE_URL"].rstrip("/")
+    key = os.environ["SUPABASE_SERVICE_KEY"]
+    head = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    r = requests.get(f"{url}/rest/v1/screeners?enabled=eq.true&exchange=eq.{exchange}&select=id,name,ast,builtin", headers=head, timeout=60)
+    if r.status_code == 404 or (r.status_code >= 400 and "screeners" in r.text):
+        log("No screeners table yet (supabase/screeners.sql not run): skipped.")
+        return 0
+    r.raise_for_status()
+    screeners = r.json()
+    if not screeners:
+        log("No screeners switched on.")
+        return 0
+    data = load_candles(exchange)
+    if not data:
+        return 0
+    day = max(pd.Timestamp(df.index[-1]) for df in data.values() if len(df)).date().isoformat()
+    for s in screeners:
+        started = datetime.now(timezone.utc)
+        err = None
+        try:
+            hits = run(s, data)
+            requests.delete(f"{url}/rest/v1/screener_hits?screener_id=eq.{s['id']}", headers=head, timeout=60).raise_for_status()
+            rows = [{"screener_id": s["id"], "day": day, "exchange": exchange, "symbol": sym, "info": info} for sym, info in hits]
+            for i in range(0, len(rows), 500):
+                requests.post(f"{url}/rest/v1/screener_hits", headers={**head, "Prefer": "return=minimal"}, json=rows[i : i + 500], timeout=60).raise_for_status()
+        except Exception as e:  # noqa: BLE001
+            hits, err = [], str(e)[:300]
+        body = {"last_run": started.isoformat(), "last_count": len(hits), "last_error": err}
+        requests.patch(f"{url}/rest/v1/screeners?id=eq.{s['id']}", headers={**head, "Prefer": "return=minimal"}, json=body, timeout=60)
+        log(f"{s['name']}: {len(hits)} stocks" + (f" (error: {err})" if err else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as e:  # noqa: BLE001  (never fails the scan)
+        log(f"Screeners skipped: {e}")
+        sys.exit(0)

@@ -2,7 +2,7 @@
 
 import { termsOutdated } from "@/lib/terms-check";
 import Link from "next/link";
-import { ArrowLeft, ChartCandlestick, ChevronLeft, ChevronRight, Globe, History, Info, Layers, TrendingUp } from "lucide-react";
+import { ArrowLeft, ChartCandlestick, ChevronLeft, ChevronRight, Globe, History, Info, Layers, ListFilter, TrendingUp } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { ChartLinksForm } from "@/app/admin/chart-links-form";
 import { ExchangesForm } from "@/app/admin/exchanges-form";
@@ -158,6 +158,16 @@ export function AdminApp({ demo }: { demo: boolean }) {
                       <ChevronRight size={18} strokeWidth={1.9} className="settings-entry-go" aria-hidden="true" />
                     </button>
                   ))}
+                  <Link href="/admin/screeners" className="settings-entry">
+                    <span className="settings-entry-icon" aria-hidden="true">
+                      <ListFilter size={18} strokeWidth={1.9} />
+                    </span>
+                    <span className="settings-entry-text">
+                      <strong>Screeners</strong>
+                      <span>Your own screeners and VCP, admins only</span>
+                    </span>
+                    <ChevronRight size={18} strokeWidth={1.9} className="settings-entry-go" aria-hidden="true" />
+                  </Link>
                 </nav>
               ) : (
                 <div className="settings-detail">

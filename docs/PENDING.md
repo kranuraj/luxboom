@@ -75,13 +75,15 @@ they confirm them.
 - [x] Check the `tools-v2` branch (new drawing tools, drag-to-draw, reorderable sidebar, cursor modes, emoji,
       Chart settings with watermark colour and reset, settings saved to the account), then say "merge".
 
-- [ ] **Opens on the chart (merged 3 Dec):** check on your phone that the app opens on the day's GD Breakout chart and that Back goes to the screener. Home-screen web app: remove it and add it again to pick this up.
+- [x] (Done, owner checked 6 Dec.) **Opens on the chart (merged 3 Dec):** check on your phone that the app opens on the day's GD Breakout chart and that Back goes to the screener. Home-screen web app: remove it and add it again to pick this up.
 
 - [x] (Done 5 Dec.) **Earnings dates on the chart:** run `supabase/earnings.sql` in the Supabase SQL editor (one members-only table), then tell Claude. Claude then fills it once (GitHub Actions → Earnings dates, about 20 minutes) and the chart code waits on `next` until then.
 
 - [x] (Done 5 Dec, schedule 15.) **Alerts:** run `supabase/alerts.sql` in the Supabase SQL editor (each member's alerts and alert log, 50 active each, log kept 90 days), then tell Claude. The alerts code waits on `next` until then.
 
 - [x] (Done 6 Dec.) **Splits and bonuses on the chart:** run `supabase/splits.sql` in the Supabase SQL editor (one members-only table), then tell Claude ("splits sql done"). Claude then fills it once (GitHub Actions → Splits and bonuses, about 20 minutes); after that it refreshes on the 2nd of each month. The chart code waits on `next` until then.
+- [x] (Done 6 Dec.) **Screeners (Admin → Screeners):** run `supabase/screeners.sql` in the Supabase SQL editor (two admin-only tables: your screeners and their matches; adds the two built-in VCP screeners), then tell Claude ("screeners sql done"). The Screeners page and the scanner step wait on `next` until then.
+
 ## Usage safeguards (keep within the free plans)
 
 - [x] (Done 6 Dec: $0 budgets on Actions, Packages, Codespaces, AI credits, Git LFS.) GitHub → Settings → Billing → Actions spending limit: keep it at **$0**, so scans pause instead of charging.
@@ -127,7 +129,7 @@ they confirm them.
 
 - [x] (Done 6 Dec: BAJFINANCE now smooth, ~940 before 16 Jun 2025.) **Re-run the chart fixtures** (GitHub Actions → chart-fixtures) after the split fix: the demo's sample
   candles still have splits unadjusted (BAJFINANCE drops from 9,000 to 900 on 16 Jun 2025).
-- [ ] **VCP filters in the screener (owner, 29 Nov).** The chart's VCP finder (`docs/vcp.md`) as screener
+- [ ] (Built 6 Dec for admins, Admin → Screeners: waits on `supabase/screeners.sql`; members later; market cap and holdings still need a free data source.) **VCP filters in the screener (owner, 29 Nov).** The chart's VCP finder (`docs/vcp.md`) as screener
   filters: VCP forming / broken out today, number of contractions, last contraction depth, volume dry-up.
   The owner's two VCP screeners to cover: (1) weekly EMA 13 > EMA 26 > SMA 50, weekly SMA 40 rising
   (above 5 and 10 weeks ago), close ≥ 1.3 × 50-week low and ≥ 0.75 × 50-week high, 20 days ago EMA 13 >
