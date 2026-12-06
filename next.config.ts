@@ -20,6 +20,12 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   productionBrowserSourceMaps: false,
+  // Networks that block supabase.co (seen from Qatar): the browser falls back to this site's own address,
+  // which passes the request on to Supabase (lib/supabase/client.ts). Only used after a direct try fails.
+  async rewrites() {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    return url ? [{ source: "/sbx/:path*", destination: `${url.replace(/\/$/, "")}/:path*` }] : [];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

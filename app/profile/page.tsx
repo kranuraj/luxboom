@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { ChangePassword } from "@/components/ChangePassword";
+import { ChartChoice } from "@/components/ChartChoice";
 import { ProfileForm } from "@/components/ProfileForm";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
@@ -43,6 +44,11 @@ export default async function ProfilePage() {
             <h2 id="appearance-title">Appearance</h2>
             <p className="admin-hint">Light or dark, for the whole site on this device. System follows your phone or computer.</p>
             <ThemeSwitch />
+          </section>
+          <section className="profile-card" aria-labelledby="charts-title">
+            <h2 id="charts-title">Charts</h2>
+            <p className="admin-hint">What a stock name opens, on this device. LuxChart is the default.</p>
+            <ChartChoice />
           </section>
           <section className="profile-card" aria-labelledby="password-title">
             <h2 id="password-title">Password</h2>

@@ -16,6 +16,24 @@ export function setChartLinks(next: ChartLink[]) {
   links = next.length ? next : ["lux", "tv"];
 }
 
+/** The member's own choice (Profile → Charts), kept on this device: LuxChart unless they pick TradingView. */
+export type ChartChoiceValue = "lux" | "tv";
+const CHOICE_KEY = "lb_chart_open";
+export function readChartChoice(): ChartChoiceValue {
+  try {
+    return window.localStorage.getItem(CHOICE_KEY) === "tv" ? "tv" : "lux";
+  } catch {
+    return "lux";
+  }
+}
+export function writeChartChoice(v: ChartChoiceValue) {
+  try {
+    window.localStorage.setItem(CHOICE_KEY, v);
+  } catch {
+    // private mode
+  }
+}
+
 /**
  * Opens a stock's chart. With both charts on, asks which one; with one on, opens it straight away
  * (in a new tab). Ctrl / Cmd / middle click keep the link's normal behaviour.
@@ -26,12 +44,11 @@ export function pickChart(e: React.MouseEvent, exchange: string, symbol: string,
   e.stopPropagation();
   // The stocks around this one, for LuxChart's next / previous.
   rememberListFrom(e.currentTarget as Element, exchange, symbol);
-  if (links.length === 1) {
-    const url = links[0] === "lux" ? chartUrl(exchange, symbol, tf) : tradingViewUrl(exchange, symbol);
-    window.open(url, "_blank", "noopener");
-    return;
-  }
-  window.dispatchEvent(new CustomEvent<Pick>(EVENT, { detail: { exchange, symbol, tf, x: e.clientX, y: e.clientY } }));
+  // The member's own choice opens straight away; only TradingView is left when the admin has switched
+  // LuxChart off for everyone (Admin → Settings → Charts).
+  const choice: ChartChoiceValue = links.length === 1 && links[0] === "tv" ? "tv" : readChartChoice();
+  const url = choice === "lux" ? chartUrl(exchange, symbol, tf) : tradingViewUrl(exchange, symbol);
+  window.open(url, "_blank", "noopener");
 }
 
 /** Mounted once in the root layout. */
