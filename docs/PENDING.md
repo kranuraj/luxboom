@@ -84,10 +84,10 @@ they confirm them.
 - [x] (Done 6 Dec.) **Splits and bonuses on the chart:** run `supabase/splits.sql` in the Supabase SQL editor (one members-only table), then tell Claude ("splits sql done"). Claude then fills it once (GitHub Actions → Splits and bonuses, about 20 minutes); after that it refreshes on the 2nd of each month. The chart code waits on `next` until then.
 ## Usage safeguards (keep within the free plans)
 
-- [ ] GitHub → Settings → Billing → Actions spending limit: keep it at **$0**, so scans pause instead of charging.
+- [x] (Done 6 Dec: $0 budgets on Actions, Packages, Codespaces, AI credits, Git LFS.) GitHub → Settings → Billing → Actions spending limit: keep it at **$0**, so scans pause instead of charging.
 - [ ] Supabase → Billing: keep **Spend cap** on.
 - [ ] Vercel → Settings → Usage: turn on usage alert emails.
-- [ ] **Monthly (1st of the month):** check usage:
+- [ ] **Monthly (1st of the month):** check usage (scheduled task "LuxBoom monthly usage check" runs on the 1st at 10:17 am IST: GitHub minutes; Vercel and Supabase by hand):
   - GitHub Actions minutes: free limit 2,000 / month. Nov 2026 was on pace for about 2,050 (late backup scans
     repeating finished ones overnight, plus a one-off Purple check); after the `usage-trim` fix expect about 1,400–1,500.
   - Supabase egress: free limit 5 GB / month; database 500 MB.
