@@ -2,7 +2,11 @@
 import type { ChartPayload, Num } from "./payload";
 
 /** What a mini chart needs from the chart's data: candles and LuxBoom only. */
-export type MiniSource = Pick<ChartPayload, "exchange" | "symbol" | "candles"> & { boom: Pick<ChartPayload["boom"], "ema" | "greenDots" | "redDots" | "breakouts" | "volKey"> };
+export type MiniSource = Pick<ChartPayload, "exchange" | "symbol" | "candles"> & {
+  boom: Pick<ChartPayload["boom"], "ema" | "greenDots" | "redDots" | "breakouts" | "volKey">;
+  /** LuxRS's green background (bullish trend) per bar, when the index is known. */
+  rsBg?: boolean[];
+};
 
 export const MINI_BARS = 120;
 /** Stocks per request (one access check, one count towards the hourly chart limit). */
@@ -24,9 +28,17 @@ export interface MiniChart {
   breakouts: [number, number][];
   /** LuxBoom's volume colour per bar ("Hu", "Nd"…; "" = plain up / down), as on the chart. */
   vol: string[];
+  /** LuxRS's green background per bar: "1" on, "0" off (missing when the index isn't known). */
+  bg?: string;
 }
 
 const r = (v: number) => Math.round(v * 100) / 100;
+
+/** The green background per bar: given, or from a whole chart's LuxRS trend (above 20, as the chart). */
+function bgOf(p: MiniSource): boolean[] | undefined {
+  const trend = (p as { rs?: ChartPayload["rs"] }).rs?.trend;
+  return p.rsBg ?? trend?.map((t) => t != null && t > 20);
+}
 
 export function toMini(p: MiniSource, bars = MINI_BARS): MiniChart {
   const n = p.candles.close.length;
@@ -46,5 +58,6 @@ export function toMini(p: MiniSource, bars = MINI_BARS): MiniChart {
     red: p.boom.redDots.filter(([i]) => keep(i)).map(([i, d, y]) => [i - from, d, r(y)]),
     breakouts: p.boom.breakouts.filter(([i]) => keep(i)).map(([i, , y]) => [i - from, r(y)]),
     vol: p.boom.volKey.slice(from),
+    ...(bgOf(p) ? { bg: bgOf(p)!.slice(from).map((on) => (on ? "1" : "0")).join("") } : {}),
   };
 }

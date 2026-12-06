@@ -113,15 +113,18 @@ export function buildPayload(
 
 
 /** loadMini's work on candles already loaded (tests compare it with the full chart's LuxBoom). */
-export function miniFrom(exchange: Exchange, symbol: string, daily: Candles, tf: Timeframe): import("./mini").MiniSource {
+export function miniFrom(exchange: Exchange, symbol: string, daily: Candles, tf: Timeframe, bench?: { time: number[]; close: number[] } | null): import("./mini").MiniSource {
   const chart = tf === "W" ? toWeekly(daily) : tf === "M" ? toMonthly(daily) : daily;
   const { high, low } = chart;
   const boom = luxboom(chart);
   const gap = (k: number) => Math.max(Math.max(high[k] - low[k], TICK) * DOT_GAP, TICK * 5);
+  // LuxRS's green background (RS tab grid): only whether it is on, per bar.
+  const rsBg = bench && bench.time.length ? luxrs(chart, alignBenchmark(chart.time, bench.time, bench.close), tf === "W" ? 52 : tf === "M" ? 12 : 252).bullBackground : undefined;
   return {
     exchange,
     symbol,
     candles: chart,
+    rsBg,
     boom: {
       ema: [line(boom.ema10), line(boom.ema20), line(boom.ema50), line(boom.ema200)],
       greenDots: at(boom.greenDot).map((k) => [k, boom.macd[k] < 0, low[k] - gap(k)]),

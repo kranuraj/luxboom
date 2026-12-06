@@ -155,7 +155,7 @@ function request(exchange: string, symbol: string, tf: string, done: (r: Result)
 
 const EMA = ["#808080", "#5C9DF6", "#66BB6B", "#F77C80"];
 
-function draw(cv: HTMLCanvasElement, m: MiniChart) {
+function draw(cv: HTMLCanvasElement, m: MiniChart, rsBg = false) {
   const w = cv.clientWidth;
   const h = cv.clientHeight;
   if (!w || !h) return;
@@ -195,6 +195,17 @@ function draw(cv: HTMLCanvasElement, m: MiniChart) {
   const x = (i: number) => i * step + step / 2;
   const y = (v: number) => h - ((v - lo) / (hi - lo)) * h;
   const body = Math.max(1, step * 0.7);
+  // RS tab: LuxRS's green background behind the candles on the same days, in the chart's colour.
+  if (rsBg && m.bg) {
+    g.fillStyle = dark ? "rgba(166,234,166,0.10)" : "rgba(166,234,166,0.20)";
+    for (let i = 0; i < n; i++) {
+      if (m.bg[i] !== "1") continue;
+      let j = i;
+      while (j + 1 < n && m.bg[j + 1] === "1") j++;
+      g.fillRect(i * step, 0, (j - i + 1) * step, h);
+      i = j;
+    }
+  }
   for (let i = 0; i < n; i++) {
     const rise = m.c[i] >= m.o[i];
     const key = m.vol?.[i];
@@ -257,7 +268,7 @@ function openChart(e: React.MouseEvent, exchange: string, symbol: string, tf: "D
   window.open(chartUrl(exchange, symbol, tf), "_blank", "noopener");
 }
 
-function MiniCard({ item, tf }: { item: MiniItem; tf: "D" | "W" }) {
+function MiniCard({ item, tf, rsBg }: { item: MiniItem; tf: "D" | "W"; rsBg?: boolean }) {
   const box = useRef<HTMLLIElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const [res, setRes] = useState<Result | null>(() => results.get(keyOf(item.exchange, item.symbol, tf)) ?? null);
@@ -286,7 +297,7 @@ function MiniCard({ item, tf }: { item: MiniItem; tf: "D" | "W" }) {
   useEffect(() => {
     const c = cv.current;
     if (!c || !res || typeof res === "string") return;
-    const paint = () => draw(c, res);
+    const paint = () => draw(c, res, rsBg);
     paint();
     const ro = new ResizeObserver(paint);
     ro.observe(c);
@@ -338,7 +349,7 @@ function MiniCard({ item, tf }: { item: MiniItem; tf: "D" | "W" }) {
 }
 
 /** The screener's stocks as small charts with LuxBoom; each loads when it scrolls near the screen. */
-export function MiniChartGrid({ items, tf, label }: { items: MiniItem[]; tf: "D" | "W"; label: string }) {
+export function MiniChartGrid({ items, tf, label, rsBg }: { items: MiniItem[]; tf: "D" | "W"; label: string; /** Shade LuxRS's green background days (RS tab). */ rsBg?: boolean }) {
   // One card per stock (a stock can appear on several days).
   const seen = new Set<string>();
   const unique = items.filter((i) => {
@@ -349,7 +360,7 @@ export function MiniChartGrid({ items, tf, label }: { items: MiniItem[]; tf: "D"
   return (
     <ul className="mini-grid" data-cols={cols} aria-label={label}>
       {unique.map((i) => (
-        <MiniCard key={`${i.exchange}:${i.symbol}:${tf}`} item={i} tf={tf} />
+        <MiniCard key={`${i.exchange}:${i.symbol}:${tf}`} item={i} tf={tf} rsBg={rsBg} />
       ))}
     </ul>
   );

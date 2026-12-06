@@ -433,7 +433,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
           </div>
         ) : view === "grid" ? (
           <>
-            <MiniChartGrid tf={timeframe === "W" ? "W" : "D"} label="RS charts" items={filtered.map((r) => ({ exchange: r.exchange, symbol: r.symbol, name: r.name }))} />
+            <MiniChartGrid rsBg tf={timeframe === "W" ? "W" : "D"} label="RS charts" items={filtered.map((r) => ({ exchange: r.exchange, symbol: r.symbol, name: r.name }))} />
             <SiteFooter className="box-footer" />
           </>
         ) : (

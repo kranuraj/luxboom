@@ -181,7 +181,7 @@ export async function loadMini(exchange: Exchange, symbol: string, tf: Timeframe
     }
   }
   const i = await chartInputs(exchange, symbol, false);
-  return i ? toMini(miniFrom(exchange, i.info.symbol, i.daily, tf)) : null;
+  return i ? toMini(miniFrom(exchange, i.info.symbol, i.daily, tf, i.bench)) : null;
 }
 
 export async function loadChart(exchange: Exchange, symbol: string, tf: Timeframe, full = false, compareWith?: string): Promise<ChartPayload | null> {
@@ -239,9 +239,9 @@ const cachedChart = unstable_cache(
 const cachedMini = unstable_cache(
   async (exchange: Exchange, symbol: string, tf: Timeframe, _scan: string): Promise<import("./mini").MiniChart | null> => {
     const i = await chartInputs(exchange, symbol, false, undefined, await cacheClient());
-    return i ? toMini(miniFrom(exchange, i.info.symbol, i.daily, tf)) : null;
+    return i ? toMini(miniFrom(exchange, i.info.symbol, i.daily, tf, i.bench)) : null;
   },
-  ["chart-mini-v2", PAYLOAD],
+  ["chart-mini-v3", PAYLOAD],
   { revalidate: 86_400 },
 );
 
