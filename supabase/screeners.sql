@@ -55,3 +55,29 @@ insert into public.screeners (name, note, builtin, position) values
   ('VCP forming', 'Volatility contraction base, not broken out yet', 'vcp_forming', 1),
   ('VCP breakout today', 'Closed above the VCP pivot today', 'vcp_breakout', 2)
 on conflict (name) do nothing;
+
+-- Your two VCP screeners (docs/PENDING.md, 29 Nov), read by the criteria reader.
+insert into public.screeners (name, note, rule, ast, position) values
+  ('VCP trend template', 'Owner''s VCP screener 1 (weekly trend template)', 'weekly ema(weekly close, 13) > weekly ema(weekly close, 26)
+weekly ema(weekly close, 26) > weekly sma(weekly close, 50)
+weekly sma(weekly close, 40) > 5 weeks ago weekly sma(weekly close, 40)
+weekly sma(weekly close, 40) > 10 weeks ago weekly sma(weekly close, 40)
+close >= 1.3 * 50 week low
+close >= 0.75 * 50 week high
+20 days ago ema(close, 13) > 20 weeks ago weekly ema(weekly close, 26)
+close > sma(close, 50)
+(weekly wma(weekly close, 8) - weekly sma(weekly close, 8)) * 6 / 29 < 0.5
+close > 10', '{"k":"and","parts":[{"k":"cmp","o":">","l":{"k":"fn","fn":"ema","tf":"W","ago":0,"n":13,"of":{"k":"field","f":"close","tf":"W","ago":0}},"r":{"k":"fn","fn":"ema","tf":"W","ago":0,"n":26,"of":{"k":"field","f":"close","tf":"W","ago":0}}},{"k":"cmp","o":">","l":{"k":"fn","fn":"ema","tf":"W","ago":0,"n":26,"of":{"k":"field","f":"close","tf":"W","ago":0}},"r":{"k":"fn","fn":"sma","tf":"W","ago":0,"n":50,"of":{"k":"field","f":"close","tf":"W","ago":0}}},{"k":"cmp","o":">","l":{"k":"fn","fn":"sma","tf":"W","ago":0,"n":40,"of":{"k":"field","f":"close","tf":"W","ago":0}},"r":{"k":"fn","fn":"sma","tf":"W","ago":5,"n":40,"of":{"k":"field","f":"close","tf":"W","ago":0}}},{"k":"cmp","o":">","l":{"k":"fn","fn":"sma","tf":"W","ago":0,"n":40,"of":{"k":"field","f":"close","tf":"W","ago":0}},"r":{"k":"fn","fn":"sma","tf":"W","ago":10,"n":40,"of":{"k":"field","f":"close","tf":"W","ago":0}}},{"k":"cmp","o":">=","l":{"k":"field","f":"close","tf":"D","ago":0},"r":{"k":"bin","o":"*","l":{"k":"num","v":1.3},"r":{"k":"fn","fn":"min","tf":"W","ago":0,"n":50,"of":{"k":"field","f":"low","tf":"W","ago":0}}}},{"k":"cmp","o":">=","l":{"k":"field","f":"close","tf":"D","ago":0},"r":{"k":"bin","o":"*","l":{"k":"num","v":0.75},"r":{"k":"fn","fn":"max","tf":"W","ago":0,"n":50,"of":{"k":"field","f":"high","tf":"W","ago":0}}}},{"k":"cmp","o":">","l":{"k":"fn","fn":"ema","tf":"D","ago":20,"n":13,"of":{"k":"field","f":"close","tf":"D","ago":0}},"r":{"k":"fn","fn":"ema","tf":"W","ago":20,"n":26,"of":{"k":"field","f":"close","tf":"W","ago":0}}},{"k":"cmp","o":">","l":{"k":"field","f":"close","tf":"D","ago":0},"r":{"k":"fn","fn":"sma","tf":"D","ago":0,"n":50,"of":{"k":"field","f":"close","tf":"D","ago":0}}},{"k":"cmp","o":"<","l":{"k":"bin","o":"/","l":{"k":"bin","o":"*","l":{"k":"bin","o":"-","l":{"k":"fn","fn":"wma","tf":"W","ago":0,"n":8,"of":{"k":"field","f":"close","tf":"W","ago":0}},"r":{"k":"fn","fn":"sma","tf":"W","ago":0,"n":8,"of":{"k":"field","f":"close","tf":"W","ago":0}}},"r":{"k":"num","v":6}},"r":{"k":"num","v":29}},"r":{"k":"num","v":0.5}},{"k":"cmp","o":">","l":{"k":"field","f":"close","tf":"D","ago":0},"r":{"k":"num","v":10}}]}'::jsonb, 3),
+  ('VCP Hiren Gabani', 'Owner''s VCP screener 2 (market cap and holdings skipped until there is data)', 'Market cap 1000 - 350000 Cr
+close between 50 and 15000
+rsi(14) between 50 and 75
+ema(close, 50) > ema(close, 200)
+ema(close, 50) > ema(close, 100)
+close > ema(close, 50)
+volume >= 2000
+Promoter holding >= 20%
+FII holding >= 0.2%
+DII holding >= 0.2%
+adx(14) >= 10
+low <= sma(close, 5)', '{"k":"and","parts":[{"k":"skip","text":"Market cap 1000 - 350000 Cr"},{"k":"cmp","o":">=","l":{"k":"field","f":"close","tf":"D","ago":0},"r":{"k":"num","v":50}},{"k":"cmp","o":"<=","l":{"k":"field","f":"close","tf":"D","ago":0},"r":{"k":"num","v":15000}},{"k":"cmp","o":">=","l":{"k":"fn","fn":"rsi","tf":"D","ago":0,"n":14},"r":{"k":"num","v":50}},{"k":"cmp","o":"<=","l":{"k":"fn","fn":"rsi","tf":"D","ago":0,"n":14},"r":{"k":"num","v":75}},{"k":"cmp","o":">","l":{"k":"fn","fn":"ema","tf":"D","ago":0,"n":50,"of":{"k":"field","f":"close","tf":"D","ago":0}},"r":{"k":"fn","fn":"ema","tf":"D","ago":0,"n":200,"of":{"k":"field","f":"close","tf":"D","ago":0}}},{"k":"cmp","o":">","l":{"k":"fn","fn":"ema","tf":"D","ago":0,"n":50,"of":{"k":"field","f":"close","tf":"D","ago":0}},"r":{"k":"fn","fn":"ema","tf":"D","ago":0,"n":100,"of":{"k":"field","f":"close","tf":"D","ago":0}}},{"k":"cmp","o":">","l":{"k":"field","f":"close","tf":"D","ago":0},"r":{"k":"fn","fn":"ema","tf":"D","ago":0,"n":50,"of":{"k":"field","f":"close","tf":"D","ago":0}}},{"k":"cmp","o":">=","l":{"k":"field","f":"volume","tf":"D","ago":0},"r":{"k":"num","v":2000}},{"k":"skip","text":"Promoter holding >= 20%"},{"k":"skip","text":"FII holding >= 0.2%"},{"k":"skip","text":"DII holding >= 0.2%"},{"k":"cmp","o":">=","l":{"k":"fn","fn":"adx","tf":"D","ago":0,"n":14},"r":{"k":"num","v":10}},{"k":"cmp","o":"<=","l":{"k":"field","f":"low","tf":"D","ago":0},"r":{"k":"fn","fn":"sma","tf":"D","ago":0,"n":5,"of":{"k":"field","f":"close","tf":"D","ago":0}}}]}'::jsonb, 4)
+on conflict (name) do nothing;

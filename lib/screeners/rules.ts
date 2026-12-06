@@ -325,7 +325,8 @@ export function describe(c: Cond): string[] {
   if (c.k === "and") return c.parts.flatMap((x) => (x.k === "or" ? [describe(x).join(" or ")] : describe(x)));
   if (c.k === "or") return [`(${c.parts.map((x) => describe(x).join(" and ")).join(") or (")})`];
   if (c.k === "skip") return [`Skipped (not understood): ${c.text}`];
-  return [`${describeNum(c.l)} ${CMP_WORD[c.o]} ${describeNum(c.r)}`];
+  if (c.k === "cmp") return [`${describeNum(c.l)} ${CMP_WORD[c.o]} ${describeNum(c.r)}`];
+  return [];
 }
 /** The parts LuxBoom couldn't read. */
 export function skipped(c: Cond): string[] {
