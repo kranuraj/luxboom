@@ -331,8 +331,7 @@ test("stock search: opens on the list the chart came from, searches names, sugge
   await page.goto("/");
   const first = page.locator("tbody .symbol").first();
   const symbol = (await first.innerText()).trim();
-  await first.click();
-  const [tab] = await Promise.all([page.context().waitForEvent("page"), page.getByRole("dialog", { name: `Open ${symbol}` }).getByRole("link", { name: "LuxChart" }).click()]);
+  const [tab] = await Promise.all([page.context().waitForEvent("page"), first.click()]);
   await expect(tab.getByTestId("chart").locator("canvas").first()).toBeVisible();
   await tab.getByRole("button", { name: `${symbol} NSE, change stock` }).click();
   const search = tab.getByRole("dialog", { name: "Search stocks" });

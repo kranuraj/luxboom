@@ -159,10 +159,9 @@ test("chart footer steps through the list it was opened from, and draws with und
   await page.goto("/");
   const first = page.locator("tbody .symbol").first();
   const symbol = (await first.innerText()).trim();
-  await first.tap();
   const [chartTab] = await Promise.all([
     context.waitForEvent("page"),
-    page.getByRole("dialog", { name: `Open ${symbol}` }).getByRole("link", { name: "LuxChart" }).tap(),
+    first.tap(),
   ]);
   const dock = chartTab.getByRole("navigation", { name: "Chart controls" });
   await expect(dock.getByRole("button", { name: /Search stocks/ })).toContainText(symbol);
@@ -239,10 +238,9 @@ test("footer wheels keep working after a switch: timeframe 1D → 1W → 1D, sto
   await page.goto("/");
   const first = page.locator("tbody .symbol").first();
   const symbol = (await first.innerText()).trim();
-  await first.tap();
   const [chartTab] = await Promise.all([
     context.waitForEvent("page"),
-    page.getByRole("dialog", { name: `Open ${symbol}` }).getByRole("link", { name: "LuxChart" }).tap(),
+    first.tap(),
   ]);
   await expect(chartTab.getByTestId("chart").locator("canvas").first()).toBeVisible();
   const cdp = await context.newCDPSession(chartTab);

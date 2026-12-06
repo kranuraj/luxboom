@@ -108,28 +108,25 @@ test("with only one chart switched on, a stock opens it straight away", async ({
   await expect(page.getByRole("dialog", { name: `Open ${symbol}` })).toHaveCount(0);
 });
 
-test("a stock asks LuxChart or TradingView, and LuxChart opens in a new tab", async ({ page }) => {
+test("a stock opens LuxChart by default, or TradingView once chosen in the profile", async ({ page }) => {
   const link = page.locator("tbody .symbol").first();
   const symbol = (await link.innerText()).trim();
   await expect(link).toHaveAttribute("href", `/chart/NSE/${encodeURIComponent(symbol)}`);
-  await link.click();
-  const pick = page.getByRole("dialog", { name: `Open ${symbol}` });
-  await expect(pick.getByRole("link", { name: /TradingView/ })).toHaveAttribute(
-    "href",
-    `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(`NSE:${symbol}`)}`,
-  );
-  await page.keyboard.press("Escape");
-  await expect(pick).toBeHidden();
-  // Tapping elsewhere on the row asks too.
-  await page.locator("tbody tr.row").first().locator("td").last().click();
-  await expect(pick).toBeVisible();
-  await expect(pick.getByRole("link", { name: "LuxChart" })).toHaveAttribute("target", "_blank");
-  const [tab] = await Promise.all([page.context().waitForEvent("page"), pick.getByRole("link", { name: "LuxChart" }).click()]);
-  page = tab;
-  await expect(page).toHaveURL(new RegExp(`/chart/NSE/${encodeURIComponent(symbol)}$`));
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(symbol);
-  await page.getByRole("link", { name: "Back to the screener" }).click();
-  await expect(page.locator("tbody .symbol").first()).toBeVisible();
+  const [tab] = await Promise.all([page.context().waitForEvent("page"), link.click()]);
+  await expect(tab).toHaveURL(new RegExp(`/chart/NSE/${encodeURIComponent(symbol)}$`));
+  await expect(page.getByRole("dialog", { name: `Open ${symbol}` })).toHaveCount(0);
+  await tab.close();
+  // Profile → Charts → TradingView.
+  await page.goto("/profile");
+  const choice = page.getByRole("radiogroup", { name: "Stock names open" });
+  await expect(choice.getByRole("radio", { name: "LuxChart" })).toHaveAttribute("aria-checked", "true");
+  await choice.getByRole("radio", { name: "TradingView" }).click();
+  // TradingView itself can't load in the tests: answer for it.
+  await page.context().route("https://www.tradingview.com/**", (r) => r.fulfill({ body: "TradingView" }));
+  await page.goto("/");
+  await page.locator("tbody .symbol").first().waitFor();
+  const [tv] = await Promise.all([page.context().waitForEvent("page"), page.locator("tbody .symbol").first().click()]);
+  await expect.poll(() => tv.url()).toContain("tradingview.com/chart/?symbol=NSE");
 });
 
 test("columns stay put when filters change the rows", async ({ page }) => {
