@@ -92,6 +92,7 @@ they confirm them.
     repeating finished ones overnight, plus a one-off Purple check); after the `usage-trim` fix expect about 1,400–1,500.
   - Supabase egress: free limit 5 GB / month; database 500 MB.
   - Vercel bandwidth: free limit 100 GB / month, 1M function calls.
+- [x] (Done 6 Dec.) Vercel deployment retention: canceled / errored 1 day, preview 7 days, production 14 days (keeps Functions storage down).
 - [ ] If LuxBoom becomes paid / commercial: move Vercel to Pro ($20/month). Hobby is non-commercial only.
 - [x] Quick exit for scan runs with nothing new (built: late backup runs skip in seconds).
 - [x] Browser caching of the screener feed until the next scan (built: `scan-trim`; RS and RT load as before).
