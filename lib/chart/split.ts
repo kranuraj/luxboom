@@ -12,6 +12,8 @@ export type SplitMsg =
   | { t: "tool"; from: string; id: string | null }
   /** The bare side was clicked: the top timeframe buttons now change it. */
   | { t: "focus"; from: string }
+  /** To the bare side: whether it is the active one now. */
+  | { t: "active"; from: string; on: boolean }
   /** The bare side's chart is drawn. */
   | { t: "ready"; from: string };
 

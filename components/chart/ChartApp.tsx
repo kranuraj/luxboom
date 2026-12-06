@@ -56,7 +56,7 @@ import { ALL_TOOLS, bboxOf, circleHandles, smoothPath, rectHandles, emojiCorners
 import { DrawingBar } from "./DrawingBar";
 import "./chart.css";
 
-type Props = { payload: ChartPayload; demo: boolean; savedSettings?: Record<string, string> | null; /** The admin's default colours. */ defaultStyles?: unknown };
+type Props = { payload: ChartPayload; demo: boolean; savedSettings?: Record<string, string> | null; /** The admin's default colours. */ defaultStyles?: unknown; /** Split view: this page is the bare side (?pane=). */ pane?: string };
 
 const GROUP = "drawings";
 const PANES = { rs: "lux_rs", rsi: "lux_rsi", vol: "lux_vol", sqz: "lux_sqz" };
@@ -300,7 +300,7 @@ function overlayLive(p: ChartPayload, live: Map<number, [number, number, number,
   return { ...(pad(rest) as Omit<ChartPayload, "candles">), candles: c };
 }
 
-export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles }: Props) {
+export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles, pane }: Props) {
   // The member's settings from their account go into this browser before anything reads them.
   useState(() => {
     if (typeof window === "undefined") return null;
@@ -353,8 +353,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const replayFull = useRef<ChartPayload | null>(null);
   const ids = useRef(new Set<string>());
   // Split view (weekly | daily): this chart's side, and the channel to the other side.
-  const [paneId, setPaneId] = useState<string | null>(null);
+  // Known from the address on the server too, so the other side never shows its own header, tool rail
+  // or Back button while it loads (Back there would open the screener inside half the page).
+  const [paneId, setPaneId] = useState<string | null>(pane && /^[a-z0-9]{4,20}$/i.test(pane) ? pane : null);
   useEffect(() => setPaneId(splitPaneId()), []);
+  /** The bare side: whether it is the one last clicked (only that one shows the favourite tools bar). */
+  const [paneActive, setPaneActive] = useState(false);
   const splitCh = useRef<BroadcastChannel | null>(null);
   const pickToolRef = useRef<(id: ToolId | null) => void>(() => undefined);
   const selfId = useRef(Math.random().toString(36).slice(2));
@@ -379,6 +383,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const otherTf: Timeframe = otherTfPick ?? (payload.tf === "D" ? "W" : "D");
   /** Which side of the split the top timeframe buttons change: the one last clicked. */
   const [activeSide, setActiveSide] = useState<"main" | "other">("main");
+  const activeSideRef = useRef(activeSide);
+  activeSideRef.current = activeSide;
+  // The bare side learns whether it is the active one (it then shows the favourite tools bar).
+  useEffect(() => {
+    if (split && !paneId) post({ t: "active", on: activeSide === "other" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSide, split, paneId]);
   /** The stock the other chart opened on (it then follows the stock messages, without reloading). */
   const splitStart = useRef(payload.symbol);
   if (!split) splitStart.current = payload.symbol;
@@ -584,7 +595,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     mq.addEventListener("change", onTheme);
     const narrow = window.matchMedia("(max-width: 720px)");
-    const onSize = () => setCompact(narrow.matches);
+    // The other side of a split view is only half a desktop page: never the phone layout.
+    const onSize = () => setCompact(narrow.matches && !splitPaneId());
     onSize();
     narrow.addEventListener("change", onSize);
     // Split view: indicators, styles and chart type changed on one side show on the other straight away.
@@ -2629,8 +2641,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         snap.current = serialize();
       } else if (m.t === "focus") {
         setActiveSide("other");
+      } else if (m.t === "active") {
+        setPaneActive(m.on);
       } else if (m.t === "ready") {
         setOtherReady(true);
+        post({ t: "active", on: activeSideRef.current === "other" });
       } else if (m.t === "tool") {
         if (m.id !== toolRef.current) pickToolRef.current(m.id as ToolId | null);
       } else if (m.t === "stock") {
@@ -3731,7 +3746,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         <div
           className="ct-stage"
           data-active={split && !paneId && activeSide === "main" ? "" : undefined}
-          onPointerDownCapture={() => (paneId ? post({ t: "focus" }) : setActiveSide("main"))}
+          onPointerDownCapture={() => {
+            if (paneId) {
+              setPaneActive(true);
+              post({ t: "focus" });
+            } else setActiveSide("main");
+          }}
         >
           {!settled && (
             <div className="ct-loading" aria-hidden="true">
@@ -3811,7 +3831,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               </button>
             </div>
           )}
-          {favs.length > 0 && !compact && (
+          {favs.length > 0 && !compact && (paneId ? paneActive : !split || activeSide === "main") && (
             <div
               ref={favRef}
               className="ct-favbar"

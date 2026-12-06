@@ -13,13 +13,19 @@ export async function generateMetadata({ params }: { params: Promise<Params> }) 
 }
 
 // The chart page: candles and LuxBoom / LuxRS / LuxVol, computed here on the server.
-export default async function ChartPage({ params, searchParams }: { params: Promise<Params>; searchParams: Promise<{ tf?: string }> }) {
+export default async function ChartPage({ params, searchParams }: { params: Promise<Params>; searchParams: Promise<{ tf?: string; pane?: string }> }) {
   const p = await params;
   const exchange = p.exchange.toUpperCase();
   const symbol = decodeURIComponent(p.symbol).toUpperCase();
-  if (exchange === "MKT") return marketPage(symbol, (await searchParams).tf);
+  if (exchange === "MKT") {
+    const sp = await searchParams;
+    return marketPage(symbol, sp.tf, sp.pane);
+  }
   if ((exchange !== "NSE" && exchange !== "BSE") || !SYMBOL_RE.test(symbol)) notFound();
-  const tfParam = (await searchParams).tf?.toUpperCase();
+  const sp = await searchParams;
+  const tfParam = sp.tf?.toUpperCase();
+  // Inside a split view the links below must leave the frame, not open the screener in half the page.
+  const top = sp.pane ? "_top" : undefined;
   const tf = tfParam === "W" ? "W" : tfParam === "M" ? "M" : "D";
   // The access check and the member's settings at the same time (both are needed for a member's chart).
   const [access, savedSettings, defaultStyles] = isDemo
@@ -35,7 +41,7 @@ export default async function ChartPage({ params, searchParams }: { params: Prom
             Open in TradingView
           </a>
         ) : (
-          <Link className="button primary" href="/">
+          <Link className="button primary" href="/" target={top}>
             Back to the screener
           </Link>
         )}
@@ -56,18 +62,19 @@ export default async function ChartPage({ params, searchParams }: { params: Prom
       <div className="chart-empty">
         <h1>{symbol}</h1>
         <p>No chart for this stock yet. Charts fill in with the next scan.</p>
-        <Link className="button primary" href="/">
+        <Link className="button primary" href="/" target={top}>
           Back to the screener
         </Link>
       </div>
     );
   }
   // One chart for every stock: switching swaps the candles in place (no rebuild), as TradingView does.
-  return <ChartApp defaultStyles={defaultStyles} payload={payload} demo={isDemo} savedSettings={savedSettings} />;
+  return <ChartApp defaultStyles={defaultStyles} payload={payload} demo={isDemo} savedSettings={savedSettings} pane={sp.pane} />;
 }
 
 /** Markets (Bitcoin, gold): live from Binance, nothing stored; 15-minute candles to start with. */
-async function marketPage(symbol: string, tfParam?: string) {
+async function marketPage(symbol: string, tfParam?: string, pane?: string) {
+  const top = pane ? "_top" : undefined;
   const { isMarket, loadMarket } = await import("@/lib/chart/markets");
   const { isIntraday } = await import("@/lib/chart/types");
   if (!isMarket(symbol)) notFound();
@@ -83,11 +90,11 @@ async function marketPage(symbol: string, tfParam?: string) {
       <div className="chart-empty">
         <h1>{symbol}</h1>
         <p>Couldn&apos;t reach the price feed just now. Please try again in a minute.</p>
-        <Link className="button primary" href="/">
+        <Link className="button primary" href="/" target={top}>
           Back to the screener
         </Link>
       </div>
     );
   }
-  return <ChartApp payload={payload} demo={isDemo} savedSettings={savedSettings} defaultStyles={defaultStyles} />;
+  return <ChartApp payload={payload} demo={isDemo} savedSettings={savedSettings} defaultStyles={defaultStyles} pane={pane} />;
 }

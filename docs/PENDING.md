@@ -135,7 +135,7 @@ they confirm them.
   (2) NSE, market cap 1,000–3,50,000 Cr, price 50–15,000, RSI(14) 50–75, EMA 50 > EMA 200 and > EMA 100,
   close > EMA 50, volume ≥ 2,000, promoter ≥ 20%, FII ≥ 0.2%, DII ≥ 0.2%, ADX(14) ≥ 10, low ≤ SMA 5.
   (Market cap and holdings need a free data source first.)
-- [ ] **Save view (owner, 6 Dec, later):** a secondary "Save view" button in the chart's top header.
+- [x] (Done, owner confirmed 6 Dec.) **Save view (owner, 6 Dec, later):** a secondary "Save view" button in the chart's top header.
   The member's changes (indicators added / removed, settings, split and timeframes, drawings and text) are
   kept only when they press it, instead of saving in the background after every change (fewer saves).
   The saved view then opens on every chart, and on this chart when they come back. Button disabled with a
