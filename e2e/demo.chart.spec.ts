@@ -28,7 +28,7 @@ async function clickAt(page: Page, fx: number, fy: number) {
 test("shows the stock, its last close and the three indicators", async ({ page }) => {
   await open(page);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("RELIANCE");
-  await expect(page.getByLabel("Last close")).toContainText("1,351.00");
+  await expect(page.getByLabel("Last close")).toContainText("1,341.60");
   await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, LuxVol, Deviation channel");
 });
 
@@ -630,7 +630,7 @@ test("bar replay: pick a bar, step forward, play, and back to today", async ({ p
   await expect(date).not.toHaveText(second, { timeout: 8000 });
   await page.keyboard.press("Escape");
   await expect(bar).toHaveCount(0);
-  await expect(page.getByText(/^Daily · /)).toContainText("23 Nov 2026");
+  await expect(page.getByText(/^Daily · /)).toContainText("4 Dec 2026");
 });
 
 test("switching stocks in place survives the page refreshing itself (no jump back to the first chart)", async ({ page }) => {
@@ -967,7 +967,14 @@ test("split view: the other side loads on hover and shows a spinner until its ch
   await expect(other).not.toHaveAttribute("data-warm", "");
   await expect(other.locator("iframe")).toBeVisible();
   await expect(other.locator(".ct-loading")).toHaveCount(0, { timeout: 15_000 });
-  // Click the other side, then its timeframe at the top: it changes, this side stays daily.
+  // The same indicators on both sides, and a change on one side shows on the other.
+  const otherChart = page.frameLocator(".ct-other iframe").getByTestId("chart");
+  await expect(otherChart).toHaveAttribute("aria-label", /with LuxBoom, LuxRS, LuxVol, Deviation channel$/);
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("menuitemcheckbox", { name: /LuxVol/ }).click();
+  await page.keyboard.press("Escape");
+  await expect(otherChart).toHaveAttribute("aria-label", /with LuxBoom, LuxRS, Deviation channel$/);
+    // Click the other side, then its timeframe at the top: it changes, this side stays daily.
   const tfs = page.getByRole("radiogroup", { name: "Timeframe" });
   await other.locator("iframe").click({ position: { x: 200, y: 200 } });
   await expect(other).toHaveAttribute("data-active", "");

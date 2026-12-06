@@ -305,6 +305,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   useState(() => {
     if (typeof window === "undefined") return null;
     initSettingsSync(demo);
+    // The second chart of a split view uses this browser's settings as they are now (the page's own,
+    // saved or not): re-applying the saved view would undo the member's unsaved changes on both sides.
+    if (splitPaneId()) return null;
     if (savedSettings) applySavedSettings(savedSettings);
     markViewOpened();
     return null;
@@ -584,7 +587,14 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const onSize = () => setCompact(narrow.matches);
     onSize();
     narrow.addEventListener("change", onSize);
+    // Split view: indicators, styles and chart type changed on one side show on the other straight away.
+    const onStore = (e: StorageEvent) => {
+      if (e.key === PREFS_KEY) setPrefs(readPrefs());
+      else if (e.key === KIND_KEY) setKind(readKind());
+    };
+    window.addEventListener("storage", onStore);
     return () => {
+      window.removeEventListener("storage", onStore);
       obs.disconnect();
       mq.removeEventListener("change", onTheme);
       narrow.removeEventListener("change", onSize);

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import io
 import json
+import math
 import os
 import time
 import zipfile
@@ -70,6 +71,12 @@ def yahoo_splits(sym: str, start: date, end: date) -> dict[date, float] | None:
     DIR.mkdir(parents=True, exist_ok=True)
     cached.write_text(json.dumps({k.isoformat(): v for k, v in out.items()}))
     return out
+
+
+def _simple(x: float) -> float:
+    """The nearest simple share ratio (a/b: a up to 5, b up to 20) to a price gap: 0.1005 -> 0.1."""
+    best = min(((a / b) for a in range(1, 6) for b in range(1, 21)), key=lambda r: abs(math.log(r / x)))
+    return best
 
 
 def _get(url: str) -> bytes | None:
@@ -173,7 +180,13 @@ def history(start: date, end: date, log=print, symbols: set[str] | None = None) 
                 # The event on this day (or the trading days just around it, as Yahoo's dates can drift).
                 near = [f for d, f in events.items() if abs((d - days[i]).days) <= 3]
                 if near:
+                    # Yahoo sometimes lists only half of a same-day pair (Bajaj Finance, 16 Jun 2025: a 2-for-1
+                    # split and a 4:1 bonus, Yahoo has only the split). When the gap itself is far from Yahoo's
+                    # ratio, the gap's own ratio (as the nearest simple fraction) is used.
                     confirmed[i] = near[0]
+                    implied = o[i] / raw_close[i - 1]
+                    if abs(math.log(implied / near[0])) > math.log(1.5):
+                        confirmed[i] = _simple(implied)
         # Walk back from the newest day: each ex-date's ratio scales every earlier candle.
         factor = 1.0
         for i in range(len(c) - 1, -1, -1):
