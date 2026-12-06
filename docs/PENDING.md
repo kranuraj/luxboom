@@ -125,7 +125,7 @@ they confirm them.
 
 ## Next to build (owner's ideas)
 
-- [ ] **Re-run the chart fixtures** (GitHub Actions → chart-fixtures) after the split fix: the demo's sample
+- [x] (Done 6 Dec: BAJFINANCE now smooth, ~940 before 16 Jun 2025.) **Re-run the chart fixtures** (GitHub Actions → chart-fixtures) after the split fix: the demo's sample
   candles still have splits unadjusted (BAJFINANCE drops from 9,000 to 900 on 16 Jun 2025).
 - [ ] **VCP filters in the screener (owner, 29 Nov).** The chart's VCP finder (`docs/vcp.md`) as screener
   filters: VCP forming / broken out today, number of contractions, last contraction depth, volume dry-up.
