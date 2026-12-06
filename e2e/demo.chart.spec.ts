@@ -55,6 +55,7 @@ test("indicator logic never reaches the browser", async ({ page }) => {
 });
 
 test("top toolbar: daily, weekly and monthly candles, chart types, and coming-soon buttons that do nothing", async ({ page }) => {
+  await page.setViewportSize({ width: 1700, height: 900 });
   await open(page);
   const bar = page.getByRole("toolbar", { name: "Chart toolbar" });
   await bar.getByRole("radio", { name: "W", exact: true }).click();
@@ -1012,4 +1013,19 @@ test("alerts: a horizontal line offers an alert on its price", async ({ page }) 
   await expect(dialog.getByRole("spinbutton", { name: "Value" })).not.toHaveValue("");
   await dialog.getByRole("button", { name: "Create" }).click();
   await expect(page.getByText("Alert created").first()).toBeVisible();
+});
+
+test("save: off with a tick until something changes, then saves", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await open(page);
+  const saved = page.getByRole("button", { name: "Saved", exact: true });
+  await expect(saved).toBeDisabled();
+  await page.getByRole("radiogroup", { name: "Chart type" }).getByRole("radio").nth(1).click();
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(saved).toBeDisabled();
+  // Back to the first chart type: a change again.
+  await page.getByRole("radiogroup", { name: "Chart type" }).getByRole("radio").nth(0).click();
+  await expect(save).toBeEnabled();
 });

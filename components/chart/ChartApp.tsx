@@ -28,14 +28,14 @@ import { saveChartDefaultStyles } from "@/app/admin/actions";
 import { chartUrl } from "@/lib/chart/url";
 import { ColorPicker, SizePicker, WidthPicker } from "./ColorPicker";
 import { ToolIcon, type CursorMode } from "./icons";
-import { applySavedSettings, initSettingsSync, markSettingsChanged, resetSettings } from "@/lib/chart/settings-sync";
+import { applySavedSettings, initSettingsSync, markSettingsChanged, markViewOpened, onViewChange, resetSettings, saveView } from "@/lib/chart/settings-sync";
 import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel, type StyleField } from "./lineStyles";
 import { EmojiPicker } from "./EmojiPicker";
 import { fullOrder, layerZ, ObjectTree, type DrawingRow, type TreePane } from "./ObjectTree";
 import { MarketsGroup, PanelIcon, PANELS, SidePanel, TabPanel, WatchPanel, type IndicatorSwitch, type PanelId } from "./SidePanel";
 import { StockLogo } from "@/components/StockLogo";
 import { matchBar, openSplitChannel, splitPaneId, type SplitMsg, type SplitOut } from "@/lib/chart/split";
-import { AlarmClock, ArrowLeftRight, ArrowUp, Columns2 } from "lucide-react";
+import { AlarmClock, ArrowLeftRight, ArrowUp, Columns2, Save } from "lucide-react";
 import { AlertDialog, AlertsPanel, type AlertSeed } from "./Alerts";
 import { listAlerts, listLog, markSeen, type Alert, type AlertLog, type Level } from "@/lib/alerts";
 import { orderPanes, paneIds } from "./paneOrder";
@@ -306,8 +306,19 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     if (typeof window === "undefined") return null;
     initSettingsSync(demo);
     if (savedSettings) applySavedSettings(savedSettings);
+    markViewOpened();
     return null;
   });
+  // "Save view": lit when something changed since the view was saved or opened.
+  const [viewDirty, setViewDirty] = useState(false);
+  const [viewSaving, setViewSaving] = useState(false);
+  useEffect(() => onViewChange(setViewDirty), []);
+  const doSaveView = async () => {
+    setViewSaving(true);
+    const ok = await saveView().catch(() => false);
+    setViewSaving(false);
+    if (!ok) toast("The view couldn't be saved. Try again in a moment.", { tone: "error" });
+  };
   // The stock on screen: from the page, then swapped in place when switching stock or timeframe.
   const [payload, setPayload] = useState(fromPage);
   // The page's data replaces the chart's only when it is for the stock and timeframe in the address
@@ -3564,13 +3575,25 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             )}
           </div>
           <span className="tb-sep" aria-hidden="true" />
+          <button
+            type="button"
+            className="tb-btn tb-wide tb-save"
+            data-saved={viewDirty ? undefined : ""}
+            disabled={!viewDirty || viewSaving}
+            data-tip={viewDirty ? "Save: keep these indicators and settings on every chart" : "Saved"}
+            aria-label={viewDirty ? "Save" : "Saved"}
+            onClick={doSaveView}
+          >
+            {viewDirty ? <Save size={16} strokeWidth={1.8} aria-hidden="true" /> : <CheckIcon size={16} strokeWidth={2} aria-hidden="true" />}
+            <span>{viewSaving ? "Saving…" : viewDirty ? "Save" : "Saved"}</span>
+          </button>
           {!market && (
-            <button type="button" className="tb-btn tb-wide" data-tip="Create alert" aria-label="Create alert" onClick={() => newAlert()}>
+            <button type="button" className="tb-btn tb-wide tb-fold" data-tip="Create alert" aria-label="Create alert" onClick={() => newAlert()}>
               <AlarmClockPlus size={18} strokeWidth={1.8} aria-hidden="true" />
               <span>Alert</span>
             </button>
           )}
-          <button type="button" className="tb-btn tb-wide" aria-pressed={replay !== null} data-tip="Bar replay" aria-label="Replay" onClick={() => (replay ? endReplay() : startReplay())}>
+          <button type="button" className="tb-btn tb-wide tb-fold" aria-pressed={replay !== null} data-tip="Bar replay" aria-label="Replay" onClick={() => (replay ? endReplay() : startReplay())}>
             <Rewind size={18} strokeWidth={1.8} aria-hidden="true" />
             <span>Replay</span>
           </button>
@@ -4050,6 +4073,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                 {saveState === "saved" && " · Drawings saved"}
               </span>
             </div>
+            <button type="button" className="mm-save" disabled={!viewDirty || viewSaving} onClick={doSaveView}>
+              {viewDirty ? <Save size={16} strokeWidth={1.8} aria-hidden="true" /> : <CheckIcon size={16} strokeWidth={2} aria-hidden="true" />}
+              <span>{viewSaving ? "Saving…" : viewDirty ? "Save" : "Saved"}</span>
+            </button>
             <button type="button" className="mm-close" aria-label="Close menu" onClick={() => setMenu(null)}>
               <X size={20} strokeWidth={2} aria-hidden="true" />
             </button>
