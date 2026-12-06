@@ -485,7 +485,7 @@ export function registerTextOverlay() {
     createYAxisFigures: priceTag,
   });
 
-  // Earnings: TradingView's small boxed "E" at the bottom of the price panel on each results day; the
+  // Earnings (and splits / bonuses): TradingView's small boxed "E" at the bottom of the price panel on each results day; the
   // next expected one as a pink "≈E". Not a drawing: never saved, can't be picked or moved.
   registerOverlay({
     name: "lbEarnings",
@@ -496,13 +496,14 @@ export function registerTextOverlay() {
     needDefaultYAxisFigure: false,
     createPointFigures: ({ coordinates, overlay, bounding }) => {
       if (!coordinates[0]) return [];
-      const next = Boolean((overlay.extendData as { next?: boolean } | null)?.next);
-      // Colours and box come from the overlay's text style (ChartApp sets them).
+      const ext = (overlay.extendData ?? {}) as { next?: boolean; text?: string; lift?: number };
+      // Colours and box come from the overlay's text style (ChartApp sets them). Splits and bonuses use the
+      // same box with their own text ("S 2:1"), a row above the E markers.
       return [
         {
           type: "text",
           ignoreEvent: true,
-          attrs: { x: coordinates[0].x, y: bounding.height - 6, text: next ? "≈E" : "E", align: "center", baseline: "bottom" },
+          attrs: { x: coordinates[0].x, y: bounding.height - 6 - (ext.lift ?? 0), text: ext.text ?? (ext.next ? "≈E" : "E"), align: "center", baseline: "bottom" },
         },
       ] as never;
     },
