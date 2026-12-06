@@ -33,7 +33,7 @@ they confirm them.
 - [x] Merge the `lab` branch, and run `supabase/lab.sql` in the Supabase SQL editor (Admin → Lab forward test).
 - [ ] Market mood calibration: once about two weeks of Tickertape MMI readings are in `docs/mmi-calibration.md`, compare them with LuxBoom's mood score and tune the scoring.
 - [x] Run in the Supabase SQL editor (starts the 7:30 pm NSE official-price scan on time): `select cron.schedule('luxboom-scan-1933', '3 14 * * 1-5', $$select public.start_scan('official')$$);`
-- [ ] GD Breakout check: APTUS and HALDYNGL TradingView candles (sent 6 Dec) match NSE exactly on 16–20 Nov, so the one-day GD differences come from the indicator side, not prices; to compare next with the indicator columns in those files. ARIS: the file sent was Aris Mining on TSX (Canada); still needs NSE:ARIS daily.
+- [ ] GD Breakout check: APTUS and HALDYNGL TradingView candles (sent 6 Dec) match NSE exactly on 16–20 Nov, so the one-day GD differences come from the indicator side, not prices; to compare next with the indicator columns in those files.
 - [x] Add `ACCESS_COOKIE_SECRET` in Vercel → luxboom-txfl → Settings → Environment Variables (Production), done 28 Nov. (Its own key for the access cookie; the cookie cache already worked with the server key, so no speed change.)
 - [ ] Turn on two-factor login for the admin account.
 - [x] Missing logos: workflow run 28 Nov added 102; 22 stocks still have no usable logo (`docs/missing-logos.md`), letter mark for those.
