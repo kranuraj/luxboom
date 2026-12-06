@@ -164,4 +164,5 @@ def retests(dates, o, h, l, c, v, signals, timeframe: str = "D") -> list[dict]:
                 **tightness(o, h, l, c, v, inside_all or (h[last] <= h[last - 1] and l[last] >= l[last - 1]), timeframe),
             }
         )
-    return out
+    # One row per stock a day: with two breakouts in the window, the most recent one.
+    return [max(out, key=lambda row: row["breakout_date"])] if out else []
