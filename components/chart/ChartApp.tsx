@@ -3529,7 +3529,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             <Redo2 size={18} strokeWidth={1.8} aria-hidden="true" />
           </button>
           <span className="tb-fill" aria-hidden="true" />
-          {!paneId && !market && (
+          {!paneId && (
             <>
               <button
                 type="button"
