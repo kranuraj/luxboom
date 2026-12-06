@@ -56,7 +56,7 @@ import { ALL_TOOLS, bboxOf, circleHandles, smoothPath, rectHandles, emojiCorners
 import { DrawingBar } from "./DrawingBar";
 import "./chart.css";
 
-type Props = { payload: ChartPayload; demo: boolean; savedSettings?: Record<string, string> | null; /** The admin's default colours. */ defaultStyles?: unknown };
+type Props = { payload: ChartPayload; demo: boolean; savedSettings?: Record<string, string> | null; /** The admin's default colours. */ defaultStyles?: unknown; /** Split view: this page is the bare side (?pane=). */ pane?: string };
 
 const GROUP = "drawings";
 const PANES = { rs: "lux_rs", rsi: "lux_rsi", vol: "lux_vol", sqz: "lux_sqz" };
@@ -300,7 +300,7 @@ function overlayLive(p: ChartPayload, live: Map<number, [number, number, number,
   return { ...(pad(rest) as Omit<ChartPayload, "candles">), candles: c };
 }
 
-export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles }: Props) {
+export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles, pane }: Props) {
   // The member's settings from their account go into this browser before anything reads them.
   useState(() => {
     if (typeof window === "undefined") return null;
@@ -353,8 +353,14 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const replayFull = useRef<ChartPayload | null>(null);
   const ids = useRef(new Set<string>());
   // Split view (weekly | daily): this chart's side, and the channel to the other side.
-  const [paneId, setPaneId] = useState<string | null>(null);
+  // Known from the address on the server too, so the other side never shows its own header, tool rail
+  // or Back button while it loads (Back there would open the screener inside half the page).
+  const [paneId, setPaneId] = useState<string | null>(pane && /^[a-z0-9]{4,20}$/i.test(pane) ? pane : null);
   useEffect(() => setPaneId(splitPaneId()), []);
+  const paneIdRef = useRef(paneId);
+  paneIdRef.current = paneId;
+  /** The bare side: whether it is the one last clicked (only that one shows the favourite tools bar). */
+  const [paneActive, setPaneActive] = useState(false);
   const splitCh = useRef<BroadcastChannel | null>(null);
   const pickToolRef = useRef<(id: ToolId | null) => void>(() => undefined);
   const selfId = useRef(Math.random().toString(36).slice(2));
@@ -370,18 +376,32 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   /** The split's other chart: any timeframe the member picks (remembered apart for stocks and crypto);
    *  until then weekly beside daily, daily beside weekly or monthly. */
   const splitTfKey = `lb_chart_split_tf_${payload.exchange === "MKT" ? "m" : "s"}`;
-  const [otherTfPick, setOtherTfPick] = useState<Timeframe | null>(null);
+  const [otherTfPick, setOtherTfPick] = useState<{ key: string; tf: Timeframe | null } | null>(null);
   useEffect(() => {
     const v = readLocal(splitTfKey) as Timeframe | null;
-    setOtherTfPick(v && (payload.exchange === "MKT" ? MARKET_TFS : STOCK_TFS).includes(v) ? v : null);
+    setOtherTfPick({ key: splitTfKey, tf: v && (payload.exchange === "MKT" ? MARKET_TFS : STOCK_TFS).includes(v) ? v : null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [splitTfKey]);
-  const otherTf: Timeframe = otherTfPick ?? (payload.tf === "D" ? "W" : "D");
+  // A pick for the other kind (crypto vs stock) never applies, even for the one render before it is read:
+  // stocks have no minutes. Defaults: weekly beside daily (daily beside weekly / monthly); 5 minutes
+  // beside 1 minute for crypto (1 minute beside anything else).
+  const otherTf: Timeframe =
+    (otherTfPick?.key === splitTfKey ? otherTfPick.tf : null) ??
+    (payload.exchange === "MKT" ? (payload.tf === "1" ? "5" : "1") : payload.tf === "D" ? "W" : "D");
   /** Which side of the split the top timeframe buttons change: the one last clicked. */
   const [activeSide, setActiveSide] = useState<"main" | "other">("main");
+  const activeSideRef = useRef(activeSide);
+  activeSideRef.current = activeSide;
+  // The bare side learns whether it is the active one (it then shows the favourite tools bar).
+  useEffect(() => {
+    if (split && !paneId) post({ t: "active", on: activeSide === "other" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSide, split, paneId]);
   /** The stock the other chart opened on (it then follows the stock messages, without reloading). */
-  const splitStart = useRef(payload.symbol);
-  if (!split) splitStart.current = payload.symbol;
+  // Crypto ⇄ stock reloads it (other timeframes), so it then starts on the stock now on the page:
+  // the old symbol on the new exchange has no chart and only showed its name.
+  const splitStart = useRef({ key: splitTfKey, sym: payload.symbol });
+  if (!split || splitStart.current.key !== splitTfKey) splitStart.current = { key: splitTfKey, sym: payload.symbol };
   /** The channel this chart talks on: as the bare side, or as the page with its split on. */
   // The other side starts loading when the split button is hovered, so it is usually ready by the click.
   const [splitWarm, setSplitWarm] = useState(false);
@@ -584,7 +604,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     mq.addEventListener("change", onTheme);
     const narrow = window.matchMedia("(max-width: 720px)");
-    const onSize = () => setCompact(narrow.matches);
+    // The other side of a split view is only half a desktop page: never the phone layout.
+    const onSize = () => setCompact(narrow.matches && !splitPaneId());
     onSize();
     narrow.addEventListener("change", onSize);
     // Split view: indicators, styles and chart type changed on one side show on the other straight away.
@@ -2556,7 +2577,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const switchSeq = useRef(0);
   const switchTo = (ex: string, sym: string, wantTf: Timeframe) => {
     // Markets open on 15-minute candles; a stock has no minutes, so it goes back to daily.
-    const nextTf: Timeframe = ex === "MKT" ? (ex === exchange ? wantTf : "15") : isIntraday(wantTf) ? "D" : wantTf;
+    const nextTf: Timeframe = ex === "MKT" ? (ex === exchange ? wantTf : split ? "1" : "15") : isIntraday(wantTf) ? "D" : wantTf;
     // Another stock or timeframe ends a replay.
     if (replayFull.current) endReplay(false);
     const url = chartUrl(ex, sym, nextTf);
@@ -2629,11 +2650,16 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         snap.current = serialize();
       } else if (m.t === "focus") {
         setActiveSide("other");
+      } else if (m.t === "active") {
+        setPaneActive(m.on);
       } else if (m.t === "ready") {
         setOtherReady(true);
+        post({ t: "active", on: activeSideRef.current === "other" });
       } else if (m.t === "tool") {
         if (m.id !== toolRef.current) pickToolRef.current(m.id as ToolId | null);
       } else if (m.t === "stock") {
+        // Crypto ⇄ stock: the page reloads this side with fitting timeframes; nothing to do here.
+        if (paneIdRef.current && (m.ex === "MKT") !== (p.exchange === "MKT")) return;
         if (m.ex !== p.exchange || m.sym !== p.symbol) switchRef.current(m.ex, m.sym, p.tf);
       }
     };
@@ -2649,7 +2675,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     if (paneId && settled) post({ t: "ready" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paneId, settled]);
-  const otherSrc = `${otherTf}:${split ? splitStart.current : payload.symbol}`;
+  const otherSrc = `${otherTf}:${exchange}:${split ? splitStart.current.sym : payload.symbol}`;
   useEffect(() => setOtherReady(false), [otherSrc]);
   const goTo = (item: { exchange: string; symbol: string } | null) => {
     if (!item) return;
@@ -2817,7 +2843,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   // ── Header actions ──
   const setTf = (next: Timeframe) => {
     if (split && !paneId && activeSide === "other") {
-      setOtherTfPick(next);
+      setOtherTfPick({ key: splitTfKey, tf: next });
       writeLocal(splitTfKey, next);
       return;
     }
@@ -3731,7 +3757,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         <div
           className="ct-stage"
           data-active={split && !paneId && activeSide === "main" ? "" : undefined}
-          onPointerDownCapture={() => (paneId ? post({ t: "focus" }) : setActiveSide("main"))}
+          onPointerDownCapture={() => {
+            if (paneId) {
+              setPaneActive(true);
+              post({ t: "focus" });
+            } else setActiveSide("main");
+          }}
         >
           {!settled && (
             <div className="ct-loading" aria-hidden="true">
@@ -3811,7 +3842,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               </button>
             </div>
           )}
-          {favs.length > 0 && !compact && (
+          {favs.length > 0 && !compact && (paneId ? paneActive : !split || activeSide === "main") && (
             <div
               ref={favRef}
               className="ct-favbar"
@@ -4003,8 +4034,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           {(split || splitWarm) && !paneId && (
             <div className="ct-other" data-warm={split ? undefined : ""} data-active={split && activeSide === "other" ? "" : undefined} aria-hidden={split ? undefined : true}>
               <iframe
-                key={`${splitId}:${otherTf}`}
-                src={`/chart/${exchange}/${encodeURIComponent(splitStart.current)}?tf=${otherTf}&pane=${splitId}`}
+                key={`${splitId}:${exchange}:${otherTf}`}
+                src={`/chart/${exchange}/${encodeURIComponent(splitStart.current.sym)}?tf=${otherTf}&pane=${splitId}`}
                 title={`${symbol} ${TF_NAME[otherTf].toLowerCase()} chart`}
                 tabIndex={split ? undefined : -1}
               />
