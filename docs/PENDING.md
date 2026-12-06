@@ -33,7 +33,7 @@ they confirm them.
 - [x] Merge the `lab` branch, and run `supabase/lab.sql` in the Supabase SQL editor (Admin → Lab forward test).
 - [ ] Market mood calibration: once about two weeks of Tickertape MMI readings are in `docs/mmi-calibration.md`, compare them with LuxBoom's mood score and tune the scoring.
 - [x] Run in the Supabase SQL editor (starts the 7:30 pm NSE official-price scan on time): `select cron.schedule('luxboom-scan-1933', '3 14 * * 1-5', $$select public.start_scan('official')$$);`
-- [ ] GD Breakout check: APTUS and HALDYNGL TradingView candles (sent 6 Dec) match NSE exactly on 16–20 Nov, so the one-day GD differences come from the indicator side, not prices; to compare next with the indicator columns in those files.
+- [x] (Done 6 Dec.) GD Breakout check: the one-day differences came from NSE's weekend special sessions (Muhurat trading 8 Nov 2026, budget days, 2024 Saturday sessions), which our prices skipped. Now included; APTUS and HALDYNGL match TradingView exactly (except APTUS's first 6 weeks of the 3-year window, where TradingView has older history to warm up on).
 - [x] Add `ACCESS_COOKIE_SECRET` in Vercel → luxboom-txfl → Settings → Environment Variables (Production), done 28 Nov. (Its own key for the access cookie; the cookie cache already worked with the server key, so no speed change.)
 - [ ] Turn on two-factor login for the admin account.
 - [x] Missing logos: workflow run 28 Nov added 102; 22 stocks still have no usable logo (`docs/missing-logos.md`), letter mark for those.
@@ -84,10 +84,10 @@ they confirm them.
 - [x] (Done 6 Dec.) **Splits and bonuses on the chart:** run `supabase/splits.sql` in the Supabase SQL editor (one members-only table), then tell Claude ("splits sql done"). Claude then fills it once (GitHub Actions → Splits and bonuses, about 20 minutes); after that it refreshes on the 2nd of each month. The chart code waits on `next` until then.
 ## Usage safeguards (keep within the free plans)
 
-- [ ] GitHub → Settings → Billing → Actions spending limit: keep it at **$0**, so scans pause instead of charging.
+- [x] (Done 6 Dec: $0 budgets on Actions, Packages, Codespaces, AI credits, Git LFS.) GitHub → Settings → Billing → Actions spending limit: keep it at **$0**, so scans pause instead of charging.
 - [ ] Supabase → Billing: keep **Spend cap** on.
 - [ ] Vercel → Settings → Usage: turn on usage alert emails.
-- [ ] **Monthly (1st of the month):** check usage:
+- [ ] **Monthly (1st of the month):** check usage (scheduled task "LuxBoom monthly usage check" runs on the 1st at 10:17 am IST: GitHub minutes; Vercel and Supabase by hand):
   - GitHub Actions minutes: free limit 2,000 / month. Nov 2026 was on pace for about 2,050 (late backup scans
     repeating finished ones overnight, plus a one-off Purple check); after the `usage-trim` fix expect about 1,400–1,500.
   - Supabase egress: free limit 5 GB / month; database 500 MB.

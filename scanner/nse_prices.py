@@ -129,7 +129,7 @@ def fetch_day(d: date) -> pd.DataFrame | None:
                 }
             )
     DIR.mkdir(parents=True, exist_ok=True)
-    # A missing file on a weekday is a market holiday: remember it as empty. Today's file may simply
+    # A missing file is a market holiday or a weekend without a session: remember it as empty. Today's file may simply
     # not be out yet, so today is never cached empty.
     if out is not None or d < date.today() - timedelta(days=3):
         (out if out is not None else pd.DataFrame()).to_pickle(cached)
@@ -149,7 +149,10 @@ def history(start: date, end: date, log=print, symbols: set[str] | None = None) 
     d = start
     fetched = 0
     while d <= end:
-        if d.weekday() < 5:
+        # Weekends too: NSE's special sessions (Muhurat trading on a Sunday, budget days, Saturday drills)
+        # are real candles TradingView shows; missing one shifts every later signal by a day. A weekend
+        # without a session is a 404, remembered like a holiday, so it costs one request once.
+        if True:
             day = fetch_day(d)
             if day is not None and symbols is not None:
                 day = day[day["symbol"].isin(symbols)]
@@ -158,7 +161,7 @@ def history(start: date, end: date, log=print, symbols: set[str] | None = None) 
                 frames.append(day)
             fetched += 1
             if fetched % 100 == 0:
-                log(f"NSE prices: {fetched} weekdays read, up to {d}")
+                log(f"NSE prices: {fetched} days read, up to {d}")
         d += timedelta(days=1)
     if not frames:
         return {}
