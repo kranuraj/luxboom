@@ -23,6 +23,7 @@ export type ToolId =
   | "lbPath"
   | "lbCurve"
   | "lbRange"
+  | "lbMove"
   | "lbBrush"
   | "lbEmoji"
   | "lbDateRange"
@@ -50,6 +51,7 @@ export const MAIN_TOOLS: Tool[] = [
   { id: "horizontalRayLine", label: "Horizontal ray" },
   { id: "lbRange", label: "Price range" },
   { id: "lbDateRange", label: "Date and price range" },
+  { id: "lbMove", label: "Price move" },
   { id: "lbBrush", label: "Brush" },
   { id: "lbEmoji", label: "Emoji" },
   { id: "parallelStraightLine", label: "Parallel channel" },
@@ -70,7 +72,7 @@ const RETIRED_TOOLS: Tool[] = [
 ];
 
 /** Drawn by pressing and dragging (as on TradingView); clicking point by point still works. */
-export const DRAG_TOOLS = new Set<ToolId>(["segment", "rect", "circle", "arrow", "lbRange", "rayLine", "fibonacciLine", "lbBrush", "lbFrvp", "lbDateRange"]);
+export const DRAG_TOOLS = new Set<ToolId>(["segment", "rect", "circle", "arrow", "lbRange", "lbMove", "rayLine", "fibonacciLine", "lbBrush", "lbFrvp", "lbDateRange"]);
 
 export const ALL_TOOLS = [...MAIN_TOOLS, ...RETIRED_TOOLS];
 
@@ -353,6 +355,40 @@ export function registerTextOverlay() {
           ignoreEvent: true,
           attrs: { x, y: up ? Math.min(a.y, b.y) - 6 : Math.max(a.y, b.y) + 6, text: label, align: "center", baseline: up ? "bottom" : "top" },
           styles: { color: "#ffffff", backgroundColor: color, size: 12, paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3, borderRadius: 3 },
+        },
+      ];
+    },
+  });
+
+  // Price move: from one candle to another, an L (straight up or down from the first, then across to the
+  // second) with the change and percent written along the top.
+  registerOverlay({
+    name: "lbMove",
+    totalStep: 3,
+    needDefaultPointFigure: true,
+    needDefaultXAxisFigure: true,
+    needDefaultYAxisFigure: true,
+    createPointFigures: ({ coordinates, overlay, precision }) => {
+      if (coordinates.length < 2) return [];
+      const [a, b] = coordinates as Pt[];
+      const v0 = Number(overlay.points[0]?.value);
+      const v1 = Number(overlay.points[1]?.value);
+      const diff = v1 - v0;
+      const pct = v0 ? (diff / v0) * 100 : 0;
+      const up = diff >= 0;
+      const full = extOf(overlay).style?.color ?? "#2962ff";
+      const color = full.slice(0, 7) + (full.length === 9 && full.slice(7).toLowerCase() !== "ff" ? full.slice(7) : "");
+      const width = extOf(overlay).style?.width ?? 2;
+      const corner = { x: a.x, y: b.y };
+      const label = `${up ? "+" : "−"}${Math.abs(diff).toFixed(precision.price)} (${up ? "+" : "−"}${Math.abs(pct).toFixed(2)}%)`;
+      return [
+        { type: "line", attrs: { coordinates: [{ x: a.x, y: a.y }, corner, { x: b.x, y: b.y }] }, styles: { color, size: width, style: "solid", dashedValue: [] }, ignoreEvent: false },
+        {
+          type: "text",
+          ignoreEvent: true,
+          // Above the line for a rise, under it for a fall (on the side away from the vertical leg).
+          attrs: { x: (a.x + b.x) / 2, y: up ? b.y - 6 : b.y + 6, text: label, align: "center", baseline: up ? "bottom" : "top" },
+          styles: { color, backgroundColor: "transparent", size: 13, weight: 600, paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0 },
         },
       ];
     },

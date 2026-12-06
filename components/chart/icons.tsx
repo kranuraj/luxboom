@@ -92,6 +92,7 @@ const ICONS: Record<ToolId | "cursor" | CursorMode, { Icon: LucideIcon; rotate?:
   lbPath: { Icon: PathIcon },
   lbCurve: { Icon: Spline },
   lbRange: { Icon: PriceRangeIcon as unknown as LucideIcon },
+  lbMove: { Icon: PriceMoveIcon as unknown as LucideIcon },
   lbBrush: { Icon: Brush },
   lbEmoji: { Icon: Smile },
   segment: { Icon: TrendLineIcon },
@@ -116,6 +117,17 @@ const ICONS: Record<ToolId | "cursor" | CursorMode, { Icon: LucideIcon; rotate?:
 };
 
 /** TradingView's price range: two levels with a two-way arrow between them. */
+function PriceMoveIcon({ size, strokeWidth, style }: { size?: number | string; strokeWidth?: number | string; style?: React.CSSProperties }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" style={style} aria-hidden="true">
+      <path d="M5 20V8h14" />
+      <circle cx="5" cy="20" r="1.6" />
+      <circle cx="19" cy="8" r="1.6" />
+      <path d="M9 4.5h6" />
+    </svg>
+  );
+}
+
 function PriceRangeIcon({ size, strokeWidth, style }: { size?: number | string; strokeWidth?: number | string; style?: React.CSSProperties }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" style={style} aria-hidden="true">
