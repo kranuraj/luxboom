@@ -345,8 +345,18 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     setSplit(readLocal("lb_chart_split") === "on");
     setOtherLeft(readLocal("lb_chart_split_side") === "left");
   }, []);
-  /** The split's other chart: weekly beside daily, daily beside weekly or monthly. */
-  const otherTf: Timeframe = payload.tf === "D" ? "W" : "D";
+  /** The split's other chart: any timeframe the member picks (remembered apart for stocks and crypto);
+   *  until then weekly beside daily, daily beside weekly or monthly. */
+  const splitTfKey = `lb_chart_split_tf_${payload.exchange === "MKT" ? "m" : "s"}`;
+  const [otherTfPick, setOtherTfPick] = useState<Timeframe | null>(null);
+  useEffect(() => {
+    const v = readLocal(splitTfKey) as Timeframe | null;
+    setOtherTfPick(v && (payload.exchange === "MKT" ? MARKET_TFS : STOCK_TFS).includes(v) ? v : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [splitTfKey]);
+  const otherTf: Timeframe = otherTfPick ?? (payload.tf === "D" ? "W" : "D");
+  /** Which side of the split the top timeframe buttons change: the one last clicked. */
+  const [activeSide, setActiveSide] = useState<"main" | "other">("main");
   /** The stock the other chart opened on (it then follows the stock messages, without reloading). */
   const splitStart = useRef(payload.symbol);
   if (!split) splitStart.current = payload.symbol;
@@ -2543,6 +2553,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         unplaced.current = [];
         restore(c, m.list as SavedDrawing[]);
         snap.current = serialize();
+      } else if (m.t === "focus") {
+        setActiveSide("other");
       } else if (m.t === "ready") {
         setOtherReady(true);
       } else if (m.t === "tool") {
@@ -2730,6 +2742,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
   // ── Header actions ──
   const setTf = (next: Timeframe) => {
+    if (split && !paneId && activeSide === "other") {
+      setOtherTfPick(next);
+      writeLocal(splitTfKey, next);
+      return;
+    }
     if (next === tf) return;
     switchTo(exchange, symbol, next);
   };
@@ -3468,7 +3485,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                 </button>
               ))}
             {tfs.map((v) => (
-              <button key={v} type="button" role="radio" className="tb-btn" aria-checked={tf === v} title={TF_NAME[v]} onClick={() => setTf(v)}>
+              <button key={v} type="button" role="radio" className="tb-btn" aria-checked={(split && !paneId && activeSide === "other" ? otherTf : tf) === v} title={TF_NAME[v]} onClick={() => setTf(v)}>
                 {TF_SHORT[v]}
               </button>
             ))}
@@ -3518,10 +3535,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                 type="button"
                 className="tb-btn tb-icon tb-split"
                 aria-pressed={split}
-                aria-label={split ? "One chart" : "Split view: weekly and daily"}
+                aria-label={split ? "One chart" : "Split view: two timeframes"}
                 onPointerEnter={() => setSplitWarm(true)}
                 onFocus={() => setSplitWarm(true)}
-                data-tip={split ? "One chart" : "Split view: weekly | daily"}
+                data-tip={split ? "One chart" : "Split view: two timeframes. Click a chart, then pick its timeframe at the top"}
                 onClick={() => {
                   setSplit(!split);
                   writeLocal("lb_chart_split", split ? "off" : "on");
@@ -3625,7 +3642,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           />
         )}
         <div className="ct-split" data-on={split && !paneId ? "" : undefined} data-other-left={otherLeft ? "" : undefined}>
-        <div className="ct-stage">
+        <div
+          className="ct-stage"
+          data-active={split && !paneId && activeSide === "main" ? "" : undefined}
+          onPointerDownCapture={() => (paneId ? post({ t: "focus" }) : setActiveSide("main"))}
+        >
           {!settled && (
             <div className="ct-loading" aria-hidden="true">
               <span className="ct-spinner" aria-hidden="true" />
@@ -3894,11 +3915,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           </div>
         </div>
           {(split || splitWarm) && !paneId && (
-            <div className="ct-other" data-warm={split ? undefined : ""} aria-hidden={split ? undefined : true}>
+            <div className="ct-other" data-warm={split ? undefined : ""} data-active={split && activeSide === "other" ? "" : undefined} aria-hidden={split ? undefined : true}>
               <iframe
                 key={`${splitId}:${otherTf}`}
                 src={`/chart/${exchange}/${encodeURIComponent(splitStart.current)}?tf=${otherTf}&pane=${splitId}`}
-                title={`${symbol} ${otherTf === "W" ? "weekly" : "daily"} chart`}
+                title={`${symbol} ${TF_NAME[otherTf].toLowerCase()} chart`}
                 tabIndex={split ? undefined : -1}
               />
               {!otherReady && (
