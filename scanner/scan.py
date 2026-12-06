@@ -29,6 +29,7 @@ import charts as chart_store
 import lab
 import nse_prices
 import price_cache
+import screener_data
 import retest
 import rs as luxrs
 import themes as theme_math
@@ -1079,6 +1080,11 @@ def main() -> int:
         log(f"Scanned {min(start + BATCH, len(symbols))}/{len(symbols)} · {len(rows)} signals so far")
         time.sleep(1)
 
+    # The exact candles this scan used, for the admin's screeners step right after it (screeners.py).
+    try:
+        screener_data.save(exchange, chart_data)
+    except Exception as e:  # noqa: BLE001
+        log(f"Screener candles not saved: {e}")
     # Keep the candles for the next scan (best effort; the scan never depends on it).
     if window_start is not None:
         try:

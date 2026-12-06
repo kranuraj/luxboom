@@ -19,3 +19,4 @@ scanner/.venv/
 
 # Copied from node_modules before dev / build (scripts/copy-tesseract.mjs)
 /public/tesseract/
+scanner/screener-data/
