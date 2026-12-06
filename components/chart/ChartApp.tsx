@@ -14,7 +14,7 @@ import { cache, loadMe, type Me } from "@/lib/client-data";
 import { readList, saveList, type ChartList } from "@/lib/chart/list";
 import { loadSearchLists } from "@/lib/chart/search-data";
 import { addRecent, tabForList } from "@/lib/chart/search-data";
-import { chartData, chartReplay, earningsFor, squeezeFor, volumeToolFor } from "@/app/chart/actions";
+import { chartData, chartReplay, earningsFor, splitsFor, squeezeFor, volumeToolFor } from "@/app/chart/actions";
 import { setVolumeToolFetcher } from "./volumeTools";
 import { reloadIfStale } from "@/lib/stale";
 import { cachedChart, prefetchChart } from "@/lib/chart/chart-cache";
@@ -110,6 +110,14 @@ function readToolOrder(): ToolId[] {
 const STOCK_TFS: Timeframe[] = ["D", "W", "M"];
 const MARKET_TFS: Timeframe[] = ["1", "3", "5", "15", "60", "240", "D", "W", "M"];
 const TF_SHORT: Record<Timeframe, string> = { "1": "1m", "3": "3m", "5": "5m", "15": "15m", "60": "1h", "240": "4h", D: "D", W: "W", M: "M" };
+/** A split / bonus ratio as "new:old" shares: 2 → "2:1", 1.5 → "3:2", 0.1 (consolidation) → "1:10". */
+function ratioText(r: number): string {
+  for (let old = 1; old <= 20; old++) {
+    const n = r * old;
+    if (Math.abs(n - Math.round(n)) < 1e-6 && Math.round(n) > 0) return `${Math.round(n)}:${old}`;
+  }
+  return `${+r.toFixed(2)}:1`;
+}
 const TF_NAME: Record<Timeframe, string> = { "1": "1 minute", "3": "3 minutes", "5": "5 minutes", "15": "15 minutes", "60": "1 hour", "240": "4 hours", D: "Daily", W: "Weekly", M: "Monthly" };
 
 /** Panel heights the member dragged to (per device). */
@@ -135,7 +143,7 @@ const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
 type Panels = { boom: boolean; pac: boolean; cp: boolean; avwap: boolean; rs: boolean; rsi: boolean; vol: boolean; sqz: boolean; chan: boolean; aura: boolean };
-type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** Panels top to bottom, as the member arranged them. */ paneOrder?: string[]; /** The price panel's layers top to bottom ("candles" for the candles). */ layers?: string[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string; /** TTM Squeeze inputs. */ sqzIn?: SqzInputs; /** Own candle colours (used while LuxBoom is off). */ candles?: CandleColors; /** Earnings markers (on unless switched off). */ earnings?: boolean };
+type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** Panels top to bottom, as the member arranged them. */ paneOrder?: string[]; /** The price panel's layers top to bottom ("candles" for the candles). */ layers?: string[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string; /** TTM Squeeze inputs. */ sqzIn?: SqzInputs; /** Own candle colours (used while LuxBoom is off). */ candles?: CandleColors; /** Earnings markers (on unless switched off). */ earnings?: boolean; /** Split / bonus markers (on unless switched off). */ splits?: boolean };
 /** TTM Squeeze inputs, as in the script (the sums run on the server: app/chart/actions.ts squeezeFor). */
 type SqzInputs = { length: number; bb: number; kc1: number; kc2: number; kc3: number; alertStart: boolean; alertFire: boolean };
 const SQZ_DEFAULTS: SqzInputs = { length: 20, bb: 2, kc1: 1, kc2: 1.5, kc3: 2, alertStart: true, alertFire: true };
@@ -208,7 +216,7 @@ function readPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!raw) return DEFAULT_PREFS;
-    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...(raw.panels && raw.panels.chan === undefined ? { chan: raw.boom?.channel !== false && raw.panels.boom !== false } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], paneOrder: Array.isArray(raw.paneOrder) ? raw.paneOrder.filter((k): k is string => typeof k === "string").slice(0, 8) : undefined, layers: Array.isArray(raw.layers) ? raw.layers.filter((k): k is string => typeof k === "string").slice(0, 12) : undefined, sqzIn: cleanSqzIn(raw.sqzIn), candles: cleanCandles(raw.candles), earnings: raw.earnings === false ? false : undefined, rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
+    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...(raw.panels && raw.panels.chan === undefined ? { chan: raw.boom?.channel !== false && raw.panels.boom !== false } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], paneOrder: Array.isArray(raw.paneOrder) ? raw.paneOrder.filter((k): k is string => typeof k === "string").slice(0, 8) : undefined, layers: Array.isArray(raw.layers) ? raw.layers.filter((k): k is string => typeof k === "string").slice(0, 12) : undefined, sqzIn: cleanSqzIn(raw.sqzIn), candles: cleanCandles(raw.candles), earnings: raw.earnings === false ? false : undefined, splits: raw.splits === false ? false : undefined, rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -1187,6 +1195,51 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     for (const t of earn.past) if (!seen.has(t)) (seen.add(t), place(t, false));
     if (earn.next) place(earn.next, true);
   }, [earn, earnOn, payload, kind, theme]);
+
+  // ── Splits and bonuses: a boxed "S 2:1" on each ex-date, a row above the E markers. Prices are already
+  //    adjusted for them; the marker shows where. Its own request, members only; Chart settings can hide them. ──
+  const [splitList, setSplitList] = useState<{ key: string; list: { t: number; ratio: number }[] } | null>(null);
+  const splitsOn = prefs.splits !== false && !market;
+  useEffect(() => {
+    if (!splitsOn) return;
+    const key = `${payload.exchange}:${payload.symbol}`;
+    if (splitList?.key === key) return;
+    let live = true;
+    splitsFor(payload.exchange, payload.symbol)
+      .then((list) => live && setSplitList({ key, list }))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [splitsOn, payload.exchange, payload.symbol]);
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    chart.removeOverlay({ groupId: "splits" });
+    if (!splitsOn || !splitList || splitList.key !== `${payload.exchange}:${payload.symbol}`) return;
+    const time = payloadRef.current.candles.time;
+    const last = time.length - 1;
+    if (last < 0) return;
+    const daily = payload.tf === "D";
+    const color = "#2962ff";
+    for (const { t, ratio } of splitList.list) {
+      if (t > time[last] || t < time[0]) continue;
+      const k = daily ? time.findIndex((x) => x >= t) : time.findLastIndex((x) => x <= t);
+      if (k < 0) continue;
+      chart.createOverlay(
+        {
+          name: "lbEarnings",
+          groupId: "splits",
+          lock: true,
+          points: [{ timestamp: time[k], value: 0 }],
+          extendData: { text: `S ${ratioText(ratio)}`, lift: 24 },
+          styles: { text: { style: "stroke_fill", color, size: 12, weight: 700, family: TV_FONT, backgroundColor: palette(theme).bg, borderColor: color, borderSize: 1.5, borderRadius: 3, paddingLeft: 4, paddingRight: 4, paddingTop: 3, paddingBottom: 2 } },
+        } as OverlayCreate,
+        "candle_pane",
+      );
+    }
+  }, [splitList, splitsOn, payload, kind, theme]);
 
   // Pro's overlays arrive after the first paint: place the saved drawings that need them.
   useEffect(() => {
@@ -4588,6 +4641,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                   <label className="sd-label sd-check" title="E on results days, ≈E on the next expected one">
                     <input type="checkbox" checked={prefs.earnings !== false} onChange={() => changePrefs({ ...prefs, earnings: prefs.earnings === false ? undefined : false })} />
                     Earnings
+                  </label>
+                </div>
+                <div className="sd-row">
+                  <label className="sd-label sd-check" title="S on each split or bonus day, with its ratio (2:1 is two shares for one)">
+                    <input type="checkbox" checked={prefs.splits !== false} onChange={() => changePrefs({ ...prefs, splits: prefs.splits === false ? undefined : false })} />
+                    Splits and bonuses
                   </label>
                 </div>
               </section>

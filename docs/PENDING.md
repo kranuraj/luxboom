@@ -81,6 +81,7 @@ they confirm them.
 
 - [x] (Done 5 Dec, schedule 15.) **Alerts:** run `supabase/alerts.sql` in the Supabase SQL editor (each member's alerts and alert log, 50 active each, log kept 90 days), then tell Claude. The alerts code waits on `next` until then.
 
+- [x] (Done 6 Dec.) **Splits and bonuses on the chart:** run `supabase/splits.sql` in the Supabase SQL editor (one members-only table), then tell Claude ("splits sql done"). Claude then fills it once (GitHub Actions → Splits and bonuses, about 20 minutes); after that it refreshes on the 2nd of each month. The chart code waits on `next` until then.
 ## Usage safeguards (keep within the free plans)
 
 - [ ] GitHub → Settings → Billing → Actions spending limit: keep it at **$0**, so scans pause instead of charging.

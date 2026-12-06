@@ -155,6 +155,26 @@ export async function volumeToolFor(
  * expected one, as epoch ms (UTC midnight). Members only: the table's own rule refuses anyone else.
  * Empty before the table exists.
  */
+/** Splits and bonuses for the chart's S markers: ex-date (UTC ms) and new shares per old one. Members only. */
+export async function splitsFor(exchangeIn: string, symbolIn: string): Promise<{ t: number; ratio: number }[]> {
+  const exchange = String(exchangeIn).toUpperCase();
+  const symbol = String(symbolIn).toUpperCase();
+  if ((exchange !== "NSE" && exchange !== "BSE") || !SYMBOL_RE.test(symbol)) return [];
+  const ms = (day: string) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
+  if (isDemo) {
+    // A sample: a 1:1 bonus (2 for 1) and a 5-for-1 split.
+    return [
+      { t: Date.UTC(2026, 2, 16), ratio: 2 },
+      { t: Date.UTC(2026, 5, 15), ratio: 5 },
+    ];
+  }
+  const { createClient } = await import("@/lib/supabase/server");
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("splits").select("day, ratio").eq("exchange", exchange).eq("symbol", symbol).order("day").limit(100);
+  if (error || !data) return [];
+  return (data as { day: string; ratio: number }[]).map((r) => ({ t: ms(r.day), ratio: Number(r.ratio) }));
+}
+
 export async function earningsFor(exchangeIn: string, symbolIn: string): Promise<{ past: number[]; next: number | null }> {
   const none = { past: [], next: null };
   const exchange = String(exchangeIn).toUpperCase();
