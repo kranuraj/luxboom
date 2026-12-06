@@ -134,6 +134,8 @@ they confirm them.
   (2) NSE, market cap 1,000–3,50,000 Cr, price 50–15,000, RSI(14) 50–75, EMA 50 > EMA 200 and > EMA 100,
   close > EMA 50, volume ≥ 2,000, promoter ≥ 20%, FII ≥ 0.2%, DII ≥ 0.2%, ADX(14) ≥ 10, low ≤ SMA 5.
   (Market cap and holdings need a free data source first.)
+- [ ] **Save view (owner, 6 Dec, later):** save a chart view (split on/off and each side's timeframe,
+  indicators, layout) under a name and switch back to it in one click. Details from the owner when it's picked up.
 - [ ] **Paste-a-screener (owner's idea, later):** paste any screener's criteria (Chartink, Trendlyne…) and
   LuxBoom rebuilds it as a filter set on our own data.
 
