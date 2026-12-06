@@ -10,6 +10,8 @@ export type SplitMsg =
   | { t: "stock"; from: string; ex: string; sym: string }
   /** The drawing tool picked on either side (null: none), so the shared tool rail works on both. */
   | { t: "tool"; from: string; id: string | null }
+  /** The bare side was clicked: the top timeframe buttons now change it. */
+  | { t: "focus"; from: string }
   /** The bare side's chart is drawn. */
   | { t: "ready"; from: string };
 

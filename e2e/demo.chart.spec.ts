@@ -958,7 +958,7 @@ test("Object tree → Drawings: this stock's drawings, hide one (saved), delete 
 test("split view: the other side loads on hover and shows a spinner until its chart is drawn", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await open(page);
-  const btn = page.getByRole("button", { name: "Split view: weekly and daily" });
+  const btn = page.getByRole("button", { name: "Split view: two timeframes" });
   await btn.hover();
   const other = page.locator(".ct-other");
   await expect(other).toHaveAttribute("data-warm", "");
@@ -966,6 +966,15 @@ test("split view: the other side loads on hover and shows a spinner until its ch
   await expect(other).not.toHaveAttribute("data-warm", "");
   await expect(other.locator("iframe")).toBeVisible();
   await expect(other.locator(".ct-loading")).toHaveCount(0, { timeout: 15_000 });
+  // Click the other side, then its timeframe at the top: it changes, this side stays daily.
+  const tfs = page.getByRole("radiogroup", { name: "Timeframe" });
+  await other.locator("iframe").click({ position: { x: 200, y: 200 } });
+  await expect(other).toHaveAttribute("data-active", "");
+  await expect(tfs.getByRole("radio", { name: "W", exact: true })).toHaveAttribute("aria-checked", "true");
+  await tfs.getByRole("radio", { name: "M", exact: true }).click();
+  await expect(other.locator("iframe")).toHaveAttribute("src", /tf=M/);
+  await page.locator(".ct-stage").click({ position: { x: 200, y: 200 } });
+  await expect(tfs.getByRole("radio", { name: "D", exact: true })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: "One chart" }).click();
 });
 
