@@ -131,7 +131,7 @@ export async function fetchRetests(exchange: Exchange, timeframe: Timeframe, dem
   // The shared cache first; the database directly if it can't answer.
   const { rtFeed } = await import("@/app/feeds-actions");
   const shared = await rtFeed(exchange, timeframe).catch(() => ({ ok: false as const }));
-  if (shared.ok) return withSignalAdr(exchange, shared.rows);
+  if (shared.ok) return withSignalAdr(exchange, onePerStock(shared.rows));
   const { data, error } = await createClient()
     .from(timeframe === "W" ? "retests_weekly" : "retests")
     .select("*")
@@ -140,10 +140,19 @@ export async function fetchRetests(exchange: Exchange, timeframe: Timeframe, dem
     .order("symbol", { ascending: true })
     .limit(1000);
   if (error) throw error;
-  const rows = ((data ?? []) as DbRow[]).map(toRow);
+  const rows = onePerStock(((data ?? []) as DbRow[]).map(toRow));
   return withSignalAdr(exchange, rows);
 }
 
+/** One row per stock: with two breakouts in the window, the most recent one (the scan keeps only that now). */
+function onePerStock<T extends { symbol: string; breakoutDate: string }>(rows: T[]): T[] {
+  const best = new Map<string, T>();
+  for (const r of rows) {
+    const had = best.get(r.symbol);
+    if (!had || r.breakoutDate > had.breakoutDate) best.set(r.symbol, r);
+  }
+  return rows.filter((r) => best.get(r.symbol) === r);
+}
 
 /** Demo data: made-up retests (the same on every load). */
 export function sampleRetests(timeframe: Timeframe): RtRow[] {
