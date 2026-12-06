@@ -129,7 +129,7 @@ they confirm them.
 
 - [x] (Done 6 Dec: BAJFINANCE now smooth, ~940 before 16 Jun 2025.) **Re-run the chart fixtures** (GitHub Actions → chart-fixtures) after the split fix: the demo's sample
   candles still have splits unadjusted (BAJFINANCE drops from 9,000 to 900 on 16 Jun 2025).
-- [ ] **VCP filters in the screener (owner, 29 Nov).** The chart's VCP finder (`docs/vcp.md`) as screener
+- [ ] (Built 6 Dec for admins, Admin → Screeners: waits on `supabase/screeners.sql`; members later; market cap and holdings still need a free data source.) **VCP filters in the screener (owner, 29 Nov).** The chart's VCP finder (`docs/vcp.md`) as screener
   filters: VCP forming / broken out today, number of contractions, last contraction depth, volume dry-up.
   The owner's two VCP screeners to cover: (1) weekly EMA 13 > EMA 26 > SMA 50, weekly SMA 40 rising
   (above 5 and 10 weeks ago), close ≥ 1.3 × 50-week low and ≥ 0.75 × 50-week high, 20 days ago EMA 13 >
