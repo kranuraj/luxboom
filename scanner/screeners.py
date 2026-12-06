@@ -1,5 +1,5 @@
 """The admin's screeners (supabase/screeners.sql, Admin → Screeners), run at the end of each scan on the
-candles the scan just stored (scanner/price-cache), so nothing extra is downloaded. Each switched-on
+exact candles the scan just used (screener_data.py), so nothing extra is downloaded. Each switched-on
 screener's matches replace the last ones. Rule screeners are the tree lib/screeners/rules.ts reads from
 the admin's criteria; built-in ones (VCP) are worked out here. Never fails the scan.
 
@@ -8,19 +8,17 @@ Usage: python screeners.py NSE
 
 from __future__ import annotations
 
-import gzip
 import math
 import os
-import pickle
 import sys
 from datetime import datetime, timezone
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import requests
 
-CACHE = Path(os.environ.get("PRICE_CACHE_DIR", Path(__file__).with_name("price-cache")))
+import screener_data
+
 MAX_HITS = 500
 
 
@@ -31,11 +29,11 @@ def log(msg: str) -> None:
 # ── Candles ──────────────────────────────────────────────────────────────────────────────────────────
 
 def load_candles(exchange: str) -> dict[str, pd.DataFrame]:
+    """The candles this run's scan used (screener_data.py); nothing when this run didn't scan it."""
     try:
-        with gzip.open(CACHE / f"{exchange}.pkl.gz", "rb") as f:
-            return pickle.load(f).get("data") or {}
+        return screener_data.load(exchange)
     except Exception as e:  # noqa: BLE001
-        log(f"No stored candles for {exchange}: {e}")
+        log(f"No candles from this run's {exchange} scan: {e}")
         return {}
 
 
