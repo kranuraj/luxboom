@@ -382,6 +382,22 @@ def run(screener: dict, data: dict[str, pd.DataFrame]) -> list[tuple[str, dict]]
     return hits[:MAX_HITS]
 
 
+def line_counts(ast: dict, data: dict[str, pd.DataFrame]) -> list[int]:
+    """How many stocks pass each line on its own (to see which line empties a screener)."""
+    parts = ast.get("parts", [ast]) if ast.get("k") == "and" else [ast]
+    counts = [0] * len(parts)
+    for df in data.values():
+        if df is None or len(df) < 30:
+            continue
+        st = Stock(df)
+        for i, p in enumerate(parts):
+            try:
+                counts[i] += st.test(p)
+            except Exception:  # noqa: BLE001
+                pass
+    return counts
+
+
 def main() -> int:
     exchange = (sys.argv[1] if len(sys.argv) > 1 else "NSE").upper()
     url = os.environ["SUPABASE_URL"].rstrip("/")
@@ -400,6 +416,11 @@ def main() -> int:
     if not data:
         return 0
     day = max(pd.Timestamp(df.index[-1]) for df in data.values() if len(df)).date().isoformat()
+    # What the screeners see: how many stocks, how many end on the latest day, how many have a gap there.
+    last_days = pd.Series([pd.Timestamp(df.index[-1]).date().isoformat() for df in data.values() if len(df)]).value_counts()
+    nan_last = sum(1 for df in data.values() if len(df) and df[["Open", "High", "Low", "Close"]].iloc[-1].isna().any())
+    log(f"{len(data)} stocks; latest day {day}; last days: {dict(last_days.head(3))}; blank last candle: {nan_last}")
+    log(f"Columns: {list(next(iter(data.values())).columns)}")
     for s in screeners:
         started = datetime.now(timezone.utc)
         err = None
@@ -414,6 +435,8 @@ def main() -> int:
         body = {"last_run": started.isoformat(), "last_count": len(hits), "last_error": err}
         requests.patch(f"{url}/rest/v1/screeners?id=eq.{s['id']}", headers={**head, "Prefer": "return=minimal"}, json=body, timeout=60)
         log(f"{s['name']}: {len(hits)} stocks" + (f" (error: {err})" if err else ""))
+        if s.get("ast") and not err:
+            log("  " + "; ".join(f"line {i + 1}: {n}" for i, n in enumerate(line_counts(s["ast"], data))))
     return 0
 
 
