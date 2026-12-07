@@ -42,7 +42,7 @@ export async function renderThemesImage({ themes, period, periodLabel, sortLabel
   ctx.fillRect(0, 0, W, H);
 
   // Brand.
-  ctx.fillStyle = "#227728";
+  ctx.fillStyle = "#0e1116";
   ctx.beginPath();
   ctx.arc(PAD + 22, 72, 22, 0, Math.PI * 2);
   ctx.fill();
@@ -56,8 +56,7 @@ export async function renderThemesImage({ themes, period, periodLabel, sortLabel
     ctx.closePath();
     ctx.fill();
   };
-  diamond(14, "#ffffff");
-  diamond(10, "#9c27b0");
+  diamond(12.5, "#ffffff");
   ctx.fillStyle = "#0e1116";
   ctx.font = font(30, 700);
   ctx.fillText("LuxBoom", PAD + 56, 83);

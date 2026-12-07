@@ -33,13 +33,12 @@ export function HexMark({ size = 12, color = "#d9730d" }: { size?: number; color
   );
 }
 
-/** The LuxBoom logo: a green dot holding a purple diamond. */
+/** The LuxBoom logo: a dot holding a diamond, in ink (black in light, white in dark). */
 export function LogoMark({ size = 24 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-      <circle cx="32" cy="32" r="30" fill="#227728" />
-      <path d="M32 13 51 32 32 51 13 32Z" fill="#fff" />
-      <path d="M32 17 47 32 32 47 17 32Z" fill="#9C27B0" />
+      <circle cx="32" cy="32" r="30" fill="var(--ink)" />
+      <path d="M32 15 49 32 32 49 15 32Z" fill="var(--bg)" />
     </svg>
   );
 }
