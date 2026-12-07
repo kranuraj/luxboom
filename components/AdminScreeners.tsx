@@ -1,13 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, ChevronRight, ImageUp, Info, Power, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { deleteScreener, previewScreener, saveScreener, setScreenerOn, type Preview } from "@/app/admin/screeners/actions";
+import { ArrowLeft, ImageUp } from "lucide-react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { previewScreener, saveScreener, type Preview } from "@/app/admin/screeners/actions";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TopBar } from "@/components/TopBar";
 import { loadMe, readMeSnapshot, type Me } from "@/lib/client-data";
-import { createClient } from "@/lib/supabase/client";
 import "./admin-screeners.css";
 
 export type ScreenerRow = {
@@ -24,30 +23,12 @@ export type ScreenerRow = {
   last_error: string | null;
 };
 
-const when = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "Not run yet";
-
-/** Admin → Screeners: the add box on top, each screener as a card below (a card opens its stock list). */
+/** Admin → Screeners: make a new screener here; its stocks show on the Scan tab. */
 export function AdminScreeners({ demo }: { demo: boolean }) {
   const [me, setMe] = useState<Me | null>(null);
-  const [rows, setRows] = useState<ScreenerRow[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    if (demo) return setRows([]);
-    const { data, error: e } = await createClient()
-      .from("screeners")
-      .select("id,name,note,rule,builtin,exchange,enabled,position,last_run,last_count,last_error")
-      .order("position")
-      .order("created_at");
-    if (e) setError(e.code === "42P01" ? "Run supabase/screeners.sql in the Supabase SQL editor first." : "Couldn't load the screeners. Try again in a moment.");
-    else setRows(data as ScreenerRow[]);
-  }, [demo]);
-
   useEffect(() => {
-    void load();
     void loadMe(demo).then(setMe).catch(() => undefined);
-  }, [demo, load]);
+  }, [demo]);
 
   const snap = readMeSnapshot();
   return (
@@ -61,68 +42,13 @@ export function AdminScreeners({ demo }: { demo: boolean }) {
         <h1>Screeners</h1>
         <p className="admin-hint">Only admins see this page. Every screener runs after each scan, on LuxBoom&apos;s own candles.</p>
         {demo && <p className="notice">Demo mode: screeners need the database.</p>}
-        {error && (
-          <p className="notice" role="alert">
-            <Info size={15} strokeWidth={1.75} aria-hidden="true" />
-            {error}
-          </p>
-        )}
-        <AddScreener demo={demo} onSaved={load} />
-        <section aria-label="Your screeners" className="scr-grid">
-          {rows === null && !error && <div className="skeleton-row" />}
-          {rows?.map((s) => <ScreenerCard key={s.id} s={s} onChange={load} />)}
-          {rows?.length === 0 && !demo && <p className="admin-hint">No screeners yet. Add one above.</p>}
-        </section>
+        <AddScreener demo={demo} onSaved={() => undefined} />
+        <p className="admin-hint">
+          Saved screeners show on the <Link href="/?tab=scan">Scan tab</Link>, one chip each, after the next scan.
+        </p>
         <SiteFooter />
       </main>
     </>
-  );
-}
-
-function ScreenerCard({ s, onChange }: { s: ScreenerRow; onChange: () => void }) {
-  const [busy, start] = useTransition();
-  const [msg, setMsg] = useState<string | null>(null);
-  const act = (fn: () => Promise<{ ok: boolean; message: string }>) =>
-    start(async () => {
-      const r = await fn();
-      if (!r.ok) setMsg(r.message);
-      else onChange();
-    });
-  return (
-    <article className="scr-card" data-off={s.enabled ? undefined : ""}>
-      <Link href={`/admin/screeners/${s.id}`} className="scr-card-main">
-        <span className="scr-card-top">
-          <strong>{s.name}</strong>
-          <span className="scr-count" aria-label={`${s.last_count ?? 0} stocks`}>
-            {s.last_count ?? "–"}
-          </span>
-        </span>
-        <span className="scr-note">{s.note || (s.builtin ? "Built in" : s.rule.split("\n")[0].slice(0, 90))}</span>
-        <span className="scr-meta">
-          {s.exchange} · {s.enabled ? when(s.last_run) : "Switched off"}
-          {s.last_error ? " · last run failed" : ""}
-        </span>
-        <ChevronRight size={18} strokeWidth={1.9} className="scr-go" aria-hidden="true" />
-      </Link>
-      <div className="scr-card-actions">
-        <button type="button" className="button small" disabled={busy} aria-pressed={s.enabled} onClick={() => act(() => setScreenerOn(s.id, !s.enabled))}>
-          <Power size={14} strokeWidth={2} aria-hidden="true" /> {s.enabled ? "On" : "Off"}
-        </button>
-        {!s.builtin && (
-          <button
-            type="button"
-            className="button small danger"
-            disabled={busy}
-            onClick={() => {
-              if (window.confirm(`Delete the screener "${s.name}"?`)) act(() => deleteScreener(s.id));
-            }}
-          >
-            <Trash2 size={14} strokeWidth={2} aria-hidden="true" /> Delete
-          </button>
-        )}
-        {msg && <span className="field-hint" role="alert">{msg}</span>}
-      </div>
-    </article>
   );
 }
 
