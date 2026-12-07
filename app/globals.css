@@ -3280,7 +3280,9 @@ input {
     z-index: 6;
     background: var(--bg);
     /* White out to the screen edges, so nothing shows beside the pinned bar. */
-    box-shadow: calc(var(--gutter) * -1) 0 0 var(--bg), var(--gutter) 0 0 var(--bg), 0 -12px 0 var(--gutter) var(--bg);
+    /* (The last one whites out the few pixels above it only: the old one reached 4px below and cut the
+       first row.) A thin line under it gives the list a clean edge as it scrolls beneath. */
+    box-shadow: calc(var(--gutter) * -1) 0 0 var(--bg), var(--gutter) 0 0 var(--bg), 0 -6px 0 0 var(--bg), 0 1px 0 0 var(--rule);
   }
 
   /* The table is its own scrolling box filling the screen below the pinned filters, with its header row
@@ -4392,4 +4394,24 @@ html { scrollbar-gutter: stable; }
   .tabs.signal-tabs .tab .tab-short { display: none; }
   .tabs.signal-tabs .tab[aria-selected="true"] { background: rgba(255, 255, 255, 0.08); }
   .tabs.signal-tabs .retest-icon { width: 21px; height: 21px; }
+}
+@media (max-width: 759px) {
+  /* Equal slots for every tab and the chart button (which had shrunk against the right edge): the tab
+     list's buttons sit straight in the bar. */
+  .tabs.signal-tabs,
+  .tabs.signal-tabs:has(#tab-rt):has(#tab-rs) { gap: 0; width: 100vw; max-width: none; padding-left: 8px; padding-right: 8px; }
+  .tabs.signal-tabs .tablist,
+  .tabs.signal-tabs:has(#tab-rt):has(#tab-rs) .tablist { display: contents; }
+  .tabs.signal-tabs .nav-chart { flex: 1 1 0; min-width: 0; margin: 0; }
+}
+
+/* Phones: a slimmer top bar (smaller account picture and exchange switch), so the filters and the list
+   start higher. */
+@media (max-width: 759px) {
+  .topbar-inner { height: 46px; }
+  .topbar .menu > summary .avatar { width: 30px; height: 30px; }
+  .topbar .menu > summary { width: 34px; height: 34px; }
+  .filters { padding-top: 4px !important; }
+  /* The first chart card starts clear of the pinned filters' line. */
+  .mini-grid { margin-top: 8px; }
 }
