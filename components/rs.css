@@ -191,9 +191,9 @@
 .col-rs-ms { width: 58px; }
 .col-rs-flag { width: 66px; }
 .col-rs-bg { width: 100px; }
-.col-rs-day { width: 108px; }
+.col-rs-day { width: 128px; }
 .col-rs-high { width: 84px; }
-.col-rs-ema { width: 128px; }
+.col-rs-ema { width: 140px; }
 .col-rs-vol { width: 52px; }
 .col-rs-rsi { width: 50px; }
 
@@ -220,19 +220,19 @@
 @media (max-width: 759px) {
   /* Each column is its widest content plus 12px (6px padding each side). */
   .list[data-tab="rs"] {
-    width: 970px;
+    width: 1116px;
     min-width: 0;
   }
 
-  .col-rs-ltp { width: 72px; }
+  .col-rs-ltp { width: 84px; }
   .col-rs-score { width: 62px; }
-  .col-rs-ms { width: 44px; }
-  .col-rs-flag { width: 46px; }
-  .col-rs-bg { width: 76px; }
-  .col-rs-day { width: 96px; }
-  .col-rs-high { width: 64px; }
+  .col-rs-ms { width: 58px; }
+  .col-rs-flag { width: 62px; }
+  .col-rs-bg { width: 92px; }
+  .col-rs-day { width: 140px; }
+  .col-rs-high { width: 80px; }
   .col-rs-ema { width: 122px; }
-  .col-rs-vol { width: 38px; }
+  .col-rs-vol { width: 50px; }
   .col-rs-rsi { width: 52px; }
 
   /* One scrolling line of chips, like the Themes tab. */
