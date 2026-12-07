@@ -27,6 +27,8 @@ export type Me = {
   rsBenchmark: { symbol: string; name: string };
   /** Which charts a stock name opens (admin setting). */
   chartLinks: ChartLink[];
+  /** LuxSuper's channel in the screeners' small charts (Admin → Settings → Charts). */
+  miniLuxSuper?: boolean;
   /** Market holidays from 10 days ago on (NSE list, also used for BSE). */
   holidays: { day: string; name: string | null }[];
 };
@@ -73,7 +75,7 @@ export async function loadMe(demo: boolean): Promise<Me> {
   type Profile = { is_admin?: boolean; full_name?: string | null; terms_version?: number | null };
   const [profileResult, settings, latestTerms, holidayRows] = await Promise.all([
     user ? supabase.from("profiles").select("*").eq("id", user.id).maybeSingle() : null,
-    supabase.from("settings").select("key, value").in("key", ["lookback_days", "exchanges", "themes_visible", "rs_visible", "rs_benchmark", "chart_links"]),
+    supabase.from("settings").select("key, value").in("key", ["lookback_days", "exchanges", "themes_visible", "rs_visible", "rs_benchmark", "chart_links", "mini_luxsuper"]),
     supabase.from("terms_documents").select("version").order("version", { ascending: false }).limit(1).maybeSingle(),
     // Optional: before supabase/holidays.sql is run this fails, and the site works as before.
     supabase.from("market_holidays").select("day, name").eq("exchange", "NSE").gte("day", addDays(todayIST(), -10)).order("day").limit(60),
@@ -100,6 +102,7 @@ export async function loadMe(demo: boolean): Promise<Me> {
     rsVisible: setting("rs_visible") === true,
     rsBenchmark: parseBenchmark(setting("rs_benchmark")),
     chartLinks: parseChartLinks(setting("chart_links")),
+    miniLuxSuper: setting("mini_luxsuper") !== false,
     holidays: holidayRows.error ? [] : ((holidayRows.data ?? []) as { day: string; name: string | null }[]),
   };
   saveMeSnapshot(me);

@@ -107,8 +107,18 @@ export async function miniCharts(
     const access = await chartAccess();
     if (access !== "ok") return { ok: false, reason: access };
   }
-  const loaded = isDemo ? symbols.map((s) => toMini(demoChart(exchange, s, tf))) : await loadMinis(exchange, symbols, tf);
-  return { ok: true, charts: loaded.filter((p): p is MiniChart => !!p) };
+  const [loaded, channel] = await Promise.all([isDemo ? symbols.map((s) => toMini(demoChart(exchange, s, tf))) : loadMinis(exchange, symbols, tf), miniLuxSuperOn()]);
+  const charts = (loaded as (MiniChart | null)[]).filter((p): p is MiniChart => !!p);
+  // Admin → Settings → Charts: LuxSuper's channel in the small charts, for everyone or no one.
+  return { ok: true, charts: channel ? charts : charts.map((m) => ({ ...m, sh: undefined, sl: undefined })) };
+}
+
+/** The admin's "LuxSuper channel in the small charts" switch (on unless switched off). */
+async function miniLuxSuperOn(): Promise<boolean> {
+  if (isDemo) return true;
+  const { createClient } = await import("@/lib/supabase/server");
+  const { data } = await (await createClient()).from("settings").select("value").eq("key", "mini_luxsuper").maybeSingle();
+  return (data as { value?: unknown } | null)?.value !== false;
 }
 
 /**

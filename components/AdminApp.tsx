@@ -4,7 +4,7 @@ import { termsOutdated } from "@/lib/terms-check";
 import Link from "next/link";
 import { ArrowLeft, ChartCandlestick, ChevronLeft, ChevronRight, Globe, History, Info, Layers, ListFilter, TrendingUp } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
-import { ChartLinksForm } from "@/app/admin/chart-links-form";
+import { ChartLinksForm, MiniLuxSuperToggle } from "@/app/admin/chart-links-form";
 import { ExchangesForm } from "@/app/admin/exchanges-form";
 import { LookbackForm } from "@/app/admin/lookback-form";
 import { AdminLab } from "@/components/AdminLab";
@@ -204,6 +204,7 @@ export function AdminApp({ demo }: { demo: boolean }) {
                         away. While LuxChart is off, members can&apos;t open it at all; admins still can.
                       </p>
                       {me ? <ChartLinksForm links={me.chartLinks} demo={demo} onSaved={settingsSaved} /> : <div className="skeleton-row" />}
+                      {me && <MiniLuxSuperToggle on={me.miniLuxSuper !== false} demo={demo} />}
                     </section>
                   )}
 

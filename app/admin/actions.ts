@@ -95,6 +95,18 @@ export async function saveExchanges(_: unknown, formData: FormData): Promise<{ o
   };
 }
 
+/** LuxSuper's channel in the screeners' small charts, for everyone. */
+export async function setMiniLuxSuper(on: boolean): Promise<{ ok: boolean; message: string }> {
+  try {
+    const supabase = await requireAdmin();
+    const { error } = await supabase.from("settings").upsert({ key: "mini_luxsuper", value: Boolean(on) });
+    if (error) return { ok: false, message: "Couldn't save. Run supabase/mini-luxsuper.sql in Supabase first, then try again." };
+  } catch (e) {
+    return { ok: false, message: failure(e) };
+  }
+  return { ok: true, message: on ? "Small charts now show the LuxSuper channel." : "Small charts no longer show the LuxSuper channel." };
+}
+
 /** Where a stock name opens for members: LuxChart, TradingView, or a choice of both. */
 export async function saveChartLinks(_: unknown, formData: FormData): Promise<{ ok: boolean; message: string }> {
   const on = ALL_CHART_LINKS.filter((c) => formData.get(c) === "on");

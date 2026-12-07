@@ -213,6 +213,33 @@ function draw(cv: HTMLCanvasElement, m: MiniChart, rsBg = false) {
       i = j;
     }
   }
+  // LuxSuper's channel, as on the chart: a soft purple band with thin edges.
+  if (m.sh && m.sl) {
+    const { sh, sl } = m;
+    const runs: [number, number][] = [];
+    for (let i = 0; i < n; i++) {
+      if (sh[i] == null || sl[i] == null) continue;
+      let j = i;
+      while (j + 1 < n && sh[j + 1] != null && sl[j + 1] != null) j++;
+      runs.push([i, j]);
+      i = j;
+    }
+    for (const [a, b] of runs) {
+      g.beginPath();
+      for (let i = a; i <= b; i++) g[i === a ? "moveTo" : "lineTo"](x(i), y(sh[i]!));
+      for (let i = b; i >= a; i--) g.lineTo(x(i), y(sl[i]!));
+      g.closePath();
+      g.fillStyle = dark ? "#7c4dff1f" : "#7c4dff14";
+      g.fill();
+      g.strokeStyle = dark ? "#7c4dff59" : "#7c4dff40";
+      g.lineWidth = 1;
+      for (const s of [sh, sl]) {
+        g.beginPath();
+        for (let i = a; i <= b; i++) g[i === a ? "moveTo" : "lineTo"](x(i), y(s[i]!));
+        g.stroke();
+      }
+    }
+  }
   for (let i = 0; i < n; i++) {
     const rise = m.c[i] >= m.o[i];
     const key = m.vol?.[i];
