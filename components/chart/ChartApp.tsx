@@ -3,7 +3,7 @@
 import { Bookmark, Copy, Download, Pause, Play, Scissors, StepForward, RotateCcw, Settings, ChartColumnBig, ChartColumnStacked, ChartLine, AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Star, Undo2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ActionType, DomPosition, dispose, init, OverlayMode, type Chart, type KLineData, type OverlayCreate } from "klinecharts";
 import { CopyGuard } from "@/components/CopyGuard";
 import { loadDrawings, saveDrawings } from "@/lib/chart/drawings";
@@ -59,6 +59,8 @@ import "./chart.css";
 type Props = { payload: ChartPayload; demo: boolean; savedSettings?: Record<string, string> | null; /** The admin's default colours. */ defaultStyles?: unknown; /** Split view: this page is the bare side (?pane=). */ pane?: string };
 
 const GROUP = "drawings";
+/** Drawings show only on the chart: no price boxes on the right scale, no time boxes on the timeline. */
+const NO_AXIS_MARKS = { needDefaultXAxisFigure: false, needDefaultYAxisFigure: false } as const;
 const PANES = { rs: "lux_rs", rsi: "lux_rsi", vol: "lux_vol", sqz: "lux_sqz" };
 /** The Object tree's defaults: the price panel's layers top to bottom (as they drew before), and the panels. */
 const LAYER_DEFAULT = ["LUXAVWAP", "LUXCP", "LUXPAC", "LUXBOOM", "LUXAURA", "LUXCHAN", "candles"];
@@ -361,6 +363,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   paneIdRef.current = paneId;
   /** The bare side: whether it is the one last clicked (only that one shows the favourite tools bar). */
   const [paneActive, setPaneActive] = useState(false);
+  /** Back: the screener tab the member came from (remembered by the screener), else GD Breakout. */
+  const [backHref, setBackHref] = useState("/");
+  useEffect(() => {
+    const t = readLocal("lb_screener_tab");
+    if (t && /^[a-z]{2,12}$/.test(t) && t !== "breakout") setBackHref(`/?tab=${t}`);
+  }, []);
   const splitCh = useRef<BroadcastChannel | null>(null);
   const pickToolRef = useRef<(id: ToolId | null) => void>(() => undefined);
   const selfId = useRef(Math.random().toString(36).slice(2));
@@ -878,7 +886,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           unplaced.current.push(d);
           continue;
         }
-        const id = chart.createOverlay({
+        const id = chart.createOverlay({ ...NO_AXIS_MARKS,
           name: d.name,
           groupId: GROUP,
           points: d.points.map((pt) => (pt.a ? { dataIndex: lastIdx + pt.a, value: pt.v } : { timestamp: pt.t, value: pt.v })),
@@ -1690,7 +1698,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       chart.overrideOverlay({ groupId: GROUP, visible: true });
       setHidden(false);
     }
-    pendingId.current = chart.createOverlay({
+    pendingId.current = chart.createOverlay({ ...NO_AXIS_MARKS,
       name: id,
       groupId: GROUP,
       mode: magnet ? OverlayMode.StrongMagnet : OverlayMode.Normal,
@@ -1817,7 +1825,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         const b = toPoint(p);
         if (!a || !b) return false;
         const st = toolStyleRef.current(t);
-        drag.overlay = chart.createOverlay({ name: t, groupId: GROUP, points: [a, b], extendData: { style: st }, styles: overlayStyles(t, st), ...handlers }) as string | null;
+        drag.overlay = chart.createOverlay({ ...NO_AXIS_MARKS, name: t, groupId: GROUP, points: [a, b], extendData: { style: st }, styles: overlayStyles(t, st), ...handlers }) as string | null;
       } else {
         const a = toPoint({ x: drag.x0, y: drag.y0 });
         const b = toPoint(p);
@@ -1843,7 +1851,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         drag.bar = chart.getBarSpace();
         drag.path = [];
         const st = toolStyleRef.current("lbBrush");
-        drag.overlay = chart.createOverlay({ name: "lbBrush", groupId: GROUP, points: [a], extendData: { style: st, path: [] }, styles: overlayStyles("lbBrush", st), ...handlers }) as string | null;
+        drag.overlay = chart.createOverlay({ ...NO_AXIS_MARKS, name: "lbBrush", groupId: GROUP, points: [a], extendData: { style: st, path: [] }, styles: overlayStyles("lbBrush", st), ...handlers }) as string | null;
         if (!drag.overlay) return false;
         addBrushPoint(chart, { x: drag.x0, y: drag.y0 }, main);
       }
@@ -2509,7 +2517,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         return typeof t === "number" ? { timestamp: t, value } : { dataIndex: ni, value };
       });
     }
-    const id = chart.createOverlay({
+    const id = chart.createOverlay({ ...NO_AXIS_MARKS,
       name: o.name,
       groupId: GROUP,
       points,
@@ -2583,7 +2591,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const url = chartUrl(ex, sym, nextTf);
     const seq = ++switchSeq.current;
     startTransition(async () => {
-      const res = await cachedChart(ex, sym, nextTf, prefsRef.current.rsBench).catch(staleOrNull);
+      const res = await cachedChart(ex, sym, nextTf, prefsRef.current.rsBench).catch((e: unknown) => {
+        // A page from before an update: open the new stock on the new version.
+        reloadIfStale(e, url);
+        return null;
+      });
       if (seq !== switchSeq.current) return; // a newer switch won
       if (res?.ok) {
         setPayload(res.payload);
@@ -2594,8 +2606,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         document.title = `${sym} · Chart · LuxBoom`;
         post({ t: "stock", ex: res.payload.exchange, sym: res.payload.symbol });
       } else {
-        // Not available here (no candles yet, the hourly limit…): the page says why.
-        router.replace(url, { scroll: false });
+        // Not available (no candles yet, the hourly limit…): say why and stay on this chart, so the side
+        // panel and everything else stay as they are.
+        const why = res && !res.ok ? res.reason : null;
+        toast(
+          why === "none" ? `No chart for ${sym} yet. Charts fill in with the next scan.` : why === "limited" ? "You've opened a lot of charts in the last hour. Please try again in a while." : why === "off" ? "LuxChart is switched off for now." : `Couldn't load ${sym}. Try again in a moment.`,
+          { tone: "error" },
+        );
       }
     });
   };
@@ -2699,7 +2716,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
   /** The right side's open panel (watch list or one of the screener's lists), or none. */
   const [sidePanel, setSidePanel] = useState<PanelId | null>(null);
-  useEffect(() => {
+  // Before the first paint, so a reloaded page never shows the chart without its panel for a moment.
+  useLayoutEffect(() => {
     // One side of a split view: half the width, so the charts get it all (the panel opens on demand).
     if (splitPaneId()) return;
     const v = readLocal("lb_chart_side");
@@ -3508,7 +3526,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     <div className="chart-page" data-chart-theme={theme} data-pane={paneId ? "" : undefined} data-full={fullscreen && !compact ? "" : undefined}>
       <CopyGuard active={!demo && Boolean(me) && !me?.isAdmin} />
       <header className="ct-head">
-        <Link href="/" prefetch className="ct-back" aria-label="Back to the screener" onClick={(e) => {
+        <Link href={backHref} prefetch className="ct-back" aria-label="Back to the screener" onClick={(e) => {
           // Back in history only when the page before was the screener (it then shows from memory);
           // otherwise (a new tab, a bookmark, another site) straight to the screener, loaded ahead.
           let fromScreener = false;

@@ -3,7 +3,8 @@
 // can't remember the last reload (so a reload loop is impossible).
 const STALE = /Failed to find Server Action|Server Action .* was not found|older or newer deployment/i;
 
-export function reloadIfStale(e: unknown): boolean {
+/** `to`: open this address on the new version instead of reloading this one (a stock being switched to). */
+export function reloadIfStale(e: unknown, to?: string): boolean {
   const msg = e instanceof Error ? e.message : String(e ?? "");
   if (!STALE.test(msg)) return false;
   try {
@@ -13,6 +14,7 @@ export function reloadIfStale(e: unknown): boolean {
   } catch {
     return false;
   }
-  window.location.reload();
+  if (to) window.location.assign(to);
+  else window.location.reload();
   return true;
 }

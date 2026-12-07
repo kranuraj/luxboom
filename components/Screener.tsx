@@ -342,6 +342,23 @@ export function Screener({
     setLimit(PAGE);
   };
 
+  // Opened from inside the app (the chart's Back), the address may change only after this first render:
+  // read the tab from it again once loaded.
+  useEffect(() => {
+    const fromUrl = tabFromUrl(showThemes, showRs);
+    setTab((cur) => (cur === fromUrl ? cur : fromUrl));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The chart's Back button returns to this tab (not always GD Breakout), even from a chart in a new tab.
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("lb_screener_tab", tab);
+    } catch {
+      // private mode: Back goes to the default tab
+    }
+  }, [tab]);
+
   const selectTab = (value: Tab) => {
     setTab(value);
     setLimit(PAGE);

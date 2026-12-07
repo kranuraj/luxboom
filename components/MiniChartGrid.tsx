@@ -12,16 +12,23 @@ import { MINI_BATCH, type MiniChart } from "@/lib/chart/mini";
 export type MiniItem = { exchange: string; symbol: string; name?: string; note?: string };
 export type ViewMode = "table" | "grid";
 
-// ── Table / Grid, remembered for all screeners ──
+// ── Table / Grid: every visit starts on the table (lighter); a grid picked stays for this visit only,
+//    and goes back to the table after an hour away. ──
 
 const VIEW_KEY = "lb:screener-view";
 const VIEW_EVENT = "lb:screener-view";
+const VIEW_TTL_MS = 60 * 60 * 1000;
 
 export function useViewMode(): [ViewMode, (v: ViewMode) => void] {
   const [view, setView] = useState<ViewMode>("table");
   useEffect(() => {
     try {
-      if (window.localStorage.getItem(VIEW_KEY) === "grid") setView("grid");
+      window.localStorage.removeItem(VIEW_KEY); // the old, permanent choice
+      const [v, at] = (window.sessionStorage.getItem(VIEW_KEY) ?? "").split("|");
+      if (v === "grid" && Date.now() - Number(at) < VIEW_TTL_MS) {
+        setView("grid");
+        window.sessionStorage.setItem(VIEW_KEY, `grid|${Date.now()}`); // still in use: the hour starts again
+      }
     } catch {
       // storage blocked: the table
     }
@@ -31,7 +38,7 @@ export function useViewMode(): [ViewMode, (v: ViewMode) => void] {
   }, []);
   const set = (v: ViewMode) => {
     try {
-      window.localStorage.setItem(VIEW_KEY, v);
+      window.sessionStorage.setItem(VIEW_KEY, `${v}|${Date.now()}`);
     } catch {
       // not remembered
     }
