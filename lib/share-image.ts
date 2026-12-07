@@ -34,12 +34,11 @@ function longDate(ymd: string) {
 
 function logo(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
   const r = size / 2;
-  ctx.fillStyle = C.green;
+  ctx.fillStyle = "#0e1116";
   ctx.beginPath();
   ctx.arc(x + r, y + r, r, 0, Math.PI * 2);
   ctx.fill();
-  diamond(ctx, x + r, y + r, r * 0.6, "#fff");
-  diamond(ctx, x + r, y + r, r * 0.47, C.purple);
+  diamond(ctx, x + r, y + r, r * 0.57, "#fff");
 }
 
 function diamond(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, color: string) {
