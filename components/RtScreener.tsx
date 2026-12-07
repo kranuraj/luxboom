@@ -30,8 +30,8 @@ import type { Exchange, Timeframe } from "@/lib/types";
 import { useProgressive } from "@/lib/progressive";
 
 const PAGE = 150;
-const price = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
-const signed = (n: number | null, places = 1) => (n == null ? "—" : `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(places)}%`);
+const price = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const signed = (n: number | null, places = 2) => (n == null ? "—" : `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(places)}%`);
 
 
 // Kept for the life of the browser tab, so switching tabs back is instant.

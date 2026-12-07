@@ -10,8 +10,8 @@ const MAX_ROWS = 24;
 
 type Input = { rows: RtRow[]; exchange: string; timeframeLabel: string; filterLabel: string; asOf: string };
 
-const pct = (n: number | null) => (n == null || !Number.isFinite(n) ? "—" : `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(1)}%`);
-const money = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+const pct = (n: number | null) => (n == null || !Number.isFinite(n) ? "—" : `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(2)}%`);
+const money = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export async function renderRtImage({ rows, exchange, timeframeLabel, filterLabel, asOf }: Input): Promise<Blob> {
   await document.fonts.ready;
