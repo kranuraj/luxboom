@@ -363,6 +363,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   paneIdRef.current = paneId;
   /** The bare side: whether it is the one last clicked (only that one shows the favourite tools bar). */
   const [paneActive, setPaneActive] = useState(false);
+  /** Back: the screener tab the member came from (remembered by the screener), else GD Breakout. */
+  const [backHref, setBackHref] = useState("/");
+  useEffect(() => {
+    const t = readLocal("lb_screener_tab");
+    if (t && /^[a-z]{2,12}$/.test(t) && t !== "breakout") setBackHref(`/?tab=${t}`);
+  }, []);
   const splitCh = useRef<BroadcastChannel | null>(null);
   const pickToolRef = useRef<(id: ToolId | null) => void>(() => undefined);
   const selfId = useRef(Math.random().toString(36).slice(2));
@@ -3510,7 +3516,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     <div className="chart-page" data-chart-theme={theme} data-pane={paneId ? "" : undefined} data-full={fullscreen && !compact ? "" : undefined}>
       <CopyGuard active={!demo && Boolean(me) && !me?.isAdmin} />
       <header className="ct-head">
-        <Link href="/" prefetch className="ct-back" aria-label="Back to the screener" onClick={(e) => {
+        <Link href={backHref} prefetch className="ct-back" aria-label="Back to the screener" onClick={(e) => {
           // Back in history only when the page before was the screener (it then shows from memory);
           // otherwise (a new tab, a bookmark, another site) straight to the screener, loaded ahead.
           let fromScreener = false;
