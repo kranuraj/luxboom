@@ -1,6 +1,6 @@
 // Charts opened in this tab, kept for a short while so going back to a stock (or to one that was
 // pressed a moment ago) is instant. Each member's own data in their own tab only; nothing is stored.
-import { chartData } from "@/app/chart/actions";
+import type { chartData } from "@/app/chart/actions";
 
 type Result = Awaited<ReturnType<typeof chartData>>;
 type Entry = { at: number; res: Promise<Result> };
@@ -15,7 +15,11 @@ const cache = new Map<string, Entry>();
 const keyOf = (ex: string, sym: string, tf: string, bench?: string) => `${ex}:${sym}:${tf}:${bench ?? ""}`;
 
 function fetchInto(key: string, ex: string, sym: string, tf: string, bench?: string): Entry {
-  const res = chartData(ex, sym, tf, false, bench);
+  const q = new URLSearchParams({ ex, sym, tf, ...(bench ? { bench } : {}) });
+  const res: Promise<Result> = fetch(`/chart/data?${q}`, { cache: "no-store" }).then((r) => {
+    if (!r.ok) throw new Error(`chart ${r.status}`);
+    return r.json() as Promise<Result>;
+  });
   const entry = { at: Date.now(), res };
   cache.set(key, entry);
   // A refusal (hourly limit, no candles) or an error is never kept.
