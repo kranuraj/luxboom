@@ -4467,3 +4467,12 @@ html { scrollbar-gutter: stable; }
   .topbar .segmented button { height: 30px; min-width: 42px; padding: 0 10px; font-size: 12px; }
   .setup-seg { margin-bottom: 10px; }
 }
+@media (max-width: 759px) {
+  /* Phones on the screener: the account menu lives in the bottom bar's Menu page; only search stays up top. */
+  body:has(.pnav) .topbar .menu { display: none; }
+  .pmenu-top { padding: 4px 4px 10px; border-bottom: 1px solid var(--rule); }
+  .pmenu-top .menu-who, .pmenu-top .menu-updates { border: 0; padding: 0; margin: 0; }
+  .pmenu-top .menu-who { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+  .pmenu-top .menu-who span { color: var(--ink-3); font-size: 13px; }
+  .pmenu-top .menu-updates { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
+}

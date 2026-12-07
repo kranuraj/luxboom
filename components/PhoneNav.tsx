@@ -92,6 +92,7 @@ export function PhoneMenu({
   showThemes,
   onThemes,
   onWatch,
+  top,
 }: {
   open: boolean;
   onClose: () => void;
@@ -100,6 +101,7 @@ export function PhoneMenu({
   showThemes: boolean;
   onThemes: () => void;
   onWatch: () => void;
+  top?: React.ReactNode;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -116,6 +118,7 @@ export function PhoneMenu({
           <X size={20} strokeWidth={2} aria-hidden="true" />
         </button>
       </div>
+      {top}
       <div className="pmenu-list">
         <button type="button" className="pmenu-item" onClick={onWatch}>
           <Bookmark size={20} strokeWidth={1.8} aria-hidden="true" />

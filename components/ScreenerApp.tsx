@@ -294,6 +294,21 @@ export function ScreenerApp(props: Props) {
             isAdmin={Boolean(me?.isAdmin)}
             demo={demo}
             exchange={exchange}
+            menuTop={
+              <div className="pmenu-top">
+                <div className="menu-who">
+                  <strong>{demo ? "Demo mode" : me?.viewer?.name ?? "Signed in"}</strong>
+                  {me?.viewer?.email && <span>{me.viewer.email}</span>}
+                </div>
+                <div className="menu-updates">
+                  {freshnessNote(daily?.meta ?? null) && <span className="menu-note">{freshnessNote(daily?.meta ?? null)}</span>}
+                  <span className="menu-clock">
+                    <span className="menu-clock-label">Next update in</span>
+                    <UpdateClock meta={daily?.meta ?? null} onDue={onDue} exchangesOn={me?.exchanges.length ?? 2} holidays={holidayDays} />
+                  </span>
+                </div>
+              </div>
+            }
           />
         ) : (
           <TableLoader label="Loading" />

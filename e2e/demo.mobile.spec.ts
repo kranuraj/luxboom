@@ -23,7 +23,7 @@ test("top bar fits: logo with the tab title, exchange switch and account", async
   const bar = page.getByRole("banner");
   const logo = (await bar.getByRole("link", { name: "LuxBoom home" }).boundingBox())!;
   const ex = (await bar.getByRole("group", { name: "Exchange" }).boundingBox())!;
-  const account = (await bar.getByLabel("Account menu").boundingBox())!;
+  const account = (await bar.getByRole("button", { name: "Search stocks" }).boundingBox())!;
   for (const box of [logo, ex, account]) {
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
@@ -132,12 +132,13 @@ test("install card: shows on a phone, closes, and stays away on the next visit",
   expect(memory.dismissed).toBe(1);
 });
 
-test("the update countdown sits in the account menu on phones", async ({ page }) => {
+test("the update countdown sits in the Menu page on phones; no account icon up top", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
   await expect(page.locator(".topbar-end > .clock")).toBeHidden();
-  await page.getByLabel("Account menu").click();
-  await expect(page.locator(".menu-clock").getByRole("timer")).toBeVisible();
+  await expect(page.getByLabel("Account menu")).toBeHidden();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Menu" }).click();
+  await expect(page.getByRole("dialog", { name: "Menu" }).getByRole("timer")).toBeVisible();
 });
 
 test("installable as an app: service worker runs and the app is named LuxBoom", async ({ page, request }) => {

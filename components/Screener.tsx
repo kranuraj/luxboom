@@ -141,6 +141,8 @@ type Props = {
   exchange?: string;
   /** The stock list is still loading: tabs and filters show, the table shows a loader. */
   loading?: boolean;
+  /** Phones: the top of the Menu page (who is signed in, when the data updates). */
+  menuTop?: React.ReactNode;
   /** Daily (default) or weekly candles, shared by the signal and RS tabs. */
   timeframe?: Timeframe;
   onTimeframe?: (tf: Timeframe) => void;
@@ -159,6 +161,7 @@ export function Screener({
   demo = false,
   exchange = "NSE",
   loading = false,
+  menuTop,
   timeframe = "D",
   onTimeframe,
 }: Props) {
@@ -576,6 +579,7 @@ export function Screener({
         showThemes={showThemes}
         onThemes={() => go("themes")}
         onWatch={() => go("watch")}
+        top={menuTop}
       />
 
       {pick !== tab ? (
