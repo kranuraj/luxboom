@@ -27,6 +27,7 @@ import { renderRtImage } from "@/lib/rt-share-image";
 import { STATE_HINT, STATE_LABEL, type ThemeState } from "@/lib/themes";
 import { fetchThemes } from "@/lib/themes-query";
 import type { Exchange, Timeframe } from "@/lib/types";
+import { useProgressive } from "@/lib/progressive";
 
 const PAGE = 150;
 const price = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
@@ -149,7 +150,9 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
         ),
     [sort, rows, q, status, ema, insideOnly, tightOnly, dryOnly, squeezeOnly, stackedOnly, rsi70Only, fnoOnly, fnoSet, strongOnly, tagsOn, themeOf, exchange],
   );
-  const visible = filtered.slice(0, limit);
+  // The first screenful paints straight away; the rest a moment later (fast tab switches on phones).
+  const drawn = useProgressive(limit, exchange + timeframe);
+  const visible = filtered.slice(0, drawn);
   // The chart's next / previous follow this tab, with its filters and order.
   useEffect(() => publishList("RT", filtered.map((r) => ({ exchange, symbol: r.symbol }))), [filtered, exchange]);
   const filtersActive = q || status !== "all" || ema || insideOnly || tightOnly || dryOnly || squeezeOnly || stackedOnly || rsi70Only || fnoOnly || strongOnly;

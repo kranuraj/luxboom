@@ -35,6 +35,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { TimeframeSelect } from "@/components/TimeframeSelect";
 import type { Exchange, Timeframe } from "@/lib/types";
 import "./rs.css";
+import { useProgressive } from "@/lib/progressive";
 
 const PAGE = 100;
 
@@ -188,7 +189,9 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
     },
     [result, q, stackedOnly, rsi70Only, sort],
   );
-  const visible = filtered.slice(0, limit);
+  // The first screenful paints straight away; the rest a moment later (fast tab switches on phones).
+  const drawn = useProgressive(limit, exchange + timeframe);
+  const visible = filtered.slice(0, drawn);
   // The chart's next / previous follow this tab, with its filters and order.
   useEffect(() => publishList("RS", filtered.map((r) => ({ exchange: (r as { exchange?: string }).exchange ?? exchange, symbol: r.symbol }))), [filtered, exchange]);
   const groupSizes = useMemo(() => {
