@@ -11,17 +11,22 @@ export const LAST_CHART_KEY = "lb_last_chart";
  * on this tab); the chart's back button returns here.
  */
 /** `web`: the "LuxChart" button in the tab row on larger screens. */
+/** The chart the member last opened, or the fallback. */
+export function lastChartUrl(exchange: string, fallback: string | null): string {
+  let target: { exchange: string; symbol: string } | null = null;
+  try {
+    target = JSON.parse(window.localStorage.getItem(LAST_CHART_KEY) ?? "null");
+  } catch {
+    target = null;
+  }
+  if (!target?.symbol) target = { exchange, symbol: fallback ?? "RELIANCE" };
+  return chartUrl(target.exchange, target.symbol);
+}
+
 export function ChartShortcut({ exchange, fallback, web = false }: { exchange: string; fallback: string | null; web?: boolean }) {
   const router = useRouter();
   const open = () => {
-    let target: { exchange: string; symbol: string } | null = null;
-    try {
-      target = JSON.parse(window.localStorage.getItem(LAST_CHART_KEY) ?? "null");
-    } catch {
-      target = null;
-    }
-    if (!target?.symbol) target = { exchange, symbol: fallback ?? "RELIANCE" };
-    const url = chartUrl(target.exchange, target.symbol);
+    const url = lastChartUrl(exchange, fallback);
     // Computers: LuxChart opens in its own tab, so the screener stays where it was.
     if (web) window.open(url, "_blank", "noopener");
     else router.push(url);

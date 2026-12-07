@@ -2,6 +2,7 @@
 
 import { Bookmark, Copy, Download, Pause, Play, Scissors, StepForward, RotateCcw, Settings, ChartColumnBig, ChartColumnStacked, ChartLine, AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Star, Undo2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
+import { PhoneNav } from "@/components/PhoneNav";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ActionType, DomPosition, dispose, init, OverlayMode, type Chart, type KLineData, type OverlayCreate } from "klinecharts";
@@ -4117,6 +4118,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         </div>
       </nav>
 
+      <PhoneNav
+        section="chart"
+        isAdmin={Boolean(me?.isAdmin) || demo}
+        hrefs={{ setups: "/?tab=dot", scan: "/?tab=scan", menu: "/?menu=1" }}
+      />
       {menu === "dockMore" && (
         // Phones: everything the desktop toolbar and sidebars offer, in one full-screen menu.
         <div className="mm-back" onClick={() => setMenu(null)}>

@@ -83,12 +83,11 @@ test("phone: the page scrolls and the column labels stay pinned under the filter
 test("phone app layout: tabs sit in a bottom bar, search opens from the top bar", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
-  const bar = page.getByRole("tablist", { name: "Signal" });
-  // The bar itself (the tab list's buttons sit straight in it, so the list has no box of its own).
-  const box = (await page.locator(".tabs.signal-tabs").boundingBox())!;
+  const bar = page.getByRole("navigation", { name: "Sections" });
+  const box = (await bar.boundingBox())!;
   expect(box.y + box.height).toBeGreaterThan(page.viewportSize()!.height - 40);
-  // Every tab has its icon and a short name.
-  for (const name of ["GD", "GD Breakout", "RT"]) await expect(bar.getByRole("tab", { name, exact: true })).toBeVisible();
+  for (const name of ["Setups", "Chart", "Menu"]) await expect(bar.getByRole("button", { name, exact: true })).toBeVisible();
+  const seg = page.getByRole("group", { name: "Setups" });
   // The search box is hidden until the icon opens it; closing clears it.
   const search = page.getByRole("searchbox", { name: "Search stocks" });
   await expect(search).toBeHidden();
@@ -98,9 +97,18 @@ test("phone app layout: tabs sit in a bottom bar, search opens from the top bar"
   await page.getByRole("button", { name: "Close search" }).click();
   await expect(search).toBeHidden();
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
-  // Switching tabs from the bottom bar.
-  await bar.getByRole("tab", { name: "RT", exact: true }).click();
-  await expect(bar.getByRole("tab", { name: "RT", exact: true })).toHaveAttribute("aria-selected", "true");
+  // Switching setups at the top, and sections from the bottom bar.
+  await seg.getByRole("button", { name: "RT", exact: true }).click();
+  await expect(seg.getByRole("button", { name: "RT", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await bar.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("dialog", { name: "Menu" }).getByRole("button", { name: "Watch list" }).click();
+  await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
+  await expect(bar.getByRole("button", { name: "Menu" })).toHaveAttribute("aria-current", "page");
+  await bar.getByRole("button", { name: "Setups" }).click();
+  await expect(seg.getByRole("button", { name: "GD", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await bar.getByRole("button", { name: "Menu" }).click();
+  await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
+  await page.getByRole("button", { name: "Close menu" }).click();
   // The page keeps room at the end so the last row scrolls clear of the floating bar.
   const room = await page.evaluate(() => parseFloat(getComputedStyle(document.body).paddingBottom));
   expect(room).toBeGreaterThanOrEqual(box.height);
@@ -229,10 +237,11 @@ test("two-finger pinch zooms with the fingers and doesn't jump when they lift", 
 test("phone: search sits in the top bar; the bottom bar's chart button opens a chart, and back returns", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".topbar").getByRole("button", { name: "Search stocks" })).toBeVisible();
-  await page.getByRole("button", { name: "Open chart" }).tap();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Chart" }).tap();
   await expect(page).toHaveURL(/\/chart\/NSE\//);
-  await page.getByRole("link", { name: "Back to the screener" }).tap();
-  await expect(page).toHaveURL(/localhost:\d+\/(\?.*)?$/);
+  await expect(page.getByRole("link", { name: "Back to the screener" })).toBeHidden();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Setups" }).tap();
+  await expect(page).toHaveURL(/localhost:\d+\/\?tab=dot$/);
 });
 
 test("footer wheels keep working after a switch: timeframe 1D → 1W → 1D, stock next → previous", async ({ page, context }) => {

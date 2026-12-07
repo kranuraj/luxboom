@@ -27,6 +27,9 @@ import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { RsScreener } from "@/components/RsScreener";
 import { Themes } from "@/components/Themes";
 import { ScanTab } from "@/components/ScanTab";
+import { WatchTab } from "@/components/WatchTab";
+import { PhoneMenu, PhoneNav, type PhoneSection } from "@/components/PhoneNav";
+import { lastChartUrl } from "@/components/ChartShortcut";
 import { addDays, dayLabel, shortDate } from "@/lib/dates";
 import { isStacked } from "@/lib/ema";
 import { DEFAULT_RS_BENCHMARK } from "@/lib/rs";
@@ -34,14 +37,14 @@ import type { Exchange, SignalRow, SignalType, Timeframe } from "@/lib/types";
 import { useProgressive } from "@/lib/progressive";
 
 type Range = "all" | "session" | "week";
-type Tab = SignalType | "themes" | "rs" | "rt" | "scan";
+type Tab = SignalType | "themes" | "rs" | "rt" | "scan" | "watch";
 
 const PAGE = 150;
 /** Phone bottom bar: short names under the icons. */
-const TAB_SHORT: Partial<Record<Tab, string>> = { dot: "GD", breakout: "Breakout", rt: "Retest", rs: "RS", themes: "Themes", scan: "Scan" };
+const TAB_SHORT: Partial<Record<Tab, string>> = { dot: "GD", breakout: "Breakout", rt: "RT", rs: "RS", themes: "Themes", scan: "Scan" };
 
 /** Phone page titles, one per bottom-bar tab. */
-const TAB_TITLE: Record<Tab, string> = { dot: "GD", breakout: "GD Breakout", rt: "Retest", rs: "Relative Strength", themes: "Themes", scan: "Scan" } as Record<Tab, string>;
+const TAB_TITLE: Record<Tab, string> = { dot: "GD", breakout: "GD Breakout", rt: "Retest", rs: "Relative Strength", themes: "Themes", scan: "Scan", watch: "Watch list" } as Record<Tab, string>;
 
 const SIGNAL_TABS: [Tab, string][] = [
   ["dot", "GD"],
@@ -62,6 +65,7 @@ function tabFromUrl(showThemes: boolean, showRs: boolean, showScan = false): Tab
   if (t === "themes" && showThemes) return "themes";
   if (t === "rs" && showRs) return "rs";
   if (t === "scan" && showScan) return "scan";
+  if (t === "watch") return "watch";
   return "breakout";
 }
 // Stocks listed within this many days count as recent IPOs.
@@ -399,6 +403,25 @@ export function Screener({
     document.getElementById(`tab-${TABS[next][0]}`)?.focus();
   };
 
+  // Phones: the bottom bar's sections. Setups holds GD, GD Breakout, Retest and RS (switched at the top).
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("menu") === "1") setMenuOpen(true);
+  }, []);
+  const SETUP_TABS = TABS.filter(([v]) => v === "dot" || v === "breakout" || v === "rt" || v === "rs");
+  const isSetup = pick === "dot" || pick === "breakout" || pick === "rt" || pick === "rs";
+  const section: PhoneSection = menuOpen || pick === "themes" || pick === "watch" ? "menu" : pick === "scan" ? "scan" : "setups";
+  const go = (t: Tab) => {
+    setMenuOpen(false);
+    selectTab(t);
+  };
+  const phoneOn: Partial<Record<PhoneSection, () => void>> = {
+    setups: () => go("dot"),
+    scan: () => go("scan"),
+    chart: () => router.push(lastChartUrl(exchange ?? "NSE", rows[0]?.symbol ?? null)),
+    menu: () => setMenuOpen(true),
+  };
+
   const sessionChip = session ? (session === today ? "Today" : shortDate(session)) : "Latest";
 
   const Head = ({ label, right, sortKey }: { label: string; right?: boolean; sortKey?: SortKey }) => {
@@ -533,9 +556,33 @@ export function Screener({
         </Link>
       </div>
 
+      {isSetup && (
+        <div className="setup-seg" role="group" aria-label="Setups">
+          {SETUP_TABS.map(([value]) => (
+            <button key={value} type="button" className="setup-seg-item" aria-pressed={pick === value} onClick={() => selectTab(value)}>
+              {TAB_SHORT[value]}
+            </button>
+          ))}
+        </div>
+      )}
+      <PhoneNav section={section} isAdmin={isAdmin} on={phoneOn} />
+      <PhoneMenu
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        isAdmin={isAdmin}
+        demo={demo}
+        showThemes={showThemes}
+        onThemes={() => go("themes")}
+        onWatch={() => go("watch")}
+      />
+
       {pick !== tab ? (
         <div id="results" role="tabpanel" aria-labelledby={`tab-${pick}`} aria-busy="true">
           <TableLoader label="Loading" />
+        </div>
+      ) : tab === "watch" ? (
+        <div id="results" role="tabpanel" aria-label="Watch list">
+          <WatchTab demo={demo} />
         </div>
       ) : tab === "scan" ? (
         <div id="results" role="tabpanel" aria-labelledby="tab-scan">

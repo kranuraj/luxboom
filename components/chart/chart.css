@@ -4063,3 +4063,18 @@ label.sd-row.sd-check {
 /* Narrower screens: Alert and Replay fold to their icons (their tips still name them), so the toolbar fits. */
 @media (max-width: 1599px) { .tb-fold > span { display: none; } }
 @media (max-width: 1599px) { .tb-soon { display: none; } }
+
+/* Phones: the app's bottom bar sits under the chart's dock (no Back button: the bar takes you anywhere). */
+.chart-page .pnav { position: static; flex: none; }
+@media (min-width: 721px) {
+  .chart-page .pnav { display: none; }
+}
+@media (max-width: 720px) {
+  .chart-page .ct-back { display: none; }
+  .chart-page:has(.pnav) .ct-dock { height: 60px; padding-bottom: 0; }
+}
+.chart-page[data-full] .pnav { display: none; }
+.chart-page[data-full] .ct-dock { height: calc(60px + env(safe-area-inset-bottom)); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .chart-page .pnav { display: none; }
+}
