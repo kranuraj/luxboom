@@ -33,7 +33,7 @@ test("top bar fits: logo with the tab title, exchange switch and account", async
   expect(ex.x + ex.width).toBeLessThanOrEqual(account.x);
   // The tab's name shows beside the logo.
   const title = await page.evaluate(() => getComputedStyle(document.querySelector(".topbar .wordmark")!, "::after").content);
-  expect(title).toContain("GD Breakout");
+  expect(title).toContain("Setups");
 });
 
 test("columns stay put when filters change the rows", async ({ page }) => {
