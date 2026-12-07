@@ -3,12 +3,15 @@ import { expect, test, type Page } from "@playwright/test";
 // Demo build: sample data, no login. Covers the screener a member uses every day.
 
 const stockRows = (page: Page) => page.getByRole("row").filter({ has: page.getByRole("cell") });
+// A list paints its first screenful at once and the rest a moment later: wait for all of it.
+const settled = (page: Page) => page.waitForTimeout(300);
 const headers = async (page: Page) =>
   (await page.getByRole("columnheader").allInnerTexts()).map((t) => t.trim()).filter((t) => t && !/^(Signal|Open chart)$/.test(t));
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await expect(stockRows(page).first()).toBeVisible();
+  await settled(page);
 });
 
 test("opens on GD Breakout with its columns", async ({ page }) => {
@@ -141,6 +144,8 @@ test("columns stay put when filters change the rows", async ({ page }) => {
   };
   for (const tab of ["GD Breakout", "GD"]) {
     await page.getByRole("tab", { name: tab, exact: true }).click();
+    await expect(stockRows(page).first()).toBeVisible();
+    await settled(page);
     const before = await columnEdges();
     await page.getByRole("button", { name: "IPOs", exact: true }).click();
     await sameColumns(before);

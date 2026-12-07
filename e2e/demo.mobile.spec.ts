@@ -84,7 +84,8 @@ test("phone app layout: tabs sit in a bottom bar, search opens from the top bar"
   await page.goto("/");
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
   const bar = page.getByRole("tablist", { name: "Signal" });
-  const box = (await bar.boundingBox())!;
+  // The bar itself (the tab list's buttons sit straight in it, so the list has no box of its own).
+  const box = (await page.locator(".tabs.signal-tabs").boundingBox())!;
   expect(box.y + box.height).toBeGreaterThan(page.viewportSize()!.height - 40);
   // Every tab has its icon and a short name.
   for (const name of ["GD", "GD Breakout", "RT"]) await expect(bar.getByRole("tab", { name, exact: true })).toBeVisible();

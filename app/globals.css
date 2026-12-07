@@ -4363,7 +4363,7 @@ html { scrollbar-gutter: stable; }
 /* Phone bottom bar: a full-width bar fixed to the bottom edge, each item an equal share of the width,
    icons only (bigger, clearer tap targets than the floating pill). */
 @media (max-width: 759px) {
-  :root { --nav-h: calc(62px + env(safe-area-inset-bottom, 0px)); }
+  :root { --nav-h: calc(64px + env(safe-area-inset-bottom, 0px)); }
   .tabs.signal-tabs {
     left: 0;
     right: 0;
