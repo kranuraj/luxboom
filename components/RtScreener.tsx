@@ -369,7 +369,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                     <th scope="col" role="columnheader">
                       Retest
                     </th>
-                    <th scope="col" role="columnheader">
+                    <th scope="col" role="columnheader" className="right">
                       Breakout
                     </th>
                     <th scope="col" role="columnheader" className="right">

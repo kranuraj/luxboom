@@ -4482,3 +4482,5 @@ html { scrollbar-gutter: stable; }
   tbody td { padding-top: 6px; padding-bottom: 6px; }
   tbody .c-stock .company-short { margin-top: -1px; }
 }
+/* Dates read like numbers: right-aligned (header too), so "1 Dec" and "28 Nov" line up on the month. */
+td.c-date { text-align: right; }
