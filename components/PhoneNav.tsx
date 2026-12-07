@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Bookmark, ChartCandlestick, CircleHelp, LayoutGrid, LogOut, Menu, Radar, Settings2, UserRound, X } from "lucide-react";
+import { Bookmark, CircleHelp, LayoutGrid, LogOut, Menu, Radar, Settings2, UserRound, X } from "lucide-react";
 import { useEffect } from "react";
 import { signOut } from "@/app/actions";
 import { cacheClear } from "@/lib/local-cache";
@@ -17,6 +17,17 @@ export function SetupsIcon({ size = 24, strokeWidth = 1.8 }: { size?: number; st
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M8.5 3.5h7M6.5 6.5h11" />
       <path d="M4.5 9.5h15l-1.2 9.1a2 2 0 0 1-2 1.9H7.7a2 2 0 0 1-2-1.9z" />
+    </svg>
+  );
+}
+
+/** Chart: two candles, as in TradingView's app. */
+export function ChartIcon({ size = 24, strokeWidth = 1.8 }: { size?: number; strokeWidth?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M8 3v3M8 16v5M16 2v5M16 14v4" />
+      <rect x="5.5" y="6" width="5" height="10" rx="1" />
+      <rect x="13.5" y="7" width="5" height="7" rx="1" />
     </svg>
   );
 }
@@ -41,7 +52,7 @@ export function PhoneNav({
   const items: { id: PhoneSection; label: string; icon: (active: boolean) => React.ReactNode }[] = [
     { id: "setups", label: "Setups", icon: (a) => <SetupsIcon strokeWidth={a ? 2.2 : 1.8} /> },
     { id: "watch", label: "Watch list", icon: (a) => <Bookmark size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> },
-    { id: "chart", label: "Chart", icon: (a) => <ChartCandlestick size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> },
+    { id: "chart", label: "Chart", icon: (a) => <ChartIcon strokeWidth={a ? 2.2 : 1.8} /> },
     ...(isAdmin ? [{ id: "scan" as const, label: "Scan", icon: (a: boolean) => <Radar size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> }] : []),
     { id: "menu", label: "Menu", icon: (a) => <Menu size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> },
   ];
