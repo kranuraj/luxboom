@@ -40,7 +40,7 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(d.title || "LuxBoom alert", {
       body: d.body || "An alert went off.",
       tag: d.tag,
-      icon: "/app-icons/icon-192.png",
+      icon: "/app-icons/icon-192-bw.png",
       data: { url: d.url || "/" },
     }),
   );

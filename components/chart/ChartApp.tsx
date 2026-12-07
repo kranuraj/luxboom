@@ -3373,7 +3373,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       for (const x of fresh.slice(0, 3)) {
         toast(x.message, { action: { label: "Open", run: () => switchRef.current(x.exchange, x.symbol, payloadRef.current.tf) }, ms: 10000 });
         if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden) {
-          const opts = { body: x.message, tag: `lb-alert-${x.id}`, icon: "/app-icons/icon-192.png", data: { url: `/chart/${x.exchange}/${encodeURIComponent(x.symbol)}` } };
+          const opts = { body: x.message, tag: `lb-alert-${x.id}`, icon: "/app-icons/icon-192-bw.png", data: { url: `/chart/${x.exchange}/${encodeURIComponent(x.symbol)}` } };
           // Phones (and the Android app) only notify through the service worker.
           void navigator.serviceWorker?.getRegistration().then((reg) => {
             if (reg) return reg.showNotification("LuxBoom alert", opts);
