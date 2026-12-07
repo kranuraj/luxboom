@@ -4487,3 +4487,7 @@ td.c-date { text-align: right; }
 /* RT status: both pills the same width, the EMA centred under the pill. */
 .rt-pill { min-width: 76px; box-sizing: border-box; text-align: center; }
 .rt-ema { width: 76px; text-align: center; }
+/* RT: the Share button sits on its own line under the filters, clear of them, on the right. */
+.rs-context { display: flex; justify-content: flex-end; margin: 0 0 6px; padding-top: 12px; }
+.rs-context:empty { display: none; }
+.rs-context .group-share { margin: 0; }
