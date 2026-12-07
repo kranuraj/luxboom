@@ -38,6 +38,17 @@ export function writeChartChoice(v: ChartChoiceValue) {
  * Opens a stock's chart. With both charts on, asks which one; with one on, opens it straight away
  * (in a new tab). Ctrl / Cmd / middle click keep the link's normal behaviour.
  */
+/**
+ * Desktop: a separate browser window (a size asks the browser for a window, not a tab), as big as the
+ * screen. Phones: a new tab, as phones have no windows.
+ */
+export function openChartWindow(url: string) {
+  if (!window.matchMedia("(min-width: 900px)").matches) return void window.open(url, "_blank", "noopener");
+  const w = screen.availWidth;
+  const h = screen.availHeight;
+  window.open(url, "_blank", `noopener,popup,left=0,top=0,width=${w},height=${h}`);
+}
+
 export function pickChart(e: React.MouseEvent, exchange: string, symbol: string, tf: "D" | "W" = "D") {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
@@ -48,7 +59,7 @@ export function pickChart(e: React.MouseEvent, exchange: string, symbol: string,
   // LuxChart off for everyone (Admin → Settings → Charts).
   const choice: ChartChoiceValue = links.length === 1 && links[0] === "tv" ? "tv" : readChartChoice();
   const url = choice === "lux" ? chartUrl(exchange, symbol, tf) : tradingViewUrl(exchange, symbol);
-  window.open(url, "_blank", "noopener");
+  openChartWindow(url);
 }
 
 /** Mounted once in the root layout. */

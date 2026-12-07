@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Columns2, Columns3, LayoutGrid, Rows3 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { miniCharts } from "@/app/chart/actions";
-import { pickChart } from "@/components/ChartPicker";
+import { openChartWindow, pickChart } from "@/components/ChartPicker";
 import { rememberListFrom } from "@/lib/chart/list";
 import { chartUrl } from "@/lib/chart/url";
 import { MINI_BATCH, type MiniChart } from "@/lib/chart/mini";
@@ -265,14 +265,14 @@ function draw(cv: HTMLCanvasElement, m: MiniChart, rsBg = false) {
   });
 }
 
-/** Desktop: the full LuxChart in a new tab. Phones: the usual chart picker. */
+/** Desktop: the full LuxChart in a new window. Phones: the usual chart picker. */
 function openChart(e: React.MouseEvent, exchange: string, symbol: string, tf: "D" | "W") {
   if (!window.matchMedia("(min-width: 900px)").matches) return pickChart(e, exchange, symbol, tf);
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   e.stopPropagation();
   rememberListFrom(e.currentTarget as Element, exchange, symbol);
-  window.open(chartUrl(exchange, symbol, tf), "_blank", "noopener");
+  openChartWindow(chartUrl(exchange, symbol, tf));
 }
 
 function MiniCard({ item, tf, rsBg }: { item: MiniItem; tf: "D" | "W"; rsBg?: boolean }) {
