@@ -179,6 +179,11 @@ export function Screener({
   const TABS = [...SIGNAL_TABS, RT_TAB, ...(showRs ? [RS_TAB] : []), ...(showThemes ? [THEMES_TAB] : []), ...(isAdmin ? [SCAN_TAB] : [])];
   // GD Breakout opens first, unless the address names another tab.
   const [tab, setTab] = useState<Tab>(() => tabFromUrl(showThemes, showRs, isAdmin));
+  // The tab just tapped: highlighted (with a loader below) at once, its page drawn a frame later, so a tap
+  // never waits for the page.
+  const [pick, setPick] = useState<Tab>(tab);
+  const pickSeq = useRef(0);
+  useEffect(() => setPick(tab), [tab]);
   const [query, setQuery] = useState("");
   const [view, setView] = useViewMode();
   const [stackedOnly, setStackedOnly] = useState(false);
@@ -367,7 +372,15 @@ export function Screener({
   }, [tab]);
 
   const selectTab = (value: Tab) => {
-    setTab(value);
+    setPick(value);
+    const seq = ++pickSeq.current;
+    // Two frames: the highlight and loader paint first, then the page is drawn.
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        if (seq !== pickSeq.current) return; // tapped another tab meanwhile
+        setTab(value);
+      }, 0),
+    );
     setLimit(PAGE);
     // Keep the tab in the address, so a reload or a shared link opens it.
     const url = new URL(window.location.href);
@@ -379,7 +392,7 @@ export function Screener({
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home" && e.key !== "End") return;
     e.preventDefault();
-    const i = TABS.findIndex(([value]) => value === tab);
+    const i = TABS.findIndex(([value]) => value === pick);
     const next =
       e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + TABS.length) % TABS.length;
     selectTab(TABS[next][0]);
@@ -489,9 +502,9 @@ export function Screener({
               aria-label={label}
               id={`tab-${value}`}
               className="tab"
-              aria-selected={tab === value}
+              aria-selected={pick === value}
               aria-controls="results"
-              tabIndex={tab === value ? 0 : -1}
+              tabIndex={pick === value ? 0 : -1}
               onClick={() => selectTab(value)}
             >
               {value === "dot" ? (
@@ -520,7 +533,11 @@ export function Screener({
         </Link>
       </div>
 
-      {tab === "scan" ? (
+      {pick !== tab ? (
+        <div id="results" role="tabpanel" aria-labelledby={`tab-${pick}`} aria-busy="true">
+          <TableLoader label="Loading" />
+        </div>
+      ) : tab === "scan" ? (
         <div id="results" role="tabpanel" aria-labelledby="tab-scan">
           <ScanTab demo={demo} />
         </div>
