@@ -237,8 +237,9 @@ test("phone: search sits in the top bar; the bottom bar's chart button opens a c
   await expect(page.locator(".topbar").getByRole("button", { name: "Search stocks" })).toBeVisible();
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Chart" }).tap();
   await expect(page).toHaveURL(/\/chart\/NSE\//);
-  await page.getByRole("link", { name: "Back to the screener" }).tap();
-  await expect(page).toHaveURL(/localhost:\d+\/(\?.*)?$/);
+  await expect(page.getByRole("link", { name: "Back to the screener" })).toBeHidden();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Setups" }).tap();
+  await expect(page).toHaveURL(/localhost:\d+\/\?tab=dot$/);
 });
 
 test("footer wheels keep working after a switch: timeframe 1D → 1W → 1D, stock next → previous", async ({ page, context }) => {
