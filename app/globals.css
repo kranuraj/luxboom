@@ -4484,3 +4484,6 @@ html { scrollbar-gutter: stable; }
 }
 /* Dates read like numbers: right-aligned (header too), so "1 Dec" and "28 Nov" line up on the month. */
 td.c-date { text-align: right; }
+/* RT status: both pills the same width, the EMA centred under the pill. */
+.rt-pill { min-width: 76px; box-sizing: border-box; text-align: center; }
+.rt-ema { width: 76px; text-align: center; }
