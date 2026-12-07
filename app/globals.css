@@ -4359,7 +4359,7 @@ html { scrollbar-gutter: stable; }
 .mini-settings-pop label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 
 /* Phone bottom bar: a full-width bar fixed to the bottom edge, each item an equal share of the width,
-   with a short name under its icon (bigger, clearer tap targets than the floating pill). */
+   icons only (bigger, clearer tap targets than the floating pill). */
 @media (max-width: 759px) {
   :root { --nav-h: calc(62px + env(safe-area-inset-bottom, 0px)); }
   .tabs.signal-tabs {
@@ -4389,8 +4389,7 @@ html { scrollbar-gutter: stable; }
     margin: 0;
     border-radius: 12px;
   }
-  .tabs.signal-tabs .tab .tab-short { display: block; font-size: 10.5px; font-weight: 600; line-height: 1; letter-spacing: 0; white-space: nowrap; }
+  .tabs.signal-tabs .tab .tab-short { display: none; }
   .tabs.signal-tabs .tab[aria-selected="true"] { background: rgba(255, 255, 255, 0.08); }
-  .tabs.signal-tabs .nav-chart::after { content: "Chart"; font-size: 10.5px; font-weight: 600; line-height: 1; }
   .tabs.signal-tabs .retest-icon { width: 21px; height: 21px; }
 }
