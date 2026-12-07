@@ -11,7 +11,7 @@ import { loadDrawings, saveDrawings } from "@/lib/chart/drawings";
 import type { ChartPayload } from "@/lib/chart/payload";
 import { isIntraday, type Timeframe } from "@/lib/chart/types";
 import { BINANCE_INTERVAL, MARKET_NAMES, MARKET_PAIRS, MARKET_STREAM } from "@/lib/chart/market-pairs";
-import { cache, loadMe, type Me } from "@/lib/client-data";
+import { cache, loadMe, readMeSnapshot, type Me } from "@/lib/client-data";
 import { readList, saveList, type ChartList } from "@/lib/chart/list";
 import { loadSearchLists } from "@/lib/chart/search-data";
 import { addRecent, tabForList } from "@/lib/chart/search-data";
@@ -563,6 +563,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [proReady, setProReady] = useState(false);
   const [me, setMe] = useState<Me | undefined>(cache.me);
+  // The bottom bar's Scan item: known from the saved sign-in before the account loads, so the bar doesn't jump.
+  const [adminHint, setAdminHint] = useState(Boolean(cache.me?.isAdmin));
+  useLayoutEffect(() => {
+    if (readMeSnapshot()?.isAdmin) setAdminHint(true);
+  }, []);
 
   const { candles, exchange, symbol, tf } = payload;
   /** Markets (Bitcoin, gold): live from Binance, minutes and hours, nothing stored. */
@@ -4120,7 +4125,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
       <PhoneNav
         section="chart"
-        isAdmin={Boolean(me?.isAdmin) || demo}
+        isAdmin={me ? Boolean(me.isAdmin) || demo : adminHint || demo}
         hrefs={{ setups: "/?tab=dot", scan: "/?tab=scan", menu: "/?menu=1" }}
       />
       {menu === "dockMore" && (

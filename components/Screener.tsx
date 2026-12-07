@@ -486,8 +486,8 @@ export function Screener({
           <span className="sr-only">Signal</span>
         </th>
         <Head label="Stock" />
-        {tab === "breakout" && <Head label="GD" />}
-        <Head label={tab === "dot" ? "GD" : "Breakout"} />
+        {tab === "breakout" && <Head label="GD" right />}
+        <Head label={tab === "dot" ? "GD" : "Breakout"} right />
         <Head label="LTP" right />
         <Head label="EMA order" sortKey="ema" />
         <Head label="Volume" right sortKey="vol" />
