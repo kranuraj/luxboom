@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { ScreenerRow } from "@/components/AdminScreeners";
 import { SiteFooter } from "@/components/SiteFooter";
 import { StockLogo } from "@/components/StockLogo";
+import { MiniChartGrid, useViewMode, ViewToggle } from "@/components/MiniChartGrid";
+import { pickChart } from "@/components/ChartPicker";
 import { TopBar } from "@/components/TopBar";
 import { loadMe, readMeSnapshot, type Me } from "@/lib/client-data";
 import { createClient } from "@/lib/supabase/client";
@@ -21,6 +23,7 @@ export function AdminScreenerDetail({ demo, id, lines }: { demo: boolean; id: nu
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>("chg");
+  const [view, setView] = useViewMode();
 
   useEffect(() => {
     void loadMe(demo).then(setMe).catch(() => undefined);
@@ -85,8 +88,12 @@ export function AdminScreenerDetail({ demo, id, lines }: { demo: boolean; id: nu
             {s.last_error ? " · last run failed" : ""}
           </p>
         )}
+        {hits && hits.length > 0 && <ViewToggle view={view} onChange={setView} />}
+        {hits && hits.length > 0 && view === "grid" && (
+          <MiniChartGrid tf="D" label={`${s?.name ?? "Screener"} charts`} items={sorted.map((h) => ({ exchange: h.exchange, symbol: h.symbol }))} />
+        )}
         {hits === null && !error && <div className="skeleton-row" />}
-        {hits && hits.length > 0 && (
+        {hits && hits.length > 0 && view !== "grid" && (
           <div className="scr-table-wrap">
             <table className="scr-table">
               <thead>
@@ -107,7 +114,7 @@ export function AdminScreenerDetail({ demo, id, lines }: { demo: boolean; id: nu
                 {sorted.map((h) => (
                   <tr key={`${h.exchange}:${h.symbol}`}>
                     <td>
-                      <Link className="scr-stock" href={`/chart/${h.exchange}/${encodeURIComponent(h.symbol)}`}>
+                      <Link className="scr-stock" href={`/chart/${h.exchange}/${encodeURIComponent(h.symbol)}`} onClick={(e) => pickChart(e, h.exchange, h.symbol)}>
                         <StockLogo symbol={h.symbol} size={20} />
                         {h.symbol}
                       </Link>
