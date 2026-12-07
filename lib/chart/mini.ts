@@ -6,6 +6,8 @@ export type MiniSource = Pick<ChartPayload, "exchange" | "symbol" | "candles"> &
   boom: Pick<ChartPayload["boom"], "ema" | "greenDots" | "redDots" | "breakouts" | "volKey">;
   /** LuxRS's green background (bullish trend) per bar, when the index is known. */
   rsBg?: boolean[];
+  /** LuxSuper's channel edges (whole charts carry them as `aura`). */
+  aura?: { hi: Num[]; lo: Num[] };
 };
 
 export const MINI_BARS = 120;
@@ -30,6 +32,9 @@ export interface MiniChart {
   vol: string[];
   /** LuxRS's green background per bar: "1" on, "0" off (missing when the index isn't known). */
   bg?: string;
+  /** LuxSuper's channel: upper and lower edge per bar (missing when the admin has it off). */
+  sh?: Num[];
+  sl?: Num[];
 }
 
 const r = (v: number) => Math.round(v * 100) / 100;
@@ -58,6 +63,7 @@ export function toMini(p: MiniSource, bars = MINI_BARS): MiniChart {
     red: p.boom.redDots.filter(([i]) => keep(i)).map(([i, d, y]) => [i - from, d, r(y)]),
     breakouts: p.boom.breakouts.filter(([i]) => keep(i)).map(([i, , y]) => [i - from, r(y)]),
     vol: p.boom.volKey.slice(from),
+    ...(p.aura ? { sh: cutN(p.aura.hi), sl: cutN(p.aura.lo) } : {}),
     ...(bgOf(p) ? { bg: bgOf(p)!.slice(from).map((on) => (on ? "1" : "0")).join("") } : {}),
   };
 }

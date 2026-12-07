@@ -125,6 +125,7 @@ export function miniFrom(exchange: Exchange, symbol: string, daily: Candles, tf:
     symbol,
     candles: chart,
     rsBg,
+    aura: (() => { const a = aura(chart); return { hi: line(a.hi), lo: line(a.lo) }; })(),
     boom: {
       ema: [line(boom.ema10), line(boom.ema20), line(boom.ema50), line(boom.ema200)],
       greenDots: at(boom.greenDot).map((k) => [k, boom.macd[k] < 0, low[k] - gap(k)]),
