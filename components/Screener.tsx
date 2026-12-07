@@ -5,7 +5,7 @@ import { WatchStar } from "@/components/WatchStar";
 import { chartUrl } from "@/lib/chart/url";
 import { pickChart } from "@/components/ChartPicker";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Blend, Circle, CircleHelp, Diamond, LayoutGrid, ScanSearch, Search, Share2, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Blend, Circle, CircleHelp, Diamond, LayoutGrid, Radar, Search, Share2, Undo2 } from "lucide-react";
 import { ChartShortcut } from "@/components/ChartShortcut";
 import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { publishList, saveList } from "@/lib/chart/list";
@@ -496,7 +496,7 @@ export function Screener({
               ) : value === "themes" ? (
                 <LayoutGrid className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
               ) : value === "scan" ? (
-                <ScanSearch className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
+                <Radar className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
               ) : value === "rs" ? (
                 <Blend className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
               ) : value === "rt" ? (
