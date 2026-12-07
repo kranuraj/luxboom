@@ -3875,7 +3875,7 @@ th.right .sort-head { flex-direction: row; }
    narrower windows scroll the table sideways (the stock stays pinned). */
 @media (min-width: 760px) {
   .list[data-tab="rt"] { min-width: 1140px; }
-  .list[data-tab="rs"] { min-width: 1140px; }
+  .list[data-tab="rs"] { min-width: 1172px; }
 }
 /* Wide screens: every screener tab (GD, GD Breakout, RT, RS, Themes) uses the width the widest one
    (RT / RS) needs, so switching tabs never changes the page width. The scrollbar's space is always
