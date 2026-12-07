@@ -31,6 +31,7 @@ import { addDays, dayLabel, shortDate } from "@/lib/dates";
 import { isStacked } from "@/lib/ema";
 import { DEFAULT_RS_BENCHMARK } from "@/lib/rs";
 import type { Exchange, SignalRow, SignalType, Timeframe } from "@/lib/types";
+import { useProgressive } from "@/lib/progressive";
 
 type Range = "all" | "session" | "week";
 type Tab = SignalType | "themes" | "rs" | "rt" | "scan";
@@ -299,7 +300,9 @@ export function Screener({
     });
   }, [rows, tab, stackedOnly, rsi70Only, ipoOnly, fnoActive, fnoSet, strongActive, themeOf, zone, range, q, session, today, sortBy]);
 
-  const visible = filtered.slice(0, limit);
+  // The first screenful paints straight away; the rest a moment later (fast tab switches on phones).
+  const drawn = useProgressive(limit, tab);
+  const visible = filtered.slice(0, drawn);
   // The chart's next / previous follow this tab, with its filters and order.
   useEffect(() => {
     if (tab === "dot" || tab === "breakout") publishList(tab === "breakout" ? "GD Breakout" : "GD", filtered.map((r) => ({ exchange: r.exchange, symbol: r.symbol })));
