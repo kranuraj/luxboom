@@ -312,7 +312,7 @@ function StockCard({
 
             <div className="sc-body">
               <div className="sc-price">
-                <strong>{s.close == null ? "—" : `₹${s.close.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`}</strong>
+                <strong>{s.close == null ? "—" : `₹${s.close.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</strong>
                 <span className={tone(s.ret.d)}>{pct(s.ret.d)} today</span>
                 <span className={tone(s.ret.m)}>{pct(s.ret.m)} 1M</span>
                 <Link className="sc-chart" href={chartUrl("NSE", s.symbol)} prefetch={false} onClick={(e) => pickChart(e, "NSE", s.symbol)}>

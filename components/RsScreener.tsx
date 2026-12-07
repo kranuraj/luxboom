@@ -62,13 +62,13 @@ function rsValue(r: RsRow, key: RsSortKey): number | null {
       return r[key];
   }
 }
-const price = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+const price = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 // Results kept for the life of the tab, per exchange and filter set, so going back is instant.
 const memory = new Map<string, { result: RsResult; at: number }>();
 const FRESH_MS = 2 * 60 * 1000;
 
-function signedPct(n: number | null | undefined, places = 1) {
+function signedPct(n: number | null | undefined, places = 2) {
   if (n == null) return "—";
   const r = Number(n.toFixed(places));
   return `${r > 0 ? "+" : r < 0 ? "−" : ""}${Math.abs(r).toFixed(places)}%`;

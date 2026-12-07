@@ -70,7 +70,7 @@ function tabFromUrl(showThemes: boolean, showRs: boolean, showScan = false): Tab
 }
 // Stocks listed within this many days count as recent IPOs.
 const IPO_DAYS = 182;
-const price = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+const price = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Phone label for a company: drops the trailing "Limited"; the column width decides where it ends ("…").  */
 function shortName(name: string) {
@@ -117,7 +117,7 @@ function sortValue(row: SignalRow, key: SortKey): number | null {
   return row.fromHigh52;
 }
 
-const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(1)}%`;
+const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(2)}%`;
 
 
 

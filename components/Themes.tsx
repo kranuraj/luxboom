@@ -617,7 +617,7 @@ function StockRow({ stock: s, period }: { stock: ThemeStock; period: ThemePeriod
         </Link>
         <span className="theme-company">{s.name}</span>
       </td>
-      <td className={`right num tone-${tone(ret)}`}>{pct(ret, 1)}</td>
+      <td className={`right num tone-${tone(ret)}`}>{pct(ret)}</td>
       <td>
         <StockFit stock={s} />
       </td>
@@ -1027,7 +1027,7 @@ function SetupsDrawer({ open, onClose, setups }: { open: boolean; onClose: () =>
                         <StockFit stock={s} />
                       </td>
                       <td className={s.rsi != null && s.rsi >= 55 ? "right num metric-hot" : "right num"}>{s.rsi == null ? "—" : s.rsi.toFixed(1)}</td>
-                      <td className={`right num tone-${tone(s.ret.w)}`}>{pct(s.ret.w, 1)}</td>
+                      <td className={`right num tone-${tone(s.ret.w)}`}>{pct(s.ret.w)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1137,7 +1137,7 @@ function EarlyDrawer({ open, onClose, early }: { open: boolean; onClose: () => v
                         </span>
                       </td>
                       <td className={s.rsi != null && s.rsi >= 55 ? "right num metric-hot early-rsi" : "right num early-rsi"}>{s.rsi == null ? "—" : s.rsi.toFixed(1)}</td>
-                      <td className={`right num tone-${tone(s.ret.w)}`}>{pct(s.ret.w, 1)}</td>
+                      <td className={`right num tone-${tone(s.ret.w)}`}>{pct(s.ret.w)}</td>
                     </tr>
                   ))}
                 </tbody>

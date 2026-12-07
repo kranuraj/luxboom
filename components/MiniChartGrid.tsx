@@ -590,6 +590,7 @@ function MiniCard({
         {last && (
           <span className="mini-price">
             {last.c[last.c.length - 1].toLocaleString("en-IN", {
+              minimumFractionDigits: 2,
               maximumFractionDigits: 2,
             })}
             {chg != null && (
