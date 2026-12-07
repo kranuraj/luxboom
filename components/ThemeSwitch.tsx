@@ -12,11 +12,14 @@ const MODES: [Mode, string, typeof Sun][] = [
 ];
 
 /** Light, dark or the device's setting, for the whole site. Kept in a cookie for a year. */
-export function ThemeSwitch() {
+export function ThemeSwitch({ noSystem = false }: { noSystem?: boolean }) {
   const [mode, setMode] = useState<Mode>("light");
   useEffect(() => {
     const t = document.documentElement.dataset.theme;
-    setMode(t === "dark" || t === "system" ? t : "light");
+    const m: Mode = t === "dark" || t === "system" ? t : "light";
+    // Without a System choice, show what the device setting resolves to.
+    setMode(noSystem && m === "system" ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : m);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const pick = (m: Mode) => {
@@ -27,7 +30,7 @@ export function ThemeSwitch() {
 
   return (
     <div className="theme-switch" role="radiogroup" aria-label="Appearance">
-      {MODES.map(([m, label, Icon]) => (
+      {MODES.filter(([m]) => !noSystem || m !== "system").map(([m, label, Icon]) => (
         <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => pick(m)}>
           <Icon size={16} strokeWidth={1.9} aria-hidden="true" />
           {label}

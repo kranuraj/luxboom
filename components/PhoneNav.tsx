@@ -21,13 +21,12 @@ export function SetupsIcon({ size = 24, strokeWidth = 1.8 }: { size?: number; st
   );
 }
 
-/** Chart: two candles, as in TradingView's app. */
+/** Chart: a rounded square with a zigzag line, as in TradingView's app (outline). */
 export function ChartIcon({ size = 24, strokeWidth = 1.8 }: { size?: number; strokeWidth?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M8 3v3M8 16v5M16 2v5M16 14v4" />
-      <rect x="5.5" y="6" width="5" height="10" rx="1" />
-      <rect x="13.5" y="7" width="5" height="7" rx="1" />
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <path d="M7 13.5l3-3 3.5 3.5L17 10.5" />
     </svg>
   );
 }
@@ -93,6 +92,7 @@ export function PhoneMenu({
   showThemes,
   onThemes,
   onWatch,
+  top,
 }: {
   open: boolean;
   onClose: () => void;
@@ -101,6 +101,7 @@ export function PhoneMenu({
   showThemes: boolean;
   onThemes: () => void;
   onWatch: () => void;
+  top?: React.ReactNode;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -117,6 +118,7 @@ export function PhoneMenu({
           <X size={20} strokeWidth={2} aria-hidden="true" />
         </button>
       </div>
+      {top}
       <div className="pmenu-list">
         <button type="button" className="pmenu-item" onClick={onWatch}>
           <Bookmark size={20} strokeWidth={1.8} aria-hidden="true" />
@@ -146,7 +148,7 @@ export function PhoneMenu({
         </Link>
         <div className="pmenu-item pmenu-theme">
           <span>Appearance</span>
-          <ThemeSwitch />
+          <ThemeSwitch noSystem />
         </div>
         {!demo && (
           <form

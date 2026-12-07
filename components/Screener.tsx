@@ -141,6 +141,8 @@ type Props = {
   exchange?: string;
   /** The stock list is still loading: tabs and filters show, the table shows a loader. */
   loading?: boolean;
+  /** Phones: the top of the Menu page (who is signed in, when the data updates). */
+  menuTop?: React.ReactNode;
   /** Daily (default) or weekly candles, shared by the signal and RS tabs. */
   timeframe?: Timeframe;
   onTimeframe?: (tf: Timeframe) => void;
@@ -159,6 +161,7 @@ export function Screener({
   demo = false,
   exchange = "NSE",
   loading = false,
+  menuTop,
   timeframe = "D",
   onTimeframe,
 }: Props) {
@@ -503,7 +506,9 @@ export function Screener({
   // Phones: the selected tab's name takes the place of "LuxBoom" beside the logo in the top bar.
   useEffect(() => {
     const root = document.documentElement;
-    root.style.setProperty("--app-title", JSON.stringify(TAB_TITLE[tab] ?? ""));
+    // The four setups share one title; the switch under it names the one open.
+    const setup = tab === "dot" || tab === "breakout" || tab === "rt" || tab === "rs";
+    root.style.setProperty("--app-title", JSON.stringify(setup ? "Setups" : (TAB_TITLE[tab] ?? "")));
     root.dataset.appTitle = "on";
     return () => {
       root.style.removeProperty("--app-title");
@@ -574,6 +579,7 @@ export function Screener({
         showThemes={showThemes}
         onThemes={() => go("themes")}
         onWatch={() => go("watch")}
+        top={menuTop}
       />
 
       {pick !== tab ? (
