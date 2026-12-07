@@ -4476,3 +4476,9 @@ html { scrollbar-gutter: stable; }
   .pmenu-top .menu-who span { color: var(--ink-3); font-size: 13px; }
   .pmenu-top .menu-updates { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
 }
+/* Phones: the star lines up with the ticker's letters, and rows are a little shorter. */
+@media (max-width: 759px) {
+  tbody .c-stock .watch-star { position: relative; top: -3px; height: 20px; }
+  tbody td { padding-top: 6px; padding-bottom: 6px; }
+  tbody .c-stock .company-short { margin-top: -1px; }
+}
