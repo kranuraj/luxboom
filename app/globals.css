@@ -4349,3 +4349,11 @@ html { scrollbar-gutter: stable; }
 @keyframes splash-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes splash-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 @media (prefers-reduced-motion: reduce) { .splash-logo, .splash-name, .splash-bar, .splash-bar span { animation: none; } }
+
+/* Grid view: what the small charts show (each member's own choice). */
+.mini-settings { position: relative; flex-shrink: 0; display: inline-flex; }
+.mini-settings-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--rule-strong); border-radius: 999px; background: var(--bg); color: var(--ink-2); cursor: pointer; }
+.filters .mini-settings-btn { width: 32px; height: 32px; }
+.mini-settings-btn[aria-expanded="true"] { color: var(--ink); background: var(--chip); }
+.mini-settings-pop { position: fixed; z-index: 30; display: grid; gap: 8px; min-width: 190px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 12px; background: var(--bg); box-shadow: 0 8px 24px rgb(0 0 0 / 0.14); font-size: 14px; white-space: nowrap; }
+.mini-settings-pop label { display: flex; align-items: center; gap: 8px; cursor: pointer; }

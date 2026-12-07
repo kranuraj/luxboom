@@ -1,15 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { Columns2, Columns3, LayoutGrid, Rows3 } from "lucide-react";
+import {
+  Columns2,
+  Columns3,
+  LayoutGrid,
+  Rows3,
+  SlidersHorizontal,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { miniCharts } from "@/app/chart/actions";
 import { openChartWindow, pickChart } from "@/components/ChartPicker";
 import { rememberListFrom } from "@/lib/chart/list";
 import { chartUrl } from "@/lib/chart/url";
 import { MINI_BATCH, type MiniChart } from "@/lib/chart/mini";
 
-export type MiniItem = { exchange: string; symbol: string; name?: string; note?: string };
+export type MiniItem = {
+  exchange: string;
+  symbol: string;
+  name?: string;
+  note?: string;
+};
 export type ViewMode = "table" | "grid";
 
 // ── Table / Grid: every visit starts on the table (lighter); a grid picked stays for this visit only,
@@ -24,7 +36,9 @@ export function useViewMode(): [ViewMode, (v: ViewMode) => void] {
   useEffect(() => {
     try {
       window.localStorage.removeItem(VIEW_KEY); // the old, permanent choice
-      const [v, at] = (window.sessionStorage.getItem(VIEW_KEY) ?? "").split("|");
+      const [v, at] = (window.sessionStorage.getItem(VIEW_KEY) ?? "").split(
+        "|",
+      );
       if (v === "grid" && Date.now() - Number(at) < VIEW_TTL_MS) {
         setView("grid");
         window.sessionStorage.setItem(VIEW_KEY, `grid|${Date.now()}`); // still in use: the hour starts again
@@ -74,28 +88,166 @@ export function useGridCols(): [2 | 3, (n: 2 | 3) => void] {
   return [cols, set];
 }
 
-export function ViewToggle({ view, onChange }: { view: ViewMode; onChange: (v: ViewMode) => void }) {
+// ── What the small charts show: each member's own choice, on this device ──
+export type MiniPrefs = { ema: boolean; aura: boolean };
+const PREFS_KEY = "lb_mini_prefs";
+const PREFS_EVENT = "lb:mini-prefs";
+const DEFAULT_PREFS: MiniPrefs = { ema: true, aura: true };
+function readPrefs(): MiniPrefs {
+  try {
+    return {
+      ...DEFAULT_PREFS,
+      ...(JSON.parse(
+        window.localStorage.getItem(PREFS_KEY) ?? "{}",
+      ) as Partial<MiniPrefs>),
+    };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
+export function useMiniPrefs(): [MiniPrefs, (p: MiniPrefs) => void] {
+  const [prefs, setPrefs] = useState<MiniPrefs>(DEFAULT_PREFS);
+  useEffect(() => {
+    setPrefs(readPrefs());
+    const on = (e: Event) => setPrefs((e as CustomEvent<MiniPrefs>).detail);
+    window.addEventListener(PREFS_EVENT, on);
+    return () => window.removeEventListener(PREFS_EVENT, on);
+  }, []);
+  const set = (p: MiniPrefs) => {
+    try {
+      window.localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+    } catch {
+      // not remembered
+    }
+    window.dispatchEvent(
+      new CustomEvent<MiniPrefs>(PREFS_EVENT, { detail: p }),
+    );
+  };
+  return [prefs, set];
+}
+
+/** Grid view: what the small charts show (EMAs, LuxSuper channel). */
+function MiniSettings() {
+  const [prefs, setPrefs] = useMiniPrefs();
+  const [open, setOpen] = useState<{ top: number; right: number } | null>(null);
+  const box = useRef<HTMLSpanElement>(null);
+  const pop = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (
+        e instanceof KeyboardEvent
+          ? e.key === "Escape"
+          : !box.current?.contains(e.target as Node) &&
+            !pop.current?.contains(e.target as Node)
+      )
+        setOpen(null);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    const shut = () => setOpen(null);
+    window.addEventListener("resize", shut);
+    return () => {
+      window.removeEventListener("resize", shut);
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+  return (
+    <span className="mini-settings" ref={box}>
+      <button
+        type="button"
+        className="mini-settings-btn"
+        aria-expanded={!!open}
+        aria-label="What the charts show"
+        title="What the charts show"
+        onClick={(e) => {
+          // Fixed on the page, so the filter row's sideways scrolling (phones) never clips it.
+          const r = e.currentTarget.getBoundingClientRect();
+          setOpen(
+            open
+              ? null
+              : {
+                  top: r.bottom + 6,
+                  right: Math.max(8, window.innerWidth - r.right),
+                },
+          );
+        }}
+      >
+        <SlidersHorizontal size={16} aria-hidden="true" />
+      </button>
+      {open &&
+        createPortal(
+          <span
+            ref={pop}
+            className="mini-settings-pop"
+            role="group"
+            aria-label="Small charts show"
+            style={{ top: open.top, right: open.right }}
+          >
+            <label>
+              <input
+                type="checkbox"
+                checked={prefs.ema}
+                onChange={(e) => setPrefs({ ...prefs, ema: e.target.checked })}
+              />{" "}
+              EMAs
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={prefs.aura}
+                onChange={(e) => setPrefs({ ...prefs, aura: e.target.checked })}
+              />{" "}
+              LuxSuper channel
+            </label>
+          </span>,
+          document.body,
+        )}
+    </span>
+  );
+}
+
+export function ViewToggle({
+  view,
+  onChange,
+}: {
+  view: ViewMode;
+  onChange: (v: ViewMode) => void;
+}) {
   const [cols, setCols] = useGridCols();
   const desktop = () => window.matchMedia("(min-width: 900px)").matches;
   // Charts: a tap shows them; on a computer each further tap switches 3 ↔ 2 in a row (phones: always 1).
   const GridIcon = cols === 2 ? Columns2 : Columns3;
   return (
-    <span className="view-toggle" role="group" aria-label="Show as">
-      <button type="button" aria-pressed={view === "table"} onClick={() => onChange("table")} title="Table">
-        <Rows3 size={16} aria-hidden="true" />
-        <span className="sr-only">Table</span>
-      </button>
-      <button
-        type="button"
-        aria-pressed={view === "grid"}
-        onClick={() => (view === "grid" ? desktop() && setCols(cols === 3 ? 2 : 3) : onChange("grid"))}
-        title={`Charts, ${cols} in a row (tap again to switch)`}
-      >
-        <GridIcon size={16} aria-hidden="true" className="vt-cols" />
-        <LayoutGrid size={16} aria-hidden="true" className="vt-phone" />
-        <span className="sr-only">Charts, {cols} in a row</span>
-      </button>
-    </span>
+    <>
+      <span className="view-toggle" role="group" aria-label="Show as">
+        <button
+          type="button"
+          aria-pressed={view === "table"}
+          onClick={() => onChange("table")}
+          title="Table"
+        >
+          <Rows3 size={16} aria-hidden="true" />
+          <span className="sr-only">Table</span>
+        </button>
+        <button
+          type="button"
+          aria-pressed={view === "grid"}
+          onClick={() =>
+            view === "grid"
+              ? desktop() && setCols(cols === 3 ? 2 : 3)
+              : onChange("grid")
+          }
+          title={`Charts, ${cols} in a row (tap again to switch)`}
+        >
+          <GridIcon size={16} aria-hidden="true" className="vt-cols" />
+          <LayoutGrid size={16} aria-hidden="true" className="vt-phone" />
+          <span className="sr-only">Charts, {cols} in a row</span>
+        </button>
+      </span>
+      {view === "grid" && <MiniSettings />}
+    </>
   );
 }
 
@@ -113,19 +265,29 @@ function settle(key: string, r: Result) {
   if (r !== "limited") results.set(key, r);
   waiting.get(key)?.forEach((f) => f(r));
   waiting.delete(key);
-  while (results.size > 400) results.delete(results.keys().next().value as string);
+  while (results.size > 400)
+    results.delete(results.keys().next().value as string);
 }
 
 function flush() {
   timer = null;
   while (queue.length && inFlight < 3) {
     const head = queue[0];
-    const batch = queue.filter((q) => q.exchange === head.exchange && q.tf === head.tf).slice(0, MINI_BATCH);
+    const batch = queue
+      .filter((q) => q.exchange === head.exchange && q.tf === head.tf)
+      .slice(0, MINI_BATCH);
     queue = queue.filter((q) => !batch.includes(q));
     inFlight++;
-    miniCharts(head.exchange, batch.map((b) => b.symbol), head.tf)
+    miniCharts(
+      head.exchange,
+      batch.map((b) => b.symbol),
+      head.tf,
+    )
       .then((res) => {
-        if (!res.ok) return batch.forEach((b) => settle(b.key, res.reason === "bad" ? "none" : res.reason));
+        if (!res.ok)
+          return batch.forEach((b) =>
+            settle(b.key, res.reason === "bad" ? "none" : res.reason),
+          );
         const got = new Map(res.charts.map((c) => [c.symbol, c]));
         batch.forEach((b) => settle(b.key, got.get(b.symbol) ?? "none"));
       })
@@ -137,10 +299,15 @@ function flush() {
   }
 }
 
-function request(exchange: string, symbol: string, tf: string, done: (r: Result) => void) {
+function request(
+  exchange: string,
+  symbol: string,
+  tf: string,
+  done: (r: Result) => void,
+) {
   const key = keyOf(exchange, symbol, tf);
   const hit = results.get(key);
-  if (hit) return done(hit), () => undefined;
+  if (hit) return (done(hit), () => undefined);
   const set = waiting.get(key) ?? new Set();
   set.add(done);
   if (!waiting.has(key)) {
@@ -162,7 +329,12 @@ function request(exchange: string, symbol: string, tf: string, done: (r: Result)
 
 const EMA = ["#808080", "#5C9DF6", "#66BB6B", "#F77C80"];
 
-function draw(cv: HTMLCanvasElement, m: MiniChart, rsBg = false) {
+function draw(
+  cv: HTMLCanvasElement,
+  m: MiniChart,
+  rsBg = false,
+  prefs: MiniPrefs = DEFAULT_PREFS,
+) {
   const w = cv.clientWidth;
   const h = cv.clientHeight;
   if (!w || !h) return;
@@ -214,7 +386,7 @@ function draw(cv: HTMLCanvasElement, m: MiniChart, rsBg = false) {
     }
   }
   // LuxSuper's channel, as on the chart: a soft purple band with thin edges.
-  if (m.sh && m.sl) {
+  if (prefs.aura && m.sh && m.sl) {
     const { sh, sl } = m;
     const runs: [number, number][] = [];
     for (let i = 0; i < n; i++) {
@@ -226,7 +398,8 @@ function draw(cv: HTMLCanvasElement, m: MiniChart, rsBg = false) {
     }
     for (const [a, b] of runs) {
       g.beginPath();
-      for (let i = a; i <= b; i++) g[i === a ? "moveTo" : "lineTo"](x(i), y(sh[i]!));
+      for (let i = a; i <= b; i++)
+        g[i === a ? "moveTo" : "lineTo"](x(i), y(sh[i]!));
       for (let i = b; i >= a; i--) g.lineTo(x(i), y(sl[i]!));
       g.closePath();
       g.fillStyle = dark ? "#7c4dff1f" : "#7c4dff14";
@@ -235,7 +408,8 @@ function draw(cv: HTMLCanvasElement, m: MiniChart, rsBg = false) {
       g.lineWidth = 1;
       for (const s of [sh, sl]) {
         g.beginPath();
-        for (let i = a; i <= b; i++) g[i === a ? "moveTo" : "lineTo"](x(i), y(s[i]!));
+        for (let i = a; i <= b; i++)
+          g[i === a ? "moveTo" : "lineTo"](x(i), y(s[i]!));
         g.stroke();
       }
     }
@@ -243,7 +417,13 @@ function draw(cv: HTMLCanvasElement, m: MiniChart, rsBg = false) {
   for (let i = 0; i < n; i++) {
     const rise = m.c[i] >= m.o[i];
     const key = m.vol?.[i];
-    g.fillStyle = g.strokeStyle = breakoutBars.has(i) ? purple : key ? VOL[key] : rise ? VOL.Nu : VOL.Nd;
+    g.fillStyle = g.strokeStyle = breakoutBars.has(i)
+      ? purple
+      : key
+        ? VOL[key]
+        : rise
+          ? VOL.Nu
+          : VOL.Nd;
     g.lineWidth = 1;
     const cx = Math.round(x(i)) + 0.5;
     g.beginPath();
@@ -251,24 +431,30 @@ function draw(cv: HTMLCanvasElement, m: MiniChart, rsBg = false) {
     g.lineTo(cx, y(m.l[i]));
     g.stroke();
     const top = y(Math.max(m.o[i], m.c[i]));
-    g.fillRect(cx - body / 2, top, body, Math.max(1, y(Math.min(m.o[i], m.c[i])) - top));
+    g.fillRect(
+      cx - body / 2,
+      top,
+      body,
+      Math.max(1, y(Math.min(m.o[i], m.c[i])) - top),
+    );
   }
   g.save();
   g.beginPath();
   g.rect(0, 0, w, h);
   g.clip();
-  m.ema.forEach((s, k) => {
-    g.strokeStyle = EMA[k];
-    g.lineWidth = 1.2;
-    g.beginPath();
-    let on = false;
-    s.forEach((v, i) => {
-      if (v == null) return (on = false);
-      if (on) g.lineTo(x(i), y(v));
-      else g.moveTo(x(i), y(v)), (on = true);
+  if (prefs.ema)
+    m.ema.forEach((s, k) => {
+      g.strokeStyle = EMA[k];
+      g.lineWidth = 1.2;
+      g.beginPath();
+      let on = false;
+      s.forEach((v, i) => {
+        if (v == null) return (on = false);
+        if (on) g.lineTo(x(i), y(v));
+        else (g.moveTo(x(i), y(v)), (on = true));
+      });
+      g.stroke();
     });
-    g.stroke();
-  });
   g.restore();
   const dot = (i: number, v: number, color: string) => {
     g.fillStyle = color;
@@ -276,7 +462,9 @@ function draw(cv: HTMLCanvasElement, m: MiniChart, rsBg = false) {
     g.arc(x(i), y(v), 2.6, 0, Math.PI * 2);
     g.fill();
   };
-  m.green.forEach(([i, d, v]) => dot(i, v, d ? (dark ? "#3fa648" : "#227728") : "#81C784"));
+  m.green.forEach(([i, d, v]) =>
+    dot(i, v, d ? (dark ? "#3fa648" : "#227728") : "#81C784"),
+  );
   m.red.forEach(([i, d, v]) => dot(i, v, d ? "#F85260" : "#FBA1A4"));
   g.fillStyle = purple;
   m.breakouts.forEach(([i, v]) => {
@@ -293,19 +481,44 @@ function draw(cv: HTMLCanvasElement, m: MiniChart, rsBg = false) {
 }
 
 /** Desktop: the full LuxChart in a new window. Phones: the usual chart picker. */
-function openChart(e: React.MouseEvent, exchange: string, symbol: string, tf: "D" | "W") {
-  if (!window.matchMedia("(min-width: 900px)").matches) return pickChart(e, exchange, symbol, tf);
-  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+function openChart(
+  e: React.MouseEvent,
+  exchange: string,
+  symbol: string,
+  tf: "D" | "W",
+) {
+  if (!window.matchMedia("(min-width: 900px)").matches)
+    return pickChart(e, exchange, symbol, tf);
+  if (
+    e.defaultPrevented ||
+    e.button !== 0 ||
+    e.metaKey ||
+    e.ctrlKey ||
+    e.shiftKey ||
+    e.altKey
+  )
+    return;
   e.preventDefault();
   e.stopPropagation();
   rememberListFrom(e.currentTarget as Element, exchange, symbol);
   openChartWindow(chartUrl(exchange, symbol, tf));
 }
 
-function MiniCard({ item, tf, rsBg }: { item: MiniItem; tf: "D" | "W"; rsBg?: boolean }) {
+function MiniCard({
+  item,
+  tf,
+  rsBg,
+}: {
+  item: MiniItem;
+  tf: "D" | "W";
+  rsBg?: boolean;
+}) {
+  const [prefs] = useMiniPrefs();
   const box = useRef<HTMLLIElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
-  const [res, setRes] = useState<Result | null>(() => results.get(keyOf(item.exchange, item.symbol, tf)) ?? null);
+  const [res, setRes] = useState<Result | null>(
+    () => results.get(keyOf(item.exchange, item.symbol, tf)) ?? null,
+  );
 
   useEffect(() => {
     if (res) return;
@@ -314,8 +527,9 @@ function MiniCard({ item, tf, rsBg }: { item: MiniItem; tf: "D" | "W"; rsBg?: bo
     let cancel: (() => void) | null = null;
     const io = new IntersectionObserver(
       ([e]) => {
-        if (e.isIntersecting && !cancel) cancel = request(item.exchange, item.symbol, tf, setRes);
-        else if (!e.isIntersecting && cancel) cancel(), (cancel = null);
+        if (e.isIntersecting && !cancel)
+          cancel = request(item.exchange, item.symbol, tf, setRes);
+        else if (!e.isIntersecting && cancel) (cancel(), (cancel = null));
       },
       // Well ahead of the screen (about 4–6 cards on a phone), so they are ready by the time they scroll in
       // and arrive in fuller batches (fewer requests).
@@ -331,13 +545,16 @@ function MiniCard({ item, tf, rsBg }: { item: MiniItem; tf: "D" | "W"; rsBg?: bo
   useEffect(() => {
     const c = cv.current;
     if (!c || !res || typeof res === "string") return;
-    const paint = () => draw(c, res, rsBg);
+    const paint = () => draw(c, res, rsBg, prefs);
     paint();
     const ro = new ResizeObserver(paint);
     ro.observe(c);
     // Theme switches (the page's own switch and the system's).
     const mo = new MutationObserver(paint);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
+    mo.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme", "class"],
+    });
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     mq.addEventListener("change", paint);
     return () => {
@@ -345,29 +562,55 @@ function MiniCard({ item, tf, rsBg }: { item: MiniItem; tf: "D" | "W"; rsBg?: bo
       mo.disconnect();
       mq.removeEventListener("change", paint);
     };
-  }, [res]);
+  }, [res, prefs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const href = chartUrl(item.exchange, item.symbol, tf);
   const last = res && typeof res !== "string" ? res : null;
-  const chg = last && last.c.length > 1 ? (last.c[last.c.length - 1] / last.c[last.c.length - 2] - 1) * 100 : null;
+  const chg =
+    last && last.c.length > 1
+      ? (last.c[last.c.length - 1] / last.c[last.c.length - 2] - 1) * 100
+      : null;
   return (
-    <li ref={box} className="mini-card" onClick={(e) => openChart(e, item.exchange, item.symbol, tf)}>
+    <li
+      ref={box}
+      className="mini-card"
+      onClick={(e) => openChart(e, item.exchange, item.symbol, tf)}
+    >
       <div className="mini-head">
-        <Link className="symbol" href={href} prefetch={false} onClick={(e) => openChart(e, item.exchange, item.symbol, tf)}>
+        <Link
+          className="symbol"
+          href={href}
+          prefetch={false}
+          onClick={(e) => openChart(e, item.exchange, item.symbol, tf)}
+        >
           {item.symbol}
         </Link>
         {item.note && <span className="mini-note">{item.note}</span>}
         {last && (
           <span className="mini-price">
-            {last.c[last.c.length - 1].toLocaleString("en-IN", { maximumFractionDigits: 2 })}
-            {chg != null && <span className={chg >= 0 ? "up" : "down"}> {chg >= 0 ? "+" : ""}{chg.toFixed(2)}%</span>}
+            {last.c[last.c.length - 1].toLocaleString("en-IN", {
+              maximumFractionDigits: 2,
+            })}
+            {chg != null && (
+              <span className={chg >= 0 ? "up" : "down"}>
+                {" "}
+                {chg >= 0 ? "+" : ""}
+                {chg.toFixed(2)}%
+              </span>
+            )}
           </span>
         )}
       </div>
-      {item.name && item.name !== item.symbol && <div className="mini-name">{item.name}</div>}
+      {item.name && item.name !== item.symbol && (
+        <div className="mini-name">{item.name}</div>
+      )}
       <div className="mini-plot">
         {last ? (
-          <canvas ref={cv} aria-label={`${item.symbol} chart with LuxBoom`} role="img" />
+          <canvas
+            ref={cv}
+            aria-label={`${item.symbol} chart with LuxBoom`}
+            role="img"
+          />
         ) : res === "limited" ? (
           <p className="mini-msg">Chart limit reached for this hour.</p>
         ) : res === "off" ? (
@@ -383,7 +626,17 @@ function MiniCard({ item, tf, rsBg }: { item: MiniItem; tf: "D" | "W"; rsBg?: bo
 }
 
 /** The screener's stocks as small charts with LuxBoom; each loads when it scrolls near the screen. */
-export function MiniChartGrid({ items, tf, label, rsBg }: { items: MiniItem[]; tf: "D" | "W"; label: string; /** Shade LuxRS's green background days (RS tab). */ rsBg?: boolean }) {
+export function MiniChartGrid({
+  items,
+  tf,
+  label,
+  rsBg,
+}: {
+  items: MiniItem[];
+  tf: "D" | "W";
+  label: string;
+  /** Shade LuxRS's green background days (RS tab). */ rsBg?: boolean;
+}) {
   // One card per stock (a stock can appear on several days).
   const seen = new Set<string>();
   const unique = items.filter((i) => {
@@ -394,7 +647,12 @@ export function MiniChartGrid({ items, tf, label, rsBg }: { items: MiniItem[]; t
   return (
     <ul className="mini-grid" data-cols={cols} aria-label={label}>
       {unique.map((i) => (
-        <MiniCard key={`${i.exchange}:${i.symbol}:${tf}`} item={i} tf={tf} rsBg={rsBg} />
+        <MiniCard
+          key={`${i.exchange}:${i.symbol}:${tf}`}
+          item={i}
+          tf={tf}
+          rsBg={rsBg}
+        />
       ))}
     </ul>
   );

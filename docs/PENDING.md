@@ -33,7 +33,7 @@ they confirm them.
 - [x] Merge the `lab` branch, and run `supabase/lab.sql` in the Supabase SQL editor (Admin → Lab forward test).
 - [x] Run `supabase/screener-momentum.sql` in the Supabase SQL editor (adds the "Momentum 70% off lows" screener; it fills in with the next scan).
 - [x] Run `supabase/scan-names.sql` in the Supabase SQL editor (Scan tab names: VCP breakout, VCP HG, LuxCom, and the chip order).
-- [ ] Run `supabase/mini-luxsuper.sql` in the Supabase SQL editor (lets Admin → Settings → Charts save the "LuxSuper channel in the small charts" switch; the channel shows until then).
+- [x] Run `supabase/mini-luxsuper.sql` in the Supabase SQL editor (lets Admin → Settings → Charts save the "LuxSuper channel in the small charts" switch; the channel shows until then).
 - [ ] Market mood calibration: once about two weeks of Tickertape MMI readings are in `docs/mmi-calibration.md`, compare them with LuxBoom's mood score and tune the scoring.
 - [x] Run in the Supabase SQL editor (starts the 7:30 pm NSE official-price scan on time): `select cron.schedule('luxboom-scan-1933', '3 14 * * 1-5', $$select public.start_scan('official')$$);`
 - [x] (Done 6 Dec.) GD Breakout check: the one-day differences came from NSE's weekend special sessions (Muhurat trading 8 Nov 2026, budget days, 2024 Saturday sessions), which our prices skipped. Now included; APTUS and HALDYNGL match TradingView exactly (except APTUS's first 6 weeks of the 3-year window, where TradingView has older history to warm up on).
