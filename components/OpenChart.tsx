@@ -72,7 +72,7 @@ export function OpenChart({ demo }: { demo: boolean }) {
     <main className="splash" aria-label="Opening LuxBoom">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <div ref={logo} className="splash-logo" aria-hidden="true">
-        <img src="/app-icons/icon-512.png" alt="" width={128} height={128} />
+        <img src="/app-icons/icon-512-bw.png" alt="" width={128} height={128} />
       </div>
       <p className="splash-name">LuxBoom</p>
     </main>
