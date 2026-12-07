@@ -55,10 +55,15 @@ export async function saveScreener(input: { id?: number; name: string; note: str
     const rule = parseRule(text);
     if (!describe(rule).some((l) => !l.startsWith("Skipped"))) throw new ActionError("LuxBoom couldn't read any of these criteria.");
     const row = { name, note, rule: text, ast: rule, exchange: input.exchange === "BSE" ? "BSE" : "NSE", updated_at: new Date().toISOString() };
+    // A new screener's chip goes last on the Scan tab.
+    if (!input.id) {
+      const { data: last } = await supabase.from("screeners").select("position").order("position", { ascending: false }).limit(1).maybeSingle();
+      Object.assign(row, { position: ((last?.position as number | undefined) ?? 0) + 1 });
+    }
     const q = input.id ? supabase.from("screeners").update(row).eq("id", input.id).select("id").single() : supabase.from("screeners").insert(row).select("id").single();
     const { data, error } = await q;
     if (error) throw error.code === "23505" ? new ActionError("A screener with this name already exists.") : error;
-    return { ok: true, message: "Saved. It runs after the next scan.", id: data.id as number };
+    return { ok: true, message: "Saved. It shows on the Scan tab after the next scan.", id: data.id as number };
   } catch (e) {
     return { ok: false, message: failure(e) };
   }

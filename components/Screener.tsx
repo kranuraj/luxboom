@@ -5,7 +5,7 @@ import { WatchStar } from "@/components/WatchStar";
 import { chartUrl } from "@/lib/chart/url";
 import { pickChart } from "@/components/ChartPicker";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Blend, Circle, CircleHelp, Diamond, LayoutGrid, Search, Share2, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Blend, Circle, CircleHelp, Diamond, LayoutGrid, ScanSearch, Search, Share2, Undo2 } from "lucide-react";
 import { ChartShortcut } from "@/components/ChartShortcut";
 import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { publishList, saveList } from "@/lib/chart/list";
@@ -26,20 +26,21 @@ import { RtScreener } from "@/components/RtScreener";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { RsScreener } from "@/components/RsScreener";
 import { Themes } from "@/components/Themes";
+import { ScanTab } from "@/components/ScanTab";
 import { addDays, dayLabel, shortDate } from "@/lib/dates";
 import { isStacked } from "@/lib/ema";
 import { DEFAULT_RS_BENCHMARK } from "@/lib/rs";
 import type { Exchange, SignalRow, SignalType, Timeframe } from "@/lib/types";
 
 type Range = "all" | "session" | "week";
-type Tab = SignalType | "themes" | "rs" | "rt";
+type Tab = SignalType | "themes" | "rs" | "rt" | "scan";
 
 const PAGE = 150;
 /** Phone bottom bar: short names under the icons. */
-const TAB_SHORT: Partial<Record<Tab, string>> = { dot: "GD", breakout: "Breakout", rt: "Retest", rs: "RS", themes: "Themes" };
+const TAB_SHORT: Partial<Record<Tab, string>> = { dot: "GD", breakout: "Breakout", rt: "Retest", rs: "RS", themes: "Themes", scan: "Scan" };
 
 /** Phone page titles, one per bottom-bar tab. */
-const TAB_TITLE: Record<Tab, string> = { dot: "GD", breakout: "GD Breakout", rt: "Retest", rs: "Relative Strength", themes: "Themes" } as Record<Tab, string>;
+const TAB_TITLE: Record<Tab, string> = { dot: "GD", breakout: "GD Breakout", rt: "Retest", rs: "Relative Strength", themes: "Themes", scan: "Scan" } as Record<Tab, string>;
 
 const SIGNAL_TABS: [Tab, string][] = [
   ["dot", "GD"],
@@ -48,15 +49,18 @@ const SIGNAL_TABS: [Tab, string][] = [
 const THEMES_TAB: [Tab, string] = ["themes", "Themes"];
 const RS_TAB: [Tab, string] = ["rs", "RS"];
 const RT_TAB: [Tab, string] = ["rt", "RT"];
+/** Admins only: the screeners made in Admin → Settings → Screeners. */
+const SCAN_TAB: [Tab, string] = ["scan", "Scan"];
 
 /** The tab named in the address (?tab=dot / themes / rs), if it's one this person can see. */
-function tabFromUrl(showThemes: boolean, showRs: boolean): Tab {
+function tabFromUrl(showThemes: boolean, showRs: boolean, showScan = false): Tab {
   if (typeof window === "undefined") return "breakout";
   const t = new URLSearchParams(window.location.search).get("tab");
   if (t === "dot") return "dot";
   if (t === "rt") return "rt";
   if (t === "themes" && showThemes) return "themes";
   if (t === "rs" && showRs) return "rs";
+  if (t === "scan" && showScan) return "scan";
   return "breakout";
 }
 // Stocks listed within this many days count as recent IPOs.
@@ -171,9 +175,9 @@ export function Screener({
     saveList("GD Breakout", items);
     router.push(chartUrl(items[0].exchange, items[0].symbol));
   }, [loading, rows, router]);
-  const TABS = [...SIGNAL_TABS, RT_TAB, ...(showRs ? [RS_TAB] : []), ...(showThemes ? [THEMES_TAB] : [])];
+  const TABS = [...SIGNAL_TABS, RT_TAB, ...(showRs ? [RS_TAB] : []), ...(showThemes ? [THEMES_TAB] : []), ...(isAdmin ? [SCAN_TAB] : [])];
   // GD Breakout opens first, unless the address names another tab.
-  const [tab, setTab] = useState<Tab>(() => tabFromUrl(showThemes, showRs));
+  const [tab, setTab] = useState<Tab>(() => tabFromUrl(showThemes, showRs, isAdmin));
   const [query, setQuery] = useState("");
   const [view, setView] = useViewMode();
   const [stackedOnly, setStackedOnly] = useState(false);
@@ -345,7 +349,7 @@ export function Screener({
   // Opened from inside the app (the chart's Back), the address may change only after this first render:
   // read the tab from it again once loaded.
   useEffect(() => {
-    const fromUrl = tabFromUrl(showThemes, showRs);
+    const fromUrl = tabFromUrl(showThemes, showRs, isAdmin);
     setTab((cur) => (cur === fromUrl ? cur : fromUrl));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -491,6 +495,8 @@ export function Screener({
                 <Circle className="tab-icon-app" size={20} strokeWidth={1.9} aria-hidden="true" />
               ) : value === "themes" ? (
                 <LayoutGrid className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
+              ) : value === "scan" ? (
+                <ScanSearch className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
               ) : value === "rs" ? (
                 <Blend className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
               ) : value === "rt" ? (
@@ -511,7 +517,11 @@ export function Screener({
         </Link>
       </div>
 
-      {tab === "themes" ? (
+      {tab === "scan" ? (
+        <div id="results" role="tabpanel" aria-labelledby="tab-scan">
+          <ScanTab demo={demo} />
+        </div>
+      ) : tab === "themes" ? (
         <div id="results" role="tabpanel" aria-labelledby="tab-themes">
           <Themes demo={demo} isAdmin={isAdmin} exchange={exchange} />
         </div>
