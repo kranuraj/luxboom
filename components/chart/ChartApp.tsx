@@ -3,7 +3,7 @@
 import { Bookmark, Copy, Download, Pause, Play, Scissors, StepForward, RotateCcw, Settings, ChartColumnBig, ChartColumnStacked, ChartLine, AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Star, Undo2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ActionType, DomPosition, dispose, init, OverlayMode, type Chart, type KLineData, type OverlayCreate } from "klinecharts";
 import { CopyGuard } from "@/components/CopyGuard";
 import { loadDrawings, saveDrawings } from "@/lib/chart/drawings";
@@ -2591,7 +2591,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const url = chartUrl(ex, sym, nextTf);
     const seq = ++switchSeq.current;
     startTransition(async () => {
-      const res = await cachedChart(ex, sym, nextTf, prefsRef.current.rsBench).catch(staleOrNull);
+      const res = await cachedChart(ex, sym, nextTf, prefsRef.current.rsBench).catch((e: unknown) => {
+        // A page from before an update: open the new stock on the new version.
+        reloadIfStale(e, url);
+        return null;
+      });
       if (seq !== switchSeq.current) return; // a newer switch won
       if (res?.ok) {
         setPayload(res.payload);
@@ -2602,8 +2606,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         document.title = `${sym} · Chart · LuxBoom`;
         post({ t: "stock", ex: res.payload.exchange, sym: res.payload.symbol });
       } else {
-        // Not available here (no candles yet, the hourly limit…): the page says why.
-        router.replace(url, { scroll: false });
+        // Not available (no candles yet, the hourly limit…): say why and stay on this chart, so the side
+        // panel and everything else stay as they are.
+        const why = res && !res.ok ? res.reason : null;
+        toast(
+          why === "none" ? `No chart for ${sym} yet. Charts fill in with the next scan.` : why === "limited" ? "You've opened a lot of charts in the last hour. Please try again in a while." : why === "off" ? "LuxChart is switched off for now." : `Couldn't load ${sym}. Try again in a moment.`,
+          { tone: "error" },
+        );
       }
     });
   };
@@ -2707,7 +2716,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
   /** The right side's open panel (watch list or one of the screener's lists), or none. */
   const [sidePanel, setSidePanel] = useState<PanelId | null>(null);
-  useEffect(() => {
+  // Before the first paint, so a reloaded page never shows the chart without its panel for a moment.
+  useLayoutEffect(() => {
     // One side of a split view: half the width, so the charts get it all (the panel opens on demand).
     if (splitPaneId()) return;
     const v = readLocal("lb_chart_side");
