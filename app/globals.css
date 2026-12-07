@@ -4415,3 +4415,50 @@ html { scrollbar-gutter: stable; }
   /* The first chart card starts clear of the pinned filters' line. */
   .mini-grid { margin-top: 8px; }
 }
+
+/* ---- Phones: bottom bar (Setups · Watch list · Chart · Scan · Menu), Setups switch, Menu page ---- */
+.pnav, .setup-seg, .pmenu { display: none; }
+.watch-rows { list-style: none; margin: 8px 0 0; padding: 0; }
+.watch-row { display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--rule); }
+.watch-go { flex: 1; display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; min-width: 0; }
+.watch-sym { font-weight: 600; }
+.watch-ex { color: var(--ink-3); font-size: 12px; }
+@media (max-width: 759px) {
+  .tabs.signal-tabs { display: none !important; }
+  .pnav {
+    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+    height: var(--nav-h); padding: 8px 8px env(safe-area-inset-bottom, 0px);
+    background: var(--bg); border-top: 1px solid var(--rule);
+  }
+  .pnav-item {
+    flex: 1; display: flex; align-items: flex-start; justify-content: center;
+    background: none; border: 0; padding: 0; color: var(--ink-3); cursor: pointer;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  }
+  .pnav-item > svg { box-sizing: content-box; padding: 8px 18px; border-radius: 999px; transition: background-color .12s; }
+  .pnav-item[aria-current="page"] { color: var(--ink); }
+  .pnav-item[aria-current="page"] > svg { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+  .setup-seg {
+    display: flex; gap: 2px; margin: 6px 0 2px; padding: 3px; border-radius: 10px;
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+  }
+  .setup-seg-item {
+    flex: 1; border: 0; background: none; color: var(--ink-3); font: inherit; font-size: 13px; font-weight: 600;
+    padding: 6px 0; border-radius: 8px; cursor: pointer; touch-action: manipulation;
+  }
+  .setup-seg-item[aria-pressed="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+  .pmenu {
+    display: block; position: fixed; inset: 0 0 var(--nav-h) 0; z-index: 55; overflow-y: auto;
+    background: var(--bg); padding: 12px 16px;
+  }
+  .pmenu-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .pmenu-head h2 { margin: 0; font-size: 20px; }
+  .pmenu-close { background: none; border: 0; color: var(--ink); padding: 8px; cursor: pointer; }
+  .pmenu-list form { margin: 0; }
+  .pmenu-item {
+    display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 4px; border: 0;
+    border-bottom: 1px solid var(--rule); background: none; color: var(--ink); font: inherit; font-size: 16px;
+    text-align: left; text-decoration: none; cursor: pointer;
+  }
+  .pmenu-theme { justify-content: space-between; flex-wrap: wrap; gap: 10px; cursor: default; }
+}

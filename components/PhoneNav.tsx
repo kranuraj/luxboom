@@ -1,0 +1,152 @@
+"use client";
+
+import Link from "next/link";
+import { Bookmark, ChartCandlestick, CircleHelp, LayoutGrid, LogOut, Menu, Radar, Settings2, UserRound, X } from "lucide-react";
+import { useEffect } from "react";
+import { signOut } from "@/app/actions";
+import { cacheClear } from "@/lib/local-cache";
+import { forgetMeSnapshot } from "@/lib/client-data";
+import { ThemeSwitch } from "@/components/ThemeSwitch";
+
+/** The phone's sections (bottom bar). Setups = GD, GD Breakout, Retest and RS, switched at the top. */
+export type PhoneSection = "setups" | "watch" | "chart" | "scan" | "menu";
+
+/** Setups: a stack of trays (the four lists). */
+export function SetupsIcon({ size = 24, strokeWidth = 1.8 }: { size?: number; strokeWidth?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M8.5 3.5h7M6.5 6.5h11" />
+      <path d="M4.5 9.5h15l-1.2 9.1a2 2 0 0 1-2 1.9H7.7a2 2 0 0 1-2-1.9z" />
+    </svg>
+  );
+}
+
+/**
+ * Phones: the app's bottom bar, icons only, the open section in a soft pill (like Claude's app). Each item
+ * is a button (`on`) or a link (`href`, from pages that aren't the screener, such as the chart).
+ */
+export function PhoneNav({
+  section,
+  isAdmin,
+  on,
+  hrefs,
+}: {
+  section: PhoneSection | null;
+  isAdmin: boolean;
+  /** On the screener: what each item does. */
+  on?: Partial<Record<PhoneSection, () => void>>;
+  /** Elsewhere: where each item goes. */
+  hrefs?: Partial<Record<PhoneSection, string>>;
+}) {
+  const items: { id: PhoneSection; label: string; icon: (active: boolean) => React.ReactNode }[] = [
+    { id: "setups", label: "Setups", icon: (a) => <SetupsIcon strokeWidth={a ? 2.2 : 1.8} /> },
+    { id: "watch", label: "Watch list", icon: (a) => <Bookmark size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> },
+    { id: "chart", label: "Chart", icon: (a) => <ChartCandlestick size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> },
+    ...(isAdmin ? [{ id: "scan" as const, label: "Scan", icon: (a: boolean) => <Radar size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> }] : []),
+    { id: "menu", label: "Menu", icon: (a) => <Menu size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> },
+  ];
+  return (
+    <nav className="pnav" aria-label="Sections">
+      {items.map(({ id, label, icon }) => {
+        const active = section === id;
+        const href = hrefs?.[id];
+        const common = { className: "pnav-item", "aria-label": label, title: label, "aria-current": active ? ("page" as const) : undefined };
+        return href ? (
+          <Link key={id} href={href} prefetch={false} {...common}>
+            {icon(active)}
+          </Link>
+        ) : (
+          <button
+            key={id}
+            type="button"
+            {...common}
+            // Touch: switch the moment the finger lands, as app tab bars do; the click is then a no-op.
+            onPointerDown={(e) => {
+              if (e.pointerType !== "mouse") on?.[id]?.();
+            }}
+            onClick={() => on?.[id]?.()}
+          >
+            {icon(active)}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** Phones: the Menu section, a page over the screener with everything that isn't a bottom-bar item. */
+export function PhoneMenu({
+  open,
+  onClose,
+  isAdmin,
+  demo,
+  showThemes,
+  onThemes,
+}: {
+  open: boolean;
+  onClose: () => void;
+  isAdmin: boolean;
+  demo: boolean;
+  showThemes: boolean;
+  onThemes: () => void;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="pmenu" role="dialog" aria-modal="true" aria-label="Menu">
+      <div className="pmenu-head">
+        <h2>Menu</h2>
+        <button type="button" className="pmenu-close" aria-label="Close menu" onClick={onClose}>
+          <X size={20} strokeWidth={2} aria-hidden="true" />
+        </button>
+      </div>
+      <div className="pmenu-list">
+        {showThemes && (
+          <button type="button" className="pmenu-item" onClick={onThemes}>
+            <LayoutGrid size={20} strokeWidth={1.8} aria-hidden="true" />
+            Themes
+          </button>
+        )}
+        {!demo && (
+          <Link href="/profile" className="pmenu-item">
+            <UserRound size={20} strokeWidth={1.8} aria-hidden="true" />
+            Your profile
+          </Link>
+        )}
+        {isAdmin && (
+          <Link href="/admin" className="pmenu-item">
+            <Settings2 size={20} strokeWidth={1.8} aria-hidden="true" />
+            Admin
+          </Link>
+        )}
+        <Link href="/help" className="pmenu-item">
+          <CircleHelp size={20} strokeWidth={1.8} aria-hidden="true" />
+          Help
+        </Link>
+        <div className="pmenu-item pmenu-theme">
+          <span>Appearance</span>
+          <ThemeSwitch />
+        </div>
+        {!demo && (
+          <form
+            action={signOut}
+            onSubmit={() => {
+              forgetMeSnapshot();
+              void cacheClear();
+            }}
+          >
+            <button type="submit" className="pmenu-item">
+              <LogOut size={20} strokeWidth={1.8} aria-hidden="true" />
+              Sign out
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
