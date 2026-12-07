@@ -95,7 +95,7 @@ export function registerVolumeTools() {
     name: "lbAvwap",
     totalStep: 2,
     needDefaultPointFigure: true,
-    needDefaultXAxisFigure: true,
+    needDefaultXAxisFigure: false,
     needDefaultYAxisFigure: false,
     createPointFigures: ({ overlay, xAxis, yAxis }) => {
       const xa = xAxis as unknown as Axis | null;
@@ -177,7 +177,7 @@ export function registerVolumeTools() {
     name: "lbFrvp",
     totalStep: 3,
     needDefaultPointFigure: true,
-    needDefaultXAxisFigure: true,
+    needDefaultXAxisFigure: false,
     needDefaultYAxisFigure: false,
     createPointFigures: ({ overlay, xAxis, yAxis }) => {
       const xa = xAxis as unknown as Axis | null;
@@ -197,7 +197,7 @@ export function registerVolumeTools() {
     name: "lbAvp",
     totalStep: 2,
     needDefaultPointFigure: true,
-    needDefaultXAxisFigure: true,
+    needDefaultXAxisFigure: false,
     needDefaultYAxisFigure: false,
     createPointFigures: ({ overlay, xAxis, yAxis }) => {
       const xa = xAxis as unknown as Axis | null;

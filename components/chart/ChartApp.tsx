@@ -59,6 +59,8 @@ import "./chart.css";
 type Props = { payload: ChartPayload; demo: boolean; savedSettings?: Record<string, string> | null; /** The admin's default colours. */ defaultStyles?: unknown; /** Split view: this page is the bare side (?pane=). */ pane?: string };
 
 const GROUP = "drawings";
+/** Drawings show only on the chart: no price boxes on the right scale, no time boxes on the timeline. */
+const NO_AXIS_MARKS = { needDefaultXAxisFigure: false, needDefaultYAxisFigure: false } as const;
 const PANES = { rs: "lux_rs", rsi: "lux_rsi", vol: "lux_vol", sqz: "lux_sqz" };
 /** The Object tree's defaults: the price panel's layers top to bottom (as they drew before), and the panels. */
 const LAYER_DEFAULT = ["LUXAVWAP", "LUXCP", "LUXPAC", "LUXBOOM", "LUXAURA", "LUXCHAN", "candles"];
@@ -878,7 +880,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           unplaced.current.push(d);
           continue;
         }
-        const id = chart.createOverlay({
+        const id = chart.createOverlay({ ...NO_AXIS_MARKS,
           name: d.name,
           groupId: GROUP,
           points: d.points.map((pt) => (pt.a ? { dataIndex: lastIdx + pt.a, value: pt.v } : { timestamp: pt.t, value: pt.v })),
@@ -1690,7 +1692,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       chart.overrideOverlay({ groupId: GROUP, visible: true });
       setHidden(false);
     }
-    pendingId.current = chart.createOverlay({
+    pendingId.current = chart.createOverlay({ ...NO_AXIS_MARKS,
       name: id,
       groupId: GROUP,
       mode: magnet ? OverlayMode.StrongMagnet : OverlayMode.Normal,
@@ -1817,7 +1819,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         const b = toPoint(p);
         if (!a || !b) return false;
         const st = toolStyleRef.current(t);
-        drag.overlay = chart.createOverlay({ name: t, groupId: GROUP, points: [a, b], extendData: { style: st }, styles: overlayStyles(t, st), ...handlers }) as string | null;
+        drag.overlay = chart.createOverlay({ ...NO_AXIS_MARKS, name: t, groupId: GROUP, points: [a, b], extendData: { style: st }, styles: overlayStyles(t, st), ...handlers }) as string | null;
       } else {
         const a = toPoint({ x: drag.x0, y: drag.y0 });
         const b = toPoint(p);
@@ -1843,7 +1845,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         drag.bar = chart.getBarSpace();
         drag.path = [];
         const st = toolStyleRef.current("lbBrush");
-        drag.overlay = chart.createOverlay({ name: "lbBrush", groupId: GROUP, points: [a], extendData: { style: st, path: [] }, styles: overlayStyles("lbBrush", st), ...handlers }) as string | null;
+        drag.overlay = chart.createOverlay({ ...NO_AXIS_MARKS, name: "lbBrush", groupId: GROUP, points: [a], extendData: { style: st, path: [] }, styles: overlayStyles("lbBrush", st), ...handlers }) as string | null;
         if (!drag.overlay) return false;
         addBrushPoint(chart, { x: drag.x0, y: drag.y0 }, main);
       }
@@ -2509,7 +2511,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         return typeof t === "number" ? { timestamp: t, value } : { dataIndex: ni, value };
       });
     }
-    const id = chart.createOverlay({
+    const id = chart.createOverlay({ ...NO_AXIS_MARKS,
       name: o.name,
       groupId: GROUP,
       points,

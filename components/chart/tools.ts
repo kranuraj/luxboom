@@ -322,8 +322,8 @@ export function registerTextOverlay() {
     name: "lbRange",
     totalStep: 3,
     needDefaultPointFigure: true,
-    needDefaultXAxisFigure: true,
-    needDefaultYAxisFigure: true,
+    needDefaultXAxisFigure: false,
+    needDefaultYAxisFigure: false,
     createPointFigures: ({ coordinates, overlay, precision }) => {
       if (coordinates.length < 2) return [];
       const [a, b] = coordinates as Pt[];
@@ -366,8 +366,8 @@ export function registerTextOverlay() {
     name: "lbMove",
     totalStep: 3,
     needDefaultPointFigure: true,
-    needDefaultXAxisFigure: true,
-    needDefaultYAxisFigure: true,
+    needDefaultXAxisFigure: false,
+    needDefaultYAxisFigure: false,
     createPointFigures: ({ coordinates, overlay, precision }) => {
       if (coordinates.length < 2) return [];
       const [a, b] = coordinates as Pt[];
@@ -400,8 +400,8 @@ export function registerTextOverlay() {
     name: "lbDateRange",
     totalStep: 3,
     needDefaultPointFigure: true,
-    needDefaultXAxisFigure: true,
-    needDefaultYAxisFigure: true,
+    needDefaultXAxisFigure: false,
+    needDefaultYAxisFigure: false,
     createPointFigures: ({ coordinates, overlay, precision, xAxis }) => {
       if (coordinates.length < 2) return [];
       const [a, b] = coordinates as Pt[];
@@ -707,8 +707,8 @@ function registerRect() {
     name: "rect",
     totalStep: 3,
     needDefaultPointFigure: false,
-    needDefaultXAxisFigure: true,
-    needDefaultYAxisFigure: true,
+    needDefaultXAxisFigure: false,
+    needDefaultYAxisFigure: false,
     styles: { polygon: { color: "rgba(22, 119, 255, 0.15)" } },
     createPointFigures: ({ overlay, coordinates, barSpace }) => {
       if (coordinates.length < 2) return [];
