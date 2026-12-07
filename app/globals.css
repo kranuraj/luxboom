@@ -4393,3 +4393,12 @@ html { scrollbar-gutter: stable; }
   .tabs.signal-tabs .tab[aria-selected="true"] { background: rgba(255, 255, 255, 0.08); }
   .tabs.signal-tabs .retest-icon { width: 21px; height: 21px; }
 }
+@media (max-width: 759px) {
+  /* Equal slots for every tab and the chart button (which had shrunk against the right edge): the tab
+     list's buttons sit straight in the bar. */
+  .tabs.signal-tabs,
+  .tabs.signal-tabs:has(#tab-rt):has(#tab-rs) { gap: 0; width: 100vw; max-width: none; padding-left: 8px; padding-right: 8px; }
+  .tabs.signal-tabs .tablist,
+  .tabs.signal-tabs:has(#tab-rt):has(#tab-rs) .tablist { display: contents; }
+  .tabs.signal-tabs .nav-chart { flex: 1 1 0; min-width: 0; margin: 0; }
+}
