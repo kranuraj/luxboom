@@ -4121,7 +4121,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       <PhoneNav
         section="chart"
         isAdmin={Boolean(me?.isAdmin) || demo}
-        hrefs={{ setups: "/?tab=dot", watch: "/?tab=watch", scan: "/?tab=scan", menu: "/?menu=1" }}
+        hrefs={{ setups: "/?tab=dot", scan: "/?tab=scan", menu: "/?menu=1" }}
       />
       {menu === "dockMore" && (
         // Phones: everything the desktop toolbar and sidebars offer, in one full-screen menu.

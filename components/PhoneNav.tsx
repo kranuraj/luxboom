@@ -51,7 +51,6 @@ export function PhoneNav({
 }) {
   const items: { id: PhoneSection; label: string; icon: (active: boolean) => React.ReactNode }[] = [
     { id: "setups", label: "Setups", icon: (a) => <SetupsIcon strokeWidth={a ? 2.2 : 1.8} /> },
-    { id: "watch", label: "Watch list", icon: (a) => <Bookmark size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> },
     { id: "chart", label: "Chart", icon: (a) => <ChartIcon strokeWidth={a ? 2.2 : 1.8} /> },
     ...(isAdmin ? [{ id: "scan" as const, label: "Scan", icon: (a: boolean) => <Radar size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> }] : []),
     { id: "menu", label: "Menu", icon: (a) => <Menu size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> },
@@ -93,6 +92,7 @@ export function PhoneMenu({
   demo,
   showThemes,
   onThemes,
+  onWatch,
 }: {
   open: boolean;
   onClose: () => void;
@@ -100,6 +100,7 @@ export function PhoneMenu({
   demo: boolean;
   showThemes: boolean;
   onThemes: () => void;
+  onWatch: () => void;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -117,6 +118,10 @@ export function PhoneMenu({
         </button>
       </div>
       <div className="pmenu-list">
+        <button type="button" className="pmenu-item" onClick={onWatch}>
+          <Bookmark size={20} strokeWidth={1.8} aria-hidden="true" />
+          Watch list
+        </button>
         {showThemes && (
           <button type="button" className="pmenu-item" onClick={onThemes}>
             <LayoutGrid size={20} strokeWidth={1.8} aria-hidden="true" />

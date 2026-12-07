@@ -410,14 +410,13 @@ export function Screener({
   }, []);
   const SETUP_TABS = TABS.filter(([v]) => v === "dot" || v === "breakout" || v === "rt" || v === "rs");
   const isSetup = pick === "dot" || pick === "breakout" || pick === "rt" || pick === "rs";
-  const section: PhoneSection = menuOpen || pick === "themes" ? "menu" : pick === "watch" ? "watch" : pick === "scan" ? "scan" : "setups";
+  const section: PhoneSection = menuOpen || pick === "themes" || pick === "watch" ? "menu" : pick === "scan" ? "scan" : "setups";
   const go = (t: Tab) => {
     setMenuOpen(false);
     selectTab(t);
   };
   const phoneOn: Partial<Record<PhoneSection, () => void>> = {
     setups: () => go("dot"),
-    watch: () => go("watch"),
     scan: () => go("scan"),
     chart: () => router.push(lastChartUrl(exchange ?? "NSE", rows[0]?.symbol ?? null)),
     menu: () => setMenuOpen(true),
@@ -574,6 +573,7 @@ export function Screener({
         demo={demo}
         showThemes={showThemes}
         onThemes={() => go("themes")}
+        onWatch={() => go("watch")}
       />
 
       {pick !== tab ? (
