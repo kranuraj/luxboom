@@ -1,6 +1,6 @@
 "use client";
 
-import { AlarmClock, Blend, Bookmark, Layers, Check, Coins, ChevronDown, Circle, Diamond, GripVertical, ListPlus, Pencil, Plus, Trash2, Undo2, X } from "lucide-react";
+import { AlarmClock, Blend, Bookmark, Layers, Check, Coins, ChevronDown, Circle, Diamond, GripVertical, ListPlus, Pencil, Plus, Trash2, Undo2, Video, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StockLogo } from "@/components/StockLogo";
 import { toast } from "@/lib/toast";
@@ -66,12 +66,14 @@ type Props = {
   /** The Alerts panel and how many alerts went off unseen. */
   alerts?: React.ReactNode;
   alertsNew?: number;
+  /** Admins: opens the video recorder. */
+  onRecord?: () => void;
 };
 
 export type IndicatorSwitch = { id: IndicatorId; label: string; on: boolean; disabled?: boolean; toggle: () => void };
 
 /** Desktop: the icon strip and the open panel. */
-export function SidePanel({ demo, exchange, current, open, onOpen, onGo, onList, indicators = [], tree, alerts, alertsNew = 0 }: Props) {
+export function SidePanel({ demo, exchange, current, open, onOpen, onGo, onList, indicators = [], tree, alerts, alertsNew = 0, onRecord }: Props) {
   return (
     <div className="sp">
       {open && (
@@ -115,6 +117,11 @@ export function SidePanel({ demo, exchange, current, open, onOpen, onGo, onList,
           <button type="button" className="sp-rail-btn sp-alerts" aria-pressed={open === "alerts"} aria-label={alertsNew ? `Alerts, ${alertsNew} new` : "Alerts"} title="Alerts" onClick={() => onOpen(open === "alerts" ? null : "alerts")}>
             <AlarmClock size={18} strokeWidth={1.8} aria-hidden="true" />
             {alertsNew > 0 && <span className="tb-badge sp-badge">{alertsNew > 9 ? "9+" : alertsNew}</span>}
+          </button>
+        )}
+        {onRecord && (
+          <button type="button" className="sp-rail-btn" aria-label="Record a video" title="Record a video" onClick={onRecord}>
+            <Video size={18} strokeWidth={1.8} aria-hidden="true" />
           </button>
         )}
         {indicators.length > 0 && (
