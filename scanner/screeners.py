@@ -438,6 +438,16 @@ def run(screener: dict, data: dict[str, pd.DataFrame]) -> list[tuple[str, dict]]
         except Exception:  # noqa: BLE001  (one odd stock never stops the screener)
             continue
     for sym, info in hits:
+        # For the Scan tab's filters: EMAs stacked (10 > 20 > 50 > 200), RSI (14), and 70+ (RSI first above 70 today).
+        try:
+            c = data[sym]["Close"].astype(float)
+            e = [ema(c, n).iloc[-1] for n in (10, 20, 50, 200)]
+            info["st"] = bool(len(c) >= 200 and e[0] > e[1] > e[2] > e[3])
+            r = rsi(c, 14)
+            info["rsi"] = round(float(r.iloc[-1]), 1)
+            info["r70"] = bool(r.iloc[-1] > 70 and not r.iloc[-2] > 70)
+        except Exception:  # noqa: BLE001
+            pass
         last = data[sym].iloc[-1]
         prev = data[sym]["Close"].iloc[-2] if len(data[sym]) > 1 else math.nan
         info["close"] = round(float(last["Close"]), 2)
