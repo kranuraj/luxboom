@@ -34,6 +34,7 @@ they confirm them.
 - [x] Run `supabase/screener-momentum.sql` in the Supabase SQL editor (adds the "Momentum 70% off lows" screener; it fills in with the next scan).
 - [x] Run `supabase/scan-names.sql` in the Supabase SQL editor (Scan tab names: VCP breakout, VCP HG, LuxCom, and the chip order).
 - [x] Run `supabase/mini-luxsuper.sql` in the Supabase SQL editor (lets Admin → Settings → Charts save the "LuxSuper channel in the small charts" switch; the channel shows until then).
+- [x] Run `supabase/luxlead.sql` in the Supabase SQL editor (adds the LuxLead scan to the admin Scan tab, admins only; it fills in with the next NSE scan). The code waits on `next` until then.
 - [ ] Market mood calibration: once about two weeks of Tickertape MMI readings are in `docs/mmi-calibration.md`, compare them with LuxBoom's mood score and tune the scoring.
 - [x] Run in the Supabase SQL editor (starts the 7:30 pm NSE official-price scan on time): `select cron.schedule('luxboom-scan-1933', '3 14 * * 1-5', $$select public.start_scan('official')$$);`
 - [x] (Done 6 Dec.) GD Breakout check: the one-day differences came from NSE's weekend special sessions (Muhurat trading 8 Nov 2026, budget days, 2024 Saturday sessions), which our prices skipped. Now included; APTUS and HALDYNGL match TradingView exactly (except APTUS's first 6 weeks of the 3-year window, where TradingView has older history to warm up on).
@@ -137,7 +138,7 @@ they confirm them.
   owner's Android phone.
 - [x] (Done 6 Dec: BAJFINANCE now smooth, ~940 before 16 Jun 2025.) **Re-run the chart fixtures** (GitHub Actions → chart-fixtures) after the split fix: the demo's sample
   candles still have splits unadjusted (BAJFINANCE drops from 9,000 to 900 on 16 Jun 2025).
-- [ ] (Built 6 Dec for admins, Admin → Screeners: waits on `supabase/screeners.sql`; members later; market cap and holdings still need a free data source.) **VCP filters in the screener (owner, 29 Nov).** The chart's VCP finder (`docs/vcp.md`) as screener
+- [x] (Done: `supabase/screeners.sql` ran; live in the admin Scan tab as VCP forming, VCP breakout, VCP trend template and VCP HG, filled by every scan.) **VCP filters in the screener (owner, 29 Nov).** The chart's VCP finder (`docs/vcp.md`) as screener
   filters: VCP forming / broken out today, number of contractions, last contraction depth, volume dry-up.
   The owner's two VCP screeners to cover: (1) weekly EMA 13 > EMA 26 > SMA 50, weekly SMA 40 rising
   (above 5 and 10 weeks ago), close ≥ 1.3 × 50-week low and ≥ 0.75 × 50-week high, 20 days ago EMA 13 >
@@ -145,6 +146,8 @@ they confirm them.
   (2) NSE, market cap 1,000–3,50,000 Cr, price 50–15,000, RSI(14) 50–75, EMA 50 > EMA 200 and > EMA 100,
   close > EMA 50, volume ≥ 2,000, promoter ≥ 20%, FII ≥ 0.2%, DII ≥ 0.2%, ADX(14) ≥ 10, low ≤ SMA 5.
   (Market cap and holdings need a free data source first.)
+- [ ] **VCP HG: market cap and shareholding lines (later).** Skipped in the live screener until there's a free
+  source for market cap and promoter / FII / DII holdings; add them back once one is found.
 - [x] (Done, owner confirmed 6 Dec.) **Save view (owner, 6 Dec, later):** a secondary "Save view" button in the chart's top header.
   The member's changes (indicators added / removed, settings, split and timeframes, drawings and text) are
   kept only when they press it, instead of saving in the background after every change (fewer saves).
@@ -185,7 +188,7 @@ they confirm them.
 - [ ] Relative Rotation Graph for themes / sectors (Leading, Weakening, Lagging, Improving from RS-Ratio and RS-Momentum).
 - [ ] Auto chart patterns (zigzag-based, as Trendoscope's open-source work) and divergence-based support / resistance.
 - [ ] Volatility-adaptive (ATR) trailing stop as an exit guide for GD Breakout signals.
-- [ ] LuxLead (leadership breakout: market filter, near 52-week high with RS near its high, tight base, breakout on volume) — concept only; backtest stopped on request.
+- [ ] LuxLead (leadership breakout): built 9 Dec as an admin-only scan (`supabase/luxlead.sql`); validate it (watch its hits / backtest) before showing members.
 
 
 ## Alerts (stage 1 live 5 Dec)
