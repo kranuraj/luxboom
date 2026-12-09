@@ -54,6 +54,9 @@ export function applySavedSettings(saved: unknown) {
   for (const key of SETTING_KEYS) {
     const v = (saved as Saved)[key];
     try {
+      // The chart type is a quick switch: the one picked on this device stays, saved or not
+      // (re-applying the saved view turned Volume candles back to plain candles on the next chart).
+      if (key === "lb_chart_kind" && window.localStorage.getItem(key) !== null) continue;
       // The saved view is the whole view: a setting it doesn't have goes back to the default.
       if (typeof v !== "string" || v.length > 40_000) window.localStorage.removeItem(key);
       else window.localStorage.setItem(key, v);

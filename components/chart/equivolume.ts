@@ -8,8 +8,8 @@ import type { Chart } from "klinecharts";
 
 /** A quiet day still gets this share of the busiest day's slot, so it never shrinks to nothing. */
 const FLOOR = 0.15;
-/** The busiest days are held to this share of the top slot, so one huge day doesn't take over (about 20% narrower). */
-const CAP = 0.8;
+/** Days busier than that busy day get no wider, so one huge day doesn't take over. */
+const CAP = 1;
 /** Body width as a share of its slot (the rest is the gap between candles). */
 export const EQV_BODY = 0.8;
 
@@ -44,8 +44,10 @@ function layout(ts: TimeScale): Layout | null {
   const right = orig.toX(from + n - 1) + half;
   // Measured against the busiest day of the whole history, not of the screen: otherwise every candle
   // changed width whenever a big day scrolled in or out at an edge (a twitch while pinching or panning).
-  let max = 0;
-  for (let i = 0; i < data.length; i++) max = Math.max(max, data[i]?.volume || 0);
+  // A busy day (the 95th percentile), not the single biggest: one huge day used to squeeze every other
+  // candle to the same thin width, so volume candles looked like plain candles.
+  const vols = data.map((d) => d?.volume || 0).filter((v) => v > 0).sort((x, y) => x - y);
+  const max = vols.length ? vols[Math.min(vols.length - 1, Math.floor(vols.length * 0.95))] : 0;
   const w = new Float64Array(n);
   let sum = 0;
   for (let i = 0; i < n; i++) {
