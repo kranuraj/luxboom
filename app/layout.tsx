@@ -1,3 +1,4 @@
+import { Recorder } from "@/components/Recorder";
 import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
 import { TermsGate } from "@/components/TermsGate";
@@ -55,6 +56,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <AppCheck />
         <ChartPicker />
         <Toaster />
+        <Recorder />
         {/* A few days before a member's access ends: a small, closable reminder (at most once a day, three times). */}
         {!isDemo && !terms && <ExpiryReminder />}
       </body>

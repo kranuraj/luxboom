@@ -130,6 +130,11 @@ they confirm them.
 
 ## Next to build (owner's ideas)
 
+- [ ] **Android recorder app (owner, 9 Dec; future).** The web recorder (admin menu → Record a video) records the
+  screen only on computers; Android's Chrome can't. A small free Capacitor wrapper around the site with a native
+  recorder: whole phone screen + voice, a draggable round camera bubble over every app, saved to the gallery
+  (nothing uploaded). Installed as an APK by the admin (Play Store costs a one-time $25). Needs testing on the
+  owner's Android phone.
 - [x] (Done 6 Dec: BAJFINANCE now smooth, ~940 before 16 Jun 2025.) **Re-run the chart fixtures** (GitHub Actions → chart-fixtures) after the split fix: the demo's sample
   candles still have splits unadjusted (BAJFINANCE drops from 9,000 to 900 on 16 Jun 2025).
 - [ ] (Built 6 Dec for admins, Admin → Screeners: waits on `supabase/screeners.sql`; members later; market cap and holdings still need a free data source.) **VCP filters in the screener (owner, 29 Nov).** The chart's VCP finder (`docs/vcp.md`) as screener

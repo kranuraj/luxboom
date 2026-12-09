@@ -7,6 +7,8 @@ import { signOut } from "@/app/actions";
 import { cacheClear } from "@/lib/local-cache";
 import { forgetMeSnapshot } from "@/lib/client-data";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
+import { openRecorder } from "@/components/Recorder";
+import { Video } from "lucide-react";
 
 /** The phone's sections (bottom bar). Setups = GD, GD Breakout, Retest and RS, switched at the top. */
 export type PhoneSection = "setups" | "watch" | "chart" | "scan" | "menu";
@@ -135,6 +137,19 @@ export function PhoneMenu({
             <UserRound size={20} strokeWidth={1.8} aria-hidden="true" />
             Your profile
           </Link>
+        )}
+        {isAdmin && (
+          <button
+            type="button"
+            className="pmenu-item"
+            onClick={() => {
+              onClose();
+              openRecorder();
+            }}
+          >
+            <Video size={20} strokeWidth={1.8} aria-hidden="true" />
+            Record a video
+          </button>
         )}
         {isAdmin && (
           <Link href="/admin" className="pmenu-item">

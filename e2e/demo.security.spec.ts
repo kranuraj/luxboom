@@ -20,7 +20,7 @@ for (const path of PAGES) {
     expect(h["x-content-type-options"]).toBe("nosniff");
     expect(h["referrer-policy"]).toBe("strict-origin-when-cross-origin");
     expect(h["strict-transport-security"]).toContain("max-age=");
-    expect(h["permissions-policy"]).toContain("camera=()");
+    expect(h["permissions-policy"]).toContain("geolocation=()");
     expect(h["x-powered-by"]).toBeUndefined();
   });
 
