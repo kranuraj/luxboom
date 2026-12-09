@@ -6,10 +6,23 @@ import { pickChart } from "@/components/ChartPicker";
 import { MiniChartGrid, useViewMode, ViewToggle } from "@/components/MiniChartGrid";
 import { StockLogo } from "@/components/StockLogo";
 import { createClient } from "@/lib/supabase/client";
+import { cache, loadFeed } from "@/lib/client-data";
+import { DEFAULT_LOOKBACK_DAYS } from "@/lib/config";
+import { loadFno } from "@/lib/fno";
+import { fetchThemes } from "@/lib/themes-query";
 import "./admin-screeners.css";
 
 type Scan = { id: number; name: string; note: string; builtin: string | null; last_run: string | null };
-type Hit = { symbol: string; exchange: string; info: { close?: number; chg?: number | null; t?: number; depths?: number[]; pivot?: number; dry?: number; weeks?: number; vol?: number; base?: number; high52?: number; rs?: number } };
+type Hit = { symbol: string; exchange: string; info: { close?: number; chg?: number | null; t?: number; depths?: number[]; pivot?: number; dry?: number; weeks?: number; vol?: number; base?: number; high52?: number; rs?: number; st?: boolean; rsi?: number; r70?: boolean } };
+type Filter = "gd" | "breakout" | "stacked" | "r70" | "fno" | "strong";
+const FILTERS: [Filter, string][] = [
+  ["gd", "GD"],
+  ["breakout", "GD Breakout"],
+  ["stacked", "Stacked EMAs"],
+  ["r70", "70+"],
+  ["fno", "FnO"],
+  ["strong", "Strong themes"],
+];
 
 /** Admins only: the screeners made in Admin → Settings → Screeners, one chip each, their stocks below. */
 export function ScanTab({ demo }: { demo: boolean }) {
@@ -18,6 +31,41 @@ export function ScanTab({ demo }: { demo: boolean }) {
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useViewMode();
+  // Filters, like the GD / GD Breakout tabs: kept while switching scans.
+  const [q, setQ] = useState("");
+  const [on, setOn] = useState<Set<Filter>>(new Set());
+  const [signals, setSignals] = useState<{ gd: Set<string>; breakout: Set<string> } | null>(null);
+  const [fno, setFno] = useState<Set<string> | null>(null);
+  const [strong, setStrong] = useState<Set<string> | null>(null);
+  const toggle = (f: Filter) =>
+    setOn((cur) => {
+      const next = new Set(cur);
+      if (next.has(f)) next.delete(f);
+      else next.add(f);
+      return next;
+    });
+  // What each filter needs, loaded the first time it's switched on.
+  useEffect(() => {
+    if ((on.has("gd") || on.has("breakout")) && !signals)
+      loadFeed(demo, "NSE", cache.me?.lookbackDays ?? DEFAULT_LOOKBACK_DAYS).then(
+        (f) => setSignals({ gd: new Set(f.rows.filter((r) => r.type === "dot").map((r) => r.symbol)), breakout: new Set(f.rows.filter((r) => r.type === "breakout").map((r) => r.symbol)) }),
+        () => setSignals({ gd: new Set(), breakout: new Set() }),
+      );
+    if (on.has("fno") && !fno) loadFno(demo).then(setFno, () => setFno(new Set()));
+    if (on.has("strong") && !strong)
+      fetchThemes(demo).then(
+        (f) => {
+          const best = new Map<string, { state: string; score: number }>();
+          for (const t of f?.themes ?? [])
+            for (const st of t.stocks) {
+              const cur = best.get(st.symbol);
+              if (!cur || t.score > cur.score) best.set(st.symbol, { state: t.state, score: t.score });
+            }
+          setStrong(new Set([...best].filter(([, v]) => v.state === "leading" || v.state === "emerging").map(([k]) => k)));
+        },
+        () => setStrong(new Set()),
+      );
+  }, [on, demo, signals, fno, strong]);
 
   useEffect(() => {
     if (demo) return setScans([]);
@@ -66,7 +114,22 @@ export function ScanTab({ demo }: { demo: boolean }) {
   const scan = scans?.find((s) => s.id === pick);
   const vcp = Boolean(scan?.builtin?.startsWith("vcp"));
   const lead = scan?.builtin === "luxlead";
-  const items = useMemo(() => (hits ?? []).map((h) => ({ exchange: h.exchange, symbol: h.symbol })), [hits]);
+  const query = q.trim().toUpperCase();
+  const shown = useMemo(
+    () =>
+      hits?.filter((h) => {
+        if (query && !h.symbol.includes(query)) return false;
+        if (on.has("gd") && !signals?.gd.has(h.symbol)) return false;
+        if (on.has("breakout") && !signals?.breakout.has(h.symbol)) return false;
+        if (on.has("stacked") && !h.info.st) return false;
+        if (on.has("r70") && !h.info.r70) return false;
+        if (on.has("fno") && !fno?.has(h.symbol)) return false;
+        if (on.has("strong") && !strong?.has(h.symbol)) return false;
+        return true;
+      }) ?? null,
+    [hits, query, on, signals, fno, strong],
+  );
+  const items = useMemo(() => (shown ?? []).map((h) => ({ exchange: h.exchange, symbol: h.symbol })), [shown]);
 
   if (error) return <p className="notice" role="alert">{error}</p>;
   if (!scans) return <div className="skeleton-row" />;
@@ -86,16 +149,24 @@ export function ScanTab({ demo }: { demo: boolean }) {
           </button>
         ))}
       </div>
+      <div className="scan-filters" role="group" aria-label="Filters">
+        <input type="search" className="scan-search" placeholder="Search" aria-label="Search stocks in this scan" value={q} onChange={(e) => setQ(e.target.value)} />
+        {FILTERS.map(([f, label]) => (
+          <button key={f} type="button" className="chip" aria-pressed={on.has(f)} onClick={() => toggle(f)}>
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="scan-bar">
         <span className="scr-meta">
-          {hits ? `${hits.length} stocks` : "Loading…"}
+          {shown && hits ? (shown.length === hits.length ? `${hits.length} stocks` : `${shown.length} of ${hits.length} stocks`) : "Loading…"}
           {scan?.last_run ? ` · updated ${new Date(scan.last_run).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}` : ""}
         </span>
         {hits && hits.length > 0 && <ViewToggle view={view} onChange={setView} />}
       </div>
       {hits === null && <div className="skeleton-row" />}
-      {hits && hits.length > 0 && view === "grid" && <MiniChartGrid key={pick} tf="D" label={`${scan?.name ?? "Scan"} charts`} items={items} />}
-      {hits && hits.length > 0 && view !== "grid" && (
+      {shown && shown.length > 0 && view === "grid" && <MiniChartGrid key={pick} tf="D" label={`${scan?.name ?? "Scan"} charts`} items={items} />}
+      {shown && shown.length > 0 && view !== "grid" && (
         <div className="scr-table-wrap">
           <table className="scr-table">
             <thead>
@@ -121,7 +192,7 @@ export function ScanTab({ demo }: { demo: boolean }) {
               </tr>
             </thead>
             <tbody>
-              {hits.map((h) => (
+              {shown.map((h) => (
                 <tr key={`${h.exchange}:${h.symbol}`}>
                   <td>
                     <Link className="scr-stock" href={`/chart/${h.exchange}/${encodeURIComponent(h.symbol)}`} prefetch={false} onClick={(e) => pickChart(e, h.exchange, h.symbol)}>
@@ -155,6 +226,7 @@ export function ScanTab({ demo }: { demo: boolean }) {
         </div>
       )}
       {hits && hits.length === 0 && <p className="admin-hint">No stocks in this scan after the latest scan.</p>}
+      {hits && hits.length > 0 && shown?.length === 0 && <p className="admin-hint">No stocks match these filters.</p>}
     </div>
   );
 }
