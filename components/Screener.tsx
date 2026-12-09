@@ -373,10 +373,60 @@ export function Screener({
   useEffect(() => {
     try {
       window.localStorage.setItem("lb_screener_tab", tab);
+      if (tab === "dot" || tab === "breakout" || tab === "rt" || tab === "rs") window.localStorage.setItem("lb_setup_tab", tab);
     } catch {
       // private mode: Back goes to the default tab
     }
   }, [tab]);
+
+  // Each tab keeps its scroll position (this browser tab only), so coming back from a chart or another
+  // section continues where the member left off. The list may draw in steps, so try for a moment.
+  const tabNow = useRef<Tab | null>(tab);
+  tabNow.current = pick === tab ? tab : null; // mid-switch the page is a loader: don't record its scroll
+  useEffect(() => {
+    let raf = 0;
+    const save = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        if (!tabNow.current) return;
+        try {
+          window.sessionStorage.setItem(`lb_scroll_${tabNow.current}`, String(Math.round(window.scrollY)));
+        } catch {
+          // private mode: nothing kept
+        }
+      });
+    };
+    window.addEventListener("scroll", save, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", save);
+    };
+  }, []);
+  useEffect(() => {
+    if (pick !== tab) return;
+    let want = 0;
+    try {
+      want = Number(window.sessionStorage.getItem(`lb_scroll_${tab}`)) || 0;
+    } catch {
+      want = 0;
+    }
+    let tries = 0;
+    let stop = false;
+    const onUser = () => (stop = true); // the member scrolls: leave it to them
+    window.addEventListener("touchstart", onUser, { passive: true, once: true });
+    window.addEventListener("wheel", onUser, { passive: true, once: true });
+    const go = () => {
+      if (stop) return;
+      window.scrollTo(0, want);
+      if (Math.abs(window.scrollY - want) > 2 && ++tries < 40) setTimeout(go, 50);
+    };
+    go();
+    return () => {
+      stop = true;
+      window.removeEventListener("touchstart", onUser);
+      window.removeEventListener("wheel", onUser);
+    };
+  }, [tab, pick]);
 
   const selectTab = (value: Tab) => {
     setPick(value);
@@ -419,7 +469,17 @@ export function Screener({
     selectTab(t);
   };
   const phoneOn: Partial<Record<PhoneSection, () => void>> = {
-    setups: () => go("dot"),
+    setups: () => {
+      // Back to the setup last open (GD the first time).
+      let last: Tab = "dot";
+      try {
+        const t = window.localStorage.getItem("lb_setup_tab");
+        if (t === "breakout" || t === "rt" || (t === "rs" && showRs)) last = t;
+      } catch {
+        last = "dot";
+      }
+      go(isSetup ? pick : last);
+    },
     scan: () => go("scan"),
     chart: () => router.push(lastChartUrl(exchange ?? "NSE", rows[0]?.symbol ?? null)),
     menu: () => setMenuOpen(true),

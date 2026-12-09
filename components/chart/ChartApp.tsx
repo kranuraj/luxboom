@@ -369,7 +369,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   useEffect(() => {
     const t = readLocal("lb_screener_tab");
     if (t && /^[a-z]{2,12}$/.test(t) && t !== "breakout") setBackHref(`/?tab=${t}`);
+    const s = readLocal("lb_setup_tab");
+    if (s && /^(dot|breakout|rt|rs)$/.test(s)) setSetupHref(`/?tab=${s}`);
   }, []);
+  /** Phones' bottom bar: Setups returns to the setup last open. */
+  const [setupHref, setSetupHref] = useState("/?tab=dot");
   const splitCh = useRef<BroadcastChannel | null>(null);
   const pickToolRef = useRef<(id: ToolId | null) => void>(() => undefined);
   const selfId = useRef(Math.random().toString(36).slice(2));
@@ -4126,7 +4130,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       <PhoneNav
         section="chart"
         isAdmin={me ? Boolean(me.isAdmin) || demo : adminHint || demo}
-        hrefs={{ setups: "/?tab=dot", scan: "/?tab=scan", menu: "/?menu=1" }}
+        hrefs={{ setups: setupHref, scan: "/?tab=scan", menu: "/?menu=1" }}
       />
       {menu === "dockMore" && (
         // Phones: everything the desktop toolbar and sidebars offer, in one full-screen menu.
