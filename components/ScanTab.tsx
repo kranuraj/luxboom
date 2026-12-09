@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 import "./admin-screeners.css";
 
 type Scan = { id: number; name: string; note: string; builtin: string | null; last_run: string | null };
-type Hit = { symbol: string; exchange: string; info: { close?: number; chg?: number | null; t?: number; depths?: number[]; pivot?: number; dry?: number; weeks?: number; vol?: number } };
+type Hit = { symbol: string; exchange: string; info: { close?: number; chg?: number | null; t?: number; depths?: number[]; pivot?: number; dry?: number; weeks?: number; vol?: number; base?: number; high52?: number; rs?: number } };
 
 /** Admins only: the screeners made in Admin → Settings → Screeners, one chip each, their stocks below. */
 export function ScanTab({ demo }: { demo: boolean }) {
@@ -65,6 +65,7 @@ export function ScanTab({ demo }: { demo: boolean }) {
 
   const scan = scans?.find((s) => s.id === pick);
   const vcp = Boolean(scan?.builtin?.startsWith("vcp"));
+  const lead = scan?.builtin === "luxlead";
   const items = useMemo(() => (hits ?? []).map((h) => ({ exchange: h.exchange, symbol: h.symbol })), [hits]);
 
   if (error) return <p className="notice" role="alert">{error}</p>;
@@ -108,6 +109,15 @@ export function ScanTab({ demo }: { demo: boolean }) {
                     <th scope="col" className="num">Pivot</th>
                   </>
                 )}
+                {lead && (
+                  <>
+                    <th scope="col" className="num">Pivot</th>
+                    <th scope="col" className="num">Base</th>
+                    <th scope="col" className="num">Volume</th>
+                    <th scope="col" className="num">From 52W high</th>
+                    <th scope="col" className="num">RS from high</th>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -127,6 +137,15 @@ export function ScanTab({ demo }: { demo: boolean }) {
                         {h.info.weeks}W {h.info.t}T {h.info.depths?.map((d) => `${Math.round(d)}%`).join(" → ")}
                       </td>
                       <td className="num">{h.info.pivot?.toLocaleString("en-IN")}</td>
+                    </>
+                  )}
+                  {lead && (
+                    <>
+                      <td className="num">{h.info.pivot?.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                      <td className="num">{h.info.base?.toFixed(1)}%</td>
+                      <td className="num">{h.info.vol?.toFixed(1)}×</td>
+                      <td className="num">{h.info.high52?.toFixed(1)}%</td>
+                      <td className="num">{h.info.rs?.toFixed(1)}%</td>
                     </>
                   )}
                 </tr>

@@ -34,6 +34,7 @@ they confirm them.
 - [x] Run `supabase/screener-momentum.sql` in the Supabase SQL editor (adds the "Momentum 70% off lows" screener; it fills in with the next scan).
 - [x] Run `supabase/scan-names.sql` in the Supabase SQL editor (Scan tab names: VCP breakout, VCP HG, LuxCom, and the chip order).
 - [x] Run `supabase/mini-luxsuper.sql` in the Supabase SQL editor (lets Admin → Settings → Charts save the "LuxSuper channel in the small charts" switch; the channel shows until then).
+- [ ] Run `supabase/luxlead.sql` in the Supabase SQL editor (adds the LuxLead scan to the admin Scan tab, admins only; it fills in with the next NSE scan). The code waits on `next` until then.
 - [ ] Market mood calibration: once about two weeks of Tickertape MMI readings are in `docs/mmi-calibration.md`, compare them with LuxBoom's mood score and tune the scoring.
 - [x] Run in the Supabase SQL editor (starts the 7:30 pm NSE official-price scan on time): `select cron.schedule('luxboom-scan-1933', '3 14 * * 1-5', $$select public.start_scan('official')$$);`
 - [x] (Done 6 Dec.) GD Breakout check: the one-day differences came from NSE's weekend special sessions (Muhurat trading 8 Nov 2026, budget days, 2024 Saturday sessions), which our prices skipped. Now included; APTUS and HALDYNGL match TradingView exactly (except APTUS's first 6 weeks of the 3-year window, where TradingView has older history to warm up on).
@@ -187,7 +188,7 @@ they confirm them.
 - [ ] Relative Rotation Graph for themes / sectors (Leading, Weakening, Lagging, Improving from RS-Ratio and RS-Momentum).
 - [ ] Auto chart patterns (zigzag-based, as Trendoscope's open-source work) and divergence-based support / resistance.
 - [ ] Volatility-adaptive (ATR) trailing stop as an exit guide for GD Breakout signals.
-- [ ] LuxLead (leadership breakout: market filter, near 52-week high with RS near its high, tight base, breakout on volume) — concept only; backtest stopped on request.
+- [ ] LuxLead (leadership breakout): built 9 Dec as an admin-only scan (`supabase/luxlead.sql`); validate it (watch its hits / backtest) before showing members.
 
 
 ## Alerts (stage 1 live 5 Dec)

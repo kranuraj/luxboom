@@ -1082,7 +1082,13 @@ def main() -> int:
 
     # The exact candles this scan used, for the admin's screeners step right after it (screeners.py).
     try:
-        screener_data.save(exchange, chart_data)
+        # Plus Nifty 50 (LuxLead's market filter) and the RS benchmark, under names no stock has.
+        extra: dict[str, pd.DataFrame] = {}
+        if ref is not None:
+            extra["^NSEI"] = ref
+        if rs_closes is not None:
+            extra["^RSBENCH"] = pd.DataFrame({"Close": rs_closes})
+        screener_data.save(exchange, {**chart_data, **extra})
     except Exception as e:  # noqa: BLE001
         log(f"Screener candles not saved: {e}")
     # Keep the candles for the next scan (best effort; the scan never depends on it).

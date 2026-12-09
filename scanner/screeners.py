@@ -354,16 +354,81 @@ def vcp_hit(df: pd.DataFrame, kind: str) -> dict | None:
     }
 
 
+# ── LuxLead (admin only, being validated) ───────────────────────────────────────────────────────────
+# A leader breaking out: the market is healthy, the stock is near its 52-week high with its RS line near
+# its own high, it has rested in a tight base, and today it closes above the base on strong volume.
+
+LEAD_BASE = 15          # days in the base before today
+LEAD_BASE_MAX = 12.0    # base depth, % of its high
+LEAD_NEAR_HIGH = 0.90   # close within 10% of the 52-week high
+LEAD_RS_NEAR = 0.97     # RS line within 3% of its 52-week high
+LEAD_VOL = 1.5          # today's volume vs its 50-day average
+
+
+def market_ok(nifty: pd.DataFrame | None) -> bool:
+    """Nifty 50 closes above its 50-day EMA, and the 21-day EMA is above the 50-day."""
+    if nifty is None or len(nifty) < 60:
+        return False
+    c = nifty["Close"].astype(float)
+    e21, e50 = ema(c, 21), ema(c, 50)
+    return bool(c.iloc[-1] > e50.iloc[-1] and e21.iloc[-1] > e50.iloc[-1])
+
+
+def luxlead_hit(df: pd.DataFrame, bench: pd.Series | None) -> dict | None:
+    if bench is None or len(df) < 260:
+        return None
+    c, h, l, v = (df[k].astype(float) for k in ("Close", "High", "Low", "Volume"))
+    close = c.iloc[-1]
+    if not close >= 20:
+        return None
+    high52 = h.iloc[-252:].max()
+    if close < LEAD_NEAR_HIGH * high52:
+        return None
+    rs = (c / bench.reindex(c.index).ffill()).dropna()
+    if len(rs) < 200:
+        return None
+    rs_high = rs.iloc[-252:].max()
+    if rs.iloc[-1] < LEAD_RS_NEAR * rs_high:
+        return None
+    base_h, base_l = h.iloc[-LEAD_BASE - 1 : -1], l.iloc[-LEAD_BASE - 1 : -1]
+    pivot = base_h.max()
+    depth = (pivot - base_l.min()) / pivot * 100
+    if depth > LEAD_BASE_MAX:
+        return None
+    if not (close > pivot and c.iloc[-2] <= pivot):
+        return None
+    avg_v = v.iloc[-51:-1].mean()
+    if not avg_v or v.iloc[-1] < LEAD_VOL * avg_v:
+        return None
+    return {
+        "pivot": round(float(pivot), 2),
+        "base": round(float(depth), 1),
+        "vol": round(float(v.iloc[-1] / avg_v), 1),
+        "high52": round(float((close / high52 - 1) * 100), 1),
+        "rs": round(float((rs.iloc[-1] / rs_high - 1) * 100), 1),
+    }
+
+
 # ── Running them ─────────────────────────────────────────────────────────────────────────────────────
 
 def run(screener: dict, data: dict[str, pd.DataFrame]) -> list[tuple[str, dict]]:
     hits: list[tuple[str, dict]] = []
     builtin = screener.get("builtin")
+    bench = data["^RSBENCH"]["Close"].astype(float) if "^RSBENCH" in data else None
+    if builtin == "luxlead" and not market_ok(data.get("^NSEI")):
+        log("LuxLead: market filter off (Nifty 50 below its 50-day EMA, or 21 below 50): no signals.")
+        return []
     for sym, df in data.items():
+        if sym.startswith("^"):
+            continue
         if df is None or len(df) < 30:
             continue
         try:
-            if builtin in ("vcp_forming", "vcp_breakout"):
+            if builtin == "luxlead":
+                info = luxlead_hit(df, bench)
+                if info is not None:
+                    hits.append((sym, info))
+            elif builtin in ("vcp_forming", "vcp_breakout"):
                 info = vcp_hit(df, builtin)
                 if info is not None:
                     hits.append((sym, info))
@@ -384,8 +449,8 @@ def line_counts(ast: dict, data: dict[str, pd.DataFrame]) -> list[int]:
     """How many stocks pass each line on its own (to see which line empties a screener)."""
     parts = ast.get("parts", [ast]) if ast.get("k") == "and" else [ast]
     counts = [0] * len(parts)
-    for df in data.values():
-        if df is None or len(df) < 30:
+    for sym, df in data.items():
+        if df is None or len(df) < 30 or sym.startswith("^"):
             continue
         st = Stock(df)
         for i, p in enumerate(parts):
@@ -413,12 +478,13 @@ def main() -> int:
     data = load_candles(exchange)
     if not data:
         return 0
-    day = max(pd.Timestamp(df.index[-1]) for df in data.values() if len(df)).date().isoformat()
+    stocks = {k: v for k, v in data.items() if not k.startswith("^")}
+    day = max(pd.Timestamp(df.index[-1]) for df in stocks.values() if len(df)).date().isoformat()
     # What the screeners see: how many stocks, how many end on the latest day, how many have a gap there.
-    last_days = pd.Series([pd.Timestamp(df.index[-1]).date().isoformat() for df in data.values() if len(df)]).value_counts()
-    nan_last = sum(1 for df in data.values() if len(df) and df[["Open", "High", "Low", "Close"]].iloc[-1].isna().any())
-    log(f"{len(data)} stocks; latest day {day}; last days: {dict(last_days.head(3))}; blank last candle: {nan_last}")
-    log(f"Columns: {list(next(iter(data.values())).columns)}")
+    last_days = pd.Series([pd.Timestamp(df.index[-1]).date().isoformat() for df in stocks.values() if len(df)]).value_counts()
+    nan_last = sum(1 for df in stocks.values() if len(df) and df[["Open", "High", "Low", "Close"]].iloc[-1].isna().any())
+    log(f"{len(stocks)} stocks; latest day {day}; last days: {dict(last_days.head(3))}; blank last candle: {nan_last}")
+    log(f"Columns: {list(next(iter(stocks.values())).columns)}")
     for s in screeners:
         started = datetime.now(timezone.utc)
         err = None
