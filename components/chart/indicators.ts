@@ -868,8 +868,11 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
       const k0 = b.volKey[i];
       const last = i === c.close.length - 1;
       const liveUp = c.close[i] > c.open[i] ? true : c.close[i] < c.open[i] ? false : c.close[i] >= (i > 0 ? c.close[i - 1] : c.close[i]);
-      const key = k0 && last ? k0[0] + (liveUp ? "u" : "d") : k0;
-      const color = breakoutBars.has(i) ? pal.purple : key ? pal.vol[key] : (last ? liveUp : up) ? pal.vol.Nu : pal.vol.Nd;
+      // Heikin Ashi: green or red by its own averaged candle, not the stock's (as on TradingView).
+      const ha = ext.kind === "ha";
+      const dirUp = ha ? up : last ? liveUp : up;
+      const key = k0 && (last || ha) ? k0[0] + (dirUp ? "u" : "d") : k0;
+      const color = breakoutBars.has(i) ? pal.purple : key ? pal.vol[key] : dirUp ? pal.vol.Nu : pal.vol.Nd;
       const s = slot(i);
       const body = s === null ? plain : Math.max(1, s * EQV_BODY);
       const cx = Math.round(x(i));
