@@ -105,7 +105,7 @@ test("phone app layout: tabs sit in a bottom bar, search opens from the top bar"
   await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
   await expect(bar.getByRole("button", { name: "Menu" })).toHaveAttribute("aria-current", "page");
   await bar.getByRole("button", { name: "Setups" }).click();
-  await expect(seg.getByRole("button", { name: "GD", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(seg.getByRole("button", { name: "RT", exact: true })).toHaveAttribute("aria-pressed", "true");
   await bar.getByRole("button", { name: "Menu" }).click();
   await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
   await page.getByRole("button", { name: "Close menu" }).click();
@@ -242,7 +242,8 @@ test("phone: search sits in the top bar; the bottom bar's chart button opens a c
   await expect(page).toHaveURL(/\/chart\/NSE\//);
   await expect(page.getByRole("link", { name: "Back to the screener" })).toBeHidden();
   await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Setups" }).tap();
-  await expect(page).toHaveURL(/localhost:\d+\/\?tab=dot$/);
+  // Back to the setup last open (GD Breakout here).
+  await expect(page).toHaveURL(/localhost:\d+\/\?tab=breakout$/);
 });
 
 test("footer wheels keep working after a switch: timeframe 1D → 1W → 1D, stock next → previous", async ({ page, context }) => {
