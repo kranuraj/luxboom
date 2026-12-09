@@ -3,6 +3,7 @@
 import { Bookmark, Copy, Download, Pause, Play, Scissors, StepForward, RotateCcw, Settings, ChartColumnBig, ChartColumnStacked, ChartLine, AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Star, Undo2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { PhoneNav } from "@/components/PhoneNav";
+import { openRecorder } from "@/components/Recorder";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ActionType, DomPosition, dispose, init, OverlayMode, type Chart, type KLineData, type OverlayCreate } from "klinecharts";
@@ -4076,7 +4077,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           )}
         </div>
         {!compact && (
-          <SidePanel demo={demo} exchange={listExchange} current={{ exchange, symbol }} open={sidePanel} onOpen={openSide} onGo={goFromList} onList={onPanelList} indicators={indicatorSwitches.filter((i) => stars.includes(i.id as Panel))} tree={objectTree} alerts={alertsPanel} alertsNew={alertsNew} />
+          <SidePanel demo={demo} exchange={listExchange} current={{ exchange, symbol }} open={sidePanel} onOpen={openSide} onGo={goFromList} onList={onPanelList} indicators={indicatorSwitches.filter((i) => stars.includes(i.id as Panel))} tree={objectTree} alerts={alertsPanel} alertsNew={alertsNew} onRecord={(me ? me.isAdmin : adminHint) || demo ? openRecorder : undefined} />
         )}
       </div>
 
