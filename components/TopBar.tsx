@@ -1,5 +1,7 @@
 "use client";
 
+import { openRecorder } from "@/components/Recorder";
+import { Video } from "lucide-react";
 import Link from "next/link";
 import { CircleHelp, LogOut, Settings2, UserRound } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
@@ -112,6 +114,12 @@ export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo,
                 <CircleHelp size={16} strokeWidth={1.75} />
                 Help
               </Link>
+              {isAdmin && (
+                <button type="button" className="menu-item" onClick={() => { if (menuRef.current) menuRef.current.open = false; openRecorder(); }}>
+                  <Video size={16} strokeWidth={1.75} />
+                  Record a video
+                </button>
+              )}
               {isAdmin && (
                 <Link href="/admin" className="menu-item">
                   <Settings2 size={16} strokeWidth={1.75} />
