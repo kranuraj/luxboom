@@ -56,7 +56,7 @@ type Dpip = { requestWindow: (o: { width: number; height: number }) => Promise<P
  */
 export function Recorder() {
   const [open, setOpen] = useState(false);
-  const [phase, setPhase] = useState<"ready" | "count" | "recording">("ready");
+  const [phase, setPhase] = useState<"ready" | "armed" | "count" | "recording">("ready");
   const [count, setCount] = useState(3);
   const [ms, setMs] = useState(0);
   const [camOn, setCamOn] = useState(true);
@@ -176,44 +176,52 @@ export function Recorder() {
     setPhase("recording");
   };
 
+  const pending = useRef<{ stream: MediaStream; audioOnly: boolean } | null>(null);
+
+  // 1. Record: computers first pick what to share (this tab is offered first). Nothing else is open yet,
+  //    so the browser can't offer the wrong window.
   const start = async () => {
     if (!mic.current) return;
     setErr(null);
-    let stream: MediaStream;
-    let audioOnly = false;
-    let win: PipWindow | null = null;
     if (canScreen) {
-      // The Stop window first, while the click still counts (browsers allow it only on a tap).
-      const dpip = (window as unknown as { documentPictureInPicture?: Dpip }).documentPictureInPicture;
-      if (dpip) {
-        try {
-          win = await dpip.requestWindow({ width: 220, height: 64 });
-        } catch {
-          win = null;
-        }
-      }
       try {
-        // Chrome offers this tab first; the bubble is on the page, so it's in the video.
-        const opts = { video: { frameRate: 30 }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include" } as DisplayMediaStreamOptions;
+        const opts = { video: { frameRate: 30 }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude", monitorTypeSurfaces: "include" } as DisplayMediaStreamOptions;
         screen.current = await navigator.mediaDevices.getDisplayMedia(opts);
       } catch {
-        win?.close();
         return; // picking a screen was cancelled
       }
-      stream = new MediaStream([...screen.current.getVideoTracks(), ...mic.current.getAudioTracks()]);
-      // Stopping the share from the browser's own bar ends the recording too.
-      screen.current.getVideoTracks()[0].addEventListener("ended", stop);
-    } else if (cam.current) {
-      stream = new MediaStream([...cam.current.getVideoTracks(), ...mic.current.getAudioTracks()]);
-    } else {
-      stream = mic.current; // camera off on a phone: the voice alone
-      audioOnly = true;
+      screen.current.getVideoTracks()[0].addEventListener("ended", () => (rec.current ? stop() : close()));
+      pending.current = { stream: new MediaStream([...screen.current.getVideoTracks(), ...mic.current.getAudioTracks()]), audioOnly: false };
+      setPhase("armed"); // 2. a second tap starts it (and may open the small Stop window)
+      return;
     }
+    pending.current = cam.current
+      ? { stream: new MediaStream([...cam.current.getVideoTracks(), ...mic.current.getAudioTracks()]), audioOnly: false }
+      : { stream: mic.current, audioOnly: true }; // camera off on a phone: the voice alone
+    void go(null);
+  };
+
+  // 2. Computers: the small Stop window (a separate window, so never in the video), then 3-2-1 and a beep.
+  const armedGo = async () => {
+    let win: PipWindow | null = null;
+    const dpip = (window as unknown as { documentPictureInPicture?: Dpip }).documentPictureInPicture;
+    if (dpip) {
+      try {
+        win = await dpip.requestWindow({ width: 220, height: 64 });
+      } catch {
+        win = null;
+      }
+    }
+    void go(win);
+  };
+
+  const go = async (win: PipWindow | null) => {
+    const p = pending.current;
+    if (!p) return;
     if (win) {
       win.addEventListener("pagehide", stop); // closing the small window stops too
       setPip(win);
     }
-    // 3, 2, 1, beep, recording.
     setPhase("count");
     for (const n of [3, 2, 1]) {
       setCount(n);
@@ -222,7 +230,8 @@ export function Recorder() {
     setPhase("ready");
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // the countdown is gone from the screen
     beep();
-    begin(stream, audioOnly);
+    begin(p.stream, p.audioOnly);
+    pending.current = null;
   };
 
   if (!open) return null;
@@ -265,6 +274,16 @@ export function Recorder() {
       )}
       {/* Before recording: the controls. While recording on a computer they sit in the small Stop window,
           so nothing of them is in the video; phones record the camera, so a Stop button on screen is fine. */}
+      {phase === "armed" && (
+        <div className="rec-bar">
+          <button type="button" className="rec-go" onClick={armedGo} aria-label="Start recording now">
+            <Circle size={13} fill="currentColor" aria-hidden="true" /> Start recording
+          </button>
+          <button type="button" className="rec-x" onClick={close} aria-label="Cancel">
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       {phase === "ready" && !recording && (
         <div className="rec-bar">
           <button type="button" className="rec-cam" onClick={() => setCamOn((v) => !v)} aria-pressed={camOn} aria-label={camOn ? "Camera on" : "Camera off"} title={camOn ? "Switch the camera off" : "Switch the camera on"}>
