@@ -409,6 +409,22 @@ def luxlead_hit(df: pd.DataFrame, bench: pd.Series | None) -> dict | None:
     }
 
 
+LEAD_DAYS = 5
+
+
+def luxlead_recent(df: pd.DataFrame, bench: pd.Series | None) -> dict | None:
+    """A LuxLead breakout today or in the last few sessions, still holding above its pivot. (Today alone
+    emptied the list every morning: a scan during the session has only part of the day's volume.)"""
+    close = float(df["Close"].iloc[-1])
+    for k in range(LEAD_DAYS):
+        info = luxlead_hit(df.iloc[: len(df) - k] if k else df, bench)
+        if info is not None:
+            if close <= info["pivot"]:
+                return None
+            return {**info, "days": k}
+    return None
+
+
 # ── Running them ─────────────────────────────────────────────────────────────────────────────────────
 
 def run(screener: dict, data: dict[str, pd.DataFrame]) -> list[tuple[str, dict]]:
@@ -425,7 +441,7 @@ def run(screener: dict, data: dict[str, pd.DataFrame]) -> list[tuple[str, dict]]
             continue
         try:
             if builtin == "luxlead":
-                info = luxlead_hit(df, bench)
+                info = luxlead_recent(df, bench)
                 if info is not None:
                     hits.append((sym, info))
             elif builtin in ("vcp_forming", "vcp_breakout"):
