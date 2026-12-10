@@ -1,6 +1,7 @@
 "use client";
 
 import { ChartCandlestick, ExternalLink } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isDemo, type ChartLink } from "@/lib/config";
 import { rememberListFrom } from "@/lib/chart/list";
@@ -38,9 +39,17 @@ export function writeChartChoice(v: ChartChoiceValue) {
  * Opens a stock's chart. With both charts on, asks which one; with one on, opens it straight away
  * (in a new tab). Ctrl / Cmd / middle click keep the link's normal behaviour.
  */
-/** A new tab in the same browser window. */
+// The app's own page change (set by ChartPicker, mounted once in the layout).
+let go: ((url: string) => void) | null = null;
+
+/**
+ * A new tab on computers. Phones and the installed app open LuxChart in the same page: a new tab there
+ * loaded the whole site again for every chart, and the tabs piled up behind the app.
+ */
 export function openChartWindow(url: string) {
-  window.open(url, "_blank", "noopener");
+  const phone = window.matchMedia("(max-width: 720px), (display-mode: standalone) and (pointer: coarse)").matches;
+  if (phone && go && url.startsWith("/")) go(url);
+  else window.open(url, "_blank", "noopener");
 }
 
 export function pickChart(e: React.MouseEvent, exchange: string, symbol: string, tf: "D" | "W" = "D") {
@@ -58,6 +67,13 @@ export function pickChart(e: React.MouseEvent, exchange: string, symbol: string,
 
 /** Mounted once in the root layout. */
 export function ChartPicker() {
+  const router = useRouter();
+  useEffect(() => {
+    go = (url) => router.push(url);
+    return () => {
+      go = null;
+    };
+  }, [router]);
   const [pick, setPick] = useState<Pick | null>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);

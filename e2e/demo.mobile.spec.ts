@@ -169,10 +169,10 @@ test("chart footer steps through the list it was opened from, and draws with und
   await page.goto("/");
   const first = page.locator("tbody .symbol").first();
   const symbol = (await first.innerText()).trim();
-  const [chartTab] = await Promise.all([
-    context.waitForEvent("page"),
-    first.tap(),
-  ]);
+  // Phones open the chart in the same page (no new tab).
+  await first.tap();
+  const chartTab = page;
+  await expect(page).toHaveURL(/\/chart\//);
   const dock = chartTab.getByRole("navigation", { name: "Chart controls" });
   await expect(dock.getByRole("button", { name: /Search stocks/ })).toContainText(symbol);
   await expect(dock.getByRole("button", { name: /^Previous:/ })).toHaveCount(0);
@@ -250,10 +250,10 @@ test("footer wheels keep working after a switch: timeframe 1D → 1W → 1D, sto
   await page.goto("/");
   const first = page.locator("tbody .symbol").first();
   const symbol = (await first.innerText()).trim();
-  const [chartTab] = await Promise.all([
-    context.waitForEvent("page"),
-    first.tap(),
-  ]);
+  // Phones open the chart in the same page (no new tab).
+  await first.tap();
+  const chartTab = page;
+  await expect(page).toHaveURL(/\/chart\//);
   await expect(chartTab.getByTestId("chart").locator("canvas").first()).toBeVisible();
   const cdp = await context.newCDPSession(chartTab);
   const swipe = async (selector: string, dy: number) => {
