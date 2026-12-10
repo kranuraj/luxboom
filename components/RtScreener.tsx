@@ -151,7 +151,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
     [sort, rows, q, status, ema, insideOnly, tightOnly, dryOnly, squeezeOnly, stackedOnly, rsi70Only, fnoOnly, fnoSet, strongOnly, tagsOn, themeOf, exchange],
   );
   // The first screenful paints straight away; the rest a moment later (fast tab switches on phones).
-  const drawn = useProgressive(limit, exchange + timeframe);
+  const [drawn, drawEnd] = useProgressive(limit, exchange + timeframe);
   const visible = filtered.slice(0, drawn);
   // The chart's next / previous follow this tab, with its filters and order.
   useEffect(() => publishList("RT", filtered.map((r) => ({ exchange, symbol: r.symbol }))), [filtered, exchange]);
@@ -479,6 +479,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                   })}
                 </tbody>
               </table>
+              <div ref={drawEnd} aria-hidden="true" />
               <div className="box-tail">
                 {filtered.length > limit && (
                   <div className="more">

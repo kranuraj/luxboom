@@ -241,7 +241,7 @@ export function ScreenerApp(props: Props) {
         <SearchToggle />
         <UpdateClock meta={daily?.meta ?? null} onDue={onDue} exchangesOn={me?.exchanges.length ?? 2} holidays={holidayDays} />
       </TopBar>
-      <main className="wrap">
+      <main className="wrap screener-main">
         {demo && (
           <p className="notice">
             <Info size={15} strokeWidth={1.75} aria-hidden="true" />
@@ -311,7 +311,9 @@ export function ScreenerApp(props: Props) {
             }
           />
         ) : (
-          <TableLoader label="Loading" />
+          <div className="screener-loading">
+            <TableLoader label="Loading" />
+          </div>
         )}
         <SiteFooter className="page-footer" />
       </main>

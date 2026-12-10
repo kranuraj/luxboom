@@ -190,7 +190,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
     [result, q, stackedOnly, rsi70Only, sort],
   );
   // The first screenful paints straight away; the rest a moment later (fast tab switches on phones).
-  const drawn = useProgressive(limit, exchange + timeframe);
+  const [drawn, drawEnd] = useProgressive(limit, exchange + timeframe);
   const visible = filtered.slice(0, drawn);
   // The chart's next / previous follow this tab, with its filters and order.
   useEffect(() => publishList("RS", filtered.map((r) => ({ exchange: (r as { exchange?: string }).exchange ?? exchange, symbol: r.symbol }))), [filtered, exchange]);
@@ -480,6 +480,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
                   })}
                 </tbody>
               </table>
+              <div ref={drawEnd} aria-hidden="true" />
               {/* After the last row, inside the table box: on phones nothing sits below the box, so the
                   page stops exactly where the box is pinned under the filters. */}
               <div className="box-tail">

@@ -3882,7 +3882,7 @@ th.right .sort-head { flex-direction: row; }
    kept, so a short tab doesn't shift the page sideways either. */
 html { scrollbar-gutter: stable; }
 @media (min-width: 1120px) {
-  body:has(.signal-tabs) .wrap { max-width: 1200px; }
+  body:has(.signal-tabs) .wrap, body:has(.screener-main) .wrap { max-width: 1200px; }
 }
 /* Between tablet and wide: if the table still doesn't fit, it scrolls sideways (as on tablets). */
 @media (min-width: 1120px) and (max-width: 1199px) {
@@ -4336,7 +4336,7 @@ html { scrollbar-gutter: stable; }
   .filters .view-toggle button { width: 38px; }
 }
 @media (min-width: 1360px) {
-  body:has(.signal-tabs) .wrap { max-width: 1320px; }
+  body:has(.signal-tabs) .wrap, body:has(.screener-main) .wrap { max-width: 1320px; }
 }
 
 /* The app's start screen (/open): white like the Android splash, so one flows into the other. */
@@ -4506,3 +4506,28 @@ td.c-date { text-align: right; }
 .rec-count span { display: grid; place-items: center; width: 120px; height: 120px; border-radius: 50%; background: rgb(14 17 22 / .85); color: #fff; font-size: 56px; font-weight: 700; animation: rec-pop .9s ease-out both; }
 @keyframes rec-pop { from { transform: scale(.7); opacity: 0; } 30% { transform: scale(1); opacity: 1; } to { opacity: .9; } }
 @media (max-width: 759px) { .rec { width: 130px; height: 130px; right: 16px; } }
+
+/* Phones: a chart was tapped (same page); shown until the chart page takes over (ChartPicker). */
+html.ct-going body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--bg) radial-gradient(circle, transparent 11px, var(--ink) 12px, var(--ink) 14px, transparent 15px) no-repeat center / 40px 40px;
+  animation: ct-fade 0.25s ease-out;
+}
+@keyframes ct-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* While the list loads it holds a screen's height, so the footer doesn't start on screen and then jump
+   away when the list arrives (the page's main layout shift). */
+.screener-loading {
+  min-height: calc(100dvh - 60px);
+}
+/* The same for a tab's own loader: the spinner stays where it was, with a screen's room below it. */
+.screener-main .table-loader {
+  margin-bottom: max(0px, calc(100dvh - 320px));
+}

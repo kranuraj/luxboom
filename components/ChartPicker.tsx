@@ -1,7 +1,7 @@
 "use client";
 
 import { ChartCandlestick, ExternalLink } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isDemo, type ChartLink } from "@/lib/config";
 import { rememberListFrom } from "@/lib/chart/list";
@@ -39,6 +39,9 @@ export function writeChartChoice(v: ChartChoiceValue) {
  * Opens a stock's chart. With both charts on, asks which one; with one on, opens it straight away
  * (in a new tab). Ctrl / Cmd / middle click keep the link's normal behaviour.
  */
+/** The list a phone chart was opened from (so the bottom bar can go back to it, see PhoneNav). */
+export const BACK_KEY = "lb_back_to";
+
 // The app's own page change (set by ChartPicker, mounted once in the layout).
 let go: ((url: string) => void) | null = null;
 
@@ -48,7 +51,17 @@ let go: ((url: string) => void) | null = null;
  */
 export function openChartWindow(url: string) {
   const phone = window.matchMedia("(max-width: 720px), (display-mode: standalone) and (pointer: coarse)").matches;
-  if (phone && go && url.startsWith("/")) go(url);
+  if (phone && go && url.startsWith("/")) {
+    try {
+      window.sessionStorage.setItem(BACK_KEY, window.location.pathname + window.location.search);
+    } catch {
+      // private mode: the bottom bar then opens the list afresh
+    }
+    // A plain screen at once, so the tap answers straight away (cleared when the chart page shows).
+    document.documentElement.classList.add("ct-going");
+    window.setTimeout(() => document.documentElement.classList.remove("ct-going"), 8000);
+    go(url);
+  }
   else window.open(url, "_blank", "noopener");
 }
 
@@ -68,10 +81,21 @@ export function pickChart(e: React.MouseEvent, exchange: string, symbol: string,
 /** Mounted once in the root layout. */
 export function ChartPicker() {
   const router = useRouter();
+  const path = usePathname();
+  useEffect(() => document.documentElement.classList.remove("ct-going"), [path]);
   useEffect(() => {
     go = (url) => router.push(url);
+    // Phones: start fetching a chart as the finger lands on a stock, before the tap ends.
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") return;
+      const a = (e.target as Element | null)?.closest?.("a.symbol");
+      const href = a?.getAttribute("href");
+      if (href?.startsWith("/chart/") && readChartChoice() === "lux") router.prefetch(href);
+    };
+    document.addEventListener("pointerdown", onDown, { passive: true });
     return () => {
       go = null;
+      document.removeEventListener("pointerdown", onDown);
     };
   }, [router]);
   const [pick, setPick] = useState<Pick | null>(null);

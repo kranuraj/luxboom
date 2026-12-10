@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BACK_KEY } from "@/components/ChartPicker";
 import { Bookmark, CircleHelp, LayoutGrid, LogOut, Menu, Radar, Settings2, UserRound, X } from "lucide-react";
 import { useEffect } from "react";
 import { signOut } from "@/app/actions";
@@ -33,6 +34,31 @@ export function ChartIcon({ size = 24, strokeWidth = 1.8 }: { size?: number; str
   );
 }
 
+/** The section a list address belongs to. */
+function sectionOf(url: string): PhoneSection {
+  const q = new URLSearchParams(url.split("?")[1] ?? "");
+  if (q.get("tab") === "scan") return "scan";
+  if (q.get("menu") || q.get("tab") === "watch") return "menu";
+  return "setups";
+}
+
+/**
+ * From a chart opened off a list in this same page: going back to that list steps back in history, so
+ * the phone's Back button doesn't walk through every chart opened on the way.
+ */
+function backInstead(e: React.MouseEvent, id: PhoneSection) {
+  try {
+    const from = window.sessionStorage.getItem(BACK_KEY);
+    const first = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.name ?? "";
+    if (!from || first.includes("/chart/") || sectionOf(from) !== id || window.history.length < 2) return;
+    window.sessionStorage.removeItem(BACK_KEY);
+    e.preventDefault();
+    window.history.back();
+  } catch {
+    // the link opens the list as usual
+  }
+}
+
 /**
  * Phones: the app's bottom bar, icons only, the open section in a soft pill (like Claude's app). Each item
  * is a button (`on`) or a link (`href`, from pages that aren't the screener, such as the chart).
@@ -63,7 +89,7 @@ export function PhoneNav({
         const href = hrefs?.[id];
         const common = { className: "pnav-item", "aria-label": label, title: label, "aria-current": active ? ("page" as const) : undefined };
         return href ? (
-          <Link key={id} href={href} prefetch={false} {...common}>
+          <Link key={id} href={href} prefetch={false} {...common} onClick={(e) => backInstead(e, id)}>
             {icon(active)}
           </Link>
         ) : (
