@@ -4506,3 +4506,30 @@ td.c-date { text-align: right; }
 .rec-count span { display: grid; place-items: center; width: 120px; height: 120px; border-radius: 50%; background: rgb(14 17 22 / .85); color: #fff; font-size: 56px; font-weight: 700; animation: rec-pop .9s ease-out both; }
 @keyframes rec-pop { from { transform: scale(.7); opacity: 0; } 30% { transform: scale(1); opacity: 1; } to { opacity: .9; } }
 @media (max-width: 759px) { .rec { width: 130px; height: 130px; right: 16px; } }
+
+/* Chart loading screen (app/chart/…/loading.tsx). */
+.ct-loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+}
+.ct-loading-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--ink) 15%, transparent);
+  border-top-color: var(--ink);
+  animation: ct-spin 0.8s linear infinite;
+}
+@keyframes ct-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-loading-dot {
+    animation-duration: 2.4s;
+  }
+}

@@ -39,6 +39,9 @@ export function writeChartChoice(v: ChartChoiceValue) {
  * Opens a stock's chart. With both charts on, asks which one; with one on, opens it straight away
  * (in a new tab). Ctrl / Cmd / middle click keep the link's normal behaviour.
  */
+/** The list a phone chart was opened from (so the bottom bar can go back to it, see PhoneNav). */
+export const BACK_KEY = "lb_back_to";
+
 // The app's own page change (set by ChartPicker, mounted once in the layout).
 let go: ((url: string) => void) | null = null;
 
@@ -48,7 +51,14 @@ let go: ((url: string) => void) | null = null;
  */
 export function openChartWindow(url: string) {
   const phone = window.matchMedia("(max-width: 720px), (display-mode: standalone) and (pointer: coarse)").matches;
-  if (phone && go && url.startsWith("/")) go(url);
+  if (phone && go && url.startsWith("/")) {
+    try {
+      window.sessionStorage.setItem(BACK_KEY, window.location.pathname + window.location.search);
+    } catch {
+      // private mode: the bottom bar then opens the list afresh
+    }
+    go(url);
+  }
   else window.open(url, "_blank", "noopener");
 }
 
@@ -70,8 +80,17 @@ export function ChartPicker() {
   const router = useRouter();
   useEffect(() => {
     go = (url) => router.push(url);
+    // Phones: start fetching a chart as the finger lands on a stock, before the tap ends.
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") return;
+      const a = (e.target as Element | null)?.closest?.("a.symbol");
+      const href = a?.getAttribute("href");
+      if (href?.startsWith("/chart/") && readChartChoice() === "lux") router.prefetch(href);
+    };
+    document.addEventListener("pointerdown", onDown, { passive: true });
     return () => {
       go = null;
+      document.removeEventListener("pointerdown", onDown);
     };
   }, [router]);
   const [pick, setPick] = useState<Pick | null>(null);
