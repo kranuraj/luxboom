@@ -13,7 +13,7 @@ import { fetchThemes } from "@/lib/themes-query";
 import "./admin-screeners.css";
 
 type Scan = { id: number; name: string; note: string; builtin: string | null; last_run: string | null };
-type Hit = { symbol: string; exchange: string; info: { close?: number; chg?: number | null; t?: number; depths?: number[]; pivot?: number; dry?: number; weeks?: number; vol?: number; base?: number; high52?: number; rs?: number; st?: boolean; rsi?: number; r70?: boolean } };
+type Hit = { symbol: string; exchange: string; info: { close?: number; chg?: number | null; t?: number; depths?: number[]; pivot?: number; dry?: number; weeks?: number; vol?: number; base?: number; high52?: number; rs?: number; st?: boolean; rsi?: number; r70?: boolean; days?: number } };
 type Filter = "gd" | "breakout" | "stacked" | "r70" | "fno" | "strong";
 const FILTERS: [Filter, string][] = [
   ["gd", "GD"],
@@ -182,6 +182,7 @@ export function ScanTab({ demo }: { demo: boolean }) {
                 )}
                 {lead && (
                   <>
+                    <th scope="col">Breakout</th>
                     <th scope="col" className="num">Pivot</th>
                     <th scope="col" className="num">Base</th>
                     <th scope="col" className="num">Volume</th>
@@ -212,6 +213,7 @@ export function ScanTab({ demo }: { demo: boolean }) {
                   )}
                   {lead && (
                     <>
+                      <td>{!h.info.days ? "Today" : h.info.days === 1 ? "1 day ago" : `${h.info.days} days ago`}</td>
                       <td className="num">{h.info.pivot?.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                       <td className="num">{h.info.base?.toFixed(1)}%</td>
                       <td className="num">{h.info.vol?.toFixed(1)}×</td>
