@@ -1,7 +1,7 @@
 "use client";
 
 import { ChartCandlestick, ExternalLink } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isDemo, type ChartLink } from "@/lib/config";
 import { rememberListFrom } from "@/lib/chart/list";
@@ -57,6 +57,9 @@ export function openChartWindow(url: string) {
     } catch {
       // private mode: the bottom bar then opens the list afresh
     }
+    // A plain screen at once, so the tap answers straight away (cleared when the chart page shows).
+    document.documentElement.classList.add("ct-going");
+    window.setTimeout(() => document.documentElement.classList.remove("ct-going"), 8000);
     go(url);
   }
   else window.open(url, "_blank", "noopener");
@@ -78,6 +81,8 @@ export function pickChart(e: React.MouseEvent, exchange: string, symbol: string,
 /** Mounted once in the root layout. */
 export function ChartPicker() {
   const router = useRouter();
+  const path = usePathname();
+  useEffect(() => document.documentElement.classList.remove("ct-going"), [path]);
   useEffect(() => {
     go = (url) => router.push(url);
     // Phones: start fetching a chart as the finger lands on a stock, before the tap ends.

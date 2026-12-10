@@ -313,7 +313,7 @@ export function Screener({
   }, [rows, tab, stackedOnly, rsi70Only, ipoOnly, fnoActive, fnoSet, strongActive, themeOf, zone, range, q, session, today, sortBy]);
 
   // The first screenful paints straight away; the rest a moment later (fast tab switches on phones).
-  const drawn = useProgressive(limit, tab);
+  const [drawn, drawEnd] = useProgressive(limit, tab);
   const visible = filtered.slice(0, drawn);
   // The chart's next / previous follow this tab, with its filters and order.
   useEffect(() => {
@@ -388,7 +388,8 @@ export function Screener({
     const save = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        if (!tabNow.current) return;
+        // Leaving for a chart: the loading screen is short, so the browser pulls the scroll up; not the member's.
+        if (!tabNow.current || window.location.pathname !== "/" || !document.querySelector("tbody")) return;
         try {
           window.sessionStorage.setItem(`lb_scroll_${tabNow.current}`, String(Math.round(window.scrollY)));
         } catch {
@@ -932,6 +933,7 @@ export function Screener({
                   })}
                 </tbody>
               </table>
+              <div ref={drawEnd} aria-hidden="true" />
               {/* After the last row, inside the table box: on phones nothing sits below the box, so the
                   page stops exactly where the box is pinned under the filters. */}
               <div className="box-tail">
