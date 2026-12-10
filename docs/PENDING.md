@@ -153,7 +153,7 @@ they confirm them.
   kept only when they press it, instead of saving in the background after every change (fewer saves).
   The saved view then opens on every chart, and on this chart when they come back. Button disabled with a
   small tick when nothing changed since the last save; enabled again as soon as anything changes.
-- [ ] **Paste-a-screener (owner's idea, later):** paste any screener's criteria (Chartink, Trendlyne…) and
+- [x] (Built: Admin → Screeners criteria reader.) **Paste-a-screener (owner's idea, later):** paste any screener's criteria (Chartink, Trendlyne…) and
   LuxBoom rebuilds it as a filter set on our own data.
 
 - [ ] **Splits and bonuses for every stock, all time (owner, 29 Nov).** Collect each NSE / BSE stock's full
