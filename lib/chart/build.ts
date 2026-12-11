@@ -185,6 +185,27 @@ export async function loadMini(exchange: Exchange, symbol: string, tf: Timeframe
 }
 
 export async function loadChart(exchange: Exchange, symbol: string, tf: Timeframe, full = false, compareWith?: string): Promise<ChartPayload | null> {
+  const [p, admin] = await Promise.all([loadChartFor(exchange, symbol, tf, full, compareWith), viewerIsAdmin()]);
+  if (!p || admin) return p;
+  // Stage analysis is admins-only for now: members' browsers don't receive it at all.
+  const { stage: _hidden, ...rest } = p;
+  return rest;
+}
+
+/** Whether the signed-in viewer is an admin (remembered for a minute, as chartAccess does). */
+async function viewerIsAdmin(): Promise<boolean> {
+  const { createClient } = await import("@/lib/supabase/server");
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub as string | undefined;
+  if (!userId) return false;
+  const ad = adminFlags.get(userId);
+  if (ad && Date.now() - ad.at < ACCESS_TTL_MS) return ad.admin;
+  const { data: me } = await supabase.from("profiles").select("is_admin").eq("id", userId).maybeSingle();
+  return Boolean((me as { is_admin?: boolean } | null)?.is_admin);
+}
+
+async function loadChartFor(exchange: Exchange, symbol: string, tf: Timeframe, full: boolean, compareWith?: string): Promise<ChartPayload | null> {
   // The usual chart (not the whole history): the same for every member until the next scan.
   const scan = full ? null : await scanStamp(exchange);
   if (scan) {
@@ -226,7 +247,7 @@ async function cacheClient(): Promise<SupabaseClient> {
 // PAYLOAD is part of it too: bump it whenever a release changes what a chart holds (a new pattern, a new
 // indicator), so charts built by the release before are never served. Ordinary releases keep the cache
 // warm (rebuilding every chart after every release made each first open take seconds).
-const PAYLOAD = "p4-aura";
+const PAYLOAD = "p5-stage";
 const cachedChart = unstable_cache(
   async (exchange: Exchange, symbol: string, tf: Timeframe, compareWith: string, _scan: string): Promise<ChartPayload | null> => {
     const i = await chartInputs(exchange, symbol, false, compareWith || undefined, await cacheClient());

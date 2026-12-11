@@ -2,7 +2,7 @@
 // Anything not changed follows the theme's palette.
 import type { Palette } from "./palette";
 
-export type Panel = "boom" | "pac" | "cp" | "avwap" | "rs" | "rsi" | "vol" | "sqz" | "chan" | "aura";
+export type Panel = "boom" | "pac" | "cp" | "avwap" | "rs" | "rsi" | "vol" | "sqz" | "chan" | "aura" | "stage";
 
 /**
  * One editable part of an indicator: a palette colour, a thickness when it is a line, the group it
@@ -111,6 +111,14 @@ export const STYLE_FIELDS: Record<Panel, StyleField[]> = {
     { id: "auraFill", label: "Channel fill (colour and opacity)", color: "auraFill", group: "LuxSuper" },
     { id: "auraFill2", label: "Gradient colour (bottom, when Gradient is on)", color: "auraFill2", group: "LuxSuper" },
     { id: "auraEdge", label: "Channel edges", color: "auraEdge", width: 1, group: "LuxSuper" },
+  ],
+  stage: [
+    { id: "stage1", label: "Stage 1 (basing)", color: "stage1", group: "Stages" },
+    { id: "stage2", label: "Stage 2 (advancing)", color: "stage2", group: "Stages" },
+    { id: "stage3", label: "Stage 3 (topping)", color: "stage3", group: "Stages" },
+    { id: "stage4", label: "Stage 4 (declining)", color: "stage4", group: "Stages" },
+    { id: "stageMa", label: "30-week average (flat)", color: "stageMaFlat", width: 2, group: "Lines" },
+    { id: "stageBox", label: "Stage 1 / Stage 3 box", color: "stageBox", width: 2, group: "Lines" },
   ],
   sqz: [
     { id: "sqzUp", label: "Above 0, rising", color: "sqzUp", group: "Momentum histogram" },

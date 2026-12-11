@@ -68,6 +68,15 @@ export function palette(theme: ChartTheme) {
     auraFill: dark ? "#7c4dff1f" : "#7c4dff14",
     auraFill2: dark ? "#00bcd41f" : "#00bcd414",
     auraEdge: dark ? "#7c4dff59" : "#7c4dff40",
+    // Stage analysis: one colour per stage (background is the same colour, very light).
+    stage1: "#ffc107",
+    stage2: "#26a65b",
+    stage3: "#ff8000",
+    stage4: "#e53935",
+    stageBg: dark ? "1f" : "17",
+    stageMaFlat: dark ? "#9598a1" : "#787b86",
+    /** Only used when the member picks one; otherwise the box takes its stage's colour. */
+    stageBox: dark ? "#9598a1" : "#787b86",
     channelOuter: dark ? "rgba(76,175,80,0.08)" : "rgba(76,175,80,0.05)",
     channelInner: dark ? "rgba(33,150,243,0.08)" : "rgba(33,150,243,0.05)",
     watermark: dark ? "#4a505b" : "#B0B0B0",
