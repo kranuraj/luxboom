@@ -6,6 +6,8 @@ they confirm them.
 
 ## Needed now
 
+- [ ] **Stage 2 scan:** run `supabase/stage2.sql` in Supabase → SQL Editor. Then tell Claude it ran (the scan code waits for it).
+
 - [x] **Ran `supabase/push.sql`** (owner, 5 Dec) (push notifications for alerts, 5 Dec): Supabase → SQL Editor → paste the file → Run. Then tell Claude "push sql done". Until then the push code stays on `next`.
 - [x] (Done 6 Dec, build 6.) **After push is merged:** rebuild the Android app (GitHub → Actions → Android app → Run workflow) and install the new version, so alerts show as LuxBoom notifications with the app closed.
 
