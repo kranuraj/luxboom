@@ -65,9 +65,9 @@ const GROUP = "drawings";
 const NO_AXIS_MARKS = { needDefaultXAxisFigure: false, needDefaultYAxisFigure: false } as const;
 const PANES = { rs: "lux_rs", rsi: "lux_rsi", vol: "lux_vol", sqz: "lux_sqz" };
 /** The Object tree's defaults: the price panel's layers top to bottom (as they drew before), and the panels. */
-const LAYER_DEFAULT = ["LUXAVWAP", "LUXCP", "LUXPAC", "LUXBOOM", "LUXAURA", "LUXCHAN", "candles"];
+const LAYER_DEFAULT = ["LUXAVWAP", "LUXCP", "LUXPAC", "LUXBOOM", "LUXSTAGE", "LUXAURA", "LUXCHAN", "candles"];
 const PANE_DEFAULT = ["candle_pane", PANES.rs, PANES.rsi, PANES.sqz, PANES.vol];
-const LAYER_PANEL: Record<string, Panel> = { LUXAVWAP: "avwap", LUXCP: "cp", LUXPAC: "pac", LUXBOOM: "boom", LUXAURA: "aura", LUXCHAN: "chan" };
+const LAYER_PANEL: Record<string, Panel> = { LUXAVWAP: "avwap", LUXCP: "cp", LUXPAC: "pac", LUXBOOM: "boom", LUXAURA: "aura", LUXCHAN: "chan", LUXSTAGE: "stage" };
 const PANE_PANEL: Record<string, Panel> = { [PANES.rs]: "rs", [PANES.rsi]: "rsi", [PANES.sqz]: "sqz", [PANES.vol]: "vol" };
 const HEIGHTS_KEY = "lb_chart_heights";
 const TOOL_ORDER_KEY = "lb_tool_order";
@@ -146,13 +146,13 @@ function saveHeight(id: string, height: number) {
 const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
-type Panels = { boom: boolean; pac: boolean; cp: boolean; avwap: boolean; rs: boolean; rsi: boolean; vol: boolean; sqz: boolean; chan: boolean; aura: boolean };
+type Panels = { boom: boolean; pac: boolean; cp: boolean; avwap: boolean; rs: boolean; rsi: boolean; vol: boolean; sqz: boolean; chan: boolean; aura: boolean; stage: boolean };
 type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** Panels top to bottom, as the member arranged them. */ paneOrder?: string[]; /** The price panel's layers top to bottom ("candles" for the candles). */ layers?: string[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string; /** TTM Squeeze inputs. */ sqzIn?: SqzInputs; /** Own candle colours (used while LuxBoom is off). */ candles?: CandleColors; /** Earnings markers (on unless switched off). */ earnings?: boolean; /** Split / bonus markers (on unless switched off). */ splits?: boolean };
 /** TTM Squeeze inputs, as in the script (the sums run on the server: app/chart/actions.ts squeezeFor). */
 type SqzInputs = { length: number; bb: number; kc1: number; kc2: number; kc3: number; alertStart: boolean; alertFire: boolean };
 const SQZ_DEFAULTS: SqzInputs = { length: 20, bb: 2, kc1: 1, kc2: 1.5, kc3: 2, alertStart: true, alertFire: true };
-const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, cp: false, avwap: false, rs: true, rsi: false, vol: true, sqz: false, chan: true, aura: false }, styles: EMPTY_STYLES };
-const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS", rsi: "RSI", vol: "LuxVol", sqz: "TTM Squeeze", chan: "Deviation channel", aura: "LuxSuper" };
+const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, cp: false, avwap: false, rs: true, rsi: false, vol: true, sqz: false, chan: true, aura: false, stage: false }, styles: EMPTY_STYLES };
+const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS", rsi: "RSI", vol: "LuxVol", sqz: "TTM Squeeze", chan: "Deviation channel", aura: "LuxSuper", stage: "Stage analysis" };
 const IND_NOTES: Record<Panel, string> = {
   boom: "Trend, signals and breakouts",
   pac: "Structure and key levels",
@@ -164,8 +164,9 @@ const IND_NOTES: Record<Panel, string> = {
   sqz: "Bands squeeze and momentum",
   chan: "Trend channel with deviation bands",
   aura: "Soft trend channel",
+  stage: "Weinstein's four stages, weekly",
 };
-const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS V05.02", rsi: "RSI 14", vol: "LuxVol V03", sqz: "TTM Squeeze", chan: "Deviation channel", aura: "LuxSuper" };
+const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS V05.02", rsi: "RSI 14", vol: "LuxVol V03", sqz: "TTM Squeeze", chan: "Deviation channel", aura: "LuxSuper", stage: "Stage analysis" };
 function cleanSqzIn(raw: unknown): SqzInputs | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const r = raw as Partial<SqzInputs>;
@@ -1394,7 +1395,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         if (existing) chart.removeIndicator(paneId, name);
         return;
       }
-      const z = name === "LUXTABLE" ? 50 : paneId === "candle_pane" ? (zOf[name] ?? 0) : undefined;
+      const z = name === "LUXTABLE" ? 50 : name === "LUXSTAGEBG" ? -200 : name === "LUXSTAGETABLE" ? 49 : paneId === "candle_pane" ? (zOf[name] ?? 0) : undefined;
       if (existing) chart.overrideIndicator({ name, extendData: ext, calcParams: version, styles, ...(z !== undefined ? { zLevel: z } : {}) }, paneId);
       else if (paneId === "candle_pane") chart.createIndicator({ name, extendData: ext, calcParams: version, styles, zLevel: z }, true, { id: paneId });
       else chart.createIndicator({ name, extendData: ext, calcParams: version, styles }, false, { id: paneId, height, minHeight: 60, gap: { ...TABLE_GAP, top: tableRoom[name] ?? TABLE_GAP.top } });
@@ -1407,6 +1408,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     // The deviation channel first, so it sits behind the candles LuxBoom draws.
     sync("LUXCHAN", "candle_pane", prefs.panels.chan, 0);
     sync("LUXAURA", "candle_pane", prefs.panels.aura, 0);
+    // Stage analysis: its colours behind everything (fixed, not in the Object tree), the rest a layer.
+    sync("LUXSTAGEBG", "candle_pane", prefs.panels.stage && Boolean(payload.stage), 0);
+    sync("LUXSTAGE", "candle_pane", prefs.panels.stage && Boolean(payload.stage), 0);
+    sync("LUXSTAGETABLE", "candle_pane", prefs.panels.stage && Boolean(payload.stage), 0);
     sync("LUXBOOM", "candle_pane", prefs.panels.boom, 0, { lines: pal.ema.map((color) => ({ color, size: 1 })) });
     sync("LUXPAC", "candle_pane", prefs.panels.pac, 0);
     sync("LUXCP", "candle_pane", prefs.panels.cp, 0);
@@ -2920,6 +2925,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     prefs.panels.sqz && "TTM Squeeze",
     prefs.panels.chan && "Deviation channel",
     prefs.panels.aura && "LuxSuper",
+    prefs.panels.stage && payload.stage && "Stage analysis",
   ].filter(Boolean) as string[];
   const toolLabel = ALL_TOOLS.find((t) => t.id === tool)?.label;
 
@@ -3345,6 +3351,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     { id: "sqz", label: "TTM Squeeze", on: prefs.panels.sqz, toggle: () => panel("sqz") },
     { id: "chan", label: "Deviation channel", on: prefs.panels.chan, toggle: () => panel("chan") },
     { id: "aura", label: "LuxSuper", on: prefs.panels.aura, toggle: () => panel("aura") },
+    { id: "stage", label: "Stage analysis", on: prefs.panels.stage && Boolean(payload.stage), disabled: !payload.stage, toggle: () => panel("stage") },
   ];
   /** The Object tree: every panel top to bottom, the price panel with its layers. */
   const treePanes: TreePane[] = fullOrder(prefs.paneOrder, PANE_DEFAULT).map((id) => {

@@ -1487,6 +1487,7 @@ function safeDraw(name: string, draw: (p: IndicatorDrawParams) => boolean) {
 export function registerLuxIndicators() {
   if (registered) return;
   registered = true;
+  registerStageIndicators();
   // Every indicator below goes through safeDraw.
   const registerIndicator = (t: Parameters<typeof registerKLineIndicator>[0]) =>
     registerKLineIndicator(t.draw ? { ...t, draw: safeDraw(t.name, t.draw as (p: IndicatorDrawParams) => boolean) } : t);
@@ -1706,4 +1707,188 @@ export function registerLuxIndicators() {
     },
     draw: drawVol,
   });
+}
+
+// ── Stage analysis ────────────────────────────────────────────────────────────────────────────────────
+
+const STAGE_NAME = ["Not enough history", "Stage 1 · Basing", "Stage 2 · Advancing", "Stage 3 · Topping", "Stage 4 · Declining"];
+const STAGE_NOTE = [
+  "Needs more weekly history.",
+  "Building a base after a decline.",
+  "Uptrend: price above a rising 30-week average.",
+  "Topping: the 30-week average has stopped rising.",
+  "Downtrend: price below a falling 30-week average.",
+];
+const stageColor = (pal: Palette, s: number) => (s === 1 ? pal.stage1 : s === 2 ? pal.stage2 : s === 3 ? pal.stage3 : s === 4 ? pal.stage4 : pal.stageMaFlat);
+
+/** Stage analysis, behind the candles: each bar tinted with its stage's colour. */
+function drawStageBg({ ctx, indicator, visibleRange, bounding, xAxis }: IndicatorDrawParams): boolean {
+  const ext = indicator.extendData as Extend | undefined;
+  const st = ext?.p.stage;
+  if (!ext || !st) return true;
+  const x = (i: number) => xAxis.convertToPixel(i);
+  const from = Math.max(0, visibleRange.from - 1);
+  const to = Math.min(st.code.length, visibleRange.to + 1);
+  const half = (x(1) - x(0)) / 2;
+  fillColumns(ctx, from, to, (i) => {
+    const s = Number(st.code[i]);
+    return s ? stageColor(ext.pal, s).slice(0, 7) + ext.pal.stageBg : null;
+  }, x, half, bounding.height);
+  return true;
+}
+
+/** Stage analysis over the candles: the 30-week average, the Stage 1 / 3 box, stage-change labels and a small panel. */
+function drawStage({ ctx, indicator, visibleRange, bounding, xAxis, yAxis, kLineDataList }: IndicatorDrawParams): boolean {
+  const ext = indicator.extendData as Extend | undefined;
+  const st = ext?.p.stage;
+  if (!ext || !st) return true;
+  const { pal, compact } = ext;
+  const x = (i: number) => xAxis.convertToPixel(i);
+  const y = (v: number) => yAxis.convertToPixel(v);
+  const from = Math.max(0, visibleRange.from - 1);
+  const to = Math.min(st.code.length - 1, visibleRange.to + 1);
+
+  // The average, coloured by its direction (green rising, red falling, grey flat).
+  ctx.setLineDash([]);
+  ctx.lineWidth = lw(ext, "stageMa");
+  ctx.lineJoin = "round";
+  const dirColor = (d: string) => (d === "u" ? pal.stage2 : d === "d" ? pal.stage4 : pal.stageMaFlat);
+  for (let i = Math.max(from, 1); i <= to; i++) {
+    const a = st.ma[i - 1], b = st.ma[i];
+    if (a == null || b == null) continue;
+    ctx.strokeStyle = dirColor(st.dir[i]);
+    ctx.beginPath();
+    ctx.moveTo(x(i - 1), y(a));
+    ctx.lineTo(x(i), y(b));
+    ctx.stroke();
+  }
+
+  // The box: its stage's colour unless the member picked one; a gap wherever there is no box.
+  const boxW = lw(ext, "stageBox");
+  const own = ext.styles.colors.stageBox;
+  for (const edge of [st.hi, st.lo]) {
+    ctx.lineWidth = boxW;
+    for (let i = Math.max(from, 1); i <= to; i++) {
+      const a = edge[i - 1], b = edge[i];
+      if (a == null || b == null) continue;
+      ctx.strokeStyle = own ?? stageColor(pal, Number(st.code[i])).slice(0, 7) + "cc";
+      ctx.beginPath();
+      ctx.moveTo(x(i - 1), y(a));
+      ctx.lineTo(x(i), y(b));
+      ctx.stroke();
+    }
+  }
+
+  // Stage changes: a small label under the candle for Stages 1 and 2, over it for 3 and 4.
+  const fs = compact ? 10 : 11;
+  ctx.font = `600 ${fs}px ${FONT}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (const [i, s, vb] of st.changes) {
+    if (i < from || i > to || !kLineDataList[i]) continue;
+    const below = s === 1 || s === 2;
+    const lines = vb ? [`Stage ${s}`, "Volume breakout"] : [`Stage ${s}`];
+    const w = Math.max(...lines.map((t) => ctx.measureText(t).width)) + 10;
+    const h = lines.length * (fs + 3) + 5;
+    const cx = x(i);
+    const anchor = below ? y(kLineDataList[i].low) + 6 : y(kLineDataList[i].high) - 6;
+    const top = below ? anchor + 5 : anchor - 5 - h;
+    ctx.fillStyle = stageColor(pal, s);
+    ctx.beginPath();
+    ctx.roundRect(cx - w / 2, top, w, h, 3);
+    // The pointer towards the candle.
+    ctx.moveTo(cx - 5, below ? top : top + h);
+    ctx.lineTo(cx, anchor);
+    ctx.lineTo(cx + 5, below ? top : top + h);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    lines.forEach((t, k) => ctx.fillText(t, cx, top + 3 + (fs + 3) * k + (fs + 3) / 2));
+  }
+
+  return true;
+}
+
+/** Stage analysis's panel (bottom left), above everything on the candles. */
+function drawStageTable({ ctx, indicator, bounding }: IndicatorDrawParams): boolean {
+  const ext = indicator.extendData as Extend | undefined;
+  const st = ext?.p.stage;
+  if (!ext || !st) return true;
+  const { pal, compact } = ext;
+  const fs = compact ? 10 : 11;
+  ctx.textBaseline = "middle";
+  // The panel (bottom left): the stage now and the numbers behind it. Phones show its first line only.
+  const t = st.table;
+  const pct = (v: number | null) => (v == null ? "–" : `${v >= 0 ? "+" : ""}${v.toFixed(2)}%`);
+  const price = (v: number) => v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const rows: [string, string, string?][] = compact
+    ? []
+    : [
+        ["Weeks in stage", String(t.weeks)],
+        ["30-week average slope (4 weeks)", pct(t.slope), t.slope == null ? undefined : t.slope > 0.75 ? pal.stage2 : t.slope < -0.75 ? pal.stage4 : undefined],
+        ["Price vs average", pct(t.dist), t.dist == null ? undefined : t.dist >= 0 ? pal.stage2 : pal.stage4],
+        ["Stage box (low – high)", t.boxLo == null || t.boxHi == null ? "–" : `${price(t.boxLo)} – ${price(t.boxHi)}`],
+        ["Mansfield RS vs index", t.rs == null ? "–" : `${t.rs >= 0 ? "+" : ""}${t.rs.toFixed(2)}`, t.rs == null ? undefined : t.rs >= 0 ? pal.stage2 : pal.stage4],
+        ["Weekly volume vs average", t.volRat == null ? "–" : `${t.volRat.toFixed(2)}×`],
+      ];
+  const rowH = compact ? 18 : 19;
+  ctx.font = `${fs}px ${FONT}`;
+  const labelW = rows.length ? Math.max(...rows.map((r) => ctx.measureText(r[0]).width)) : 0;
+  const valueW = rows.length ? Math.max(...rows.map((r) => ctx.measureText(r[1]).width)) : 0;
+  ctx.font = `600 ${fs + 1}px ${FONT}`;
+  const head = STAGE_NAME[t.stage] ?? STAGE_NAME[0];
+  ctx.font = `${fs}px ${FONT}`;
+  const note = compact ? "" : STAGE_NOTE[t.stage] ?? "";
+  const width = Math.max(labelW + valueW + 30, ctx.measureText(note).width + 16, 150);
+  const height = rowH + (note ? rowH : 0) + rows.length * rowH + 4;
+  const left = 8;
+  const top = bounding.height - height - 34; // above the earnings and split markers
+  ctx.fillStyle = pal.stageMaFlat.slice(0, 7) === "#9598a1" ? "rgba(19,23,34,0.88)" : "rgba(255,255,255,0.9)";
+  ctx.strokeStyle = "rgba(128,128,128,0.35)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(left, top, width, height, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = stageColor(pal, t.stage);
+  ctx.beginPath();
+  ctx.roundRect(left, top, width, rowH + 2, [4, 4, 0, 0]);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "left";
+  ctx.font = `600 ${fs + 1}px ${FONT}`;
+  ctx.fillText(head.toUpperCase(), left + 8, top + (rowH + 2) / 2);
+  const ink = pal.stageMaFlat.slice(0, 7) === "#9598a1" ? "#d1d4dc" : "#131722";
+  const soft = pal.stageMaFlat.slice(0, 7) === "#9598a1" ? "#9598a1" : "#6a6d78";
+  let yy = top + rowH + 2 + rowH / 2;
+  ctx.font = `${fs}px ${FONT}`;
+  if (note) {
+    ctx.fillStyle = ink;
+    ctx.fillText(note, left + 8, yy);
+    yy += rowH;
+  }
+  for (const [label, value, color] of rows) {
+    ctx.textAlign = "left";
+    ctx.fillStyle = soft;
+    ctx.fillText(label, left + 8, yy);
+    ctx.textAlign = "right";
+    ctx.fillStyle = color ?? ink;
+    ctx.fillText(value, left + width - 8, yy);
+    yy += rowH;
+  }
+  return true;
+}
+
+export function registerStageIndicators() {
+  for (const [name, draw] of [["LUXSTAGEBG", drawStageBg], ["LUXSTAGE", drawStage], ["LUXSTAGETABLE", drawStageTable]] as const) {
+    registerKLineIndicator({
+      name,
+      shortName: "Stage analysis",
+      series: IndicatorSeries.Price,
+      precision: 2,
+      calcParams: [0],
+      figures: [],
+      calc: (data: KLineData[]) => data.map(() => ({})),
+      draw: safeDraw(name, draw as (p: IndicatorDrawParams) => boolean),
+    });
+  }
 }

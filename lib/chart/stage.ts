@@ -1,0 +1,176 @@
+import "server-only";
+// Stage analysis (Stan Weinstein's four stages), worked out on weekly candles whatever the chart's
+// timeframe. Only the finished stages, lines and levels leave the server.
+import { ema, sma, highest, lowest } from "./pine";
+import type { Candles, Timeframe } from "./types";
+import { toWeekly } from "./weekly";
+
+const MA_LEN = 30; // weeks, simple average (as in Weinstein's book)
+const SLOPE_LB = 4; // weeks
+const FLAT = 0.75; // % move of the average over SLOPE_LB weeks that still counts as flat
+const MIN_WEEKS = 6; // a stage lasts at least this long
+const CONFIRM = 4; // weeks the average must stay flat to confirm a turn
+const LOCK = 13; // weeks to build the Stage 1 / Stage 3 box
+const BRK = 2; // % a weekly close must clear the box by
+const BUF = 3; // % below a falling average for an early Stage 3 → 4
+const RS_LEN = 52; // Mansfield relative strength, weeks
+const VOL_LEN = 10; // weeks of average volume
+const VOL_MULT = 2; // breakout-week volume vs that average
+
+type Week = { ma: number[]; slope: number[]; stage: number[]; age: number[]; volBreak: boolean[]; volRat: number[]; dist: number[]; boxHi: number[]; boxLo: number[] };
+
+/** The stage engine on weekly candles (the Pine indicator's rules, bar by bar). */
+export function stageWeekly(w: Candles, useEma = false): Week {
+  const n = w.close.length;
+  const ma = useEma ? ema(w.close, MA_LEN) : sma(w.close, MA_LEN);
+  const avg = sma(w.volume, VOL_LEN);
+  const hi26 = highest(w.high, 26);
+  const lo26 = lowest(w.low, 26);
+  const out: Week = { ma, slope: [], stage: [], age: [], volBreak: [], volRat: [], dist: [], boxHi: [], boxLo: [] };
+  let stage = 0, age = 0, notUp = 0, notDown = 0;
+  let peak = NaN, trough = NaN, sinceTrough = 0, hiSinceTrough = NaN, boxHi = NaN, boxLo = NaN;
+  for (let i = 0; i < n; i++) {
+    const close = w.close[i], high = w.high[i], low = w.low[i], m = ma[i];
+    const prevMa = i >= SLOPE_LB ? ma[i - SLOPE_LB] : NaN;
+    const slope = ((m - prevMa) / prevMa) * 100;
+    const avgVol = i > 0 ? avg[i - 1] : NaN;
+    const volRat = avgVol > 0 ? w.volume[i] / avgVol : NaN;
+    notUp = slope <= FLAT ? notUp + 1 : 0;
+    notDown = slope >= -FLAT ? notDown + 1 : 0;
+    const mature = age >= MIN_WEEKS;
+    const maNotDn = slope >= -FLAT;
+    const maDn = slope < -FLAT;
+    let s = stage;
+    if (!Number.isFinite(slope)) s = 0;
+    else if (stage === 0) s = close > m && slope > FLAT ? 2 : close < m && maDn ? 4 : close < m ? 1 : 3;
+    else if (stage === 1 && mature) {
+      if (close > boxHi * (1 + BRK / 100) && close > m && maNotDn) s = 2;
+      else if (close < boxLo * (1 - BRK / 100)) s = 4;
+    } else if (stage === 2 && mature && notUp >= CONFIRM) s = 3;
+    else if (stage === 3 && mature) {
+      if (close > boxHi * (1 + BRK / 100) && maNotDn) s = 2;
+      else if ((age > LOCK && close < boxLo * (1 - BRK / 100)) || (maDn && close < m * (1 - BUF / 100) && close < boxLo)) s = 4;
+    } else if (stage === 4 && mature && notDown >= CONFIRM && sinceTrough >= CONFIRM) s = 1;
+
+    const prev = stage;
+    const volBreak = (prev === 1 || prev === 3) && s === 2 && volRat >= VOL_MULT;
+    age = s === prev ? age + 1 : 1;
+    stage = s;
+
+    if (s !== prev) {
+      if (s === 2) {
+        peak = prev === 0 ? hi26[i] : high;
+        boxHi = boxLo = NaN;
+      } else if (s === 3) {
+        boxHi = prev === 0 ? hi26[i] : Number.isNaN(peak) ? high : peak;
+        boxLo = prev === 0 ? lo26[i] : low;
+      } else if (s === 4) {
+        trough = prev === 0 ? lo26[i] : low;
+        sinceTrough = 0;
+        hiSinceTrough = high;
+        boxHi = boxLo = NaN;
+      } else if (s === 1) {
+        boxLo = prev === 0 ? lo26[i] : Number.isNaN(trough) ? low : trough;
+        boxHi = prev === 0 ? hi26[i] : Number.isNaN(hiSinceTrough) ? high : Math.max(hiSinceTrough, high);
+      }
+    } else if (s === 2) peak = Math.max(peak, high);
+    else if (s === 4) {
+      if (low < trough) {
+        trough = low;
+        sinceTrough = 0;
+        hiSinceTrough = high;
+      } else {
+        sinceTrough += 1;
+        hiSinceTrough = Math.max(hiSinceTrough, high);
+      }
+    } else if (s === 3 && age <= LOCK) boxLo = Math.min(boxLo, low);
+    else if (s === 1 && age <= LOCK) boxHi = Math.max(boxHi, high);
+
+    out.slope.push(slope);
+    out.stage.push(s);
+    out.age.push(age);
+    out.volBreak.push(volBreak);
+    out.volRat.push(volRat);
+    out.dist.push(((close - m) / m) * 100);
+    out.boxHi.push(s === 1 || s === 3 ? boxHi : NaN);
+    out.boxLo.push(s === 1 || s === 3 ? boxLo : NaN);
+  }
+  return out;
+}
+
+/** Monday-based week key, the same one toWeekly uses (the week's Friday, in days). */
+function weekKey(t: number): number {
+  const day = Math.floor(t / 86_400_000);
+  const dow = (new Date(t).getUTCDay() + 6) % 7;
+  return day + ((4 - dow + 7) % 7);
+}
+
+export type StageResult = {
+  /** Stage per chart bar ("0" before there is enough history, then "1"–"4"). */
+  code: string;
+  /** The weekly average on the chart's bars, and its direction per bar: u(p), d(own), f(lat). */
+  ma: (number | null)[];
+  dir: string;
+  /** The Stage 1 / Stage 3 box. */
+  hi: (number | null)[];
+  lo: (number | null)[];
+  /** [bar, new stage, on breakout volume]. */
+  changes: [number, number, boolean][];
+  table: { stage: number; weeks: number; slope: number | null; dist: number | null; boxLo: number | null; boxHi: number | null; rs: number | null; volRat: number | null };
+};
+
+const fin = (v: number): number | null => (Number.isFinite(v) ? Number(v.toPrecision(7)) : null);
+
+/**
+ * Stage analysis for a chart: weekly results from the daily candles, shown on each bar of the chart's
+ * timeframe (a day shows its week; a month shows its last week).
+ */
+export function stageAnalysis(daily: Candles, chart: Candles, tf: Timeframe, bench: number[] | null): StageResult | null {
+  if (tf !== "D" && tf !== "W" && tf !== "M") return null;
+  const w = toWeekly(daily);
+  if (w.close.length < 2) return null;
+  const r = stageWeekly(w);
+  const keys = w.time.map(weekKey);
+  const byKey = new Map(keys.map((k, i) => [k, i]));
+  // A day or a week shows its week; a month (dated by its last trading day) shows its last week.
+  const weekOf = chart.time.map((t) => byKey.get(weekKey(t)) ?? -1);
+  const pick = <T,>(a: T[], k: number, none: T) => (k >= 0 ? a[k] : none);
+  const code = weekOf.map((k) => String(pick(r.stage, k, 0))).join("");
+  const dir = weekOf.map((k) => {
+    const s = pick(r.slope, k, NaN);
+    return !Number.isFinite(s) ? " " : s > FLAT ? "u" : s < -FLAT ? "d" : "f";
+  }).join("");
+  const changes: [number, number, boolean][] = [];
+  for (let i = 1; i < weekOf.length; i++) {
+    const a = Number(code[i - 1]), b = Number(code[i]);
+    if (b !== a && a !== 0 && b !== 0) changes.push([i, b, weekOf[i] >= 0 && r.volBreak[weekOf[i]]]);
+  }
+  // Mansfield relative strength on the weekly closes: (price ÷ index) against its 52-week average.
+  let rs: number | null = null;
+  if (bench && bench.length === daily.close.length) {
+    const wb = toWeekly({ ...daily, close: bench, open: bench, high: bench, low: bench });
+    const ratio = w.close.map((c, i) => (wb.close[i] > 0 ? c / wb.close[i] : NaN));
+    const avg = sma(ratio, RS_LEN);
+    const last = ratio.length - 1;
+    rs = fin((ratio[last] / avg[last] - 1) * 100);
+  }
+  const last = w.close.length - 1;
+  return {
+    code,
+    ma: weekOf.map((k) => fin(pick(r.ma, k, NaN))),
+    dir,
+    hi: weekOf.map((k) => fin(pick(r.boxHi, k, NaN))),
+    lo: weekOf.map((k) => fin(pick(r.boxLo, k, NaN))),
+    changes,
+    table: {
+      stage: r.stage[last],
+      weeks: r.age[last],
+      slope: fin(r.slope[last]),
+      dist: fin(r.dist[last]),
+      boxLo: fin(r.boxLo[last]),
+      boxHi: fin(r.boxHi[last]),
+      rs,
+      volRat: fin(r.volRat[last]),
+    },
+  };
+}

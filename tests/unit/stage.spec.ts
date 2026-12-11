@@ -1,0 +1,53 @@
+import { expect, test } from "@playwright/test";
+import { stageAnalysis, stageWeekly } from "@/lib/chart/stage";
+import { loadFixtures, toCandles } from "./fixtures";
+
+/** Weekly candles from a list of closes (a small range around each close, steady volume). */
+function weeks(closes: number[], vol: (i: number) => number = () => 1000) {
+  const t0 = Date.UTC(2015, 0, 2); // a Friday
+  return {
+    time: closes.map((_, i) => t0 + i * 7 * 86_400_000),
+    open: closes.map((c, i) => (i ? closes[i - 1] : c)),
+    high: closes.map((c, i) => Math.max(c, i ? closes[i - 1] : c) * 1.01),
+    low: closes.map((c, i) => Math.min(c, i ? closes[i - 1] : c) * 0.99),
+    close: closes,
+    volume: closes.map((_, i) => vol(i)),
+  };
+}
+
+test("Stage analysis: a full cycle runs 2 → 3 → 4 → 1 → 2, in Weinstein's order", () => {
+  const c: number[] = [];
+  for (let i = 0; i < 60; i++) c.push(100 + i * 2); // advance
+  for (let i = 0; i < 30; i++) c.push(218 + (i % 2 ? 3 : -3)); // top: sideways
+  for (let i = 0; i < 50; i++) c.push(215 - i * 2.5); // decline
+  for (let i = 0; i < 40; i++) c.push(92 + (i % 2 ? 2 : -2)); // base: sideways
+  const breakout = c.length;
+  for (let i = 0; i < 30; i++) c.push(110 + i * 2); // breakout and advance
+  const r = stageWeekly(weeks(c, (i) => (i === breakout ? 5000 : 1000)));
+  // The order of stages (repeats folded).
+  const order = r.stage.filter((s, i) => s !== 0 && s !== r.stage[i - 1]);
+  expect(order).toEqual([2, 3, 4, 1, 2]);
+  expect(r.stage[breakout + 2]).toBe(2);
+  // The breakout out of the base came on volume (5× the average).
+  expect(r.volBreak.some(Boolean)).toBe(true);
+  // A stage never lasts less than the minimum (6 weeks), except the one still running.
+  let run = 0;
+  for (let i = 1; i < r.stage.length; i++) {
+    if (r.stage[i] !== r.stage[i - 1] && r.stage[i - 1] !== 0) expect(run).toBeGreaterThanOrEqual(6);
+    run = r.stage[i] === r.stage[i - 1] ? run + 1 : 1;
+  }
+});
+
+test("Stage analysis on real stocks: one stage per bar, boxes only in Stages 1 and 3", () => {
+  for (const f of loadFixtures()) {
+    const d = toCandles(f.candles);
+    const s = stageAnalysis(d, d, "D", null);
+    if (!s) continue;
+    expect(s.code.length).toBe(d.close.length);
+    expect(s.code).toMatch(/^[0-4]+$/);
+    for (let i = 0; i < s.code.length; i++) {
+      if (s.hi[i] != null) expect(["1", "3"]).toContain(s.code[i]);
+      if (s.hi[i] != null && s.lo[i] != null) expect(s.hi[i]!).toBeGreaterThanOrEqual(s.lo[i]!);
+    }
+  }
+});

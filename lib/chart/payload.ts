@@ -43,6 +43,9 @@ export interface ChartPayload {
   avwap: import("./avwap").AvwapLine[];
   /** LuxSuper: the channel's upper and lower edges. */
   aura: { hi: Num[]; lo: Num[] };
+  /** Stage analysis (weekly stages 1–4, its average and box); null on intraday charts. Optional: charts
+   *  cached before it existed don't have it. */
+  stage?: import("./stage").StageResult | null;
   info: { adr: Num; rsi: Num; fromHigh52: Num; high52: Num; ema10Dist: Num };
   rs: {
     rs: Num[];
