@@ -51,3 +51,26 @@ test("Stage analysis on real stocks: one stage per bar, boxes only in Stages 1 a
     }
   }
 });
+
+test("Stage analysis: a breakout on light volume waits for price to hold above the base; on volume it counts at once", () => {
+  const c: number[] = [];
+  for (let i = 0; i < 50; i++) c.push(200 - i * 2); // decline
+  for (let i = 0; i < 40; i++) c.push(102 + (i % 2 ? 2 : -2)); // base
+  const breakout = c.length;
+  for (let i = 0; i < 20; i++) c.push(115 + i * 1.5); // out of the base
+  const quiet = stageWeekly(weeks(c));
+  const loud = stageWeekly(weeks(c, (i) => (i === breakout ? 5000 : 1000)));
+  expect(loud.stage[breakout]).toBe(2);
+  expect(quiet.stage[breakout]).toBe(1);
+  // Light volume: Stage 2 only once price has held above the box for a few weeks.
+  const first = quiet.stage.findIndex((s, i) => i >= breakout && s === 2);
+  expect(first).toBeGreaterThan(breakout + 2);
+});
+
+test("Stage analysis: Mansfield RS is below zero for a stock lagging its index", () => {
+  const c = Array.from({ length: 120 }, (_, i) => 100 + i); // rising slowly
+  const index = Array.from({ length: 120 }, (_, i) => 100 * 1.02 ** i); // rising much faster
+  const r = stageWeekly(weeks(c), index);
+  expect(r.rs[119]).toBeLessThan(0);
+  expect(stageWeekly(weeks(c)).rs.every((v) => Number.isNaN(v))).toBe(true);
+});

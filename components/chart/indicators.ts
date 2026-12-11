@@ -1784,10 +1784,10 @@ function drawStage({ ctx, indicator, visibleRange, bounding, xAxis, yAxis, kLine
   ctx.font = `600 ${fs}px ${FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  for (const [i, s, vb] of st.changes) {
+  for (const [i, s, vb, weak] of st.changes) {
     if (i < from || i > to || !kLineDataList[i]) continue;
     const below = s === 1 || s === 2;
-    const lines = vb ? [`Stage ${s}`, "Volume breakout"] : [`Stage ${s}`];
+    const lines = [`Stage ${s}`, ...(vb ? ["Volume breakout"] : []), ...(s === 2 && weak ? ["Weak RS"] : [])];
     const w = Math.max(...lines.map((t) => ctx.measureText(t).width)) + 10;
     const h = lines.length * (fs + 3) + 5;
     const cx = x(i);
@@ -1829,6 +1829,8 @@ function drawStageTable({ ctx, indicator, bounding }: IndicatorDrawParams): bool
         ["Stage box (low – high)", t.boxLo == null || t.boxHi == null ? "–" : `${price(t.boxLo)} – ${price(t.boxHi)}`],
         ["Mansfield RS vs index", t.rs == null ? "–" : `${t.rs >= 0 ? "+" : ""}${t.rs.toFixed(2)}`, t.rs == null ? undefined : t.rs >= 0 ? pal.stage2 : pal.stage4],
         ["Weekly volume vs average", t.volRat == null ? "–" : `${t.volRat.toFixed(2)}×`],
+        // Weinstein: a Stage 2 stock lagging the index is a weaker candidate.
+        ...(t.rsWeak ? ([["Caution", "RS below the index", pal.stage3]] as [string, string, string][]) : []),
       ];
   const rowH = compact ? 18 : 19;
   ctx.font = `${fs}px ${FONT}`;
