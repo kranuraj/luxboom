@@ -3351,14 +3351,15 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     { id: "sqz", label: "TTM Squeeze", on: prefs.panels.sqz, toggle: () => panel("sqz") },
     { id: "chan", label: "Deviation channel", on: prefs.panels.chan, toggle: () => panel("chan") },
     { id: "aura", label: "LuxSuper", on: prefs.panels.aura, toggle: () => panel("aura") },
-    { id: "stage", label: "Stage analysis", on: prefs.panels.stage && Boolean(payload.stage), disabled: !payload.stage, toggle: () => panel("stage") },
+    // Admins only for now: members' charts don't carry it (lib/chart/build.ts), so the switch isn't shown.
+    ...((me ? me.isAdmin : adminHint) || demo ? [{ id: "stage" as const, label: "Stage analysis", on: prefs.panels.stage && Boolean(payload.stage), disabled: !payload.stage, toggle: () => panel("stage") }] : []),
   ];
   /** The Object tree: every panel top to bottom, the price panel with its layers. */
   const treePanes: TreePane[] = fullOrder(prefs.paneOrder, PANE_DEFAULT).map((id) => {
     if (id === "candle_pane") {
       return {
         id,
-        rows: fullOrder(prefs.layers, LAYER_DEFAULT).map((l) =>
+        rows: fullOrder(prefs.layers, LAYER_DEFAULT).filter((l) => l !== "LUXSTAGE" || (me ? me.isAdmin : adminHint) || demo).map((l) =>
           l === "candles"
             ? { id: l, label: `${symbol} · ${exchange === "MKT" ? "Markets" : exchange}, ${market ? TF_SHORT[tf] : `1${tf}`}`, on: true, candles: true }
             : { id: l, label: PANEL_TITLES[LAYER_PANEL[l]], on: prefs.panels[LAYER_PANEL[l]], toggle: () => panel(LAYER_PANEL[l]) },
