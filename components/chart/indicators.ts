@@ -1784,6 +1784,28 @@ function drawStage({ ctx, indicator, visibleRange, bounding, xAxis, yAxis, kLine
   ctx.font = `600 ${fs}px ${FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
+  // Inside Stage 2: continuation entries under the candle, the start of a late stretch over it.
+  for (const [i, m] of st.marks ?? []) {
+    if (i < from || i > to || !kLineDataList[i]) continue;
+    const below = m === "C";
+    const text = below ? "Continuation" : "Late Stage 2";
+    const w = ctx.measureText(text).width + 10;
+    const h = fs + 7;
+    const cx = x(i);
+    const anchor = below ? y(kLineDataList[i].low) + 6 : y(kLineDataList[i].high) - 6;
+    const top = below ? anchor + 5 : anchor - 5 - h;
+    ctx.fillStyle = below ? pal.stage2 : pal.stage3;
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    ctx.roundRect(cx - w / 2, top, w, h, 3);
+    ctx.moveTo(cx - 4, below ? top : top + h);
+    ctx.lineTo(cx, anchor);
+    ctx.lineTo(cx + 4, below ? top : top + h);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(text, cx, top + h / 2);
+  }
   for (const [i, s, vb, weak] of st.changes) {
     if (i < from || i > to || !kLineDataList[i]) continue;
     const below = s === 1 || s === 2;
@@ -1829,6 +1851,8 @@ function drawStageTable({ ctx, indicator, bounding }: IndicatorDrawParams): bool
         ["Stage box (low – high)", t.boxLo == null || t.boxHi == null ? "–" : `${price(t.boxLo)} – ${price(t.boxHi)}`],
         ["Mansfield RS vs index", t.rs == null ? "–" : `${t.rs >= 0 ? "+" : ""}${t.rs.toFixed(2)}`, t.rs == null ? undefined : t.rs >= 0 ? pal.stage2 : pal.stage4],
         ["Weekly volume vs average", t.volRat == null ? "–" : `${t.volRat.toFixed(2)}×`],
+        ["Index stage", t.index ? `Stage ${t.index}` : "–", t.index ? stageColor(pal, t.index) : undefined],
+        ...(t.late ? ([["Caution", "Late Stage 2", pal.stage3]] as [string, string, string][]) : []),
         // Weinstein: a Stage 2 stock lagging the index is a weaker candidate.
         ...(t.rsWeak ? ([["Caution", "RS below the index", pal.stage3]] as [string, string, string][]) : []),
       ];
