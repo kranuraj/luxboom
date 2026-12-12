@@ -80,6 +80,18 @@ export async function setScreenerOn(id: number, on: boolean): Promise<{ ok: bool
   }
 }
 
+/** Whether members see this scan on their Scan tab (its name and stocks; the rules stay admin-only). */
+export async function setScreenerMembers(id: number, on: boolean): Promise<{ ok: boolean; message: string }> {
+  try {
+    const supabase = await requireAdmin();
+    const { error } = await supabase.from("screeners").update({ members: on }).eq("id", id);
+    if (error) throw error;
+    return { ok: true, message: on ? "Members can see this scan." : "Hidden from members." };
+  } catch (e) {
+    return { ok: false, message: failure(e) };
+  }
+}
+
 export async function deleteScreener(id: number): Promise<{ ok: boolean; message: string }> {
   try {
     const supabase = await requireAdmin();

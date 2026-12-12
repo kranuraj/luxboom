@@ -183,9 +183,9 @@ export function Screener({
     saveList("GD Breakout", items);
     router.push(chartUrl(items[0].exchange, items[0].symbol));
   }, [loading, rows, router]);
-  const TABS = [...SIGNAL_TABS, RT_TAB, ...(showRs ? [RS_TAB] : []), ...(showThemes ? [THEMES_TAB] : []), ...(isAdmin ? [SCAN_TAB] : [])];
+  const TABS = [...SIGNAL_TABS, RT_TAB, ...(showRs ? [RS_TAB] : []), ...(showThemes ? [THEMES_TAB] : []), SCAN_TAB];
   // GD Breakout opens first, unless the address names another tab.
-  const [tab, setTab] = useState<Tab>(() => tabFromUrl(showThemes, showRs, isAdmin));
+  const [tab, setTab] = useState<Tab>(() => tabFromUrl(showThemes, showRs, true));
   // The tab just tapped: highlighted (with a loader below) at once, its page drawn a frame later, so a tap
   // never waits for the page.
   const [pick, setPick] = useState<Tab>(tab);
@@ -364,7 +364,7 @@ export function Screener({
   // Opened from inside the app (the chart's Back), the address may change only after this first render:
   // read the tab from it again once loaded.
   useEffect(() => {
-    const fromUrl = tabFromUrl(showThemes, showRs, isAdmin);
+    const fromUrl = tabFromUrl(showThemes, showRs, true);
     setTab((cur) => (cur === fromUrl ? cur : fromUrl));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -653,7 +653,7 @@ export function Screener({
         </div>
       ) : tab === "scan" ? (
         <div id="results" role="tabpanel" aria-labelledby="tab-scan">
-          <ScanTab demo={demo} />
+          <ScanTab demo={demo} isAdmin={isAdmin || demo} />
         </div>
       ) : tab === "themes" ? (
         <div id="results" role="tabpanel" aria-labelledby="tab-themes">

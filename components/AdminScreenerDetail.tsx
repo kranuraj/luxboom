@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, Info } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { ScreenerRow } from "@/components/AdminScreeners";
+import { setScreenerMembers } from "@/app/admin/screeners/actions";
 import { SiteFooter } from "@/components/SiteFooter";
 import { StockLogo } from "@/components/StockLogo";
 import { MiniChartGrid, useViewMode, ViewToggle } from "@/components/MiniChartGrid";
@@ -30,7 +31,7 @@ export function AdminScreenerDetail({ demo, id, lines }: { demo: boolean; id: nu
     if (demo) return setHits([]);
     const sb = createClient();
     void Promise.all([
-      sb.from("screeners").select("id,name,note,rule,builtin,exchange,enabled,position,last_run,last_count,last_error").eq("id", id).maybeSingle(),
+      sb.from("screeners").select("*").eq("id", id).maybeSingle(),
       sb.from("screener_hits").select("symbol,exchange,day,info").eq("screener_id", id).limit(500),
     ]).then(([a, b]) => {
       if (a.error || b.error) return setError("Couldn't load this screener. Try again in a moment.");
@@ -87,6 +88,25 @@ export function AdminScreenerDetail({ demo, id, lines }: { demo: boolean; id: nu
             {hits?.length ?? 0} stocks · {s.exchange} · {s.last_run ? `updated ${new Date(s.last_run).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}` : "runs after the next scan"}
             {s.last_error ? " · last run failed" : ""}
           </p>
+        )}
+        {s && s.members !== undefined && (
+          <label className="scr-members">
+            <input
+              type="checkbox"
+              checked={Boolean(s.members)}
+              onChange={(e) => {
+                const on = e.target.checked;
+                setS({ ...s, members: on });
+                void setScreenerMembers(s.id, on).then((r) => {
+                  if (!r.ok) {
+                    setS({ ...s, members: !on });
+                    setError(r.message);
+                  }
+                });
+              }}
+            />{" "}
+            Members see this scan on their Scan tab (its name and stocks only)
+          </label>
         )}
         {hits && hits.length > 0 && <ViewToggle view={view} onChange={setView} />}
         {hits && hits.length > 0 && view === "grid" && (

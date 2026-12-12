@@ -73,3 +73,4 @@
 .scan-filters::-webkit-scrollbar { display: none; }
 .scan-filters .chip { flex: none; }
 .scan-search { flex: 0 0 160px; height: 34px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; }
+.scr-members { display: flex; align-items: center; gap: 6px; margin: 8px 0 14px; font-size: 14px; color: var(--ink-2); }
