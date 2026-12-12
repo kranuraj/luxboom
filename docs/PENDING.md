@@ -123,10 +123,10 @@ they confirm them.
 - [x] Security audit lead (checked: all five read policies are the gated version, so the switch is enforced): `select tablename, policyname, qual from pg_policies where schemaname='public' and tablename in ('themes','theme_feed','theme_history','rs_daily','rs_meta');`. Any row whose qual lacks `setting_on(...)` means the Themes/RS "show to members" switch isn't enforced; tell Claude.
 - [x] Security audit lead: is_member checked (live-session version, no registration check).
 - [x] Run `supabase/device-limit.sql` in the Supabase SQL editor (database enforces the 2-device limit for direct API sign-ins too).
-- [ ] Security audit lead: check Vercel Firewall for a rate limit on POSTs to /login (forged failed-login reports).
+- [x] (Done 12 Dec: rate limit 300/min per IP covers /login.) Security audit lead: check Vercel Firewall for a rate limit on POSTs to /login (forged failed-login reports).
 
-- [ ] Vercel → luxboom-txfl → Firewall: turn the firewall on, set **AI Bots** to Deny, turn on **Bot Protection** (Challenge), and add a rate-limit rule (300 requests per minute per IP, deny for 10 minutes). The API can't create the firewall for this project, so this is a dashboard step.
-- [x] (Done 12 Dec: firewall on, AI Bots Deny, Bot Protection Challenge, rate limit published.) Supabase → Authentication → Sessions: inactivity timeout 7 days; JWT expiry 600 seconds (so a signed-out device loses access within 10 minutes).
+- [x] (Done 12 Dec: firewall on, AI Bots Deny, Bot Protection Challenge, rate limit published.) Vercel → luxboom-txfl → Firewall: turn the firewall on, set **AI Bots** to Deny, turn on **Bot Protection** (Challenge), and add a rate-limit rule (300 requests per minute per IP, deny for 10 minutes). The API can't create the firewall for this project, so this is a dashboard step.
+- [ ] Supabase → Authentication → Sessions: inactivity timeout 7 days; JWT expiry 600 seconds (so a signed-out device loses access within 10 minutes).
 - [ ] Supabase → Authentication → Passwords: turn on leaked-password protection and a minimum length of 10.
 - [ ] Supabase → Settings → API → Max rows: 1000 (caps how much one request can download).
 - [ ] GitHub → Settings → Code security: turn on Dependabot alerts, secret scanning and push protection.
