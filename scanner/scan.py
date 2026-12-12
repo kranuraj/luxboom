@@ -76,6 +76,10 @@ EQUITY_LIST_URLS = [
     "https://archives.nseindia.com/content/equities/EQUITY_L.csv",
 ]
 # NSE's list of stocks with futures & options (market lots per expiry); refreshed every NSE scan.
+PRICE_BAND_URLS = [
+    "https://nsearchives.nseindia.com/content/equities/sec_list.csv",
+    "https://archives.nseindia.com/content/equities/sec_list.csv",
+]
 FNO_LIST_URLS = [
     "https://nsearchives.nseindia.com/content/fo/fo_mktlots.csv",
     "https://archives.nseindia.com/content/fo/fo_mktlots.csv",
@@ -945,6 +949,45 @@ def write_fno(universe: set[str]) -> None:
     annotate("notice", f"FnO: {len(stocks)} F&O stocks.")
 
 
+def write_price_bands(universe: set[str]) -> None:
+    """Each stock's circuit band (%) for the chart's chip; F&O and "No Band" stocks are left out.
+    A failure here never fails the scan."""
+    import csv
+    import io
+
+    bands: dict[str, float] = {}
+    for url in PRICE_BAND_URLS:
+        try:
+            r = requests.get(url, headers=HEADERS, timeout=30)
+            r.raise_for_status()
+            for row in csv.DictReader(io.StringIO(r.text)):
+                sym = (row.get("Symbol") or "").strip().upper()
+                try:
+                    band = float((row.get("Band") or "").strip())
+                except ValueError:
+                    continue  # "No Band"
+                # A stock can be listed in more than one series; the EQ row wins.
+                if sym and (sym not in bands or (row.get("Series") or "").strip() == "EQ"):
+                    bands[sym] = band
+            if bands:
+                break
+        except Exception as e:  # noqa: BLE001
+            log(f"Price bands from {url} failed: {e}")
+    if not bands:
+        annotate("warning", "Circuit: couldn't download NSE's price bands; keeping the stored ones.")
+        return
+    fno = fno_symbols() or set()
+    rows = [{"symbol": s, "band": b} for s, b in sorted(bands.items()) if s in universe and s not in fno]
+    if len(rows) < 500:
+        annotate("warning", f"Circuit: only {len(rows)} price bands found; keeping the stored ones.")
+        return
+    now = datetime.now(timezone.utc).isoformat()
+    for i in range(0, len(rows), 1000):
+        sb("POST", "price_bands", json=[{**r, "updated_at": now} for r in rows[i : i + 1000]], headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+    sb("DELETE", f"price_bands?updated_at=lt.{quote(now, safe='')}")
+    annotate("notice", f"Circuit: {len(rows)} price bands.")
+
+
 def main() -> int:
     exchange = (sys.argv[1] if len(sys.argv) > 1 else "NSE").upper()
     if exchange not in YAHOO_SUFFIX:
@@ -1168,6 +1211,10 @@ def main() -> int:
             write_fno(set(symbols))
         except Exception as e:  # noqa: BLE001
             annotate("warning", f"FnO: list not updated ({type(e).__name__}: {str(e)[:200]}). Run supabase/fno.sql if you haven't.")
+        try:
+            write_price_bands(set(symbols))
+        except Exception as e:  # noqa: BLE001
+            annotate("warning", f"Circuit: price bands not updated ({type(e).__name__}: {str(e)[:200]}). Run supabase/price-bands.sql if you haven't.")
 
     if rs_closes is not None and rs_rows:
         try:

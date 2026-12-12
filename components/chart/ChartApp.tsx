@@ -46,6 +46,7 @@ import { IndicatorIcon } from "./IndicatorIcon";
 import { toast } from "@/lib/toast";
 import { CHART_RS_BENCHMARKS } from "@/lib/rs";
 import { WatchStar } from "@/components/WatchStar";
+import { loadBand } from "@/lib/price-band";
 import { StockSearch } from "./StockSearch";
 import { preloadSearchLists } from "@/lib/chart/search-data";
 import { StockWheel } from "./StockWheel";
@@ -588,6 +589,16 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const last = candles.close.length - 1;
   // The candle under the crosshair (pressing or hovering), shown in the header as TradingView does.
   const [hover, setHover] = useState<{ k: KLineData; prev: number | null } | null>(null);
+  // The circuit chip beside the price: NSE stocks with a price band (not F&O).
+  const [band, setBand] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    setBand(null);
+    loadBand(demo, exchange, symbol).then((b) => live && setBand(b), () => {});
+    return () => {
+      live = false;
+    };
+  }, [demo, exchange, symbol]);
   /** Markets: bumps on each live price, so the price and change at the top follow the forming candle. */
   const [, setLiveTick] = useState(0);
   useEffect(() => setHover(null), [payload]);
@@ -3521,6 +3532,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     return <span className={d > 0 ? "up" : d < 0 ? "down" : ""}>{signed(d)} ({d > 0 ? "+" : d < 0 ? "−" : ""}{Math.abs((d / prev) * 100).toFixed(2)}%)</span>;
   };
   const tone = (c: number, o: number) => (c >= o ? "up" : "down");
+  const circuit = band != null && !hover ? (
+    <span className="ct-circuit" title={`Circuit limit ${band}% (NSE price band)`}>
+      C <b>{band}%</b>
+    </span>
+  ) : null;
   const legend = hover ? (
     <>
       {(["O", "H", "L", "C"] as const).map((k) => {
@@ -3538,6 +3554,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     <>
       <span className={change > 0 ? "up" : change < 0 ? "down" : ""}>{price(candles.close[last])}</span>
       {move(candles.close[last], last > 0 ? candles.close[last - 1] : null)}
+      {circuit}
     </>
   );
 

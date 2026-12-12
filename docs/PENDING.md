@@ -6,6 +6,7 @@ they confirm them.
 
 ## Needed now
 
+- [ ] **Circuit chip on the chart:** run `supabase/price-bands.sql` in Supabase → SQL Editor, then tell Claude ("bands sql done"). Must run before the merge (the scan writes this table; the chart reads it).
 - [x] **Stage 2 scan:** (ran 12 Dec) run `supabase/stage2.sql` in Supabase → SQL Editor. Then tell Claude it ran (the scan code waits for it).
 - [x] **RS Rating column:** (ran 12 Dec) run `supabase/rs-rating.sql` in Supabase → SQL Editor, then tell Claude. Must run before the merge (the scanner writes this column).
 - [x] **Trend Template column:** (ran 12 Dec) run `supabase/trend-template.sql` in Supabase → SQL Editor, then tell Claude. Must run before the merge.
