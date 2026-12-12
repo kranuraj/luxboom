@@ -129,7 +129,7 @@ they confirm them.
 - [x] Supabase → access token expiry 600 seconds (set 12 Dec; inactivity timeout skipped: Pro only) (so a signed-out device loses access within 10 minutes).
 - [x] Supabase → Passwords: minimum 10 set (12 Dec); forms and generated passwords now 10+. Leaked-password protection skipped (Pro only; members get admin-made passwords).
 - [x] Supabase → Max rows: default 1000 (setting not shown in the new Data API page; 12 Dec).
-- [ ] GitHub → Settings → Code security: turn on Dependabot alerts, secret scanning and push protection.
+- [x] GitHub → dependency graph + Dependabot alerts on (12 Dec). Secret scanning / push protection not available (private repo, free plan).
 - [x] Decide on purging the old readable signal engine from git history (rewrites history; needs your explicit OK).
 
 ## Next to build (owner's ideas)
