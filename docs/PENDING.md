@@ -108,7 +108,7 @@ they confirm them.
 
 ## Lower priority
 
-- [ ] Supabase Auth: limit the redirect list to the live site; token lifetime about 600 seconds.
+- [x] Supabase Auth: redirect list is only the live site's /auth/callback (checked 12 Dec). Token lifetime: see the JWT line below.
 - [x] GitHub: failed scheduled jobs now open an issue (GitHub emails you).
 - [x] Optional: drop the unused Performance table in Supabase (SQL editor: `drop table if exists public.perf_feed;`).
 - [x] Delete merged branches on GitHub (done; `weekly` merged, delete it too).
