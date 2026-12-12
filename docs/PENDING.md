@@ -127,7 +127,7 @@ they confirm them.
 
 - [x] (Done 12 Dec: firewall on, AI Bots Deny, Bot Protection Challenge, rate limit published.) Vercel → luxboom-txfl → Firewall: turn the firewall on, set **AI Bots** to Deny, turn on **Bot Protection** (Challenge), and add a rate-limit rule (300 requests per minute per IP, deny for 10 minutes). The API can't create the firewall for this project, so this is a dashboard step.
 - [x] Supabase → access token expiry 600 seconds (set 12 Dec; inactivity timeout skipped: Pro only) (so a signed-out device loses access within 10 minutes).
-- [x] Supabase → Passwords: minimum 10 set (12 Dec); forms and generated passwords now 10+. Leaked-password protection: Pro only?
+- [x] Supabase → Passwords: minimum 10 set (12 Dec); forms and generated passwords now 10+. Leaked-password protection skipped (Pro only; members get admin-made passwords).
 - [x] Supabase → Max rows: default 1000 (setting not shown in the new Data API page; 12 Dec).
 - [ ] GitHub → Settings → Code security: turn on Dependabot alerts, secret scanning and push protection.
 - [x] Decide on purging the old readable signal engine from git history (rewrites history; needs your explicit OK).
