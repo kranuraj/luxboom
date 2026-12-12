@@ -30,6 +30,8 @@ export type RsRow = {
   adrPct: number | null;
   /** RS Rating 1–99 (O'Neil style) against the RS benchmark (null before supabase/rs-rating.sql). */
   rsRating?: number | null;
+  /** Passes Minervini's Trend Template (all 8 rules). */
+  tt?: boolean;
   rsi: number | null;
   /** 70+: RSI (14) first closed above 70 on the row's day (the chart's Momentum mark). */
   rsi70: boolean;

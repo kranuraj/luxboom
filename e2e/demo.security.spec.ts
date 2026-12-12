@@ -63,12 +63,12 @@ test("AI crawlers and scripted clients are refused; preview bots and browsers ar
   expect(browser.headers()["x-robots-tag"]).toContain("noai");
 });
 
-test("members can't select, copy, right-click or print; no on-screen watermark", async ({ page }) => {
+test("members can't select, copy or print (right-click allowed); no on-screen watermark", async ({ page }) => {
   await page.goto("/?guard=1");
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
   await expect(page.locator(".guard-watermark")).toHaveCount(0);
   expect(await page.evaluate(() => getComputedStyle(document.body).userSelect)).toBe("none");
-  // Copy and right-click events are cancelled.
+  // Copy is cancelled; right-click is allowed.
   const cancelled = await page.evaluate(() => {
     const target = document.querySelector("tbody .symbol")!;
     const copy = new Event("copy", { bubbles: true, cancelable: true });
@@ -77,7 +77,7 @@ test("members can't select, copy, right-click or print; no on-screen watermark",
     target.dispatchEvent(menu);
     return [copy.defaultPrevented, menu.defaultPrevented];
   });
-  expect(cancelled).toEqual([true, true]);
+  expect(cancelled).toEqual([true, false]);
   // The search box still takes text.
   await page.getByRole("searchbox", { name: "Search stocks" }).fill("SUN");
   await expect(page.getByRole("searchbox", { name: "Search stocks" })).toHaveValue("SUN");

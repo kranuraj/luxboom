@@ -181,6 +181,20 @@ def luxrs(df: pd.DataFrame, bench: pd.Series, year: int = YEAR) -> list[dict] | 
         perf = sum(w * (base_rs / np.roll(base_rs, k * q)) for w, k in ((2, 1), (1, 2), (1, 3), (1, 4))) / 5
     perf[: year] = np.nan
 
+    # Minervini's Trend Template (all but the RS Rating rule, added in add_ratings). Weekly candles use
+    # the same spans in weeks (10/30/40, rising over 4 weeks).
+    wk = year < 100
+    a50, a150, a200 = (close_s.rolling(n, min_periods=n).mean().to_numpy() for n in ((10, 30, 40) if wk else (50, 150, 200)))
+    up = 4 if wk else 21
+    low52 = close_s.rolling(year, min_periods=year).min().to_numpy()
+    with np.errstate(invalid="ignore"):
+        tt = (
+            (close > a150) & (close > a200) & (a150 > a200)
+            & (a200 > np.roll(a200, up)) & (a50 > a150) & (close > a50)
+            & (close >= low52 * 1.3) & (close >= highest52 * 0.75)
+        )
+    tt[: year] = False
+
     days = [d.strftime("%Y-%m-%d") for d in idx]
     ltp = rounded(close[-1])
     out = []
@@ -207,6 +221,7 @@ def luxrs(df: pd.DataFrame, bench: pd.Series, year: int = YEAR) -> list[dict] | 
                 "ema_order": ema_order_at(emas, i),
                 "ltp": ltp,
                 "_perf": float(perf[i]) if np.isfinite(perf[i]) else None,
+                "_tt": bool(tt[i]),
             }
         )
     return out
@@ -225,3 +240,5 @@ def add_ratings(rows: list[dict]) -> None:
         n = len(items)
         for k, (_, r) in enumerate(items):
             r["rs_rating"] = max(1, min(99, int(k / max(n - 1, 1) * 98) + 1))
+    for r in rows:
+        r["tt"] = bool(r.pop("_tt", False) and (r["rs_rating"] or 0) >= 70)

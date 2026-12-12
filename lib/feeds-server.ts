@@ -73,8 +73,8 @@ export const cachedRs = unstable_cache(
   async (exchange: Exchange, tf: Timeframe, filters: RsFilters, fno: string[] | null, _scan: string): Promise<RsRow[]> => {
     const supabase = await serverClient();
     const read = (columns: string) => Promise.all(Array.from({ length: Math.ceil(RS_LIMIT / 1000) }, (_, i) => rsPage(supabase, exchange, filters, fno, tf, i, columns)));
-    let pages = await read(`${COLUMNS}, adr_pct, rs_rating`);
-    if (pages.some((p) => p.error && /adr_pct|rs_rating/.test(p.error.message))) pages = await read(COLUMNS);
+    let pages = await read(`${COLUMNS}, adr_pct, rs_rating, tt`);
+    if (pages.some((p) => p.error && /adr_pct|rs_rating|tt/.test(p.error.message))) pages = await read(COLUMNS);
     const failed = pages.find((p) => p.error);
     if (failed) throw new Error(failed.error!.message); // not cached: the browser reads it itself
     return pages.flatMap((p) => (p.data ?? []) as unknown as RsDb[]).map((r) => rsRow(exchange, r));

@@ -39,7 +39,7 @@ import { useProgressive } from "@/lib/progressive";
 
 const PAGE = 100;
 
-type RsSortKey = "ts" | "ms" | "rsNh" | "rsBefore" | "bg" | "high" | "ema" | "vol" | "adr" | "rsi" | "rating";
+type RsSortKey = "ts" | "ms" | "rsNh" | "rsBefore" | "bg" | "high" | "ema" | "vol" | "adr" | "rsi" | "rating" | "tt";
 
 function rsValue(r: RsRow, key: RsSortKey): number | null {
   switch (key) {
@@ -58,6 +58,8 @@ function rsValue(r: RsRow, key: RsSortKey): number | null {
       return r.rvol;
     case "adr":
       return r.adrPct;
+    case "tt":
+      return Number(Boolean(r.tt));
     case "rating":
       return r.rsRating ?? null;
     default:
@@ -274,6 +276,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
       <col className="col-rs-rating" />
       <col className="col-rs-flag" />
       <col className="col-rs-flag" />
+      <col className="col-rs-flag" />
       <col className="col-rs-bg" />
       <col className="col-rs-day" />
       <col className="col-rs-high" />
@@ -298,7 +301,8 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
         </th>
         <SortHead label="Trend" sortKey="ts" sort={sort} onSort={onSort} className="right" title="Trend Score, −100 to +100" />
         <SortHead label="Mom." sortKey="ms" sort={sort} onSort={onSort} className="right" title="Momentum Score, (RSI − 50) × 2" />
-        <SortHead label="RS Rating" sortKey="rating" sort={sort} onSort={onSort} className="right" title="RS Rating 1–99: price change vs the RS benchmark over 3, 6, 9 and 12 months (latest quarter counted twice), ranked against all stocks" />
+        <SortHead label="RS" sortKey="rating" sort={sort} onSort={onSort} className="right" title="RS Rating 1–99: price change vs the RS benchmark over 3, 6, 9 and 12 months (latest quarter counted twice), ranked against all stocks" />
+        <SortHead label="TT" sortKey="tt" sort={sort} onSort={onSort} className="center" title="Minervini Trend Template: above the 50, 150 and 200-day averages in that order, 200-day rising, 30%+ above the 52W low, within 25% of the 52W high, RS Rating 70+" />
         <SortHead label="RS NH" sortKey="rsNh" sort={sort} onSort={onSort} className="center" title="RS line at a new 52-week high" />
         <SortHead label={<>RS &gt; P</>} sortKey="rsBefore" sort={sort} onSort={onSort} className="center" title="RS line new high before price" />
         <SortHead label="Background" sortKey="bg" sort={sort} onSort={onSort} title="Trend background" />
@@ -457,7 +461,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
                       <Fragment key={`${row.symbol}-${row.day}`}>
                         {newGroup && (
                           <tr className="group-row" role="row">
-                            <th colSpan={15} scope="colgroup" role="rowheader">
+                            <th colSpan={16} scope="colgroup" role="rowheader">
                               <span className="group-label">
                                 <span className="stamp">{dayLabel(row.day, today, true)}</span>
                                 <span className="group-count rs">
@@ -558,6 +562,9 @@ function RsRowView({ row, demo }: { row: RsRow; demo: boolean }) {
       </td>
       <td role="cell" className={`c-num rs-score ${row.rsRating == null ? "" : row.rsRating >= 80 ? "metric-hot" : ""}`}>
         {row.rsRating ?? "—"}
+      </td>
+      <td role="cell" className="c-num center">
+        <Tick on={Boolean(row.tt)} label="Passes the Trend Template" />
       </td>
       <td role="cell" className="c-num center">
         <Tick on={row.rsNh} label="RS line new high" />
