@@ -6,10 +6,15 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "probe (check the source, write nothing) or all"
+        description: "probe (check the source, write nothing), all (collect, then check the charts) or check"
         type: choice
-        options: [probe, all]
+        options: [probe, all, check]
         default: probe
+      exchange:
+        description: "NSE, BSE or both"
+        type: choice
+        options: [both, NSE, BSE]
+        default: both
   # The 2nd of each month, 8:07 am IST: picks up the month's splits and bonuses (kept monthly to save minutes).
   schedule:
     - cron: "37 2 2 * *"
@@ -20,7 +25,7 @@ permissions:
 jobs:
   splits:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     defaults:
       run:
         working-directory: scanner
@@ -36,4 +41,12 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-        run: python splits.py "${{ github.event_name == 'schedule' && 'all' || inputs.mode || 'probe' }}"
+          MODE: ${{ github.event_name == 'schedule' && 'all' || inputs.mode || 'probe' }}
+          EXCHANGE: ${{ inputs.exchange || 'both' }}
+        run: |
+          for ex in NSE BSE; do
+            [ "$EXCHANGE" = both ] || [ "$EXCHANGE" = "$ex" ] || continue
+            python splits.py "$MODE" "$ex"
+            # After collecting: check every stored chart against the record.
+            if [ "$MODE" = all ]; then python splits.py check "$ex"; fi
+          done
