@@ -95,21 +95,20 @@ they confirm them.
 ## Usage safeguards (keep within the free plans)
 
 - [x] (Done 6 Dec: $0 budgets on Actions, Packages, Codespaces, AI credits, Git LFS.) GitHub → Settings → Billing → Actions spending limit: keep it at **$0**, so scans pause instead of charging.
-- [ ] Supabase → Billing: keep **Spend cap** on.
-- [ ] Vercel → Settings → Usage: turn on usage alert emails.
+- [x] Supabase → Billing: Free plan, spend cap on (checked 12 Dec).
+- [x] Vercel: Hobby plan, nothing billed; Vercel emails near limits (checked 12 Dec).
 - [ ] **Monthly (1st of the month):** check usage (scheduled task "LuxBoom monthly usage check" runs on the 1st at 10:17 am IST: GitHub minutes; Vercel and Supabase by hand):
   - GitHub Actions minutes: free limit 2,000 / month. Nov 2026 was on pace for about 2,050 (late backup scans
     repeating finished ones overnight, plus a one-off Purple check); after the `usage-trim` fix expect about 1,400–1,500.
   - Supabase egress: free limit 5 GB / month; database 500 MB.
   - Vercel bandwidth: free limit 100 GB / month, 1M function calls.
 - [x] (Done 6 Dec.) Vercel deployment retention: canceled / errored 1 day, preview 7 days, production 14 days (keeps Functions storage down).
-- [ ] If LuxBoom becomes paid / commercial: move Vercel to Pro ($20/month). Hobby is non-commercial only.
 - [x] Quick exit for scan runs with nothing new (built: late backup runs skip in seconds).
 - [x] Browser caching of the screener feed until the next scan (built: `scan-trim`; RS and RT load as before).
 
 ## Lower priority
 
-- [ ] Supabase Auth: limit the redirect list to the live site; token lifetime about 600 seconds.
+- [x] Supabase Auth: redirect list is only the live site's /auth/callback (checked 12 Dec). Token lifetime: see the JWT line below.
 - [x] GitHub: failed scheduled jobs now open an issue (GitHub emails you).
 - [x] Optional: drop the unused Performance table in Supabase (SQL editor: `drop table if exists public.perf_feed;`).
 - [x] Delete merged branches on GitHub (done; `weekly` merged, delete it too).
@@ -124,11 +123,11 @@ they confirm them.
 - [x] Security audit lead (checked: all five read policies are the gated version, so the switch is enforced): `select tablename, policyname, qual from pg_policies where schemaname='public' and tablename in ('themes','theme_feed','theme_history','rs_daily','rs_meta');`. Any row whose qual lacks `setting_on(...)` means the Themes/RS "show to members" switch isn't enforced; tell Claude.
 - [x] Security audit lead: is_member checked (live-session version, no registration check).
 - [x] Run `supabase/device-limit.sql` in the Supabase SQL editor (database enforces the 2-device limit for direct API sign-ins too).
-- [ ] Security audit lead: check Vercel Firewall for a rate limit on POSTs to /login (forged failed-login reports).
+- [x] (Done 12 Dec: rate limit 300/min per IP covers /login.) Security audit lead: check Vercel Firewall for a rate limit on POSTs to /login (forged failed-login reports).
 
-- [ ] Vercel → luxboom-txfl → Firewall: turn the firewall on, set **AI Bots** to Deny, turn on **Bot Protection** (Challenge), and add a rate-limit rule (300 requests per minute per IP, deny for 10 minutes). The API can't create the firewall for this project, so this is a dashboard step.
-- [ ] Supabase → Authentication → Sessions: inactivity timeout 7 days; JWT expiry 600 seconds (so a signed-out device loses access within 10 minutes).
-- [ ] Supabase → Authentication → Passwords: turn on leaked-password protection and a minimum length of 10.
+- [x] (Done 12 Dec: firewall on, AI Bots Deny, Bot Protection Challenge, rate limit published.) Vercel → luxboom-txfl → Firewall: turn the firewall on, set **AI Bots** to Deny, turn on **Bot Protection** (Challenge), and add a rate-limit rule (300 requests per minute per IP, deny for 10 minutes). The API can't create the firewall for this project, so this is a dashboard step.
+- [ ] Supabase → JWT expiry 600 seconds (inactivity timeout skipped: Pro only, 12 Dec) (so a signed-out device loses access within 10 minutes).
+- [x] Supabase → Passwords: minimum 10 set (12 Dec); forms and generated passwords now 10+. Leaked-password protection: Pro only?
 - [ ] Supabase → Settings → API → Max rows: 1000 (caps how much one request can download).
 - [ ] GitHub → Settings → Code security: turn on Dependabot alerts, secret scanning and push protection.
 - [x] Decide on purging the old readable signal engine from git history (rewrites history; needs your explicit OK).

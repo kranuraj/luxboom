@@ -5,7 +5,7 @@ export const MEMBER_EMAIL_DOMAIN = "members.luxboom.app";
 
 /** The member's login: 2–40 letters, numbers, dots, dashes or underscores. */
 export const USERNAME = /^[a-z0-9._-]{2,40}$/;
-export const PASSWORD_MIN = 8;
+export const PASSWORD_MIN = 10; // matches Supabase → Auth → minimum password length
 
 export const normalizeUsername = (value: string) => value.trim().replace(/^@/, "").toLowerCase();
 
@@ -28,7 +28,7 @@ export function checkPassword(value: string): string | null {
   return value.length >= PASSWORD_MIN && value.length <= 72 ? null : `Password: at least ${PASSWORD_MIN} characters.`;
 }
 
-// Short, everyday words for temporary passwords (5–6 letters, easy to read out and type).
+// Short, everyday words for temporary passwords (5–6 letters, easy to read out and type), plus 5 digits.
 const WORDS = [
   "apple", "amber", "beach", "berry", "bloom", "brave", "cedar", "cloud", "coral", "daisy",
   "dream", "eagle", "earth", "flame", "frost", "grape", "green", "happy", "honey", "lemon",
@@ -46,7 +46,7 @@ const WORDS = [
 export function generatePassword() {
   const [w, n] = crypto.getRandomValues(new Uint32Array(2));
   const word = WORDS[w % WORDS.length];
-  const digits = String(100 + (n % 900));
+  const digits = String(10000 + (n % 90000));
   return `${word}${digits}`;
 }
 
