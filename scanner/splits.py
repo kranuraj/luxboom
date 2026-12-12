@@ -184,7 +184,21 @@ def check(exchange: str, url: str, head: dict) -> int:
             if bad:
                 fixed = adjust_candles(exchange, sym, bad, url, head)
                 recent.append(f"{sym} ({', '.join(d.isoformat() for d, _ in bad)}{'' if fixed else ', not fixed'})")
-            known = {d for d, _ in events}
+            # A jump matching all the splits since it (stored candles older than the scan's window that were
+            # never rescaled for later splits): fixed the same way, as one event on that day.
+            seams = []
+            for d, m in real_jumps(recent_moves):
+                later = [r for x, r in events if x > d + timedelta(days=4)]
+                if later and not any(abs((d - x).days) <= 4 for x, _ in events):
+                    total = 1.0
+                    for r in later:
+                        total *= r
+                    if abs(m / total - 1) < 0.12:
+                        seams.append((d, m))
+            if seams:
+                fixed = adjust_candles(exchange, sym, seams, url, head)
+                recent.append(f"{sym} ({', '.join(d.isoformat() for d, _ in seams)}, older candles{'' if fixed else ', not fixed'})")
+            known = {d for d, _ in events} | {d for d, _ in seams}
             for d, m in real_jumps(recent_moves) + real_jumps(older_moves):
                 if not any(abs((d - x).days) <= 4 for x in known):
                     odd.append(f"{sym} {d.isoformat()} ({m:.2f}×)")
