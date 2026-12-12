@@ -43,7 +43,7 @@ they confirm them.
 - [x] Run in the Supabase SQL editor (starts the 7:30 pm NSE official-price scan on time): `select cron.schedule('luxboom-scan-1933', '3 14 * * 1-5', $$select public.start_scan('official')$$);`
 - [x] (Done 6 Dec.) GD Breakout check: the one-day differences came from NSE's weekend special sessions (Muhurat trading 8 Nov 2026, budget days, 2024 Saturday sessions), which our prices skipped. Now included; APTUS and HALDYNGL match TradingView exactly (except APTUS's first 6 weeks of the 3-year window, where TradingView has older history to warm up on).
 - [x] Add `ACCESS_COOKIE_SECRET` in Vercel → luxboom-txfl → Settings → Environment Variables (Production), done 28 Nov. (Its own key for the access cookie; the cookie cache already worked with the server key, so no speed change.)
-- [ ] Turn on two-factor login for the admin account.
+- [x] Two-factor on for the accounts behind LuxBoom: GitHub, Vercel, Supabase, Google (12 Dec). In-app admin 2FA not built (optional).
 - [x] Missing logos: workflow run 28 Nov added 102; 22 stocks still have no usable logo (`docs/missing-logos.md`), letter mark for those.
 - [x] Run `supabase/devices.sql` (2 devices per member, one active session; admins exempt) and merge `devices`.
 - [x] Re-run just the `is_member` function at the end of `supabase/devices.sql` (switches the one-session check back on after the rollback).
@@ -126,10 +126,10 @@ they confirm them.
 - [x] (Done 12 Dec: rate limit 300/min per IP covers /login.) Security audit lead: check Vercel Firewall for a rate limit on POSTs to /login (forged failed-login reports).
 
 - [x] (Done 12 Dec: firewall on, AI Bots Deny, Bot Protection Challenge, rate limit published.) Vercel → luxboom-txfl → Firewall: turn the firewall on, set **AI Bots** to Deny, turn on **Bot Protection** (Challenge), and add a rate-limit rule (300 requests per minute per IP, deny for 10 minutes). The API can't create the firewall for this project, so this is a dashboard step.
-- [ ] Supabase → JWT expiry 600 seconds (inactivity timeout skipped: Pro only, 12 Dec) (so a signed-out device loses access within 10 minutes).
-- [x] Supabase → Passwords: minimum 10 set (12 Dec); forms and generated passwords now 10+. Leaked-password protection: Pro only?
-- [ ] Supabase → Settings → API → Max rows: 1000 (caps how much one request can download).
-- [ ] GitHub → Settings → Code security: turn on Dependabot alerts, secret scanning and push protection.
+- [x] Supabase → access token expiry 600 seconds (set 12 Dec; inactivity timeout skipped: Pro only) (so a signed-out device loses access within 10 minutes).
+- [x] Supabase → Passwords: minimum 10 set (12 Dec); forms and generated passwords now 10+. Leaked-password protection skipped (Pro only; members get admin-made passwords).
+- [x] Supabase → Max rows: default 1000 (setting not shown in the new Data API page; 12 Dec).
+- [x] GitHub → dependency graph + Dependabot alerts on (12 Dec). Secret scanning / push protection not available (private repo, free plan).
 - [x] Decide on purging the old readable signal engine from git history (rewrites history; needs your explicit OK).
 
 ## Next to build (owner's ideas)
@@ -159,7 +159,7 @@ they confirm them.
 - [x] (Built: Admin → Screeners criteria reader.) **Paste-a-screener (owner's idea, later):** paste any screener's criteria (Chartink, Trendlyne…) and
   LuxBoom rebuilds it as a filter set on our own data.
 
-- [ ] **Splits and bonuses for every stock, all time (owner, 29 Nov).** Collect each NSE / BSE stock's full
+- [x] (Done 12 Dec: NSE + BSE records monthly; `splits.py check` fixed 202 NSE charts and marks older history for Sunday's rebuild; big jumps with no split are listed in the run summary.) **Splits and bonuses for every stock, all time (owner, 29 Nov).** Collect each NSE / BSE stock's full
   record of splits and bonuses back to its listing, kept in Supabase, and use it everywhere candles are
   built (the scan's three years, the older chart history, BSE, indexes), so every chart matches
   TradingView from the first candle. Today (fixed 29 Nov, `scanner/nse_prices.py`): NSE's newer price
