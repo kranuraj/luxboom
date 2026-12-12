@@ -25,3 +25,7 @@ grant execute on function public.is_member_scan(bigint) to authenticated;
 drop policy if exists "members read shared scan hits" on public.screener_hits;
 create policy "members read shared scan hits" on public.screener_hits for select
   using (public.is_member() and public.is_member_scan(screener_id));
+
+-- 12 Dec (owner): every scan shared with members, and new ones shared by default.
+update public.screeners set members = true;
+alter table public.screeners alter column members set default true;

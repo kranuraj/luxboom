@@ -50,6 +50,11 @@ export default async function ProfilePage() {
             <p className="admin-hint">What a stock name opens, on this device. LuxChart is the default.</p>
             <ChartChoice />
           </section>
+          <section className="profile-card" aria-labelledby="tour-title-p">
+            <h2 id="tour-title-p">Tour</h2>
+            <p className="admin-hint">A quick look around LuxBoom in 8 steps.</p>
+            <Link href="/?tour=1" className="button">Take the tour</Link>
+          </section>
           <section className="profile-card" aria-labelledby="password-title">
             <h2 id="password-title">Password</h2>
             <ChangePassword disabled={isDemo} showLinkHint={me.isAdmin} />

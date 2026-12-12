@@ -4531,3 +4531,36 @@ html.ct-going body::after {
 .screener-main .table-loader {
   margin-bottom: max(0px, calc(100dvh - 320px));
 }
+
+/* ── First-visit tour (components/Tour.tsx) ── */
+.tour-card .tour-count {
+  margin: 0 0 6px;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.tour-card p {
+  min-height: 63px;
+}
+.tour-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 16px;
+}
+.tour-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--rule-strong);
+}
+.tour-dots span.on {
+  width: 18px;
+  background: var(--ink);
+}
+.tour-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}

@@ -10,6 +10,7 @@ import { CopyGuard } from "@/components/CopyGuard";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { PinnedHead } from "@/components/PinnedHead";
 import { SearchToggle } from "@/components/SearchToggle";
+import { Tour } from "@/components/Tour";
 import { TopBar } from "@/components/TopBar";
 import { freshnessNote, StaleNotice, UpdateClock } from "@/components/UpdateClock";
 import { cache, readMeSnapshot, FRESH_MS, loadFeed, loadMe, loadWeeklyFeed, SIGNED_OUT, type Feed, type Me } from "@/lib/client-data";
@@ -226,6 +227,7 @@ export function ScreenerApp(props: Props) {
   return (
     <>
       <InstallPrompt demo={demo} />
+      {(me || demo) && !signedOut && <Tour />}
       <PinnedHead />
       <CopyGuard active={demo ? guardPreview() : Boolean(me) && !me?.isAdmin} />
       <TopBar
