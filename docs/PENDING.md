@@ -159,7 +159,7 @@ they confirm them.
 - [x] (Built: Admin → Screeners criteria reader.) **Paste-a-screener (owner's idea, later):** paste any screener's criteria (Chartink, Trendlyne…) and
   LuxBoom rebuilds it as a filter set on our own data.
 
-- [ ] **Splits and bonuses for every stock, all time (owner, 29 Nov).** Collect each NSE / BSE stock's full
+- [x] (Done 12 Dec: NSE + BSE records monthly; `splits.py check` fixed 202 NSE charts and marks older history for Sunday's rebuild; big jumps with no split are listed in the run summary.) **Splits and bonuses for every stock, all time (owner, 29 Nov).** Collect each NSE / BSE stock's full
   record of splits and bonuses back to its listing, kept in Supabase, and use it everywhere candles are
   built (the scan's three years, the older chart history, BSE, indexes), so every chart matches
   TradingView from the first candle. Today (fixed 29 Nov, `scanner/nse_prices.py`): NSE's newer price
