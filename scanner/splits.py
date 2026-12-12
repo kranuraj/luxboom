@@ -66,6 +66,20 @@ def jumps(series: dict) -> list[tuple[date, float]]:
     return out
 
 
+def real_jumps(moves: list[tuple[date, float]]) -> list[tuple[date, float]]:
+    """Big jumps, leaving out one-day bad prices (a jump undone the next day)."""
+    out = []
+    for k, (d, m) in enumerate(moves):
+        if not (m > 1 + BIG_GAP or m < 1 / (1 + BIG_GAP)):
+            continue
+        nxt = moves[k + 1][1] if k + 1 < len(moves) else 1.0
+        prv = moves[k - 1][1] if k > 0 else 1.0
+        if abs(m * nxt - 1) < 0.2 or abs(m * prv - 1) < 0.2:
+            continue
+        out.append((d, m))
+    return out
+
+
 def unadjusted(moves: list[tuple[date, float]], day: date, ratio: float) -> bool:
     """True when the price still jumps by about the split's ratio on its ex-date (a few days' slack)."""
     if ratio < 1.15 and ratio > 1 / 1.15:
@@ -73,6 +87,60 @@ def unadjusted(moves: list[tuple[date, float]], day: date, ratio: float) -> bool
     for d, m in moves:
         if abs((d - day).days) <= 4 and abs(m / ratio - 1) < 0.12:
             return True
+    return False
+
+
+def adjust_candles(exchange: str, sym: str, events: list[tuple[date, float]], url: str, head: dict) -> bool:
+    """Scales the stored chart candles before each missed ex-date by its ratio (volumes the other way),
+    as the scan does for the splits it catches. Only quarters that hold earlier candles are rewritten."""
+    import hashlib  # noqa: PLC0415
+
+    from chart_history import rest  # noqa: PLC0415
+
+    q = requests.utils.quote(sym, safe="")
+    try:
+        rows = rest(f"chart_candles?exchange=eq.{exchange}&symbol=eq.{q}&select=period,days,open,high,low,close,volume")
+        for row in rows:
+            changed = False
+            for i, n in enumerate(row["days"]):
+                day = EPOCH + timedelta(days=n)
+                f = 1.0
+                for d, r in events:
+                    # The candle sits before the jump: find the jump's exact day near the recorded date.
+                    if day < d - timedelta(days=4) or (day < d + timedelta(days=4) and jump_after(rows, n, r)):
+                        f *= r
+                if f != 1.0:
+                    for k in ("open", "high", "low", "close"):
+                        if row[k][i] is not None:
+                            row[k][i] = round(row[k][i] / f, 4)
+                    if row["volume"][i] is not None:
+                        row["volume"][i] = round(row["volume"][i] * f)
+                    changed = True
+            if changed:
+                body = {k: row[k] for k in ("days", "open", "high", "low", "close", "volume")}
+                body["hash"] = hashlib.sha1(json.dumps(body, separators=(",", ":")).encode()).hexdigest()
+                requests.patch(
+                    f"{url}/rest/v1/chart_candles?exchange=eq.{exchange}&symbol=eq.{q}&period=eq.{row['period']}",
+                    headers={**head, "Content-Type": "application/json", "Prefer": "return=minimal"},
+                    json=body,
+                    timeout=60,
+                ).raise_for_status()
+        return True
+    except Exception as e:  # noqa: BLE001
+        log(f"  {sym}: candles not adjusted ({e})")
+        return False
+
+
+def jump_after(rows: list[dict], n: int, ratio: float) -> bool:
+    """True when the candle on day n is the last one before a jump of about `ratio` (close → next open)."""
+    seq = sorted((d, o, c) for r in rows for d, o, c in zip(r["days"], r["open"], r["close"]))
+    for k in range(len(seq) - 1):
+        if seq[k][0] == n:
+            c, o = seq[k][2], seq[k + 1][1]
+            if c and o and abs((c / o) / ratio - 1) < 0.12:
+                return True
+            # Not the last candle before the jump: is a later candle (still before the ex-date) the one?
+            return any(seq[j][2] and seq[j + 1][1] and abs((seq[j][2] / seq[j + 1][1]) / ratio - 1) < 0.12 for j in range(k + 1, min(k + 6, len(seq) - 1)))
     return False
 
 
@@ -112,12 +180,13 @@ def check(exchange: str, url: str, head: dict) -> int:
             events = record_of.get(sym, [])
             if any(unadjusted(older_moves, d, r) for d, r in events):
                 stale.append(sym)
-            bad = [d for d, r in events if unadjusted(recent_moves, d, r)]
+            bad = [(d, r) for d, r in events if unadjusted(recent_moves, d, r)]
             if bad:
-                recent.append(f"{sym} ({', '.join(d.isoformat() for d in bad)})")
+                fixed = adjust_candles(exchange, sym, bad, url, head)
+                recent.append(f"{sym} ({', '.join(d.isoformat() for d, _ in bad)}{'' if fixed else ', not fixed'})")
             known = {d for d, _ in events}
-            for d, m in recent_moves + older_moves:
-                if (m > 1 + BIG_GAP or m < 1 / (1 + BIG_GAP)) and not any(abs((d - x).days) <= 4 for x in known):
+            for d, m in real_jumps(recent_moves) + real_jumps(older_moves):
+                if not any(abs((d - x).days) <= 4 for x in known):
                     odd.append(f"{sym} {d.isoformat()} ({m:.2f}×)")
     if stale:
         requests.post(
@@ -130,7 +199,7 @@ def check(exchange: str, url: str, head: dict) -> int:
         [
             f"## {exchange} splits and bonuses check",
             f"- Older history still unadjusted: **{len(stale)}** (marked for Sunday's rebuild){': ' + ', '.join(stale[:60]) if stale else ''}",
-            f"- Scan candles still unadjusted: **{len(recent)}**{': ' + ', '.join(recent[:60]) if recent else ''}",
+            f"- Chart candles (last 3 years) that were unadjusted, now fixed: **{len(recent)}**{': ' + ', '.join(recent[:60]) if recent else ''}",
             f"- Big jumps with no split on record (demergers, rights; look by hand): **{len(odd)}**",
             *[f"  - {o}" for o in odd[:80]],
         ]
