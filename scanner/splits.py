@@ -20,6 +20,7 @@ import json
 import os
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
 import requests
@@ -84,7 +85,8 @@ def check(exchange: str, url: str, head: dict) -> int:
     stocks = chart_symbols(exchange)
     log(f"{exchange}: {len(stocks)} charts, {len(record_of)} with splits or bonuses on record")
     stale, recent, odd = [], [], []
-    for k, sym in enumerate(stocks, 1):
+
+    def moves_of(sym: str) -> tuple[str, list, list] | None:
         try:
             rows = rest(f"chart_candles?exchange=eq.{exchange}&symbol=eq.{requests.utils.quote(sym, safe='')}&select=days,open,close&order=period")
             recent_moves = jumps({k: [v for r in rows for v in r[k]] for k in ("days", "open", "close")})
@@ -94,21 +96,29 @@ def check(exchange: str, url: str, head: dict) -> int:
                 raw = res.content
                 body = json.loads(gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw)
                 older_moves = jumps(body)
+            return sym, recent_moves, older_moves
         except Exception as e:  # noqa: BLE001
             log(f"  {sym}: not checked ({e})")
-            continue
-        events = record_of.get(sym, [])
-        if any(unadjusted(older_moves, d, r) for d, r in events):
-            stale.append(sym)
-        bad = [d for d, r in events if unadjusted(recent_moves, d, r)]
-        if bad:
-            recent.append(f"{sym} ({', '.join(d.isoformat() for d in bad)})")
-        known = {d for d, _ in events}
-        for d, m in recent_moves + older_moves:
-            if (m > 1 + BIG_GAP or m < 1 / (1 + BIG_GAP)) and not any(abs((d - x).days) <= 4 for x in known):
-                odd.append(f"{sym} {d.isoformat()} ({m:.2f}×)")
-        if k % 200 == 0:
-            log(f"  {k}/{len(stocks)}")
+            return None
+
+    # Many charts at once: the time goes in waiting for the network.
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        for k, got in enumerate(pool.map(moves_of, stocks), 1):
+            if k % 500 == 0:
+                log(f"  {k}/{len(stocks)}")
+            if got is None:
+                continue
+            sym, recent_moves, older_moves = got
+            events = record_of.get(sym, [])
+            if any(unadjusted(older_moves, d, r) for d, r in events):
+                stale.append(sym)
+            bad = [d for d, r in events if unadjusted(recent_moves, d, r)]
+            if bad:
+                recent.append(f"{sym} ({', '.join(d.isoformat() for d in bad)})")
+            known = {d for d, _ in events}
+            for d, m in recent_moves + older_moves:
+                if (m > 1 + BIG_GAP or m < 1 / (1 + BIG_GAP)) and not any(abs((d - x).days) <= 4 for x in known):
+                    odd.append(f"{sym} {d.isoformat()} ({m:.2f}×)")
     if stale:
         requests.post(
             f"{url}/rest/v1/chart_history_stale",
