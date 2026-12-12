@@ -174,6 +174,13 @@ def luxrs(df: pd.DataFrame, bench: pd.Series, year: int = YEAR) -> list[dict] | 
     emas = {n: pine_ema(close, n) for n in EMA_LENGTHS}
     vol_prev = pd.Series(volume).shift(1).rolling(21, min_periods=21).mean().to_numpy()
 
+    # RS Rating (O'Neil style): the price change against the benchmark over the last 3, 6, 9 and 12
+    # months, the latest quarter counted twice; ranked across all stocks in add_ratings.
+    q = year // 4
+    with np.errstate(divide="ignore", invalid="ignore"):
+        perf = sum(w * (base_rs / np.roll(base_rs, k * q)) for w, k in ((2, 1), (1, 2), (1, 3), (1, 4))) / 5
+    perf[: year] = np.nan
+
     days = [d.strftime("%Y-%m-%d") for d in idx]
     ltp = rounded(close[-1])
     out = []
@@ -199,6 +206,22 @@ def luxrs(df: pd.DataFrame, bench: pd.Series, year: int = YEAR) -> list[dict] | 
                 "rsi70": bool(i > 0 and rsi[i] > 70 and not rsi[i - 1] > 70),
                 "ema_order": ema_order_at(emas, i),
                 "ltp": ltp,
+                "_perf": float(perf[i]) if np.isfinite(perf[i]) else None,
             }
         )
     return out
+
+
+def add_ratings(rows: list[dict]) -> None:
+    """RS Rating 1–99 per day: each stock's percentile among all stocks that day (O'Neil's scale)."""
+    by_day: dict[str, list[dict]] = {}
+    for r in rows:
+        p = r.pop("_perf", None)
+        r["rs_rating"] = None
+        if p is not None:
+            by_day.setdefault(r["day"], []).append((p, r))
+    for items in by_day.values():
+        items.sort(key=lambda x: x[0])
+        n = len(items)
+        for k, (_, r) in enumerate(items):
+            r["rs_rating"] = max(1, min(99, int(k / max(n - 1, 1) * 98) + 1))

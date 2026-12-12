@@ -184,6 +184,7 @@ export function sampleRs(exchange: Exchange): { rows: RsRow[]; meta: RsMeta } {
         rsi: round(rsi, 1),
         rsi70: rsi > 70 && prevRsi <= 70,
         adrPct: round(1.6 + ((Math.abs(ms) * 7) % 70) / 10, 2),
+        rsRating: Math.max(1, Math.min(99, Math.round(50 + ts / 2))),
         emaOrder: order.split(",").map(Number),
         ltp: null,
       });

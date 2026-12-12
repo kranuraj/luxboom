@@ -39,7 +39,7 @@ import { useProgressive } from "@/lib/progressive";
 
 const PAGE = 100;
 
-type RsSortKey = "ts" | "ms" | "rsNh" | "rsBefore" | "bg" | "high" | "ema" | "vol" | "adr" | "rsi";
+type RsSortKey = "ts" | "ms" | "rsNh" | "rsBefore" | "bg" | "high" | "ema" | "vol" | "adr" | "rsi" | "rating";
 
 function rsValue(r: RsRow, key: RsSortKey): number | null {
   switch (key) {
@@ -58,6 +58,8 @@ function rsValue(r: RsRow, key: RsSortKey): number | null {
       return r.rvol;
     case "adr":
       return r.adrPct;
+    case "rating":
+      return r.rsRating ?? null;
     default:
       return r[key];
   }
@@ -269,6 +271,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
       <col className="col-rs-ltp" />
       <col className="col-rs-score" />
       <col className="col-rs-ms" />
+      <col className="col-rs-rating" />
       <col className="col-rs-flag" />
       <col className="col-rs-flag" />
       <col className="col-rs-bg" />
@@ -295,6 +298,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
         </th>
         <SortHead label="Trend" sortKey="ts" sort={sort} onSort={onSort} className="right" title="Trend Score, −100 to +100" />
         <SortHead label="Mom." sortKey="ms" sort={sort} onSort={onSort} className="right" title="Momentum Score, (RSI − 50) × 2" />
+        <SortHead label="RS Rating" sortKey="rating" sort={sort} onSort={onSort} className="right" title="RS Rating 1–99: price change vs the RS benchmark over 3, 6, 9 and 12 months (latest quarter counted twice), ranked against all stocks" />
         <SortHead label="RS NH" sortKey="rsNh" sort={sort} onSort={onSort} className="center" title="RS line at a new 52-week high" />
         <SortHead label={<>RS &gt; P</>} sortKey="rsBefore" sort={sort} onSort={onSort} className="center" title="RS line new high before price" />
         <SortHead label="Background" sortKey="bg" sort={sort} onSort={onSort} title="Trend background" />
@@ -453,7 +457,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
                       <Fragment key={`${row.symbol}-${row.day}`}>
                         {newGroup && (
                           <tr className="group-row" role="row">
-                            <th colSpan={14} scope="colgroup" role="rowheader">
+                            <th colSpan={15} scope="colgroup" role="rowheader">
                               <span className="group-label">
                                 <span className="stamp">{dayLabel(row.day, today, true)}</span>
                                 <span className="group-count rs">
@@ -551,6 +555,9 @@ function RsRowView({ row, demo }: { row: RsRow; demo: boolean }) {
       </td>
       <td role="cell" className={`c-num rs-score ${scoreTone(row.ms)}`}>
         {row.ms == null ? "—" : row.ms.toFixed(1)}
+      </td>
+      <td role="cell" className={`c-num rs-score ${row.rsRating == null ? "" : row.rsRating >= 80 ? "metric-hot" : ""}`}>
+        {row.rsRating ?? "—"}
       </td>
       <td role="cell" className="c-num center">
         <Tick on={row.rsNh} label="RS line new high" />
