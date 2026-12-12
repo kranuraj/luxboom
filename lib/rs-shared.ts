@@ -32,6 +32,7 @@ export type DbRow = {
   rsi70?: boolean | null;
   adr_pct?: number | null;
   rs_rating?: number | null;
+  tt?: boolean | null;
   ema_order: string | null;
   ltp: number | null;
 };
@@ -61,6 +62,7 @@ export function toRow(exchange: Exchange, r: DbRow): RsRow {
     rsi70: Boolean(r.rsi70),
     adrPct: num(r.adr_pct),
     rsRating: num(r.rs_rating),
+    tt: Boolean(r.tt),
     emaOrder: parseOrder(r.ema_order),
     ltp: num(r.ltp),
   };
