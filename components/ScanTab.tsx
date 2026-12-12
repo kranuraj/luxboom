@@ -25,7 +25,7 @@ const FILTERS: [Filter, string][] = [
 ];
 
 /** Admins only: the screeners made in Admin → Settings → Screeners, one chip each, their stocks below. */
-export function ScanTab({ demo }: { demo: boolean }) {
+export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: boolean }) {
   const [scans, setScans] = useState<Scan[] | null>(null);
   const [pick, setPick] = useState<number | null>(null);
   const [hits, setHits] = useState<Hit[] | null>(null);
@@ -69,12 +69,12 @@ export function ScanTab({ demo }: { demo: boolean }) {
 
   useEffect(() => {
     if (demo) return setScans([]);
-    void createClient()
-      .from("screeners")
-      .select("id,name,note,builtin,last_run")
-      .eq("enabled", true)
-      .order("position")
-      .order("id")
+    const sb = createClient();
+    // Admins see every switched-on scan; members only the ones the admin shares (names, never rules).
+    const read = isAdmin
+      ? sb.from("screeners").select("id,name,note,builtin,last_run").eq("enabled", true).order("position").order("id")
+      : sb.rpc("member_scans");
+    void read
       .then(({ data, error: e }) => {
         if (e) return setError("Couldn't load the scans. Try again in a moment.");
         const list = (data ?? []) as Scan[];
@@ -85,7 +85,7 @@ export function ScanTab({ demo }: { demo: boolean }) {
         } catch {}
         setPick(list.find((s) => s.id === saved)?.id ?? list[0]?.id ?? null);
       });
-  }, [demo]);
+  }, [demo, isAdmin]);
 
   useEffect(() => {
     if (pick == null) return;
@@ -137,7 +137,13 @@ export function ScanTab({ demo }: { demo: boolean }) {
   if (!scans.length)
     return (
       <p className="admin-hint">
-        No scans yet. Make one in <Link href="/admin/screeners">Admin → Settings → Screeners</Link>.
+        {isAdmin ? (
+          <>
+            No scans yet. Make one in <Link href="/admin/screeners">Admin → Settings → Screeners</Link>.
+          </>
+        ) : (
+          "No scans yet."
+        )}
       </p>
     );
 
@@ -145,7 +151,7 @@ export function ScanTab({ demo }: { demo: boolean }) {
     <div className="scan-tab">
       <div className="scan-chips" role="group" aria-label="Scans">
         {scans.map((s) => (
-          <button key={s.id} type="button" className="chip" aria-pressed={s.id === pick} onClick={() => setPick(s.id)} title={s.note || undefined}>
+          <button key={s.id} type="button" className="chip" aria-pressed={s.id === pick} onClick={() => setPick(s.id)} title={isAdmin ? s.note || undefined : undefined}>
             {s.name}
           </button>
         ))}

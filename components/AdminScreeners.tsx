@@ -17,6 +17,8 @@ export type ScreenerRow = {
   builtin: string | null;
   exchange: "NSE" | "BSE";
   enabled: boolean;
+  /** Shown on members' Scan tab (supabase/scan-members.sql). */
+  members?: boolean;
   position: number;
   last_run: string | null;
   last_count: number | null;
