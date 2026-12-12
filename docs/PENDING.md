@@ -192,7 +192,7 @@ they confirm them.
 - [ ] Relative Rotation Graph for themes / sectors (Leading, Weakening, Lagging, Improving from RS-Ratio and RS-Momentum).
 - [ ] Auto chart patterns (zigzag-based, as Trendoscope's open-source work) and divergence-based support / resistance.
 - [ ] Volatility-adaptive (ATR) trailing stop as an exit guide for GD Breakout signals.
-- [ ] LuxLead (leadership breakout): built 9 Dec as an admin-only scan (`supabase/luxlead.sql`); validate it (watch its hits / backtest) before showing members.
+- [x] (Shared with members 12 Dec with every scan; owner's call.) LuxLead (leadership breakout): built 9 Dec as an admin-only scan (`supabase/luxlead.sql`); validate it (watch its hits / backtest) before showing members.
 
 
 ## Alerts (stage 1 live 5 Dec)
