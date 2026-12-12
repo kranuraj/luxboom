@@ -9,7 +9,7 @@ they confirm them.
 - [x] **Stage 2 scan:** (ran 12 Dec) run `supabase/stage2.sql` in Supabase → SQL Editor. Then tell Claude it ran (the scan code waits for it).
 - [x] **RS Rating column:** (ran 12 Dec) run `supabase/rs-rating.sql` in Supabase → SQL Editor, then tell Claude. Must run before the merge (the scanner writes this column).
 - [x] **Trend Template column:** (ran 12 Dec) run `supabase/trend-template.sql` in Supabase → SQL Editor, then tell Claude. Must run before the merge.
-- [ ] **Scan tab for members:** run `supabase/scan-members.sql` in Supabase → SQL Editor, then tell Claude. Must run before the merge (members' Scan tab reads it). Stage 2 is shared; other scans stay admin-only until ticked in Admin → Screeners → the scan → "Members see this scan".
+- [x] **Scan tab for members:** (ran 12 Dec) run `supabase/scan-members.sql` in Supabase → SQL Editor, then tell Claude. Must run before the merge (members' Scan tab reads it). Stage 2 is shared; other scans stay admin-only until ticked in Admin → Screeners → the scan → "Members see this scan".
 
 - [x] **Ran `supabase/push.sql`** (owner, 5 Dec) (push notifications for alerts, 5 Dec): Supabase → SQL Editor → paste the file → Run. Then tell Claude "push sql done". Until then the push code stays on `next`.
 - [x] (Done 6 Dec, build 6.) **After push is merged:** rebuild the Android app (GitHub → Actions → Android app → Run workflow) and install the new version, so alerts show as LuxBoom notifications with the app closed.
