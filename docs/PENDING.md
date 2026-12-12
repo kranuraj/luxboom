@@ -183,7 +183,7 @@ they confirm them.
      no code waits on it).
   6. [ ] Tests on every push (CI) once the Oracle self-hosted runner exists (free minutes there).
   7. [ ] Over time: split `ChartApp.tsx` (3,400 lines) into hooks; one shared hook for the three screeners.
-  8. [ ] Product ideas: first-visit tour, "add top 5 breakouts" for an empty watch list, data-freshness line
+  8. [ ] Product ideas (first-visit tour done 12 Dec): "add top 5 breakouts" for an empty watch list, data-freshness line
      on the screener, alerts via web push, focus ring on grid cards.
 
 ## Future ideas (from the indicator research, not started)
