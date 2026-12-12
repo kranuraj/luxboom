@@ -74,3 +74,17 @@ test("Stage analysis: Mansfield RS is below zero for a stock lagging its index",
   expect(r.rs[119]).toBeLessThan(0);
   expect(stageWeekly(weeks(c)).rs.every((v) => Number.isNaN(v))).toBe(true);
 });
+
+test("Stage analysis: a steep advance is marked late; a pullback to the average and a new high on volume is a continuation", () => {
+  const c: number[] = [];
+  for (let i = 0; i < 40; i++) c.push(100 + i); // steady advance (Stage 2)
+  for (let i = 0; i < 8; i++) c.push(139 - i * 1.5); // pullback towards the rising average
+  const pop = c.length;
+  for (let i = 0; i < 6; i++) c.push(145 + i * 3); // new highs (on volume at `pop`)
+  for (let i = 0; i < 30; i++) c.push(160 * 1.04 ** i); // runaway: far above the average
+  const r = stageWeekly(weeks(c, (i) => (i === pop ? 3000 : 1000)));
+  expect(r.stage[pop]).toBe(2);
+  expect(r.cont[pop]).toBe(true);
+  expect(r.late[c.length - 1]).toBe(true);
+  expect(r.late.slice(0, 40).some(Boolean)).toBe(false);
+});

@@ -13,7 +13,7 @@ test("RS tab opens with RS line new high on and results grouped by session", asy
   await expect(rows(page).first()).toBeVisible();
   await expect(page.locator("#rs-results .group-row").first()).toBeVisible();
   // Every row shown has the RS new high tick.
-  const ticks = await rows(page).evaluateAll((trs) => trs.map((tr) => Boolean(tr.querySelectorAll("td")[5]?.querySelector(".rs-tick"))));
+  const ticks = await rows(page).evaluateAll((trs) => trs.map((tr) => Boolean(tr.querySelectorAll("td")[6]?.querySelector(".rs-tick"))));
   expect(ticks.every(Boolean)).toBe(true);
   await expect(page.getByText(/vs Nifty 500/)).toHaveCount(0);
 });

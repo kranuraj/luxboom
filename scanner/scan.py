@@ -1171,12 +1171,14 @@ def main() -> int:
 
     if rs_closes is not None and rs_rows:
         try:
+            luxrs.add_ratings(rs_rows)
             write_rs(exchange, rs_rows, scanned, set(symbols), rs_bench, latest_bar, "confirmed" if closed else "provisional")
         except Exception as e:  # noqa: BLE001
             annotate("warning", f"RS: readings not updated ({type(e).__name__}: {str(e)[:200]}). Run supabase/rs.sql if you haven't.")
 
     if do_weekly and rs_closes is not None and rs_weekly_rows:
         try:
+            luxrs.add_ratings(rs_weekly_rows)
             write_rs(exchange, rs_weekly_rows, scanned, set(symbols), rs_bench, latest_bar, "confirmed" if closed else "provisional", table="rs_weekly")
         except Exception as e:  # noqa: BLE001
             annotate("warning", f"RS weekly: readings not updated ({type(e).__name__}: {str(e)[:200]}). Run supabase/weekly.sql if you haven't.")

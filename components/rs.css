@@ -189,6 +189,7 @@
 .col-rs-ltp { width: 84px; }
 .col-rs-score { width: 72px; }
 .col-rs-ms { width: 58px; }
+.col-rs-rating { width: 64px; }
 .col-rs-flag { width: 66px; }
 .col-rs-bg { width: 100px; }
 .col-rs-day { width: 128px; }
@@ -227,6 +228,7 @@
   .col-rs-ltp { width: 84px; }
   .col-rs-score { width: 62px; }
   .col-rs-ms { width: 58px; }
+  .col-rs-rating { width: 64px; }
   .col-rs-flag { width: 62px; }
   .col-rs-bg { width: 92px; }
   .col-rs-day { width: 140px; }

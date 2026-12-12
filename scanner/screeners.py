@@ -425,6 +425,109 @@ def luxlead_recent(df: pd.DataFrame, bench: pd.Series | None) -> dict | None:
     return None
 
 
+# ── Stage 2 (Weinstein), the same engine as the chart's Stage analysis ──────────────────────────────
+
+def stage_weekly(w: pd.DataFrame, bench: pd.Series | None = None) -> dict:
+    """Stan Weinstein's stages on weekly candles, week by week (a port of lib/chart/stage.ts)."""
+    MA_LEN, SLOPE_LB, FLAT, MIN_WEEKS, CONFIRM, LOCK, BRK, BUF = 30, 4, 0.75, 6, 4, 13, 2, 3
+    VOL_MULT, HOLD, LATE_DIST, LATE_AGE = 2, 4, 25, 30
+    nan = math.nan
+    close = w["Close"].astype(float).tolist(); high = w["High"].astype(float).tolist(); low = w["Low"].astype(float).tolist()
+    ma = w["Close"].astype(float).rolling(MA_LEN).mean().tolist()
+    avg = w["Volume"].astype(float).rolling(10).mean().tolist()
+    vol = w["Volume"].astype(float).tolist()
+    hi26 = w["High"].astype(float).rolling(26).max().tolist()
+    lo26 = w["Low"].astype(float).rolling(26).min().tolist()
+    if bench is not None:
+        ratio = w["Close"].astype(float) / bench.where(bench > 0)
+        rs = ((ratio / ratio.rolling(52).mean() - 1) * 100).tolist()
+    else:
+        rs = [nan] * len(close)
+    out = {k: [] for k in ("stage", "age", "volBreak", "dist", "late")}
+    out["rs"] = rs
+    stage = age = notUp = notDown = above = sinceTrough = 0
+    peak = trough = hiSince = boxHi = boxLo = nan
+    for i in range(len(close)):
+        c, h, l, m = close[i], high[i], low[i], ma[i]
+        pm = ma[i - SLOPE_LB] if i >= SLOPE_LB else nan
+        slope = (m - pm) / pm * 100 if pm == pm and pm else nan
+        av = avg[i - 1] if i > 0 else nan
+        vr = vol[i] / av if av == av and av > 0 else nan
+        notUp = notUp + 1 if slope <= FLAT else 0
+        notDown = notDown + 1 if slope >= -FLAT else 0
+        mature = age >= MIN_WEEKS
+        maNotDn, maDn = slope >= -FLAT, slope < -FLAT
+        clears = stage in (1, 3) and c > boxHi * (1 + BRK / 100)
+        above = above + 1 if clears else 0
+        confirmed = vr >= VOL_MULT or (above >= HOLD and slope > FLAT)
+        s = stage
+        if slope != slope:
+            s = 0
+        elif stage == 0:
+            s = 2 if c > m and slope > FLAT else 4 if c < m and maDn else 1 if c < m else 3
+        elif stage == 1 and mature:
+            if clears and c > m and maNotDn and confirmed: s = 2
+            elif c < boxLo * (1 - BRK / 100): s = 4
+        elif stage == 2 and mature and notUp >= CONFIRM:
+            s = 3
+        elif stage == 3 and mature:
+            if clears and c > m and maNotDn and confirmed: s = 2
+            elif (age > LOCK and c < boxLo * (1 - BRK / 100)) or (maDn and c < m * (1 - BUF / 100) and c < boxLo): s = 4
+        elif stage == 4 and mature and notDown >= CONFIRM and sinceTrough >= CONFIRM:
+            s = 1
+        prev = stage
+        out["volBreak"].append(prev in (1, 3) and s == 2 and vr >= VOL_MULT)
+        age = age + 1 if s == prev else 1
+        if s != prev: above = 0
+        stage = s
+        if s != prev:
+            if s == 2:
+                peak = hi26[i] if prev == 0 else h; boxHi = boxLo = nan
+            elif s == 3:
+                boxHi = hi26[i] if prev == 0 else (h if peak != peak else peak); boxLo = lo26[i] if prev == 0 else l
+            elif s == 4:
+                trough = lo26[i] if prev == 0 else l; sinceTrough = 0; hiSince = h; boxHi = boxLo = nan
+            elif s == 1:
+                boxLo = lo26[i] if prev == 0 else (l if trough != trough else trough)
+                boxHi = hi26[i] if prev == 0 else (h if hiSince != hiSince else max(hiSince, h))
+        elif s == 2: peak = max(peak, h)
+        elif s == 4:
+            if l < trough: trough = l; sinceTrough = 0; hiSince = h
+            else: sinceTrough += 1; hiSince = max(hiSince, h)
+        elif s == 3 and age <= LOCK: boxLo = min(boxLo, l)
+        elif s == 1 and age <= LOCK: boxHi = max(boxHi, h)
+        dist = (c - m) / m * 100 if m == m and m else nan
+        fading = i >= 13 and rs[i] < rs[i - 13]
+        out["late"].append(s == 2 and (dist >= LATE_DIST or (age >= LATE_AGE and fading)))
+        out["stage"].append(s); out["age"].append(age); out["dist"].append(dist)
+    return out
+
+
+def stage2_hit(df: pd.DataFrame, bench: pd.Series | None) -> dict | None:
+    """A stock that entered Stage 2 in the last 8 weeks, stronger than the index and not stretched."""
+    w = resample(df, "W")
+    if len(w) < 40:
+        return None
+    b = resample(pd.DataFrame({"Open": bench, "High": bench, "Low": bench, "Close": bench, "Volume": 0}).reindex(df.index).ffill(), "W")["Close"].reindex(w.index) if bench is not None else None
+    r = stage_weekly(w, b)
+    i = len(w) - 1
+    if r["stage"][i] != 2 or r["age"][i] > 8 or r["late"][i] or float(w["Close"].iloc[-1]) < 20:
+        return None
+    rs, dist = r["rs"][i], r["dist"][i]
+    if not (rs == rs and rs > 0) or not dist <= 25:
+        return None
+    start = i - r["age"][i] + 1
+    return {"weeks": int(r["age"][i]), "volb": bool(r["volBreak"][start]), "rs": round(rs, 1), "dist": round(dist, 1)}
+
+
+def index_stage(nifty: pd.DataFrame | None) -> int:
+    if nifty is None or len(nifty) < 200:
+        return 0
+    c = nifty["Close"].astype(float)
+    w = resample(pd.DataFrame({"Open": c, "High": c, "Low": c, "Close": c, "Volume": 0}, index=nifty.index), "W")
+    return stage_weekly(w)["stage"][-1]
+
+
 # ── Running them ─────────────────────────────────────────────────────────────────────────────────────
 
 def run(screener: dict, data: dict[str, pd.DataFrame]) -> list[tuple[str, dict]]:
@@ -434,6 +537,9 @@ def run(screener: dict, data: dict[str, pd.DataFrame]) -> list[tuple[str, dict]]
     if builtin == "luxlead" and not market_ok(data.get("^NSEI")):
         log("LuxLead: market filter off (Nifty 50 below its 50-day EMA, or 21 below 50): no signals.")
         return []
+    if builtin == "stage2" and index_stage(data.get("^NSEI")) == 4:
+        log("Stage 2: Nifty 50 is in Stage 4: no signals.")
+        return []
     for sym, df in data.items():
         if sym.startswith("^"):
             continue
@@ -442,6 +548,10 @@ def run(screener: dict, data: dict[str, pd.DataFrame]) -> list[tuple[str, dict]]
         try:
             if builtin == "luxlead":
                 info = luxlead_recent(df, bench)
+                if info is not None:
+                    hits.append((sym, info))
+            elif builtin == "stage2":
+                info = stage2_hit(df, bench)
                 if info is not None:
                     hits.append((sym, info))
             elif builtin in ("vcp_forming", "vcp_breakout"):

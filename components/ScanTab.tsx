@@ -13,7 +13,7 @@ import { fetchThemes } from "@/lib/themes-query";
 import "./admin-screeners.css";
 
 type Scan = { id: number; name: string; note: string; builtin: string | null; last_run: string | null };
-type Hit = { symbol: string; exchange: string; info: { close?: number; chg?: number | null; t?: number; depths?: number[]; pivot?: number; dry?: number; weeks?: number; vol?: number; base?: number; high52?: number; rs?: number; st?: boolean; rsi?: number; r70?: boolean; days?: number } };
+type Hit = { symbol: string; exchange: string; info: { close?: number; chg?: number | null; t?: number; depths?: number[]; pivot?: number; dry?: number; weeks?: number; vol?: number; base?: number; high52?: number; rs?: number; st?: boolean; rsi?: number; r70?: boolean; days?: number; volb?: boolean; dist?: number } };
 type Filter = "gd" | "breakout" | "stacked" | "r70" | "fno" | "strong";
 const FILTERS: [Filter, string][] = [
   ["gd", "GD"],
@@ -114,6 +114,7 @@ export function ScanTab({ demo }: { demo: boolean }) {
   const scan = scans?.find((s) => s.id === pick);
   const vcp = Boolean(scan?.builtin?.startsWith("vcp"));
   const lead = scan?.builtin === "luxlead";
+  const st2 = scan?.builtin === "stage2";
   const query = q.trim().toUpperCase();
   const shown = useMemo(
     () =>
@@ -190,6 +191,14 @@ export function ScanTab({ demo }: { demo: boolean }) {
                     <th scope="col" className="num">RS from high</th>
                   </>
                 )}
+                {st2 && (
+                  <>
+                    <th scope="col" className="num">Weeks in Stage 2</th>
+                    <th scope="col">Breakout volume</th>
+                    <th scope="col" className="num">RS vs index</th>
+                    <th scope="col" className="num">Above 30W average</th>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -219,6 +228,14 @@ export function ScanTab({ demo }: { demo: boolean }) {
                       <td className="num">{h.info.vol?.toFixed(1)}×</td>
                       <td className="num">{h.info.high52?.toFixed(1)}%</td>
                       <td className="num">{h.info.rs?.toFixed(1)}%</td>
+                    </>
+                  )}
+                  {st2 && (
+                    <>
+                      <td className="num">{h.info.weeks}</td>
+                      <td>{h.info.volb ? "Heavy (2×+)" : "Light"}</td>
+                      <td className="num">{h.info.rs?.toFixed(1)}</td>
+                      <td className="num">{h.info.dist?.toFixed(1)}%</td>
                     </>
                   )}
                 </tr>
