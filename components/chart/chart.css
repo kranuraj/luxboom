@@ -4085,7 +4085,10 @@ label.sd-row.sd-check {
   align-items: center;
   gap: 4px;
   margin-left: 8px;
+  /* Pill drawn outside its line box, so the header keeps its height. */
+  margin-block: -2px;
   padding: 1px 8px;
+  line-height: 15px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--ink) 6%, transparent);
   color: var(--ink-3);
