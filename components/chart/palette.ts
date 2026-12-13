@@ -227,7 +227,7 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
     // The candles' scale can be logarithmic (the L button); indicator panels are always linear.
     yAxis: { type: logScale ? "log" : "normal", axisLine: { color: p.rule }, tickLine: { show: false }, tickText: { ...priceText, marginStart: 10, marginEnd: 8 } },
     // KLineCharts paints this on its 7 px grab band; only a 2 px line in the middle shows, as on TradingView.
-    separator: { color: p.rule, activeBackgroundColor: "linear-gradient(to bottom, transparent 2.5px, #2962ff 2.5px, #2962ff 4.5px, transparent 4.5px)" },
+    separator: { color: p.rule, activeBackgroundColor: "transparent" },
     crosshair: {
       // TradingView's crosshair: a light grey dashed line.
       horizontal: { line: crossLine, text: { backgroundColor: theme === "dark" ? "#363b45" : "#3d4452", family: font, size: axisText.size, paddingLeft: 3, paddingRight: 3 } },

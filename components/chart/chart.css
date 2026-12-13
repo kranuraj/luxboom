@@ -4100,3 +4100,7 @@ label.sd-row.sd-check {
 .ct-circuit b {
   font-weight: 650;
 }
+
+/* Panel borders: no resize cursor on hover until the border is picked (a click), as in TradingView. */
+.ct-chart div[style*="ns-resize"] { cursor: inherit !important; }
+.ct-chart[data-border-hover], .ct-chart[data-border-hover] * { cursor: ns-resize !important; }

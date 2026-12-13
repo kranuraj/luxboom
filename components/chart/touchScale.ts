@@ -57,7 +57,7 @@ export function attachTouchPriceScale(
   let drag: Drag | null = null;
   let lastTap = { pane: "", at: 0 };
   let lastBodyTap = { pane: "", at: 0, x: 0, y: 0 };
-  // As in TradingView's app: a border drags straight away, with a thin blue line while it is held.
+  // As in TradingView: a first tap / click picks a border (a thin blue line); only a picked border drags.
   let picked: { upper: string; lower: string } | null = null;
   const bar = document.createElement("div");
   bar.className = "ct-divider-pick";
@@ -90,7 +90,40 @@ export function attachTouchPriceScale(
     c.adjustPaneViewport(false, true, true, true);
   };
 
+  type Border = { upper: string; lower: string; upperH: number; lowerH: number };
+  const resizeBorder = (drag: Border, dy: number) => {
+    // The candles take whatever is left; between two indicator panels, one grows as the other shrinks.
+    const lowerH = Math.max(minOf(drag.lower), drag.lowerH - dy);
+    if (drag.upper === CANDLE) {
+      // Keep at least 120 px of candles.
+      chart.setPaneOptions({ id: drag.lower, height: Math.min(lowerH, drag.lowerH + drag.upperH - 120) });
+    } else if (drag.lower === CANDLE) {
+      // A panel moved above the candles: it grows or shrinks, the candles take the rest (at least 120 px).
+      const upperH = Math.max(minOf(drag.upper), Math.min(drag.upperH + dy, drag.upperH + drag.lowerH - 120));
+      chart.setPaneOptions({ id: drag.upper, height: upperH });
+    } else {
+      // Never past either panel's own minimum (KLineCharts would hold it there and the candles would shrink).
+      const total = drag.upperH + drag.lowerH;
+      const lower = Math.max(minOf(drag.lower), Math.min(total - minOf(drag.upper), lowerH));
+      chart.setPaneOptions({ id: drag.upper, height: total - lower });
+      chart.setPaneOptions({ id: drag.lower, height: lower });
+    }
+    placeBar();
+  };
+  /** After a border drag: save both panels' heights and redraw every panel from scratch. */
+  const finishBorder = (d: Border) => {
+    for (const id of [d.upper, d.lower]) {
+      if (id === CANDLE) continue;
+      const h = c.getSize(id, DomPosition.Root)?.height;
+      if (h) onResized(id, Math.round(h));
+    }
+    requestAnimationFrame(() => unstickChart(chart));
+  };
+  // A tap that only picked a border: its end must not reach the chart either.
+  let touchPick = false;
+
   const onStart = (e: TouchEvent) => {
+    touchPick = false;
     drag = null;
     if (onOverlay(e)) {
       picked = null;
@@ -108,10 +141,14 @@ export function attachTouchPriceScale(
       if (lower && upper && p.y >= lower.top - BORDER_GRAB && p.y <= lower.top + BORDER_GRAB_BELOW && p.x <= lower.left + lower.width) {
         e.preventDefault();
         e.stopPropagation();
-        // Grab and drag straight away (the thin blue line shows while it is held).
-        picked = { upper: ids[k - 1], lower: ids[k] };
-        placeBar();
-        drag = { kind: "border", upper: ids[k - 1], lower: ids[k], startY: p.y, upperH: upper.height, lowerH: lower.height };
+        // As in TradingView: the first tap picks the border (a thin blue line); only a picked border drags.
+        if (picked?.upper === ids[k - 1] && picked.lower === ids[k]) {
+          drag = { kind: "border", upper: ids[k - 1], lower: ids[k], startY: p.y, upperH: upper.height, lowerH: lower.height };
+        } else {
+          picked = { upper: ids[k - 1], lower: ids[k] };
+          placeBar();
+          touchPick = true;
+        }
         return;
       }
     }
@@ -160,23 +197,7 @@ export function attachTouchPriceScale(
     if (!drag || e.touches.length !== 1) return;
     const dy = local(e.touches[0]).y - drag.startY;
     if (drag.kind === "border") {
-      // The candles take whatever is left; between two indicator panels, one grows as the other shrinks.
-      const lowerH = Math.max(minOf(drag.lower), drag.lowerH - dy);
-      if (drag.upper === CANDLE) {
-        // Keep at least 120 px of candles.
-        chart.setPaneOptions({ id: drag.lower, height: Math.min(lowerH, drag.lowerH + drag.upperH - 120) });
-      } else if (drag.lower === CANDLE) {
-        // A panel moved above the candles: it grows or shrinks, the candles take the rest (at least 120 px).
-        const upperH = Math.max(minOf(drag.upper), Math.min(drag.upperH + dy, drag.upperH + drag.lowerH - 120));
-        chart.setPaneOptions({ id: drag.upper, height: upperH });
-      } else {
-        // Never past either panel's own minimum (KLineCharts would hold it there and the candles would shrink).
-        const total = drag.upperH + drag.lowerH;
-        const lower = Math.max(minOf(drag.lower), Math.min(total - minOf(drag.upper), lowerH));
-        chart.setPaneOptions({ id: drag.upper, height: total - lower });
-        chart.setPaneOptions({ id: drag.lower, height: lower });
-      }
-      placeBar();
+      resizeBorder(drag, dy);
       e.preventDefault();
       e.stopPropagation();
       return;
@@ -214,18 +235,73 @@ export function attachTouchPriceScale(
       // a lone "end" can leave its own scroll state half-done, and the panels stop moving together.
       e.stopPropagation();
       if (e.cancelable) e.preventDefault();
-      for (const id of [drag.upper, drag.lower]) {
-        if (id === CANDLE) continue;
-        const h = c.getSize(id, DomPosition.Root)?.height;
-        if (h) onResized(id, Math.round(h));
-      }
-      picked = null;
-      placeBar();
-      // Lay every panel out and draw it again from scratch, so all of them follow the same timeline.
-      requestAnimationFrame(() => unstickChart(chart));
+      // The border stays picked (blue), ready for another drag, until a tap elsewhere.
+      finishBorder(drag);
+    } else if (touchPick) {
+      e.stopPropagation();
+      if (e.cancelable) e.preventDefault();
     }
     drag = null;
   };
+
+  // Mouse, as in TradingView: hovering a border does nothing; a click picks it (thin blue line), and
+  // only then does pressing on it drag. KLineCharts' own border drag never sees these presses.
+  const MOUSE_GRAB = 4;
+  let mouseDrag: (Border & { startY: number }) | null = null;
+  const borderAt = (y: number, x: number) => {
+    const ids = panes();
+    for (let k = 1; k < ids.length; k++) {
+      const lower = c.getSize(ids[k], DomPosition.Root);
+      const upper = c.getSize(ids[k - 1], DomPosition.Root);
+      if (lower && upper && Math.abs(y - lower.top) <= MOUSE_GRAB && x <= lower.left + lower.width) return { upper: ids[k - 1], lower: ids[k], upperH: upper.height, lowerH: lower.height };
+    }
+    return null;
+  };
+  const onMouseDown = (e: MouseEvent) => {
+    if (e.button !== 0 || onOverlay(e)) return;
+    const r = box.getBoundingClientRect();
+    const b = borderAt(e.clientY - r.top, e.clientX - r.left);
+    if (!b) {
+      if (picked) {
+        picked = null;
+        placeBar();
+        box.removeAttribute("data-border-picked");
+      }
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    if (picked?.upper === b.upper && picked.lower === b.lower) {
+      mouseDrag = { ...b, startY: e.clientY };
+    } else {
+      picked = { upper: b.upper, lower: b.lower };
+      placeBar();
+      box.setAttribute("data-border-picked", "");
+    }
+  };
+  const onMouseMove = (e: MouseEvent) => {
+    if (!mouseDrag) return;
+    e.preventDefault();
+    resizeBorder(mouseDrag, e.clientY - mouseDrag.startY);
+  };
+  const onMouseUp = () => {
+    if (!mouseDrag) return;
+    finishBorder(mouseDrag);
+    mouseDrag = null;
+  };
+  // Hover: the resize cursor only over the picked border.
+  const onHover = (e: MouseEvent) => {
+    if (mouseDrag) return;
+    const r = box.getBoundingClientRect();
+    const b = picked ? borderAt(e.clientY - r.top, e.clientX - r.left) : null;
+    const on = Boolean(b && picked && b.upper === picked.upper && b.lower === picked.lower);
+    if (on) box.setAttribute("data-border-hover", "");
+    else box.removeAttribute("data-border-hover");
+  };
+  box.addEventListener("mousedown", onMouseDown, { capture: true });
+  box.addEventListener("mousemove", onHover);
+  window.addEventListener("mousemove", onMouseMove);
+  window.addEventListener("mouseup", onMouseUp);
 
   box.addEventListener("touchstart", onStart, { capture: true, passive: false });
   box.addEventListener("touchmove", onMove, { capture: true, passive: false });
@@ -233,6 +309,10 @@ export function attachTouchPriceScale(
   box.addEventListener("touchcancel", onEnd, { capture: true });
   return () => {
     bar.remove();
+    box.removeEventListener("mousedown", onMouseDown, { capture: true });
+    box.removeEventListener("mousemove", onHover);
+    window.removeEventListener("mousemove", onMouseMove);
+    window.removeEventListener("mouseup", onMouseUp);
     box.removeEventListener("touchstart", onStart, { capture: true });
     box.removeEventListener("touchmove", onMove, { capture: true });
     box.removeEventListener("touchend", onEnd, { capture: true });
