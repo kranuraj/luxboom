@@ -4078,3 +4078,25 @@ label.sd-row.sd-check {
 @media (orientation: landscape) and (max-height: 500px) {
   .chart-page .pnav { display: none; }
 }
+
+/* Circuit chip beside the last price: C and the NSE price band. */
+.ct-circuit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  /* Pill drawn outside its line box, so the header keeps its height. */
+  margin-block: -2px;
+  padding: 1px 8px;
+  line-height: 15px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink-3);
+  font-size: 11.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.ct-circuit b {
+  font-weight: 650;
+}
