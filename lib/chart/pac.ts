@@ -48,7 +48,7 @@ const KEEP_OB = 5;
  *  (a news spike makes a poor zone); gaps wider than it aren't fair value gaps. */
 const WIDE = 2;
 const KEEP_EQ = 6;
-const KEEP_FVG = 8;
+const KEEP_FVG = 10;
 
 function atr(c: Candles, len = 200): number[] {
   const out: number[] = [];

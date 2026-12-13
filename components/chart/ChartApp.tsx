@@ -4540,13 +4540,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                       {styleOf === "pac" && group === "Fair value gaps" && (
                         <div className="sd-row cs-row">
                           <span className="sd-label">Show the latest</span>
-                          <div className="cs-seg" role="radiogroup" aria-label="Fair value gaps shown">
-                            {[1, 2, 3, 5, 8].map((v) => (
-                              <button key={v} type="button" role="radio" aria-checked={(prefs.boom.pacFvgCount ?? 8) === v} onClick={() => changePrefs({ ...prefs, boom: { ...prefs.boom, pacFvgCount: v } })}>
-                                {v}
-                              </button>
+                          <select className="sd-select" aria-label="Fair value gaps shown" value={prefs.boom.pacFvgCount ?? 5} onChange={(e) => changePrefs({ ...prefs, boom: { ...prefs.boom, pacFvgCount: Number(e.target.value) } })}>
+                            {Array.from({ length: 10 }, (_, i) => i + 1).map((v) => (
+                              <option key={v} value={v}>{v}</option>
                             ))}
-                          </div>
+                          </select>
                         </div>
                       )}
                       {styleOf === "pac" && group === "Order blocks" && (

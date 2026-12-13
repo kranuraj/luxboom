@@ -176,12 +176,12 @@ export const DEFAULT_BOOM: BoomOptions = {
   pacEqual: true,
   pacZones: true,
   pacExtremes: true,
-  pacFvg: false,
+  pacFvg: true,
   greenLine: true,
   redLine: true,
   momentum: true,
   pacObCount: 2,
-  pacFvgCount: 8,
+  pacFvgCount: 5,
   auraOffset: 1,
   cpEngulf: true,
   cpHammer: true,
@@ -569,7 +569,7 @@ function drawPacZones(ctx: CanvasRenderingContext2D, a: Pac, o: BoomOptions, pal
       }
     }
   };
-  if (o.pacFvg) boxes(a.fvg.slice(-Math.max(1, o.pacFvgCount ?? 8)), pal.pacFvgBull, pal.pacFvgBear);
+  if (o.pacFvg) boxes(a.fvg.slice(-Math.max(1, o.pacFvgCount ?? 5)), pal.pacFvgBull, pal.pacFvgBear);
   // Order blocks from the internal structure (as LuxAlgo shows them); swing ones on request.
   if (o.pacIob) boxes(nearest(a.swingOb, last, o.pacObCount), pal.pacIobBull, pal.pacIobBear);
   if (o.pacOb) boxes(nearest(a.internalOb, last, o.pacObCount), pal.pacObBull, pal.pacObBear);

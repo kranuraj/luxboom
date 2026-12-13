@@ -230,7 +230,7 @@ async function cacheClient(): Promise<SupabaseClient> {
 // PAYLOAD is part of it too: bump it whenever a release changes what a chart holds (a new pattern, a new
 // indicator), so charts built by the release before are never served. Ordinary releases keep the cache
 // warm (rebuilding every chart after every release made each first open take seconds).
-const PAYLOAD = "p5-stage";
+const PAYLOAD = "p6-fvg10";
 const cachedChart = unstable_cache(
   async (exchange: Exchange, symbol: string, tf: Timeframe, compareWith: string, _scan: string): Promise<ChartPayload | null> => {
     const i = await chartInputs(exchange, symbol, false, compareWith || undefined, await cacheClient());
