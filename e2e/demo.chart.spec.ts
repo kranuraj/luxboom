@@ -558,10 +558,14 @@ test("price action: its own indicator, on from the Indicators menu, each part sw
   await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, Price action, LuxRS, LuxVol, Deviation channel");
   await page.getByRole("button", { name: "Price action settings" }).click();
   const fvg = page.getByRole("checkbox", { name: "Fair value gaps: bullish" });
-  await expect(fvg).not.toBeChecked();
-  await fvg.check();
+  // Fair value gaps: on by default, the latest 5 (1 to 10 to choose from).
+  await expect(fvg).toBeChecked();
+  const shown = page.getByRole("combobox", { name: "Fair value gaps shown" });
+  await expect(shown).toHaveValue("5");
+  await shown.selectOption("10");
+  await fvg.uncheck();
   await page.getByRole("checkbox", { name: "Internal structure (dashed lines)" }).uncheck();
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom)).toMatchObject({ pacFvg: true, pacInternal: false });
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom)).toMatchObject({ pacFvg: false, pacFvgCount: 10, pacInternal: false });
 });
 
 test("menus close on a click elsewhere; indicator switches on the right strip", async ({ page }) => {
