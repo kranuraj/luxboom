@@ -31,5 +31,6 @@ Then wait for Vercel: poll `gh api repos/kranuraj/luxboom/commits/<sha>/status -
 `success` or `failure` (about 2 minutes). On `failure`, read the build log and tell the owner at once.
 
 ## After deploying
+- The "Live smoke check" workflow runs by itself after the deploy (sign-in page, screener, chart, security headers); check it passed (`gh api "repos/kranuraj/luxboom/actions/workflows/smoke.yml/runs?per_page=1"`). A failure opens a GitHub issue.
 - Check the live error log (Vercel MCP `get_runtime_errors` for project `luxboom-txfl`, last 30 min).
 - Tell the owner in plain words what is now live and whether members need to refresh.

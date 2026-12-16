@@ -147,51 +147,59 @@ export function PhoneMenu({
         </button>
       </div>
       {top}
-      <div className="pmenu-list">
-        <button type="button" className="pmenu-item" onClick={onWatch}>
-          <Bookmark size={20} strokeWidth={1.8} aria-hidden="true" />
-          Watch list
-        </button>
-        {showThemes && (
-          <button type="button" className="pmenu-item" onClick={onThemes}>
-            <LayoutGrid size={20} strokeWidth={1.8} aria-hidden="true" />
-            Themes
+      <section className="pmenu-sec" aria-labelledby="pmenu-go">
+        <h3 id="pmenu-go">Go to</h3>
+        <div className="pmenu-tiles">
+          <button type="button" className="pmenu-tile" onClick={onWatch}>
+            <Bookmark size={22} strokeWidth={1.8} aria-hidden="true" />
+            Watch list
           </button>
-        )}
-        {!demo && (
-          <Link href="/profile" className="pmenu-item">
-            <UserRound size={20} strokeWidth={1.8} aria-hidden="true" />
-            Your profile
+          {showThemes && (
+            <button type="button" className="pmenu-tile" onClick={onThemes}>
+              <LayoutGrid size={22} strokeWidth={1.8} aria-hidden="true" />
+              Themes
+            </button>
+          )}
+          {!demo && (
+            <Link href="/profile" className="pmenu-tile">
+              <UserRound size={22} strokeWidth={1.8} aria-hidden="true" />
+              Your profile
+            </Link>
+          )}
+          <Link href="/help" className="pmenu-tile">
+            <CircleHelp size={22} strokeWidth={1.8} aria-hidden="true" />
+            Help
           </Link>
-        )}
-        {isAdmin && (
-          <button
-            type="button"
-            className="pmenu-item"
-            onClick={() => {
-              onClose();
-              openRecorder();
-            }}
-          >
-            <Video size={20} strokeWidth={1.8} aria-hidden="true" />
-            Record a video
-          </button>
-        )}
-        {isAdmin && (
-          <Link href="/admin" className="pmenu-item">
-            <Settings2 size={20} strokeWidth={1.8} aria-hidden="true" />
-            Admin
-          </Link>
-        )}
-        <Link href="/help" className="pmenu-item">
-          <CircleHelp size={20} strokeWidth={1.8} aria-hidden="true" />
-          Help
-        </Link>
-        <div className="pmenu-item pmenu-theme">
-          <span>Appearance</span>
+          {isAdmin && (
+            <Link href="/admin" className="pmenu-tile">
+              <Settings2 size={22} strokeWidth={1.8} aria-hidden="true" />
+              Admin
+            </Link>
+          )}
+          {isAdmin && (
+            <button
+              type="button"
+              className="pmenu-tile"
+              onClick={() => {
+                onClose();
+                openRecorder();
+              }}
+            >
+              <Video size={22} strokeWidth={1.8} aria-hidden="true" />
+              Record a video
+            </button>
+          )}
+        </div>
+      </section>
+      <section className="pmenu-sec" aria-labelledby="pmenu-look">
+        <h3 id="pmenu-look">Appearance</h3>
+        <div className="pmenu-row">
+          <span>Mode</span>
           <ThemeSwitch noSystem />
         </div>
-        {!demo && (
+      </section>
+      {!demo && (
+        <section className="pmenu-sec">
           <form
             action={signOut}
             onSubmit={() => {
@@ -199,13 +207,13 @@ export function PhoneMenu({
               void cacheClear();
             }}
           >
-            <button type="submit" className="pmenu-item">
+            <button type="submit" className="pmenu-signout">
               <LogOut size={20} strokeWidth={1.8} aria-hidden="true" />
               Sign out
             </button>
           </form>
-        )}
-      </div>
+        </section>
+      )}
     </div>
   );
 }

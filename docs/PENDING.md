@@ -6,6 +6,7 @@ they confirm them.
 
 ## Needed now
 
+- [x] (ran 16 Dec) **Backtest (Admin → Lab): GD Breakout, LuxSuper breakout, GD + LuxSuper, green dot + LuxSuper:** run `supabase/backtest.sql` in Supabase → SQL Editor, then tell Claude ("backtest sql done"). Admins only. The code waits on `next` until then.
 - [x] (ran 13 Dec) **Circuit chip on the chart:** run `supabase/price-bands.sql` in Supabase → SQL Editor, then tell Claude ("bands sql done"). Must run before the merge (the scan writes this table; the chart reads it).
 - [x] **Stage 2 scan:** (ran 12 Dec) run `supabase/stage2.sql` in Supabase → SQL Editor. Then tell Claude it ran (the scan code waits for it).
 - [x] **RS Rating column:** (ran 12 Dec) run `supabase/rs-rating.sql` in Supabase → SQL Editor, then tell Claude. Must run before the merge (the scanner writes this column).
@@ -112,6 +113,7 @@ they confirm them.
 
 - [x] Supabase Auth: redirect list is only the live site's /auth/callback (checked 12 Dec). Token lifetime: see the JWT line below.
 - [x] GitHub: failed scheduled jobs now open an issue (GitHub emails you).
+- [x] Live smoke check after each deploy (built 16 Dec, workflow "Live smoke check"); a failure opens an issue.
 - [x] Optional: drop the unused Performance table in Supabase (SQL editor: `drop table if exists public.perf_feed;`).
 - [x] Delete merged branches on GitHub (done; `weekly` merged, delete it too).
 - [ ] Yearly reminder: renew the GitHub token the Supabase scheduler uses.
@@ -136,6 +138,10 @@ they confirm them.
 
 ## Next to build (owner's ideas)
 
+- [ ] **Strategy backtester (owner, 16 Dec; to discuss first).** Members pick a ready-made setup (GD Breakout,
+  Stage 2, VCP breakout, RS new high…) with entry / stop / exit rules, and see win rate, average gain / loss,
+  drawdown and the trade list over 3 years of NSE candles. Runs server-side on our own data; members get only
+  the results (no rule wording). Admin → Lab's forward test is a starting point.
 - [ ] **Android recorder app (owner, 9 Dec; future).** The web recorder (admin menu → Record a video) records the
   screen only on computers; Android's Chrome can't. A small free Capacitor wrapper around the site with a native
   recorder: whole phone screen + voice, a draggable round camera bubble over every app, saved to the gallery
