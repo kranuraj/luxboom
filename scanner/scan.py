@@ -950,21 +950,25 @@ def write_fno(universe: set[str]) -> None:
     annotate("notice", f"FnO: {len(stocks)} F&O stocks.")
 
 
-BACKTEST_KEEP = 2000  # latest trades kept per entry style for the trade list
+BACKTEST_KEEP = 500  # latest trades kept per setup and entry style for the trade list
 
 
-def write_backtest(trades: list[dict], breakouts: int, run_at: str) -> None:
-    """Totals per entry style and the latest trades (Admin → Lab → Backtest)."""
+def write_backtest(trades: list[dict], events: Counter, run_at: str) -> None:
+    """Totals per setup and entry style, and the latest trades (Admin → Lab → Backtest)."""
     if not trades:
         annotate("warning", "Backtest: no trades found; keeping the stored results.")
         return
     keep: list[dict] = []
-    for kind in backtest.ENTRIES:
-        rows = [t for t in trades if t["entry_kind"] == kind]
-        stats = backtest.summary(rows)
-        sb("POST", "backtest_runs", json=[{"entry_kind": kind, "run_at": run_at, "breakouts": breakouts, "stats": stats}], headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
-        keep.extend({**t, "run_at": run_at} for t in sorted(rows, key=lambda t: t["entry_date"])[-BACKTEST_KEEP:])
-        annotate("notice", f"Backtest {kind}: {stats.get('trades', 0)} trades, win rate {stats.get('win_rate')}%, average {stats.get('avg_ret')}%.")
+    runs: list[dict] = []
+    for setup in backtest.SETUPS:
+        for kind in backtest.ENTRIES:
+            rows = [t for t in trades if t["setup"] == setup and t["entry_kind"] == kind]
+            stats = backtest.summary(rows)
+            runs.append({"setup": setup, "entry_kind": kind, "run_at": run_at, "breakouts": events.get(setup, 0), "stats": stats})
+            keep.extend({**t, "run_at": run_at} for t in sorted(rows, key=lambda t: t["entry_date"])[-BACKTEST_KEEP:])
+        best = max((r for r in runs if r["setup"] == setup), key=lambda r: r["stats"].get("avg_ret") or -99)
+        annotate("notice", f"Backtest {setup}: {events.get(setup, 0)} events; best entry {best['entry_kind']} ({best['stats'].get('trades', 0)} trades, average {best['stats'].get('avg_ret')}%).")
+    sb("POST", "backtest_runs", json=runs, headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
     for i in range(0, len(keep), 1000):
         sb("POST", "backtest_trades", json=keep[i : i + 1000], headers={"Prefer": "return=minimal"})
     sb("DELETE", f"backtest_trades?run_at=lt.{quote(run_at, safe='')}")
@@ -1057,7 +1061,7 @@ def main() -> int:
         os.environ.get("BACKTEST") == "1" or (now.weekday() == 4 and now.time() >= datetime.strptime("19:00", "%H:%M").time())
     )
     bt_trades: list[dict] = []
-    bt_breakouts = 0
+    bt_events: Counter = Counter()
     rs_weekly_rows: list[dict] = []
     rs_bench_weekly = weekly(pd.DataFrame({"Open": rs_closes, "High": rs_closes, "Low": rs_closes, "Close": rs_closes, "Volume": 0}))["Close"] if rs_closes is not None else None
 
@@ -1139,7 +1143,7 @@ def main() -> int:
                         bo, bh, bl, bc, bv = ([to_float(x) for x in df[k]] for k in ("Open", "High", "Low", "Close", "Volume"))
                         bdates = [pd.Timestamp(d).strftime("%Y-%m-%d") for d in df.index]
                         sigs = find_signals(bo, bh, bc, bv)
-                        bt_breakouts += sum(1 for x in sigs if x.kind == "breakout")
+                        bt_events.update(backtest.counts(bo, bh, bl, bc, sigs))
                         bt_trades.extend({"symbol": sym, **t} for t in backtest.trades(bdates, bo, bh, bl, bc, sigs))
                     except Exception as e:  # noqa: BLE001
                         log(f"{sym} backtest: {e}")
@@ -1244,7 +1248,7 @@ def main() -> int:
 
     if do_backtest:
         try:
-            write_backtest(bt_trades, bt_breakouts, run_at)
+            write_backtest(bt_trades, bt_events, run_at)
         except Exception as e:  # noqa: BLE001
             annotate("warning", f"Backtest not saved ({type(e).__name__}: {str(e)[:200]}). Run supabase/backtest.sql if you haven't.")
 
