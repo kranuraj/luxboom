@@ -4454,13 +4454,26 @@ html { scrollbar-gutter: stable; }
   .pmenu-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
   .pmenu-head h2 { margin: 0; font-size: 20px; }
   .pmenu-close { background: none; border: 0; color: var(--ink); padding: 8px; cursor: pointer; }
-  .pmenu-list form { margin: 0; }
-  .pmenu-item {
-    display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 4px; border: 0;
-    border-bottom: 1px solid var(--rule); background: none; color: var(--ink); font: inherit; font-size: 16px;
-    text-align: left; text-decoration: none; cursor: pointer;
+  /* Sections and square tiles, as in the chart's ⋯ menu. */
+  .pmenu form { margin: 0; }
+  .pmenu-sec { padding: 14px 4px 14px; border-bottom: 1px solid var(--rule); }
+  .pmenu-sec:last-child { border-bottom: 0; }
+  .pmenu-sec h3 {
+    margin: 0 0 10px; font-size: 11.5px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3);
   }
-  .pmenu-theme { justify-content: space-between; flex-wrap: wrap; gap: 10px; cursor: default; }
+  .pmenu-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .pmenu-tile {
+    display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 92px; padding: 14px 6px 12px;
+    border: 0; border-radius: 14px; background: var(--chip); color: var(--ink); font: inherit; font-size: 13px;
+    line-height: 1.2; text-align: center; text-decoration: none; cursor: pointer; touch-action: manipulation;
+  }
+  .pmenu-tile:active { opacity: 0.7; }
+  .pmenu-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; font-size: 15.5px; }
+  .pmenu-signout {
+    display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px;
+    border: 0; border-radius: 14px; background: var(--chip); color: var(--danger, #dc2626); font: inherit;
+    font-size: 15.5px; font-weight: 600; cursor: pointer;
+  }
 }
 @media (max-width: 759px) {
   .topbar .segmented { padding: 2px; }
@@ -4470,7 +4483,7 @@ html { scrollbar-gutter: stable; }
 @media (max-width: 759px) {
   /* Phones on the screener: the account menu lives in the bottom bar's Menu page; only search stays up top. */
   body:has(.pnav) .topbar .menu { display: none; }
-  .pmenu-top { padding: 4px 4px 10px; border-bottom: 1px solid var(--rule); }
+  .pmenu-top { padding: 4px 4px 14px; border-bottom: 1px solid var(--rule); }
   .pmenu-top .menu-who, .pmenu-top .menu-updates { border: 0; padding: 0; margin: 0; }
   .pmenu-top .menu-who { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
   .pmenu-top .menu-who span { color: var(--ink-3); font-size: 13px; }
