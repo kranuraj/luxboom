@@ -77,10 +77,10 @@ test("Security tab shows the 24-hour summary and the warnings log", async ({ pag
   await expect(page.getByRole("heading", { name: "Security", level: 2 })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "warnings in the last 24 hours" })).toBeVisible();
   await expect(page.getByText("Failed passwords")).toBeVisible();
-  await expect(page.getByText("Rate limit hit").first()).toBeVisible();
-  await expect(page.getByText("Password changed")).toHaveCount(0);
+  await expect(page.locator(".sx-row").filter({ hasText: "Rate limit hit" }).first()).toBeVisible();
+  await expect(page.locator(".sx-row").filter({ hasText: "Password changed" })).toHaveCount(0);
   await page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Everything" }).click();
-  await expect(page.getByText("Password changed").first()).toBeVisible();
+  await expect(page.locator(".sx-row").filter({ hasText: "Password changed" }).first()).toBeVisible();
   // Tapping a member filters the log to them.
   await page.getByRole("button", { name: "@meera.trades" }).first().click();
   await expect(page.getByRole("searchbox", { name: "Search the security log" })).toHaveValue("meera.trades");
