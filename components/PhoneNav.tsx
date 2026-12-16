@@ -194,7 +194,7 @@ export function PhoneMenu({
       <section className="pmenu-sec" aria-labelledby="pmenu-look">
         <h3 id="pmenu-look">Appearance</h3>
         <div className="pmenu-row">
-          <span>Theme</span>
+          <span>Mode</span>
           <ThemeSwitch noSystem />
         </div>
       </section>

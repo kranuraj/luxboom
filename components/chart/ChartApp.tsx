@@ -4749,8 +4749,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               <section className="sd-group">
                 <h3>Appearance</h3>
                 <div className="sd-row cs-row">
-                  <span className="sd-label">Theme</span>
-                  <div className="cs-seg" role="radiogroup" aria-label="Theme">
+                  <span className="sd-label">Mode</span>
+                  <div className="cs-seg" role="radiogroup" aria-label="Light or dark mode">
                     {(["light", "dark"] as const).map((t) => (
                       <button key={t} type="button" role="radio" aria-checked={theme === t} onClick={() => theme !== t && flipTheme()}>
                         {t === "light" ? <Sun size={15} strokeWidth={1.9} aria-hidden="true" /> : <Moon size={15} strokeWidth={1.9} aria-hidden="true" />}

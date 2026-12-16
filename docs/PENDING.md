@@ -136,6 +136,10 @@ they confirm them.
 
 ## Next to build (owner's ideas)
 
+- [ ] **Strategy backtester (owner, 16 Dec; to discuss first).** Members pick a ready-made setup (GD Breakout,
+  Stage 2, VCP breakout, RS new high…) with entry / stop / exit rules, and see win rate, average gain / loss,
+  drawdown and the trade list over 3 years of NSE candles. Runs server-side on our own data; members get only
+  the results (no rule wording). Admin → Lab's forward test is a starting point.
 - [ ] **Android recorder app (owner, 9 Dec; future).** The web recorder (admin menu → Record a video) records the
   screen only on computers; Android's Chrome can't. A small free Capacitor wrapper around the site with a native
   recorder: whole phone screen + voice, a draggable round camera bubble over every app, saved to the gallery

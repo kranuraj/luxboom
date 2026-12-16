@@ -14,7 +14,7 @@ const STEPS: { title: string; text: string }[] = [
   { title: "Charts", text: "Tap any stock name to open its chart. Your drawings and chart settings are private to you; press Save view to keep them." },
   { title: "Watch list", text: "Add stocks to your watch list to keep an eye on them. It lives in its own tab (on phones, in the menu)." },
   { title: "Alerts", text: "On a chart, use the bell to set price alerts. You get a pop-up, and a notification if you allow them." },
-  { title: "Help and settings", text: "Help explains every column. Your profile holds the theme, chart choice, password and this tour." },
+  { title: "Help and settings", text: "Help explains every column. Your profile holds light or dark mode, chart choice, password and this tour." },
 ];
 
 /** True when the address asks for the tour (Your profile → Take the tour); the flag is then removed. */
