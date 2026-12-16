@@ -1,32 +1,51 @@
-# After each production deploy: a quick check that the live site answers (sign-in page, screener,
-# chart, security headers). Plain HTTP requests, a few seconds of Actions time. A failure opens a
-# GitHub issue (GitHub emails the owner). Can also be run by hand.
+# After each push to main: waits for Vercel's deploy, then checks that the live site answers (sign-in
+# page, screener, chart, security headers). Plain HTTP requests. A failure opens a GitHub issue
+# (GitHub emails the owner). Can also be run by hand.
+# The Vercel firewall's bot protection refuses GitHub's servers, so the requests carry the SMOKE_KEY
+# secret in an x-luxboom-smoke header, which a firewall rule lets through (docs/PENDING.md).
 name: Live smoke check
 
 on:
-  deployment_status:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   issues: write
+  statuses: read
+  contents: read
 
 jobs:
   smoke:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.deployment_status.state == 'success' && startsWith(github.event.deployment.environment, 'Production')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     env:
       SITE: https://luxboom-txfl.vercel.app
+      SMOKE_KEY: ${{ secrets.SMOKE_KEY }}
     steps:
+      - name: Wait for the Vercel deploy
+        if: ${{ github.event_name == 'push' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 40); do
+            s=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/status" -q .state)
+            echo "deploy: $s"
+            [ "$s" = success ] && exit 0
+            [ "$s" = failure ] && { echo "::error::The Vercel deploy failed."; exit 1; }
+            sleep 15
+          done
+          echo "::error::The Vercel deploy didn't finish in 10 minutes."; exit 1
       - name: Check the live site
         run: |
           set -u
+          if [ -z "$SMOKE_KEY" ]; then echo "::warning::Add the SMOKE_KEY secret and its Vercel firewall rule (docs/PENDING.md); skipping."; exit 0; fi
           fails=0
           ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36 LuxBoom-smoke"
           # get PATH -> "final status|final URL"; one retry after 20 s (a cold start or a busy edge).
           get() {
             for i in 1 2; do
-              out=$(curl -sL --max-time 30 -A "$ua" -o /tmp/body -w "%{http_code}|%{url_effective}" "$SITE$1") && [ "${out%%|*}" = 200 ] && break
+              out=$(curl -sL --max-time 30 -A "$ua" -H "x-luxboom-smoke: $SMOKE_KEY" -o /tmp/body -w "%{http_code}|%{url_effective}" "$SITE$1") && [ "${out%%|*}" = 200 ] && break
               sleep 20
             done
             echo "$out"
@@ -39,7 +58,7 @@ jobs:
           check "Sign-in page" /login "LuxBoom"
           check "Screener" / "LuxBoom"
           check "Chart" /chart/NSE/RELIANCE "LuxBoom"
-          h=$(curl -sI --max-time 30 -A "$ua" "$SITE/login" | tr 'A-Z' 'a-z')
+          h=$(curl -sI --max-time 30 -A "$ua" -H "x-luxboom-smoke: $SMOKE_KEY" "$SITE/login" | tr 'A-Z' 'a-z')
           if echo "$h" | grep -q "^content-security-policy:" && echo "$h" | grep -q "^strict-transport-security:"; then echo "ok    Security headers"
           else echo "FAIL  Security headers"; fails=$((fails+1)); fi
           echo "$fails check(s) failed"
