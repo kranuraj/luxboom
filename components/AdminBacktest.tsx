@@ -1,0 +1,211 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { TableLoader } from "@/components/TableLoader";
+import { createClient } from "@/lib/supabase/client";
+
+type Stats = {
+  trades: number;
+  open: number;
+  win_rate?: number;
+  avg_ret?: number;
+  avg_win?: number | null;
+  avg_loss?: number | null;
+  profit_factor?: number | null;
+  median_days?: number;
+  max_dd_pts?: number;
+  by_reason?: Record<string, number>;
+  by_year?: Record<string, { trades: number; win_rate: number; avg_ret: number }>;
+};
+type Run = { entry_kind: string; run_at: string; breakouts: number; stats: Stats };
+type Trade = { entry_kind: string; symbol: string; signal_date: string; entry_date: string; entry: number; exit_date: string; exit: number; ret: number; days: number; reason: string };
+
+const ENTRY: Record<string, { label: string; note: string }> = {
+  next_open: { label: "Next day's open", note: "Bought at the open after the breakout (baseline)" },
+  ema10: { label: "Back to 10 EMA", note: "Bought when price came back to the 10 EMA" },
+  ema1020: { label: "Between 10 and 20 EMA", note: "Bought at the middle of the 10 and 20 EMA" },
+  ema20: { label: "Back to 20 EMA", note: "Bought when price came back to the 20 EMA" },
+};
+const ORDER = Object.keys(ENTRY);
+const REASON: Record<string, string> = { stop: "Stop", trend: "Below 50 EMA", time: "60 days", open: "Still open" };
+
+const pct = (v: number | null | undefined, sign = true) => (v == null ? "—" : `${sign && v > 0 ? "+" : ""}${v.toFixed(2)}%`);
+const tone = (v: number | null | undefined) => (v == null ? "" : v > 0 ? "up" : v < 0 ? "down" : "");
+
+const DEMO: Run[] = [
+  { entry_kind: "next_open", run_at: "2026-12-11T14:10:00Z", breakouts: 3120, stats: { trades: 3080, open: 40, win_rate: 38.2, avg_ret: 1.42, avg_win: 9.8, avg_loss: -3.7, profit_factor: 1.63, median_days: 9, max_dd_pts: -210.4, by_reason: { stop: 1210, trend: 1640, time: 230 } } },
+  { entry_kind: "ema10", run_at: "2026-12-11T14:10:00Z", breakouts: 3120, stats: { trades: 1950, open: 30, win_rate: 41.5, avg_ret: 1.88, avg_win: 9.1, avg_loss: -3.2, profit_factor: 1.98, median_days: 10, max_dd_pts: -150.2, by_reason: { stop: 700, trend: 1100, time: 150 } } },
+  { entry_kind: "ema1020", run_at: "2026-12-11T14:10:00Z", breakouts: 3120, stats: { trades: 1520, open: 22, win_rate: 42.3, avg_ret: 2.01, avg_win: 8.9, avg_loss: -3.0, profit_factor: 2.11, median_days: 11, max_dd_pts: -120.8, by_reason: { stop: 520, trend: 880, time: 120 } } },
+  { entry_kind: "ema20", run_at: "2026-12-11T14:10:00Z", breakouts: 3120, stats: { trades: 1100, open: 15, win_rate: 40.1, avg_ret: 1.74, avg_win: 8.6, avg_loss: -3.1, profit_factor: 1.85, median_days: 11, max_dd_pts: -98.1, by_reason: { stop: 410, trend: 610, time: 80 } } },
+];
+
+/** Admin → Lab → Backtest: how past GD Breakouts would have traded, for each entry style. */
+export function AdminBacktest({ demo }: { demo: boolean }) {
+  const [runs, setRuns] = useState<Run[] | null>(null);
+  const [trades, setTrades] = useState<Trade[]>([]);
+  const [pick, setPick] = useState("ema10");
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (demo) return setRuns(DEMO);
+    setError(null);
+    const supabase = createClient();
+    const { data, error: e } = await supabase.from("backtest_runs").select("entry_kind, run_at, breakouts, stats");
+    if (e) {
+      setRuns([]);
+      setError("Couldn't load the backtest. Run supabase/backtest.sql if you haven't.");
+      return;
+    }
+    setRuns(((data ?? []) as Run[]).sort((a, b) => ORDER.indexOf(a.entry_kind) - ORDER.indexOf(b.entry_kind)));
+  }, [demo]);
+  useEffect(() => void load(), [load]);
+
+  useEffect(() => {
+    if (demo) return;
+    let live = true;
+    createClient()
+      .from("backtest_trades")
+      .select("entry_kind, symbol, signal_date, entry_date, entry, exit_date, exit, ret, days, reason")
+      .eq("entry_kind", pick)
+      .order("entry_date", { ascending: false })
+      .limit(50)
+      .then(({ data }) => live && setTrades((data ?? []) as Trade[]));
+    return () => {
+      live = false;
+    };
+  }, [pick, demo]);
+
+  const chosen = runs?.find((r) => r.entry_kind === pick);
+  return (
+    <section className="admin-panel lab" aria-labelledby="bt-title" style={{ marginTop: 40 }}>
+      <div className="terms-admin-head">
+        <div>
+          <h2 id="bt-title">GD Breakout backtest</h2>
+          <p className="admin-hint">
+            Every GD Breakout over three years of NSE candles, traded four ways. Pullback orders wait up to 15 sessions and are
+            cancelled if a close goes below the 50 EMA or the GD candle&apos;s low first. Exit: the stop (the higher of the GD
+            candle&apos;s low and 8% below the entry), the first close below the 50 EMA (sold next open), or 60 sessions. Returns
+            are per trade, before costs. Refreshed by the Friday evening scan.
+          </p>
+        </div>
+      </div>
+
+      {error && <p className="notice" role="status">{error}</p>}
+      {runs === null ? (
+        <TableLoader label="Loading the backtest" />
+      ) : runs.length === 0 ? (
+        !error && <p className="quiet">No backtest yet. The Friday evening scan fills this in (or run the scan by hand with Backtest ticked).</p>
+      ) : (
+        <>
+          <p className="lab-meta">
+            {runs[0].breakouts.toLocaleString("en-IN")} GD Breakouts · run {new Date(runs[0].run_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+          </p>
+          <div className="terms-log-scroll">
+            <table className="terms-log lab-table">
+              <thead>
+                <tr>
+                  <th scope="col">Entry</th>
+                  <th scope="col" className="num">Trades</th>
+                  <th scope="col" className="num">Win rate</th>
+                  <th scope="col" className="num">Avg trade</th>
+                  <th scope="col" className="num">Avg win</th>
+                  <th scope="col" className="num">Avg loss</th>
+                  <th scope="col" className="num">Profit factor</th>
+                  <th scope="col" className="num">Median days</th>
+                  <th scope="col" className="num">Worst run</th>
+                </tr>
+              </thead>
+              <tbody>
+                {runs.map((r) => (
+                  <tr key={r.entry_kind} aria-selected={r.entry_kind === pick} onClick={() => setPick(r.entry_kind)} style={{ cursor: "pointer" }}>
+                    <td className="nowrap" title={ENTRY[r.entry_kind]?.note}>
+                      <strong>{ENTRY[r.entry_kind]?.label ?? r.entry_kind}</strong>
+                    </td>
+                    <td className="num">{r.stats.trades.toLocaleString("en-IN")}</td>
+                    <td className="num">{r.stats.win_rate == null ? "—" : `${r.stats.win_rate.toFixed(1)}%`}</td>
+                    <td className={`num ${tone(r.stats.avg_ret)}`}>{pct(r.stats.avg_ret)}</td>
+                    <td className="num up">{pct(r.stats.avg_win)}</td>
+                    <td className="num down">{pct(r.stats.avg_loss)}</td>
+                    <td className="num">{r.stats.profit_factor?.toFixed(2) ?? "—"}</td>
+                    <td className="num">{r.stats.median_days ?? "—"}</td>
+                    <td className="num down">{r.stats.max_dd_pts == null ? "—" : `${r.stats.max_dd_pts.toFixed(0)} pts`}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="admin-hint">
+            Profit factor: total gains ÷ total losses (above 1 makes money). Worst run: the deepest fall, in % points, if every
+            trade were taken one after another at the same size. Tap a row for its trades.
+          </p>
+
+          {chosen?.stats.by_year && (
+            <>
+              <h3 className="lab-sub">{ENTRY[pick]?.label} · by year</h3>
+              <div className="terms-log-scroll">
+                <table className="terms-log lab-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Year</th>
+                      <th scope="col" className="num">Trades</th>
+                      <th scope="col" className="num">Win rate</th>
+                      <th scope="col" className="num">Avg trade</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Object.entries(chosen.stats.by_year).map(([y, s]) => (
+                      <tr key={y}>
+                        <td>{y}</td>
+                        <td className="num">{s.trades}</td>
+                        <td className="num">{s.win_rate.toFixed(1)}%</td>
+                        <td className={`num ${tone(s.avg_ret)}`}>{pct(s.avg_ret)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+
+          {trades.length > 0 && (
+            <>
+              <h3 className="lab-sub">{ENTRY[pick]?.label} · latest 50 trades</h3>
+              <div className="terms-log-scroll">
+                <table className="terms-log lab-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Stock</th>
+                      <th scope="col">Breakout</th>
+                      <th scope="col">Bought</th>
+                      <th scope="col" className="num">Entry</th>
+                      <th scope="col">Sold</th>
+                      <th scope="col" className="num">Exit</th>
+                      <th scope="col" className="num">Return</th>
+                      <th scope="col" className="num">Days</th>
+                      <th scope="col">Why sold</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {trades.map((t) => (
+                      <tr key={`${t.symbol}-${t.signal_date}`}>
+                        <td className="nowrap"><strong>{t.symbol}</strong></td>
+                        <td className="nowrap">{t.signal_date}</td>
+                        <td className="nowrap">{t.entry_date}</td>
+                        <td className="num">{Number(t.entry).toFixed(2)}</td>
+                        <td className="nowrap">{t.exit_date}</td>
+                        <td className="num">{Number(t.exit).toFixed(2)}</td>
+                        <td className={`num ${tone(Number(t.ret))}`}>{pct(Number(t.ret))}</td>
+                        <td className="num">{t.days}</td>
+                        <td className="nowrap">{REASON[t.reason] ?? t.reason}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

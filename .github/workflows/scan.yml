@@ -14,6 +14,10 @@ on:
         description: "Started by the schedule (skips market holidays)"
         type: boolean
         default: false
+      backtest:
+        description: "Also run the GD Breakout backtest (it runs by itself on Friday evenings)"
+        type: boolean
+        default: false
   # No GitHub timer: Supabase starts every slot on time (supabase/scan-trigger.sql) and starts it again
   # about 30 minutes later only if it was missed (supabase/scan-backup.sql). GitHub's own timer fired
   # hours late and cost a run every time. Slot times: scan-trigger.sql, plan.py and lib/schedule.ts.
@@ -101,6 +105,7 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           LUXBOOM_ENGINE_KEY: ${{ secrets.LUXBOOM_ENGINE_KEY }}
           SCHEDULED_RUN: ${{ github.event_name == 'schedule' || inputs.automatic == true }}
+          BACKTEST: ${{ inputs.backtest == true && '1' || '' }}
         run: python scan.py NSE
       - name: Scan BSE
         if: ${{ !cancelled() && contains(steps.plan.outputs.exchanges, 'BSE') }}

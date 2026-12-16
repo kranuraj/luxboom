@@ -31,6 +31,7 @@ import nse_prices
 import price_cache
 import screener_data
 import retest
+import backtest
 import rs as luxrs
 import themes as theme_math
 
@@ -949,6 +950,26 @@ def write_fno(universe: set[str]) -> None:
     annotate("notice", f"FnO: {len(stocks)} F&O stocks.")
 
 
+BACKTEST_KEEP = 2000  # latest trades kept per entry style for the trade list
+
+
+def write_backtest(trades: list[dict], breakouts: int, run_at: str) -> None:
+    """Totals per entry style and the latest trades (Admin → Lab → Backtest)."""
+    if not trades:
+        annotate("warning", "Backtest: no trades found; keeping the stored results.")
+        return
+    keep: list[dict] = []
+    for kind in backtest.ENTRIES:
+        rows = [t for t in trades if t["entry_kind"] == kind]
+        stats = backtest.summary(rows)
+        sb("POST", "backtest_runs", json=[{"entry_kind": kind, "run_at": run_at, "breakouts": breakouts, "stats": stats}], headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+        keep.extend({**t, "run_at": run_at} for t in sorted(rows, key=lambda t: t["entry_date"])[-BACKTEST_KEEP:])
+        annotate("notice", f"Backtest {kind}: {stats.get('trades', 0)} trades, win rate {stats.get('win_rate')}%, average {stats.get('avg_ret')}%.")
+    for i in range(0, len(keep), 1000):
+        sb("POST", "backtest_trades", json=keep[i : i + 1000], headers={"Prefer": "return=minimal"})
+    sb("DELETE", f"backtest_trades?run_at=lt.{quote(run_at, safe='')}")
+
+
 def write_price_bands(universe: set[str]) -> None:
     """Each stock's circuit band (%) for the chart's chip; F&O and "No Band" stocks are left out.
     A failure here never fails the scan."""
@@ -1031,6 +1052,12 @@ def main() -> int:
     # RT tab: breakouts back at the 10 / 20 EMA, daily and weekly.
     rt_rows: list[dict] = []
     rt_weekly_rows: list[dict] = []
+    # GD Breakout backtest (Admin → Lab): the Friday evening NSE scan, or any run with BACKTEST=1.
+    do_backtest = exchange == "NSE" and (
+        os.environ.get("BACKTEST") == "1" or (now.weekday() == 4 and now.time() >= datetime.strptime("19:00", "%H:%M").time())
+    )
+    bt_trades: list[dict] = []
+    bt_breakouts = 0
     rs_weekly_rows: list[dict] = []
     rs_bench_weekly = weekly(pd.DataFrame({"Open": rs_closes, "High": rs_closes, "Low": rs_closes, "Close": rs_closes, "Volume": 0}))["Close"] if rs_closes is not None else None
 
@@ -1107,6 +1134,15 @@ def main() -> int:
                     rt_rows.extend({**r, "adr_pct": adr} for r in rt_for(exchange, sym, names[sym], df, run_at))
                 except Exception as e:  # noqa: BLE001
                     log(f"{sym} RT: {e}")
+                if do_backtest:
+                    try:
+                        bo, bh, bl, bc, bv = ([to_float(x) for x in df[k]] for k in ("Open", "High", "Low", "Close", "Volume"))
+                        bdates = [pd.Timestamp(d).strftime("%Y-%m-%d") for d in df.index]
+                        sigs = find_signals(bo, bh, bc, bv)
+                        bt_breakouts += sum(1 for x in sigs if x.kind == "breakout")
+                        bt_trades.extend({"symbol": sym, **t} for t in backtest.trades(bdates, bo, bh, bl, bc, sigs))
+                    except Exception as e:  # noqa: BLE001
+                        log(f"{sym} backtest: {e}")
                 try:
                     wk = weekly(df) if do_weekly else df.iloc[0:0]
                     if do_weekly and len(wk) >= MIN_CANDLES:
@@ -1205,6 +1241,12 @@ def main() -> int:
             write_weekly(exchange, weekly_rows, scanned, set(symbols), run_at, weekly_since)
     except Exception as e:  # noqa: BLE001
         annotate("warning", f"Weekly signals not updated ({type(e).__name__}: {str(e)[:200]}). Run supabase/weekly.sql if you haven't.")
+
+    if do_backtest:
+        try:
+            write_backtest(bt_trades, bt_breakouts, run_at)
+        except Exception as e:  # noqa: BLE001
+            annotate("warning", f"Backtest not saved ({type(e).__name__}: {str(e)[:200]}). Run supabase/backtest.sql if you haven't.")
 
     if exchange == "NSE":
         try:
