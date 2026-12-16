@@ -94,7 +94,7 @@ export function AdminBacktest({ demo }: { demo: boolean }) {
           <h2 id="bt-title">Backtest</h2>
           <p className="admin-hint">
             Every setup over three years of NSE candles, traded four ways. Pullback orders wait up to 15 sessions and are
-            cancelled if a close goes below the 50 EMA or the GD candle&apos;s low first. Exit: the stop (the higher of the GD
+            cancelled if a close goes below the 50 EMA or the setup candle&apos;s low first. Exit: the stop (the higher of that
             candle&apos;s low and 8% below the entry), the first close below the 50 EMA (sold next open), or 60 sessions. Returns
             are per trade, before costs. Refreshed by the Friday evening scan.
           </p>
