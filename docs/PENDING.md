@@ -6,6 +6,7 @@ they confirm them.
 
 ## Needed now
 
+- [ ] **Live smoke check (Vercel firewall lets it through):** make up a long random value (a password manager can generate one; 30+ characters). (1) GitHub → Settings → Secrets and variables → Actions → New secret `SMOKE_KEY` = that value. (2) Vercel → luxboom-txfl → Firewall → Add rule "Smoke check": If **Request Header** `x-luxboom-smoke` **Equals** that value → **Bypass**; Publish. Then tell Claude ("smoke key done"). Until then the check skips with a warning.
 - [x] (ran 16 Dec) **Backtest (Admin → Lab): GD Breakout, LuxSuper breakout, GD + LuxSuper, green dot + LuxSuper:** run `supabase/backtest.sql` in Supabase → SQL Editor, then tell Claude ("backtest sql done"). Admins only. The code waits on `next` until then.
 - [x] (ran 13 Dec) **Circuit chip on the chart:** run `supabase/price-bands.sql` in Supabase → SQL Editor, then tell Claude ("bands sql done"). Must run before the merge (the scan writes this table; the chart reads it).
 - [x] **Stage 2 scan:** (ran 12 Dec) run `supabase/stage2.sql` in Supabase → SQL Editor. Then tell Claude it ran (the scan code waits for it).
