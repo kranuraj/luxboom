@@ -1,0 +1,57 @@
+# After each production deploy: a quick check that the live site answers (sign-in page, screener,
+# chart, security headers). Plain HTTP requests, a few seconds of Actions time. A failure opens a
+# GitHub issue (GitHub emails the owner). Can also be run by hand.
+name: Live smoke check
+
+on:
+  deployment_status:
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  smoke:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.deployment_status.state == 'success' && startsWith(github.event.deployment.environment, 'Production')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: https://luxboom-txfl.vercel.app
+    steps:
+      - name: Check the live site
+        run: |
+          set -u
+          fails=0
+          ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36 LuxBoom-smoke"
+          # get PATH -> "final status|final URL"; one retry after 20 s (a cold start or a busy edge).
+          get() {
+            for i in 1 2; do
+              out=$(curl -sL --max-time 30 -A "$ua" -o /tmp/body -w "%{http_code}|%{url_effective}" "$SITE$1") && [ "${out%%|*}" = 200 ] && break
+              sleep 20
+            done
+            echo "$out"
+          }
+          check() { # name, path, text the final page must contain
+            r=$(get "$2"); code=${r%%|*}
+            if [ "$code" = 200 ] && grep -qi "$3" /tmp/body; then echo "ok    $1 ($code, ${r#*|})"
+            else echo "FAIL  $1 ($code, ${r#*|})"; fails=$((fails+1)); fi
+          }
+          check "Sign-in page" /login "LuxBoom"
+          check "Screener" / "LuxBoom"
+          check "Chart" /chart/NSE/RELIANCE "LuxBoom"
+          h=$(curl -sI --max-time 30 -A "$ua" "$SITE/login" | tr 'A-Z' 'a-z')
+          if echo "$h" | grep -q "^content-security-policy:" && echo "$h" | grep -q "^strict-transport-security:"; then echo "ok    Security headers"
+          else echo "FAIL  Security headers"; fails=$((fails+1)); fi
+          echo "$fails check(s) failed"
+          [ "$fails" = 0 ]
+      - name: Open an issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Live smoke check failed"
+          body="The live site check after a deploy failed: $URL"
+          num=$(gh issue list --state open --search "\"$title\" in:title" --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")
+          if [ -n "$num" ]; then gh issue comment "$num" --body "$body"; else gh issue create --title "$title" --body "$body"; fi
