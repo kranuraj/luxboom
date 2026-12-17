@@ -52,6 +52,7 @@ export async function fetchRs(
   const supabase = createClient();
   // The database returns at most 1,000 rows per request, so RS_LIMIT rows are read in parallel pages.
   const page = (i: number, columns = `${COLUMNS}, adr_pct, rs_rating, tt`) => rsPage(supabase, exchange, filters, fno, timeframe, i, columns);
+  // eslint-disable-next-line prefer-const
   let [pages, metaResult] = await Promise.all([
     Promise.all(Array.from({ length: Math.ceil(RS_LIMIT / 1000) }, (_, i) => page(i))),
     supabase.from("rs_meta").select("updated_at, status, benchmark, benchmark_name, as_of").eq("exchange", exchange).maybeSingle(),

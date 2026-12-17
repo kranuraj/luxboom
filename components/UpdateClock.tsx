@@ -111,11 +111,12 @@ export function UpdateClock({ meta, onDue, exchangesOn, holidays = [] }: Props) 
   }, []);
 
   const next = nextRef.current;
-  // Just an icon and the time; the details are in the tooltip and the account menu.
+  // An icon, a short label (wide screens) and the time; the details are in the tooltip and the account menu.
   const label = next ? `Next update expected around ${timeIST(next.toISOString())} IST · ${freshnessNote(meta)}` : "Next update";
   return (
     <div className="clock" title={label}>
       <Clock3 size={13} strokeWidth={2} aria-hidden="true" />
+      <span className="clock-label" aria-hidden="true">Next update</span>
       <span className="clock-count" role="timer" aria-label={label}>
         <span className="clock-long">{now && next ? countdown(next.getTime() - now) : "--:--:--"}</span>
         <span className="clock-short">{now && next ? shortCountdown(next.getTime() - now) : "--"}</span>

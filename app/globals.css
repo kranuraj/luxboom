@@ -264,6 +264,10 @@ input {
     display: inline;
   }
 
+  .clock .clock-label {
+    display: none;
+  }
+
   .menu > summary {
     width: 36px;
     height: 36px;
@@ -415,6 +419,11 @@ input {
 
 .clock-short {
   display: none;
+}
+
+.clock-label {
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .clock-count {
@@ -4661,4 +4670,9 @@ html.ct-going body::after {
   .sx-hide-sm { display: none; }
   .sx-day-title { top: 0; }
   .sx-row { padding: 12px; }
+}
+
+/* The phone menu already says "Next update in". */
+.menu-clock .clock-label {
+  display: none;
 }

@@ -372,7 +372,7 @@ function StockCard({
               ) : (
                 <ul className="sc-signals sc-elsewhere">
                   <li>
-                    <a href="/?tab=rt">RT</a>
+                    <Link href="/?tab=rt">RT</Link>
                     {elsewhere.rt ? (
                       <span className={`rt-pill ${elsewhere.rt.status}`}>
                         {elsewhere.rt.status === "bounced" ? "Bounced" : "Retesting"} · {elsewhere.rt.ema} EMA
@@ -383,7 +383,7 @@ function StockCard({
                     )}
                   </li>
                   <li>
-                    <a href="/?tab=rs">RS</a>
+                    <Link href="/?tab=rs">RS</Link>
                     {elsewhere.rs ? (
                       <span>
                         Trend <strong>{elsewhere.rs.ts == null ? "—" : elsewhere.rs.ts.toFixed(1)}</strong>
