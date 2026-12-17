@@ -7,7 +7,7 @@ they confirm them.
 ## Needed now
 
 - [x] (ran 17 Dec) **Hourly scans (9:33 am–2:33 pm IST):** run `supabase/scan-hourly.sql` in Supabase → SQL Editor, then tell Claude ("hourly sql done"). The site's "next update" clock waits on `next` until then. Watch the first week for Yahoo blocks or Supabase egress (5 GB/month).
-- [ ] **Live smoke check (Vercel firewall lets it through):** make up a long random value (a password manager can generate one; 30+ characters). (1) GitHub → Settings → Secrets and variables → Actions → New secret `SMOKE_KEY` = that value. (2) Vercel → luxboom-txfl → Firewall → Add rule "Smoke check": If **Request Header** `x-luxboom-smoke` **Equals** that value → **Bypass**; Publish. Then tell Claude ("smoke key done"). Until then the check skips with a warning.
+- [ ] (17 Dec: secret and firewall rule added; still to do: Actions → Live smoke check → Run workflow, and Claude checks it passes.) **Live smoke check (Vercel firewall lets it through):** make up a long random value (a password manager can generate one; 30+ characters). (1) GitHub → Settings → Secrets and variables → Actions → New secret `SMOKE_KEY` = that value. (2) Vercel → luxboom-txfl → Firewall → Add rule "Smoke check": If **Request Header** `x-luxboom-smoke` **Equals** that value → **Bypass**; Publish. Then tell Claude ("smoke key done"). Until then the check skips with a warning.
 - [x] (ran 16 Dec) **Backtest (Admin → Lab): GD Breakout, LuxSuper breakout, GD + LuxSuper, green dot + LuxSuper:** run `supabase/backtest.sql` in Supabase → SQL Editor, then tell Claude ("backtest sql done"). Admins only. The code waits on `next` until then.
 - [x] (ran 13 Dec) **Circuit chip on the chart:** run `supabase/price-bands.sql` in Supabase → SQL Editor, then tell Claude ("bands sql done"). Must run before the merge (the scan writes this table; the chart reads it).
 - [x] **Stage 2 scan:** (ran 12 Dec) run `supabase/stage2.sql` in Supabase → SQL Editor. Then tell Claude it ran (the scan code waits for it).
@@ -113,6 +113,9 @@ they confirm them.
 - [x] Browser caching of the screener feed until the next scan (built: `scan-trim`; RS and RT load as before).
 
 ## Lower priority
+
+- [x] (Done 17 Dec.) GitHub ruleset "Protect main": blocks deletion and force pushes only.
+- [ ] Vercel Firewall overview showed Custom Rules 0 on 17 Dec: check the 12 Dec rate-limit rule (300/min per IP) is still listed under Rules.
 
 - [x] Supabase Auth: redirect list is only the live site's /auth/callback (checked 12 Dec). Token lifetime: see the JWT line below.
 - [x] GitHub: failed scheduled jobs now open an issue (GitHub emails you).
