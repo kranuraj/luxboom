@@ -42,6 +42,7 @@ export function AccessNotice({ kind, date, daysLeft, onClose }: { kind: "ended" 
   const ended = kind === "ended";
   const when = daysLeft === 0 ? "today" : daysLeft === 1 ? "tomorrow" : `in ${daysLeft} days`;
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut
     <div className="an-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={card} tabIndex={-1} className="an-card" role="dialog" aria-modal="true" aria-labelledby="an-title">
         <button type="button" className="an-x" aria-label="Close" onClick={onClose}>

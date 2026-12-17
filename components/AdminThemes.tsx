@@ -275,6 +275,7 @@ function ThemeDrawer({ theme, onClose, onSaved }: { theme: ThemeRow | "new" | nu
 
   return (
     <div className="drawer" data-open={open} aria-hidden={!open} inert={!open}>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut */}
       <div className="drawer-scrim" onClick={onClose} />
       <div className="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="theme-drawer-title" ref={panel}>
         <div className="drawer-head">

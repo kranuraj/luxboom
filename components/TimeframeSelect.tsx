@@ -104,7 +104,7 @@ export function TimeframeSelect({ value, onChange }: { value: Timeframe; onChang
         <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />
       </button>
       {open && (
-        <div ref={menu} className="chip-popover" role="menu" aria-label="Timeframe" style={{ top: pos.top, left: pos.left }} onKeyDown={onMenuKey}>
+        <div ref={menu} className="chip-popover" role="menu" aria-label="Timeframe" tabIndex={-1} style={{ top: pos.top, left: pos.left }} onKeyDown={onMenuKey}>
           {OPTIONS.map(([v, text]) => (
             <button key={v} type="button" role="menuitemradio" aria-checked={value === v} className="chip-option" tabIndex={-1} onClick={() => pick(v)}>
               <span className="chip-option-label">{text}</span>

@@ -3755,10 +3755,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       </header>
 
       <div className="ct-body">
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- only stops clicks reaching the backdrop, or a mouse shortcut with a keyboard control inside */}
         <nav
           className="ct-tools"
           aria-label="Drawing tools"
           onMouseOver={(e) => showTip(e.target as HTMLElement)}
+          onFocus={(e) => showTip(e.target as HTMLElement)}
+          onBlur={() => setTip(null)}
           onMouseLeave={() => setTip(null)}
           onMouseDown={() => setTip(null)}
           onScroll={() => setTip(null)}
@@ -3844,6 +3847,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             </span>
           )}
           {replay?.phase === "select" && (
+            // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut
             <div
               className="rp-select"
               data-testid="replay-select"
@@ -4160,7 +4164,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       />
       {menu === "dockMore" && (
         // Phones: everything the desktop toolbar and sidebars offer, in one full-screen menu.
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut
         <div className="mm-back" onClick={() => setMenu(null)}>
+        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut */}
         <div className="mm" role="dialog" aria-modal="true" aria-label="More" onClick={(e) => e.stopPropagation()}>
           <span className="mm-grab" aria-hidden="true" />
           <header className="mm-head">
@@ -4286,7 +4292,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
       {menu === "draw" && (
         // Phones: the drawing tools, in the same bottom sheet as the ⋯ menu.
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut
         <div className="mm-back" onClick={() => setMenu(null)}>
+          {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut */}
           <div className="mm" role="dialog" aria-modal="true" aria-label="Drawing tools" onClick={(e) => e.stopPropagation()}>
             <span className="mm-grab" aria-hidden="true" />
             <header className="mm-head">
@@ -4353,7 +4361,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
       {/* Opened from the ⋯ menu: the same bottom sheet as the menu itself. */}
       {(menu === "list" || menu === "tf" || menu === "watch" || menu === "tab" || menu === "tree" || menu === "alerts" || (menu === "indicators" && compact)) && (
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut
         <div className={mmSheet ? "ct-sheet-back ct-back-mm" : "ct-sheet-back"} onClick={() => setMenu(null)}>
+          {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut */}
           <div
             className={mmSheet ? (menu === "watch" || menu === "tab" ? "ct-sheet ct-sheet-mm ct-sheet-tall" : "ct-sheet ct-sheet-mm") : "ct-sheet"}
             role="dialog"
@@ -4459,7 +4469,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       )}
 
       {styleOf && (
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut
         <div className="sd-back" onClick={() => setStyleOf(null)}>
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- only stops clicks reaching the backdrop, or a mouse shortcut with a keyboard control inside */}
           <aside
             className="sd"
             role="dialog"
@@ -4475,6 +4487,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                 <span aria-hidden="true" />
                 Show on chart
               </label>
+              {/* eslint-disable-next-line jsx-a11y/no-autofocus -- a dialog moves focus to its first control when it opens */}
               <button type="button" className="sd-close" aria-label="Close settings" autoFocus onClick={() => setStyleOf(null)}>
                 <X size={18} strokeWidth={2} aria-hidden="true" />
               </button>
@@ -4736,11 +4749,14 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
       {alertSeed && <AlertDialog demo={demo} seed={alertSeed} onClose={() => setAlertSeed(null)} onSaved={() => void loadAlerts()} />}
       {settingsOpen && (
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut
         <div className="sd-back cs-back" onClick={() => setSettingsOpen(false)}>
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- only stops clicks reaching the backdrop, or a mouse shortcut with a keyboard control inside */}
           <aside className="sd cs-sheet" role="dialog" aria-modal="true" aria-labelledby="cs-title" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && setSettingsOpen(false)}>
             <span className="mm-grab cs-grab" aria-hidden="true" />
             <header className="sd-head">
               <h2 id="cs-title">Chart settings</h2>
+              {/* eslint-disable-next-line jsx-a11y/no-autofocus -- a dialog moves focus to its first control when it opens */}
               <button type="button" className="sd-close" aria-label="Close chart settings" autoFocus onClick={() => setSettingsOpen(false)}>
                 <X size={18} strokeWidth={2} aria-hidden="true" />
               </button>

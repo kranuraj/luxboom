@@ -9,7 +9,7 @@ const BLOCKED_AGENTS =
   /GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Claude-Web|Claude-User|anthropic-ai|CCBot|PerplexityBot|Perplexity-User|Bytespider|Amazonbot|Applebot-Extended|Google-Extended|meta-externalagent|cohere-ai|Diffbot|ImagesiftBot|Omgilibot|YouBot|DataForSeoBot|AhrefsBot|SemrushBot|MJ12bot|PetalBot|scrapy|python-requests|python-httpx|aiohttp|Go-http-client|curl\/|Wget|libwww-perl|okhttp|axios\/|node-fetch|undici|HTTrack|Puppeteer|Playwright/i;
 const LIVE = process.env.VERCEL_ENV === "production";
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const agent = request.headers.get("user-agent") ?? "";
   if (!agent || BLOCKED_AGENTS.test(agent) || (LIVE && /HeadlessChrome|PhantomJS|Selenium|webdriver/i.test(agent))) {
     return new NextResponse("Automated access is not allowed.", { status: 403, headers: { "X-Robots-Tag": "noindex, nofollow, noai, noimageai" } });

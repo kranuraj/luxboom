@@ -246,6 +246,7 @@ export function WatchPanel({ demo, exchange, current, onGo, onList }: { demo: bo
               setRenaming(false);
             }}
           >
+            {/* eslint-disable-next-line jsx-a11y/no-autofocus -- a dialog moves focus to its first control when it opens */}
             <input autoFocus maxLength={40} value={name} aria-label="Watch list name" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setRenaming(false)} onBlur={() => { void renameList(list.id, name); setRenaming(false); }} />
             <button type="submit" className="sp-icon" aria-label="Save name">
               <Check size={15} strokeWidth={2} aria-hidden="true" />
@@ -315,6 +316,7 @@ export function WatchPanel({ demo, exchange, current, onGo, onList }: { demo: bo
       {adding && (
         <div className="sp-add">
           <input
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- a dialog moves focus to its first control when it opens
             autoFocus
             value={q}
             placeholder="Symbol or company"
