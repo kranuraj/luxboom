@@ -8,7 +8,7 @@
     "prebuild": "node scripts/copy-tesseract.mjs",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "test:e2e": "playwright test",
     "test:unit": "NODE_OPTIONS=--conditions=react-server playwright test -c playwright.unit.config.ts"
   },
@@ -29,10 +29,13 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
+    "@eslint/eslintrc": "3.3.7",
     "@playwright/test": "1.56.1",
     "@types/node": "22.18.8",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "15.5.29",
     "typescript": "5.9.3"
   },
   "overrides": {
