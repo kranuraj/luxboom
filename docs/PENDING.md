@@ -99,6 +99,7 @@ they confirm them.
 ## Usage safeguards (keep within the free plans)
 
 - [x] (Done 6 Dec: $0 budgets on Actions, Packages, Codespaces, AI credits, Git LFS.) GitHub → Settings → Billing → Actions spending limit: keep it at **$0**, so scans pause instead of charging.
+- [x] (Done 17 Dec.) Repo made public, so GitHub Actions minutes are free (Dec had about 200 of 2,000 left). Fork PR workflows: approval required for all external contributors. Keep the $0 budget. Making it private again brings back the 2,000-minute limit.
 - [x] Supabase → Billing: Free plan, spend cap on (checked 12 Dec).
 - [x] Vercel: Hobby plan, nothing billed; Vercel emails near limits (checked 12 Dec).
 - [ ] **Monthly (1st of the month):** check usage (scheduled task "LuxBoom monthly usage check" runs on the 1st at 10:17 am IST: GitHub minutes; Vercel and Supabase by hand):
