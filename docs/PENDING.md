@@ -125,7 +125,7 @@ they confirm them.
 - [x] Delete merged branches on GitHub (done; `weekly` merged, delete it too).
 - [ ] Yearly reminder: renew the GitHub token the Supabase scheduler uses.
 - [x] Security audit (27 Nov 2026), small code fixes (done 28 Nov):
-  - [x] Compare the access-cookie signature in constant time (lib/supabase/middleware.ts). Done 28 Nov.
+  - [x] Compare the access-cookie signature in constant time (lib/supabase/proxy.ts (was middleware.ts)). Done 28 Nov.
   - [x] Gold/BTC chart data: use the same full member check as stock charts (app/chart/actions.ts marketData). Done 28 Nov.
   - [x] (Owner) set ACCESS_COOKIE_SECRET in Vercel (done 28 Nov).
 
