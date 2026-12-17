@@ -2,21 +2,18 @@
 // 25 minutes earlier; see .github/workflows/scan.yml and scanner/plan.py, and keep the three in step.
 type Slot = { hour: number; minute: number };
 
-/** Both exchanges on: midday (provisional) and after the close (confirmed). */
-const BOTH_SLOTS: Slot[] = [
-  { hour: 13, minute: 0 },
-  { hour: 16, minute: 45 },
-];
-
-/** One exchange on: every two hours while the market is open, then after the close. */
-const SINGLE_SLOTS: Slot[] = [
+/** Every hour while the market is open, then after the close (supabase/scan-hourly.sql). */
+const SLOTS: Slot[] = [
   { hour: 10, minute: 0 },
+  { hour: 11, minute: 0 },
   { hour: 12, minute: 0 },
+  { hour: 13, minute: 0 },
   { hour: 14, minute: 0 },
+  { hour: 15, minute: 0 },
   { hour: 16, minute: 45 },
 ];
 
-export const updateSlots = (exchangesOn: number) => (exchangesOn === 1 ? SINGLE_SLOTS : BOTH_SLOTS);
+export const updateSlots = (_exchangesOn: number) => SLOTS;
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 

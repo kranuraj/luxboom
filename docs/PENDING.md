@@ -6,6 +6,7 @@ they confirm them.
 
 ## Needed now
 
+- [x] (ran 17 Dec) **Hourly scans (9:33 am–2:33 pm IST):** run `supabase/scan-hourly.sql` in Supabase → SQL Editor, then tell Claude ("hourly sql done"). The site's "next update" clock waits on `next` until then. Watch the first week for Yahoo blocks or Supabase egress (5 GB/month).
 - [ ] **Live smoke check (Vercel firewall lets it through):** make up a long random value (a password manager can generate one; 30+ characters). (1) GitHub → Settings → Secrets and variables → Actions → New secret `SMOKE_KEY` = that value. (2) Vercel → luxboom-txfl → Firewall → Add rule "Smoke check": If **Request Header** `x-luxboom-smoke` **Equals** that value → **Bypass**; Publish. Then tell Claude ("smoke key done"). Until then the check skips with a warning.
 - [x] (ran 16 Dec) **Backtest (Admin → Lab): GD Breakout, LuxSuper breakout, GD + LuxSuper, green dot + LuxSuper:** run `supabase/backtest.sql` in Supabase → SQL Editor, then tell Claude ("backtest sql done"). Admins only. The code waits on `next` until then.
 - [x] (ran 13 Dec) **Circuit chip on the chart:** run `supabase/price-bands.sql` in Supabase → SQL Editor, then tell Claude ("bands sql done"). Must run before the merge (the scan writes this table; the chart reads it).
@@ -99,6 +100,7 @@ they confirm them.
 ## Usage safeguards (keep within the free plans)
 
 - [x] (Done 6 Dec: $0 budgets on Actions, Packages, Codespaces, AI credits, Git LFS.) GitHub → Settings → Billing → Actions spending limit: keep it at **$0**, so scans pause instead of charging.
+- [x] (Done 17 Dec.) Repo made public, so GitHub Actions minutes are free (Dec had about 200 of 2,000 left). Fork PR workflows: approval required for all external contributors. Keep the $0 budget. Making it private again brings back the 2,000-minute limit.
 - [x] Supabase → Billing: Free plan, spend cap on (checked 12 Dec).
 - [x] Vercel: Hobby plan, nothing billed; Vercel emails near limits (checked 12 Dec).
 - [ ] **Monthly (1st of the month):** check usage (scheduled task "LuxBoom monthly usage check" runs on the 1st at 10:17 am IST: GitHub minutes; Vercel and Supabase by hand):
