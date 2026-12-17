@@ -195,6 +195,7 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
   // The four states, Fit and Ignition, tucked behind a small button. On phones it sits beside the
   // tab's title in the top bar, so the buttons below fit on one line.
   const guide = (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- only stops clicks reaching the backdrop, or a mouse shortcut with a keyboard control inside
     <details
       ref={states}
       className="theme-states"
@@ -975,6 +976,7 @@ function SetupsDrawer({ open, onClose, setups }: { open: boolean; onClose: () =>
 
   return (
     <div className="drawer" data-open={open} aria-hidden={!open} inert={!open}>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut */}
       <div className="drawer-scrim" onClick={onClose} />
       <div className="drawer-panel timeline-panel" role="dialog" aria-modal="true" aria-labelledby="setups-title" ref={panel}>
         <div className="drawer-head">
@@ -1084,6 +1086,7 @@ function EarlyDrawer({ open, onClose, early }: { open: boolean; onClose: () => v
 
   return (
     <div className="drawer" data-open={open} aria-hidden={!open} inert={!open}>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut */}
       <div className="drawer-scrim" onClick={onClose} />
       <div className="drawer-panel timeline-panel" role="dialog" aria-modal="true" aria-labelledby="early-title" ref={panel}>
         <div className="drawer-head">

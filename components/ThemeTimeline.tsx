@@ -111,6 +111,7 @@ export function TimelineDrawer({ open, onClose, feed, canShare, onPick }: Props)
 
   return (
     <div className="drawer timeline-drawer" data-open={open} aria-hidden={!open} inert={!open}>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut */}
       <div className="drawer-scrim" onClick={onClose} />
       <div className="drawer-panel timeline-panel" role="dialog" aria-modal="true" aria-labelledby="timeline-title" ref={panel}>
         <div className="drawer-head">

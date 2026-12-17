@@ -745,6 +745,7 @@ function ScoreMenu({
           ref={menu}
           className="chip-popover rs-popover"
           role="menu"
+          tabIndex={-1}
           aria-label={label}
           style={{ top: pos.top, left: pos.left, width }}
           onKeyDown={onMenuKey}

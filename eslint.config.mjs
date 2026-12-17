@@ -9,7 +9,13 @@ export default [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
     rules: {
-      ...Object.fromEntries(Object.entries(jsxA11y.configs.recommended.rules).map(([r, v]) => [r, (Array.isArray(v) ? v[0] : v) === "off" ? "off" : "warn"])),
+      ...Object.fromEntries(Object.entries(jsxA11y.configs.recommended.rules).map(([r, v]) => {
+        const level = Array.isArray(v) ? v[0] : v;
+        const off = level === "off" || level === 0;
+        return [r, off ? "off" : Array.isArray(v) ? ["warn", ...v.slice(1)] : "warn"];
+      })),
+      // Tables switch to cards on phones, so their cells say role="cell" to keep table semantics.
+      "jsx-a11y/no-interactive-element-to-noninteractive-role": ["warn", { tr: ["none", "presentation"], td: ["cell"], canvas: ["img"] }],
       "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
     },
   },

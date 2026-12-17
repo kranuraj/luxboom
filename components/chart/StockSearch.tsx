@@ -127,6 +127,7 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose 
 
   let n = -1;
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut
     <div className="ss-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={onKey}>
       <div className="ss" role="dialog" aria-modal="true" aria-label="Search stocks">
         <div className="ss-top">

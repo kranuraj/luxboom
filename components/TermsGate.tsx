@@ -98,6 +98,7 @@ export function TermsGate({ terms, updated, stay = false }: { terms: Terms; upda
             {updated ? "Please read the new version in full. " : "Please read the full terms. "}You can agree once you reach the end.
           </p>
         </div>
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable text box must be focusable to scroll by keyboard */}
         <div className="terms-gate-body terms" ref={body} onScroll={check} tabIndex={0} aria-label="Terms of use text">
           <TermsContent terms={terms} withContents={false} />
           <div ref={end} aria-hidden="true" style={{ height: 1 }} />

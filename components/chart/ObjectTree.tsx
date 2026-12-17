@@ -89,6 +89,7 @@ function Drawings({ rows, onAct, onOrder }: { rows: DrawingRow[]; onAct: (a: Dra
         {rows.map((r, i) => (
           <div key={r.id}>
             {line(i)}
+            {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut */}
             <div
               className="ot-row"
               data-row=""

@@ -86,6 +86,7 @@ export function ShareDialog({ request, onClose }: { request: ShareRequest | null
 
   return (
     <div className="share-dialog" role="dialog" aria-modal="true" aria-labelledby="share-title">
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut */}
       <div className="drawer-scrim" onClick={onClose} />
       <div className="share-panel" ref={panel} tabIndex={-1}>
         <div className="drawer-head">

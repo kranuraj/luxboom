@@ -152,6 +152,7 @@ export function AddMemberDrawer({ open, onClose, onCreated }: { open: boolean; o
 
   return (
     <div className="drawer" data-open={open} aria-hidden={!open} inert={!open}>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut */}
       <div className="drawer-scrim" onClick={close} />
       <div className="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="add-member-title" ref={panel}>
         <div className="drawer-head">

@@ -572,6 +572,7 @@ function MiniCard({
       ? (last.c[last.c.length - 1] / last.c[last.c.length - 2] - 1) * 100
       : null;
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut
     <li
       ref={box}
       className="mini-card"

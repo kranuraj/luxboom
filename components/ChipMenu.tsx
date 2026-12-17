@@ -104,7 +104,7 @@ export function ChipMenu<T extends string | number>({
         <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />
       </button>
       {open && (
-        <div ref={menu} className="chip-popover" role="menu" aria-label={label} style={{ top: pos.top, left: pos.left }} onKeyDown={onMenuKey}>
+        <div ref={menu} className="chip-popover" role="menu" aria-label={label} tabIndex={-1} style={{ top: pos.top, left: pos.left }} onKeyDown={onMenuKey}>
           {options.map(([v, text]) => (
             <button
               key={String(v)}

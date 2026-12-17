@@ -582,7 +582,7 @@ export function Screener({
       <div className="tabs signal-tabs">
         {/* Left and Right arrows move between the tabs; only the selected one is in the Tab order. */}
         <h1 className="sr-only">LuxBoom stock screener</h1>
-        <div className="tablist" role="tablist" aria-label="Signal" onKeyDown={onTabKey}>
+        <div className="tablist" role="tablist" aria-label="Signal" tabIndex={-1} onKeyDown={onTabKey}>
           {TABS.map(([value, label]) => (
             <button
               key={value}

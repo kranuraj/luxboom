@@ -292,6 +292,7 @@ function StockCard({
   if (typeof document === "undefined") return null;
   return createPortal(
     <div className="drawer" data-open={open} aria-hidden={!open} inert={!open}>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut */}
       <div className="drawer-scrim" onClick={onClose} />
       <div className="drawer-panel timeline-panel stock-card" role="dialog" aria-modal="true" aria-labelledby="stock-card-title" ref={panel}>
         {open && s && (
