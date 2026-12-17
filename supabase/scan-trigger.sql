@@ -40,6 +40,7 @@ end;
 $$;
 revoke all on function public.start_scan(text) from public, anon, authenticated;
 
+-- The intraday slots below are replaced by scan-hourly.sql (17 Dec 2026).
 -- The slots, in UTC (IST − 5:30), Monday to Friday. Keep in step with scan.yml, plan.py and lib/schedule.ts.
 select cron.schedule('luxboom-scan-0933', '3 4 * * 1-5',  $$select public.start_scan('single')$$);  -- by 10:00 IST
 select cron.schedule('luxboom-scan-1133', '3 6 * * 1-5',  $$select public.start_scan('single')$$);  -- by 12:00 IST
