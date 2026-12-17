@@ -158,6 +158,7 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
       </div>
       <div className="scan-filters" role="group" aria-label="Filters">
         <input type="search" className="scan-search" placeholder="Search" aria-label="Search stocks in this scan" value={q} onChange={(e) => setQ(e.target.value)} />
+        <ViewToggle view={view} onChange={setView} />
         {FILTERS.map(([f, label]) => (
           <button key={f} type="button" className="chip" aria-pressed={on.has(f)} onClick={() => toggle(f)}>
             {label}
@@ -169,7 +170,6 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
           {shown && hits ? (shown.length === hits.length ? `${hits.length} stocks` : `${shown.length} of ${hits.length} stocks`) : "Loading…"}
           {scan?.last_run ? ` · updated ${new Date(scan.last_run).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}` : ""}
         </span>
-        {hits && hits.length > 0 && <ViewToggle view={view} onChange={setView} />}
       </div>
       {hits === null && <div className="skeleton-row" />}
       {shown && shown.length > 0 && view === "grid" && <MiniChartGrid key={pick} tf="D" label={`${scan?.name ?? "Scan"} charts`} items={items} />}
