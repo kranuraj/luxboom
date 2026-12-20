@@ -11,7 +11,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { miniCharts } from "@/app/chart/actions";
-import { openChartWindow, pickChart } from "@/components/ChartPicker";
+import { openAsNewTabLink, openChartWindow, pickChart } from "@/components/ChartPicker";
 import { rememberListFrom } from "@/lib/chart/list";
 import { chartUrl } from "@/lib/chart/url";
 import { MINI_BATCH, type MiniChart } from "@/lib/chart/mini";
@@ -499,10 +499,12 @@ function openChart(
     e.altKey
   )
     return;
+  rememberListFrom(e.currentTarget as Element, exchange, symbol);
+  const url = chartUrl(exchange, symbol, tf);
+  if (openAsNewTabLink(e, url)) return;
   e.preventDefault();
   e.stopPropagation();
-  rememberListFrom(e.currentTarget as Element, exchange, symbol);
-  openChartWindow(chartUrl(exchange, symbol, tf));
+  openChartWindow(url);
 }
 
 function MiniCard({
