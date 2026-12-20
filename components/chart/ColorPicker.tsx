@@ -3,8 +3,11 @@
 import { Plus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { HexColorPicker } from "react-colorful";
+import dynamic from "next/dynamic";
 import { markSettingsChanged } from "@/lib/chart/settings-sync";
+
+// The colour wheel loads the first time a colour box is opened.
+const HexColorPicker = dynamic(() => import("react-colorful").then((m) => m.HexColorPicker), { ssr: false });
 
 // A colour picker in the TradingView manner: a swatch that opens a palette (greys, then ten hues in
 // light-to-dark shades), a custom colour, and an opacity slider. Values are #rrggbb, or #rrggbbaa

@@ -22,12 +22,7 @@ import { STATE_LABEL, STATE_HINT, type ThemeState } from "@/lib/themes";
 import { DiamondMark } from "@/components/Marks";
 import { AdrPill } from "@/components/AdrPill";
 import { RsiPill } from "@/components/RsiPill";
-import { RtScreener } from "@/components/RtScreener";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
-import { RsScreener } from "@/components/RsScreener";
-import { Themes } from "@/components/Themes";
-import { ScanTab } from "@/components/ScanTab";
-import { WatchTab } from "@/components/WatchTab";
 import { PhoneMenu, PhoneNav, type PhoneSection } from "@/components/PhoneNav";
 import { lastChartUrl } from "@/components/ChartShortcut";
 import { addDays, dayLabel, shortDate } from "@/lib/dates";
@@ -35,6 +30,15 @@ import { isStacked } from "@/lib/ema";
 import { DEFAULT_RS_BENCHMARK } from "@/lib/rs";
 import type { Exchange, SignalRow, SignalType, Timeframe } from "@/lib/types";
 import { useProgressive } from "@/lib/progressive";
+import dynamic from "next/dynamic";
+
+// The other tabs load their code only when opened, so the first page carries just the GD tables.
+const tabLoading = () => <TableLoader label="Loading" />;
+const RtScreener = dynamic(() => import("@/components/RtScreener").then((m) => m.RtScreener), { loading: tabLoading });
+const RsScreener = dynamic(() => import("@/components/RsScreener").then((m) => m.RsScreener), { loading: tabLoading });
+const Themes = dynamic(() => import("@/components/Themes").then((m) => m.Themes), { loading: tabLoading });
+const ScanTab = dynamic(() => import("@/components/ScanTab").then((m) => m.ScanTab), { loading: tabLoading });
+const WatchTab = dynamic(() => import("@/components/WatchTab").then((m) => m.WatchTab), { loading: tabLoading });
 
 type Range = "all" | "session" | "week";
 type Tab = SignalType | "themes" | "rs" | "rt" | "scan" | "watch";
