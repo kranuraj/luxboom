@@ -397,3 +397,14 @@ test("the app's start page shows the splash, then the chart straight away; Back 
   await expect(page).toHaveURL(/localhost:\d+\/$/);
   await page.close();
 });
+
+test("computers: a click on a stock name opens LuxChart in a new tab as a plain link (no pop-up to block)", async ({ page, context }) => {
+  await page.goto("/");
+  const link = page.locator("a.symbol").first();
+  await expect(link).toBeVisible();
+  const [tab] = await Promise.all([context.waitForEvent("page"), link.click()]);
+  await tab.waitForURL(/\/chart\//);
+  await expect(link).toHaveAttribute("target", "_blank");
+  // The screener stays where it was.
+  expect(new URL(page.url()).pathname).toBe("/");
+});

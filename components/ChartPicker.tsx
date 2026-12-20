@@ -49,9 +49,27 @@ let go: ((url: string) => void) | null = null;
  * A new tab on computers. Phones and the installed app open LuxChart in the same page: a new tab there
  * loaded the whole site again for every chart, and the tabs piled up behind the app.
  */
+const isPhone = () => window.matchMedia("(max-width: 720px), (display-mode: standalone) and (pointer: coarse)").matches;
+
+/**
+ * Computers, a click on a link to this very chart: the link itself opens it in a new tab, as a
+ * right-click → "Open in new tab" would. Browsers never block that, while a scripted window.open can be
+ * stopped by a pop-up blocker (clicks then did nothing). True when the link will open it.
+ */
+export function openAsNewTabLink(e: React.MouseEvent, url: string): boolean {
+  const a = e.currentTarget;
+  if (!(a instanceof HTMLAnchorElement) || isPhone() || !url.startsWith("/")) return false;
+  if (new URL(a.href, window.location.href).pathname !== new URL(url, window.location.href).pathname) return false;
+  // Next.js leaves a link with a target to the browser.
+  a.target = "_blank";
+  a.rel = "noopener";
+  a.href = url;
+  e.stopPropagation();
+  return true;
+}
+
 export function openChartWindow(url: string) {
-  const phone = window.matchMedia("(max-width: 720px), (display-mode: standalone) and (pointer: coarse)").matches;
-  if (phone && go && url.startsWith("/")) {
+  if (isPhone() && go && url.startsWith("/")) {
     try {
       window.sessionStorage.setItem(BACK_KEY, window.location.pathname + window.location.search);
     } catch {
@@ -67,14 +85,15 @@ export function openChartWindow(url: string) {
 
 export function pickChart(e: React.MouseEvent, exchange: string, symbol: string, tf: "D" | "W" = "D") {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  e.preventDefault();
-  e.stopPropagation();
   // The stocks around this one, for LuxChart's next / previous.
   rememberListFrom(e.currentTarget as Element, exchange, symbol);
   // The member's own choice opens straight away; only TradingView is left when the admin has switched
   // LuxChart off for everyone (Admin → Settings → Charts).
   const choice: ChartChoiceValue = links.length === 1 && links[0] === "tv" ? "tv" : readChartChoice();
   const url = choice === "lux" ? chartUrl(exchange, symbol, tf) : tradingViewUrl(exchange, symbol);
+  if (choice === "lux" && openAsNewTabLink(e, url)) return;
+  e.preventDefault();
+  e.stopPropagation();
   openChartWindow(url);
 }
 
