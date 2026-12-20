@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AccessNotice } from "./AccessNotice";
-import { createClient } from "@/lib/supabase/client";
 import { todayIST } from "@/lib/dates";
 
 /** Days before the end date when the reminder starts. */
@@ -22,6 +21,8 @@ export function ExpiryReminder() {
   useEffect(() => {
     let live = true;
     void (async () => {
+      // Loaded here, after the page is up, so pages that need no data don't carry the database library.
+      const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
       const { data: s } = await supabase.auth.getSession();
       const id = s.session?.user.id;
