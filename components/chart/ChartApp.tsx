@@ -32,13 +32,13 @@ import { ColorPicker, SizePicker, WidthPicker } from "./ColorPicker";
 import { ToolIcon, type CursorMode } from "./icons";
 import { applySavedSettings, initSettingsSync, markSettingsChanged, markViewOpened, onViewChange, resetSettings, saveView } from "@/lib/chart/settings-sync";
 import { cleanStyles, EMPTY_STYLES, fieldColor, STYLE_FIELDS, styledPalette, type LineStyles, type Panel, type StyleField } from "./lineStyles";
-import { EmojiPicker } from "./EmojiPicker";
-import { fullOrder, layerZ, ObjectTree, type DrawingRow, type TreePane } from "./ObjectTree";
+import type { DrawingRow, TreePane } from "./ObjectTree";
+import { fullOrder, layerZ } from "./layers";
 import { MarketsGroup, PanelIcon, PANELS, SidePanel, TabPanel, WatchPanel, type IndicatorSwitch, type PanelId } from "./SidePanel";
 import { StockLogo } from "@/components/StockLogo";
 import { matchBar, openSplitChannel, splitPaneId, type SplitMsg, type SplitOut } from "@/lib/chart/split";
 import { AlarmClock, ArrowLeftRight, ArrowUp, Columns2, Save } from "lucide-react";
-import { AlertDialog, AlertsPanel, type AlertSeed } from "./Alerts";
+import type { AlertSeed } from "./Alerts";
 import { listAlerts, listLog, markSeen, type Alert, type AlertLog, type Level } from "@/lib/alerts";
 import { orderPanes, paneIds } from "./paneOrder";
 import { setEquivolume } from "./equivolume";
@@ -56,8 +56,15 @@ import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, regis
 import { AXIS_INK, chartStyles, cleanCandles, defaultCandles, palette, type CandleColors, TV_DOWN, TV_FONT, TV_UP, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
 import { ALL_TOOLS, bboxOf, circleHandles, smoothPath, rectHandles, emojiCorners, emojiSizeFor, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, textLineHeight, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
-import { DrawingBar } from "./DrawingBar";
 import "./chart.css";
+import dynamic from "next/dynamic";
+
+// Panels opened on demand load their code the first time they show, so the chart itself draws sooner.
+const EmojiPicker = dynamic(() => import("./EmojiPicker").then((m) => m.EmojiPicker), { ssr: false });
+const ObjectTree = dynamic(() => import("./ObjectTree").then((m) => m.ObjectTree), { ssr: false });
+const AlertDialog = dynamic(() => import("./Alerts").then((m) => m.AlertDialog), { ssr: false });
+const AlertsPanel = dynamic(() => import("./Alerts").then((m) => m.AlertsPanel), { ssr: false });
+const DrawingBar = dynamic(() => import("./DrawingBar").then((m) => m.DrawingBar), { ssr: false });
 
 type Props = { payload: ChartPayload; demo: boolean; savedSettings?: Record<string, string> | null; /** The admin's default colours. */ defaultStyles?: unknown; /** Split view: this page is the bare side (?pane=). */ pane?: string };
 
