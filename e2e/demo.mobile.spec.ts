@@ -407,6 +407,41 @@ test("phone: drawing sheet in three columns, starred tools on top, search", asyn
   await page.screenshot({ path: "test-results/draw-sheet-phone.png" });
 });
 
+test("phone: the drawing toolbar opens in its saved place without sliding", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("lb_db_pos", JSON.stringify({ x: 0.6, y: 0.3 }));
+    // Every place the bar is seen at, frame by frame.
+    const seen: string[] = [];
+    (window as unknown as { barSeen: string[] }).barSeen = seen;
+    const look = () => {
+      const r = document.querySelector(".db")?.getBoundingClientRect();
+      if (r) seen.push(`${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}`);
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.goto("/chart/NSE/RELIANCE");
+  const chart = page.getByTestId("chart");
+  await expect(chart.locator("canvas").first()).toBeVisible();
+  await page.getByRole("navigation", { name: "Chart controls" }).getByRole("button", { name: "Drawing tools" }).tap();
+  await page.getByRole("dialog", { name: "Drawing tools" }).getByRole("button", { name: "Rectangle", exact: true }).tap();
+  await expect(page.getByRole("dialog", { name: "Drawing tools" })).toBeHidden();
+  const b = (await chart.boundingBox())!;
+  await page.touchscreen.tap(b.x + 120, b.y + 150);
+  await page.waitForTimeout(400);
+  await page.touchscreen.tap(b.x + 230, b.y + 260);
+  await page.waitForTimeout(600);
+  const bar = page.getByRole("toolbar", { name: "Drawing style" });
+  if (!(await bar.isVisible())) await page.touchscreen.tap(b.x + 175, b.y + 200);
+  await expect(bar).toBeVisible();
+  await page.waitForTimeout(600);
+  const places = await page.evaluate(() => [...new Set((window as unknown as { barSeen: string[] }).barSeen)]);
+  expect(places).toHaveLength(1);
+  const box = (await bar.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+});
+
 test("phone ⋯ menu: tiles, the six lists in two rows of three, Indicators opens its sheet", async ({ page }) => {
   await page.goto("/chart/NSE/RELIANCE");
   await expect(page.getByTestId("chart").locator("canvas").first()).toBeVisible();

@@ -2228,6 +2228,8 @@ label.sd-row.sd-check {
   display: flex;
   align-items: center;
   gap: 2px;
+  /* Its full width wherever it sits: a width that depends on the place makes it creep sideways as it opens. */
+  width: max-content;
   max-width: calc(100% - 16px);
   padding: 4px;
   border: 1px solid var(--rule);

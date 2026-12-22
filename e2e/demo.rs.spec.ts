@@ -21,7 +21,13 @@ test("RS tab opens with RS line new high on and results grouped by session", asy
 test("score and flag filters narrow the list, Reset brings back the default", async ({ page }) => {
   await page.goto("/?tab=rs");
   await expect(rows(page).first()).toBeVisible();
-  const before = await rows(page).count();
+  // The list draws a few rows at a time: count it once it has stopped growing.
+  let before = -1;
+  await expect.poll(async () => {
+    const was = before;
+    before = await rows(page).count();
+    return before > 0 && before === was;
+  }, { intervals: [400] }).toBe(true);
 
   await page.getByRole("button", { name: /^TS – Trend Score$/ }).click();
   await page.getByRole("menuitemradio", { name: "20 and above" }).click();

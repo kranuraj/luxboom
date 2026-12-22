@@ -6,6 +6,7 @@ they confirm them.
 
 ## Needed now
 
+- [x] (SQL ran 22 Dec; the next scan saves the key.) **Alert notifications can't be turned on (found 22 Dec):** run `supabase/push-key.sql` in Supabase → SQL Editor, then tell Claude ("push key sql done"). The database refused the notification key the scan saves, since at least 10 Dec. No code waits on it; the next scan saves the key, then turn notifications on in the Alerts panel on each device.
 - [ ] **Code security (free on public repos):** GitHub → Settings → Code security: turn on Secret scanning, Push protection and Dependabot security updates. See docs/AUDIT-2026-12.md.
 - [x] (ran 17 Dec) **Hourly scans (9:33 am–2:33 pm IST):** run `supabase/scan-hourly.sql` in Supabase → SQL Editor, then tell Claude ("hourly sql done"). The site's "next update" clock waits on `next` until then. Watch the first week for Yahoo blocks or Supabase egress (5 GB/month).
 - [x] (Done 17 Dec: passes with the key, 4 of 4 checks.) **Live smoke check (Vercel firewall lets it through):** make up a long random value (a password manager can generate one; 30+ characters). (1) GitHub → Settings → Secrets and variables → Actions → New secret `SMOKE_KEY` = that value. (2) Vercel → luxboom-txfl → Firewall → Add rule "Smoke check": If **Request Header** `x-luxboom-smoke` **Equals** that value → **Bypass**; Publish. Then tell Claude ("smoke key done"). Until then the check skips with a warning.

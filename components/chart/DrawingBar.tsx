@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { AlarmClockPlus, Copy, Lock, LockOpen, Trash2 } from "lucide-react";
 import { ColorPicker } from "./ColorPicker";
 import { markSettingsChanged } from "@/lib/chart/settings-sync";
@@ -11,6 +11,21 @@ import { SHAPES, SIZED, type DrawStyle, type ToolId } from "./tools";
 // It always stays inside the chart, however it's dragged or the screen turns.
 
 const POS_KEY = "lb_db_pos";
+/** The lowest the bar's bottom edge may go: the end of the chart itself, above the footer line under it. */
+const floorOf = (stage: HTMLElement) => {
+  const top = stage.getBoundingClientRect().top;
+  return (stage.querySelector(".ct-chart") ?? stage).getBoundingClientRect().bottom - top;
+};
+/** Where the bar was last dragged to, or null (never moved). */
+function savedPos(): { x: number; y: number } | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const p = JSON.parse(window.localStorage.getItem(POS_KEY) ?? "null");
+    return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: p.x, y: p.y } : null;
+  } catch {
+    return null;
+  }
+}
 const WEIGHTS = [
   { w: 300, label: "Small" },
   { w: 400, label: "Regular" },
@@ -40,15 +55,8 @@ export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked
 
   // Dragged anywhere over the chart by its grip; the place is remembered (a share of the chart area).
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
-  useEffect(() => {
-    try {
-      const p = JSON.parse(window.localStorage.getItem(POS_KEY) ?? "null");
-      if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) setPos({ x: p.x, y: p.y });
-    } catch {
-      // none saved
-    }
-  }, []);
+  // Read before the first paint, so the bar opens in its place instead of jumping there.
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(savedPos);
   // Kept fully inside the chart: after any change of size (a phone turning, the bar growing) it's
   // pulled back in from whichever edge it went past.
   useLayoutEffect(() => {
@@ -58,8 +66,9 @@ export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked
       if (!bar || !stage) return;
       const st = stage.getBoundingClientRect();
       const b = bar.getBoundingClientRect();
+      const floor = floorOf(stage);
       const x = Math.min(Math.max(b.left - st.left, 4), Math.max(4, st.width - b.width - 4));
-      const y = Math.min(Math.max(b.top - st.top, 4), Math.max(4, st.height - b.height - 4));
+      const y = Math.min(Math.max(b.top - st.top, 4), Math.max(4, floor - b.height - 4));
       if (Math.abs(x - (b.left - st.left)) > 0.5 || Math.abs(y - (b.top - st.top)) > 0.5) {
         bar.style.left = `${x}px`;
         bar.style.top = `${y}px`;
@@ -85,12 +94,13 @@ export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked
     e.stopPropagation();
     const st = stage.getBoundingClientRect();
     const b = bar.getBoundingClientRect();
+    const floor = floorOf(stage);
     const dx = e.clientX - b.left;
     const dy = e.clientY - b.top;
     let last = pos;
     const move = (ev: PointerEvent) => {
       const x = Math.min(Math.max(ev.clientX - dx - st.left, 4), Math.max(4, st.width - b.width - 4));
-      const y = Math.min(Math.max(ev.clientY - dy - st.top, 4), Math.max(4, st.height - b.height - 4));
+      const y = Math.min(Math.max(ev.clientY - dy - st.top, 4), Math.max(4, floor - b.height - 4));
       last = { x: x / st.width, y: y / st.height };
       bar.style.left = `${x}px`;
       bar.style.top = `${y}px`;
