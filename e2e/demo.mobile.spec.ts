@@ -242,8 +242,9 @@ test("phone: search sits in the top bar; the bottom bar's chart button opens a c
   await expect(page).toHaveURL(/\/chart\/NSE\//);
   await expect(page.getByRole("link", { name: "Back to the screener" })).toBeHidden();
   await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Setups" }).tap();
-  // Back to the setup last open (GD Breakout here).
-  await expect(page).toHaveURL(/localhost:\d+\/\?tab=breakout$/);
+  // Back to the very list it was opened from (GD Breakout here).
+  await expect(page).toHaveURL(/localhost:\d+\/$/);
+  await expect(page.getByRole("group", { name: "Setups" }).getByRole("button", { name: "Breakout" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("footer wheels keep working after a switch: timeframe 1D → 1W → 1D, stock next → previous", async ({ page, context }) => {
@@ -604,4 +605,40 @@ test("RS: every TS choice can be reached on a short phone, above the bottom bar"
   await last.scrollIntoViewIfNeeded();
   await last.click();
   await expect(page.getByRole("button", { name: "TS 20–30 – Trend Score" })).toBeVisible();
+});
+
+test("bottom bar: a tap reacts before the next page arrives, loads the chart once, and goes back without the server", async ({ page }) => {
+  const nav = page.getByRole("navigation", { name: "Sections" });
+  await page.goto("/?tab=dot");
+  await expect(page.locator("tr.row").first()).toBeVisible();
+  const depth = await page.evaluate(() => history.length);
+  // Whole pages asked for (not the router's light outline requests).
+  const asked: string[] = [];
+  page.on("request", (r) => {
+    const u = new URL(r.url());
+    if (u.searchParams.has("_rsc") && !r.headers()["next-router-prefetch"]) asked.push(u.pathname);
+  });
+  let release = () => {};
+  const held = new Promise<void>((ok) => (release = ok));
+  await page.route(/\/chart\/NSE\/.*_rsc/, async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  await nav.getByRole("button", { name: "Chart" }).tap();
+  // The chart's answer is held back, yet the bar has moved and the wait shows.
+  await expect(nav.getByRole("button", { name: "Chart" })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".pnav-wait")).toBeVisible();
+  await expect(page).toHaveURL(/tab=dot/);
+  release();
+  await expect(page).toHaveURL(/\/chart\/NSE\//);
+  await expect(page.locator(".pnav-wait")).toHaveCount(0);
+  expect(asked.filter((a) => a.startsWith("/chart/"))).toHaveLength(1);
+  expect(await page.evaluate(() => history.length)).toBe(depth + 1);
+
+  asked.length = 0;
+  await nav.getByRole("link", { name: "Setups" }).tap();
+  await expect(page).toHaveURL(/tab=dot/);
+  await expect(page.locator("tr.row").first()).toBeVisible();
+  expect(asked.filter((a) => a === "/")).toEqual([]);
 });

@@ -25,6 +25,7 @@ import { RsiPill } from "@/components/RsiPill";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { PhoneMenu, PhoneNav, type PhoneSection } from "@/components/PhoneNav";
 import { lastChartUrl } from "@/components/ChartShortcut";
+import { BACK_KEY } from "@/components/ChartPicker";
 import { addDays, dayLabel, shortDate } from "@/lib/dates";
 import { isStacked } from "@/lib/ema";
 import { DEFAULT_RS_BENCHMARK } from "@/lib/rs";
@@ -34,6 +35,15 @@ import dynamic from "next/dynamic";
 
 // The other tabs load their code only when opened, so the first page carries just the GD tables.
 const tabLoading = () => <TableLoader label="Loading" />;
+/** Bottom-bar items that open another page. */
+const LEAVING: PhoneSection[] = ["chart"];
+
+/** Phones: the other sections' code, fetched once the page is idle, so a tap doesn't wait for it. */
+const warmTabs = () => {
+  void import("@/components/ScanTab").catch(() => undefined);
+  void import("@/components/RtScreener").catch(() => undefined);
+  void import("@/components/RsScreener").catch(() => undefined);
+};
 const RtScreener = dynamic(() => import("@/components/RtScreener").then((m) => m.RtScreener), { loading: tabLoading });
 const RsScreener = dynamic(() => import("@/components/RsScreener").then((m) => m.RsScreener), { loading: tabLoading });
 const Themes = dynamic(() => import("@/components/Themes").then((m) => m.Themes), { loading: tabLoading });
@@ -461,6 +471,12 @@ export function Screener({
     document.getElementById(`tab-${TABS[next][0]}`)?.focus();
   };
 
+  useEffect(() => {
+    if (loading || !window.matchMedia("(max-width: 759px)").matches) return;
+    const t = setTimeout(warmTabs, 1500);
+    return () => clearTimeout(t);
+  }, [loading]);
+
   // Phones: the bottom bar's sections. Setups holds GD, GD Breakout, Retest and RS (switched at the top).
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => {
@@ -486,7 +502,15 @@ export function Screener({
       go(isSetup ? pick : last);
     },
     scan: () => go("scan"),
-    chart: () => router.push(lastChartUrl(exchange ?? "NSE", rows[0]?.symbol ?? null)),
+    chart: () => {
+      // The chart's bottom bar then steps back to this list, already loaded.
+      try {
+        window.sessionStorage.setItem(BACK_KEY, window.location.pathname + window.location.search);
+      } catch {
+        // private mode: it opens the list afresh
+      }
+      router.push(lastChartUrl(exchange ?? "NSE", rows[0]?.symbol ?? null));
+    },
     menu: () => setMenuOpen(true),
   };
 
@@ -635,7 +659,7 @@ export function Screener({
           ))}
         </div>
       )}
-      <PhoneNav section={section} isAdmin={isAdmin} on={phoneOn} />
+      <PhoneNav section={section} isAdmin={isAdmin} on={phoneOn} leaving={LEAVING} />
       <PhoneMenu
         open={menuOpen}
         onClose={() => setMenuOpen(false)}

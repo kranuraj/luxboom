@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { BACK_KEY } from "@/components/ChartPicker";
 import { Bookmark, CircleHelp, LayoutGrid, LogOut, Menu, Radar, Settings2, UserRound, X } from "lucide-react";
-import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/actions";
 import { cacheClear } from "@/lib/local-cache";
 import { forgetMeSnapshot } from "@/lib/client-data";
@@ -33,6 +34,11 @@ export function ChartIcon({ size = 24, strokeWidth = 1.8 }: { size?: number; str
     </svg>
   );
 }
+
+const NONE: PhoneSection[] = [];
+
+/** Load a page ahead in full, not just its outline. */
+const FULL = { kind: "full" } as Parameters<ReturnType<typeof useRouter>["prefetch"]>[1];
 
 /** The section a list address belongs to. */
 function sectionOf(url: string): PhoneSection {
@@ -68,6 +74,7 @@ export function PhoneNav({
   isAdmin,
   on,
   hrefs,
+  leaving = NONE,
 }: {
   section: PhoneSection | null;
   isAdmin: boolean;
@@ -75,7 +82,42 @@ export function PhoneNav({
   on?: Partial<Record<PhoneSection, () => void>>;
   /** Elsewhere: where each item goes. */
   hrefs?: Partial<Record<PhoneSection, string>>;
+  /** `on` items that open another page: they act on the finished tap, with the wait shown. */
+  leaving?: PhoneSection[];
 }) {
+  const router = useRouter();
+  // Another page takes a moment to arrive: the tapped item lights up as the finger lands, and once the tap
+  // is made a plain loading screen covers the old page. This bar goes away with the old page.
+  const [tapped, setTapped] = useState<PhoneSection | null>(null);
+  const [going, setGoing] = useState(false);
+  const undo = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(undo.current), []);
+  const settle = () => {
+    setTapped(null);
+    setGoing(false);
+  };
+  // `url`: the list pages are light, so they start loading here. Never a chart: it would be built twice,
+  // and count twice towards the hourly limit.
+  const press = (id: PhoneSection, url?: string) => {
+    if (going) return;
+    setTapped(id);
+    if (url) router.prefetch(url, FULL);
+    clearTimeout(undo.current);
+    undo.current = setTimeout(settle, 700); // the finger slid off: no tap followed
+  };
+  const leave = (id: PhoneSection) => {
+    setTapped(id);
+    setGoing(true);
+    clearTimeout(undo.current);
+    undo.current = setTimeout(settle, 8000); // no connection: back to the page as it was
+  };
+  // The list this page would go back to is ready before it is asked for (a light page, without data).
+  const ahead = hrefs?.setups;
+  useEffect(() => {
+    if (!ahead || !window.matchMedia("(max-width: 759px)").matches) return;
+    const t = setTimeout(() => router.prefetch(ahead, FULL), 2500);
+    return () => clearTimeout(t);
+  }, [ahead, router]);
   const items: { id: PhoneSection; label: string; icon: (active: boolean) => React.ReactNode }[] = [
     { id: "setups", label: "Setups", icon: (a) => <SetupsIcon strokeWidth={a ? 2.2 : 1.8} /> },
     { id: "chart", label: "Chart", icon: (a) => <ChartIcon strokeWidth={a ? 2.2 : 1.8} /> },
@@ -83,13 +125,34 @@ export function PhoneNav({
     { id: "menu", label: "Menu", icon: (a) => <Menu size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> },
   ];
   return (
+    <>
+    {going && (
+      <div className="pnav-wait" role="status">
+        <span className="sr-only">Loading</span>
+      </div>
+    )}
     <nav className="pnav" aria-label="Sections">
       {items.map(({ id, label, icon }) => {
-        const active = section === id;
+        const active = (tapped ?? section) === id;
         const href = hrefs?.[id];
         const common = { className: "pnav-item", "aria-label": label, title: label, "aria-current": active ? ("page" as const) : undefined };
         return href ? (
-          <Link key={id} href={href} prefetch={false} {...common} onClick={(e) => backInstead(e, id)}>
+          <Link
+            key={id}
+            href={href}
+            prefetch={false}
+            {...common}
+            onPointerDown={(e) => {
+              if (e.pointerType !== "mouse") press(id, href);
+            }}
+            onPointerCancel={settle}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              if (going) return e.preventDefault();
+              leave(id);
+              backInstead(e, id);
+            }}
+          >
             {icon(active)}
           </Link>
         ) : (
@@ -99,15 +162,23 @@ export function PhoneNav({
             {...common}
             // Touch: switch the moment the finger lands, as app tab bars do; the click is then a no-op.
             onPointerDown={(e) => {
-              if (e.pointerType !== "mouse") on?.[id]?.();
+              if (e.pointerType === "mouse") return;
+              if (leaving.includes(id)) press(id);
+              else on?.[id]?.();
             }}
-            onClick={() => on?.[id]?.()}
+            onPointerCancel={leaving.includes(id) ? settle : undefined}
+            onClick={() => {
+              if (going) return;
+              if (leaving.includes(id)) leave(id);
+              on?.[id]?.();
+            }}
           >
             {icon(active)}
           </button>
         );
       })}
     </nav>
+    </>
   );
 }
 
