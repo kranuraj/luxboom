@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { pickChart } from "@/components/ChartPicker";
 import { StockLogo } from "@/components/StockLogo";
+import { WatchFailed } from "@/components/WatchFailed";
 import { WatchStar } from "@/components/WatchStar";
 import { publishList } from "@/lib/chart/list";
 import { chartUrl } from "@/lib/chart/url";
@@ -17,6 +18,7 @@ export function WatchTab({ demo }: { demo: boolean }) {
   // The chart's next / previous follow this list when a stock is opened from it.
   useEffect(() => publishList("Watch list", items), [items]);
   if (!s.ready) return <div className="skeleton-row" />;
+  if (s.failed) return <WatchFailed className="admin-hint" />;
   return (
     <div className="watch-tab">
       {s.lists.length > 1 && (

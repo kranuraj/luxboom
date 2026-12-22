@@ -10,14 +10,14 @@ import { toast } from "@/lib/toast";
 
 export type WatchItem = { exchange: string; symbol: string };
 export type WatchList = { id: string; name: string; items: WatchItem[] };
-export type WatchState = { ready: boolean; lists: WatchList[]; activeId: string | null; isAdmin: boolean; error: string | null };
+export type WatchState = { ready: boolean; lists: WatchList[]; activeId: string | null; isAdmin: boolean; error: string | null; /** The saved lists couldn't be read: they are not empty, just not here. */ failed: boolean };
 
 /** Members' limit, all lists together (admins: none). */
 export const MEMBER_LIMIT = 50;
 const LOCAL_KEY = "lb_watchlists";
 const ACTIVE_KEY = "lb_watchlist_active";
 
-let state: WatchState = { ready: false, lists: [], activeId: null, isAdmin: false, error: null };
+let state: WatchState = { ready: false, lists: [], activeId: null, isAdmin: false, error: null, failed: false };
 let demoMode = false;
 let started: Promise<void> | null = null;
 const subs = new Set<() => void>();
@@ -77,8 +77,7 @@ export function startWatchlists(demo: boolean): Promise<void> {
       supabase.from("watchlist_items").select("list_id, exchange, symbol, position, added_at").order("position").order("added_at"),
     ]);
     if (ls.error || its.error) {
-      // Before supabase/watchlists.sql is run the tables aren't there.
-      set({ ready: true, isAdmin, error: (ls.error ?? its.error)!.message });
+      set({ ready: true, isAdmin, error: (ls.error ?? its.error)!.message, failed: true });
       return;
     }
     const lists: WatchList[] = (ls.data ?? []).map((l) => ({
@@ -86,16 +85,23 @@ export function startWatchlists(demo: boolean): Promise<void> {
       name: l.name as string,
       items: (its.data ?? []).filter((i) => i.list_id === l.id).map((i) => ({ exchange: i.exchange as string, symbol: i.symbol as string })),
     }));
-    set({ ready: true, lists, isAdmin, activeId: lists.find((l) => l.id === active)?.id ?? lists[0]?.id ?? null });
-  })();
-  started.catch(() => {
-    started = null;
-  });
+    set({ ready: true, lists, isAdmin, error: null, failed: false, activeId: lists.find((l) => l.id === active)?.id ?? lists[0]?.id ?? null });
+  })().catch((e: Error) => set({ ready: true, error: e.message, failed: true }));
   return started;
 }
 
+/** Reads the lists again after a failed load. True once they are here. */
+export async function retryWatchlists(): Promise<boolean> {
+  if (state.failed) {
+    set({ ready: false, failed: false });
+    started = null;
+    await startWatchlists(demoMode);
+  }
+  return !state.failed;
+}
+
 /** What the server rendered (nothing loaded): the browser's first paint must match it exactly. */
-const SERVER_STATE: WatchState = { ready: false, lists: [], activeId: null, isAdmin: false, error: null };
+const SERVER_STATE: WatchState = { ready: false, lists: [], activeId: null, isAdmin: false, error: null, failed: false };
 
 export function useWatchlists(demo: boolean): WatchState {
   if (typeof window !== "undefined") void startWatchlists(demo);
@@ -176,6 +182,11 @@ export async function deleteList(id: string) {
 }
 
 export async function addItem(item: WatchItem) {
+  // Not loaded: adding now would start a second list beside the saved one.
+  if (state.failed && !(await retryWatchlists())) {
+    toast("Couldn't load your watch list. Check your connection and try again.", { tone: "error" });
+    return;
+  }
   if (!canAdd()) {
     toast(`Watch list full (${MEMBER_LIMIT} stocks). Remove one to add another.`, { tone: "error" });
     return;
