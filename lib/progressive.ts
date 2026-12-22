@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 /** Rows drawn at once when a list first shows. */
 const FIRST = 24;
 /** Phones: rows added each time the reader nears the end of what's drawn. */
-const STEP = 40;
+const STEP = 16;
 
 /**
  * How many rows to draw, and a ref for an element placed after the list.

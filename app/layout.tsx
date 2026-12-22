@@ -10,7 +10,8 @@ import { AppCheck } from "@/components/AppCheck";
 import { ChartPicker } from "@/components/ChartPicker";
 import { Toaster } from "@/components/Toaster";
 import { ExpiryReminder } from "@/components/ExpiryReminder";
-import { isDemo } from "@/lib/config";
+import { isDemo, supabaseUrl } from "@/lib/config";
+import { preconnect } from "react-dom";
 
 // Every page is rendered per request so it can carry that request's script nonce (see lib/csp.ts).
 export const dynamic = "force-dynamic";
@@ -42,6 +43,8 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // The browser reads the lists straight from the database: open that connection while the page loads.
+  if (!isDemo) preconnect(new URL(supabaseUrl).origin, { crossOrigin: "anonymous" });
   // Light / dark / system, picked on the profile page and kept in a cookie, so the page arrives in it.
   const saved = (await cookies()).get("lb_theme")?.value;
   const theme = saved === "dark" || saved === "system" ? saved : "light";

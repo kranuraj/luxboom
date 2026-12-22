@@ -59,6 +59,8 @@ async function readPages(
   columns: string,
   table: string,
   onFirst?: (rows: SignalRecord[]) => void,
+  /** How many pages the list had last time: those are asked for together. */
+  expect = 1,
 ) {
   const page = (i: number, count = false) =>
     supabase
@@ -71,13 +73,15 @@ async function readPages(
       .order("signal_type", { ascending: true })
       .range(i * PAGE, i * PAGE + PAGE - 1);
 
+  // (.then sends it now; a query otherwise waits to be awaited.)
+  const ahead = Array.from({ length: Math.min(expect, 10) - 1 }, (_, i) => page(i + 1).then((r) => r));
   const first = await page(0, true);
   if (first.error) return { data: null, error: first.error };
   const firstRows = (first.data ?? []) as unknown as SignalRecord[];
   const pages = Math.max(1, Math.ceil((first.count ?? firstRows.length) / PAGE));
   if (pages > 1) onFirst?.(firstRows);
 
-  const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) => page(i + 1)));
+  const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) => ahead[i] ?? page(i + 1)));
   const failed = rest.find((r) => r.error);
   if (failed) return { data: null, error: failed.error };
   return { data: [...firstRows, ...rest.flatMap((r) => (r.data ?? []) as unknown as SignalRecord[])], error: null };
@@ -100,13 +104,19 @@ export async function fetchExchange(
   // (one tiny request instead of the whole list). Same rows, same order.
   const browser = typeof window !== "undefined";
   let cacheKey: string | null = null;
+  let expect = 1;
+  // No stored copy: the list is asked for at the same time as its update time, not after it.
+  let together = false;
   if (browser) {
-    const [{ data: meta }, { data: auth }] = await Promise.all([metaQuery, supabase.auth.getSession()]);
+    const { data: auth } = await supabase.auth.getSession();
     const user = auth.session?.user.id;
-    if (meta?.updated_at && user) {
+    if (user) {
       cacheKey = `signals:${user}:${table}:${exchange}`;
       const hit = await cacheGet<{ updatedAt: string; since: string; rows: SignalRow[] }>(cacheKey);
-      if (hit && hit.updatedAt === meta.updated_at && hit.since <= since) {
+      together = !hit;
+      const meta = hit ? (await metaQuery).data : null;
+      if (hit) expect = Math.max(1, Math.ceil(hit.rows.length / PAGE));
+      if (hit && meta?.updated_at && hit.updatedAt === meta.updated_at && hit.since <= since) {
         return {
           rows: hit.rows.filter((r) => r.date >= since),
           meta: { updatedAt: meta.updated_at as string, status: meta.status === "confirmed" ? "confirmed" : "provisional" },
@@ -117,7 +127,7 @@ export async function fetchExchange(
 
   // Older databases may not have the newer columns yet; fall back step by step.
   const early = onFirst ? (rows: SignalRecord[]) => onFirst(rows.map((r) => toRow(exchange, r))) : undefined;
-  let result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi, channel_dev, from_high52, rsi70`, table, early);
+  let result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi, channel_dev, from_high52, rsi70`, table, early, expect);
   if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi, channel_dev, from_high52`, table, early);
   if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi, channel_dev`, table);
   if (result.error) result = await readPages(supabase, exchange, since, `${BASE_COLUMNS}, listed_on, dot_close, adr_pct, rsi`, table);
@@ -128,7 +138,10 @@ export async function fetchExchange(
 
   const { data: meta } = await metaQuery;
   const rows = (result.data ?? []).map((r) => toRow(exchange, r));
-  if (cacheKey && meta?.updated_at) void cacheSet(cacheKey, { updatedAt: meta.updated_at, since, rows });
+  // Asked for together, a scan finishing in between could label the older list with the newer time: then
+  // it isn't stored, and the next visit reads it again.
+  const justScanned = together && Date.now() - Date.parse(meta?.updated_at ?? "") < 2 * 60_000;
+  if (cacheKey && meta?.updated_at && !justScanned) void cacheSet(cacheKey, { updatedAt: meta.updated_at, since, rows });
   return {
     rows,
     meta: meta ? { updatedAt: meta.updated_at as string, status: meta.status === "confirmed" ? "confirmed" : "provisional" } : null,

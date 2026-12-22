@@ -110,6 +110,16 @@ export async function loadMe(demo: boolean): Promise<Me> {
 
 }
 
+let loadingMe: Promise<Me> | null = null;
+/** The profile and settings, read once and shared by everything on the page that needs them. Clear `cache.me` for a fresh copy. */
+export function sharedMe(demo: boolean): Promise<Me> {
+  if (cache.me) return Promise.resolve(cache.me);
+  loadingMe ??= loadMe(demo)
+    .then((m) => (cache.me = m))
+    .finally(() => (loadingMe = null));
+  return loadingMe;
+}
+
 function parseBenchmark(value: unknown): { symbol: string; name: string } {
   const v = value as { symbol?: unknown; name?: unknown } | null | undefined;
   return v && typeof v.symbol === "string" && typeof v.name === "string" ? { symbol: v.symbol, name: v.name } : DEFAULT_RS_BENCHMARK;

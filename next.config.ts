@@ -20,6 +20,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   productionBrowserSourceMaps: false,
+  // Parts of the Supabase library no page uses in the browser (see the file).
+  turbopack: {
+    resolveAlias: Object.fromEntries(["realtime-js", "storage-js", "functions-js"].map((m) => [`@supabase/${m}`, { browser: "./lib/supabase/unused.ts" }])),
+  },
   // Networks that block supabase.co (seen from Qatar): the browser falls back to this site's own address,
   // which passes the request on to Supabase (lib/supabase/client.ts). Only used after a direct try fails.
   async rewrites() {

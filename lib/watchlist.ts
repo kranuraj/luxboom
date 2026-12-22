@@ -4,7 +4,7 @@
 // chart's panels, so a star tapped anywhere shows everywhere at once. Changes show straight away and
 // save in the background; the demo keeps its lists in this browser.
 import { useSyncExternalStore } from "react";
-import { loadMe } from "@/lib/client-data";
+import { sharedMe } from "@/lib/client-data";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "@/lib/toast";
 
@@ -53,7 +53,7 @@ export function startWatchlists(demo: boolean): Promise<void> {
   if (started) return started;
   demoMode = demo;
   started = (async () => {
-    const me = await loadMe(demo).catch(() => null);
+    const me = await sharedMe(demo).catch(() => null);
     const isAdmin = Boolean(me?.isAdmin);
     let active: string | null = null;
     try {
