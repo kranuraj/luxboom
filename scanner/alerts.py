@@ -106,7 +106,7 @@ def level(target: dict, c: dict, back: int = 0) -> float | None:
 
 
 def check(a: dict, c: dict, prev_price: float | None) -> tuple[bool, float, str]:
-    """(fired, price, what it was compared with)."""
+    """(fired, price, what it was compared with). Without prev_price: yesterday's close."""
     cond, target = a["condition"], a["target"]
     price = c["close"][-1]
     prev = prev_price if prev_price is not None else c["close"][-2]
@@ -153,6 +153,52 @@ def check(a: dict, c: dict, prev_price: float | None) -> tuple[bool, float, str]
     return fired, price, what
 
 
+def run(a: dict, lists: dict, data, done: set, today: str) -> list[dict]:
+    """Checks one alert, saves what fired and then the alert itself. Returns its log entries."""
+    long = a["target"].get("type") == "ema" or any(isinstance(v, dict) and v.get("type") == "ema" for v in a["target"].values())
+    stock = a["scope"] == "stock"
+    stocks = [(a["exchange"], a["symbol"])] if stock else lists.get(a["user_id"], [])
+    logs: list[dict] = []
+    last_price = None
+    # A stock alert compares with the price it last saw, saved when it was made. If that is missing, this
+    # scan only notes the price: yesterday's close would count a crossing from before the alert existed.
+    # A watch list alert compares with the previous close.
+    prev = a.get("last_price") if stock else None
+    note_only = stock and prev is None and a["condition"] in ("crossing", "crossing_up", "crossing_down", "entering", "exiting")
+    for ex, sym in stocks:
+        if a["trigger"] == "daily" and (a["id"], ex, sym) in done:
+            continue
+        c = data(ex, sym, long)
+        if not c:
+            continue
+        try:
+            fired, price, what = check(a, c, float(prev) if prev is not None else None)
+        except (KeyError, TypeError, ValueError):
+            continue
+        last_price = price
+        if fired and not note_only:
+            msg = f"{sym} {WORDS[a['condition']]} {what}" if what else f"{sym} {WORDS[a['condition']]}"
+            if a.get("message"):
+                msg += f": {a['message']}"
+            logs.append({"user_id": a["user_id"], "alert_id": a["id"], "exchange": ex, "symbol": sym, "message": msg[:600], "price": round(price, 4)})
+    # The log first: if it can't be saved, the alert stays as it was and fires on the next scan.
+    for start in range(0, len(logs), 200):
+        send("POST", "alert_log", logs[start : start + 200])
+    patch: dict = {}
+    if stock and last_price is not None:
+        patch["last_price"] = last_price
+    if logs:
+        patch["last_fired"] = today
+        if a["trigger"] == "once":
+            patch["active"] = False
+    if patch:
+        try:
+            send("PATCH", f"alerts?id=eq.{a['id']}", patch)
+        except requests.RequestException as e:
+            log(f"Alert {a['id']} fired but not updated ({e}).")
+    return logs
+
+
 def main() -> int:
     # The push key goes out first, so members can turn notifications on before any alert fires.
     try:
@@ -175,7 +221,7 @@ def main() -> int:
     for a in alerts:
         if a.get("expires_at") and datetime.fromisoformat(a["expires_at"].replace("Z", "+00:00")) <= now:
             send("PATCH", f"alerts?id=eq.{a['id']}", {"active": False})
-        elif a["trigger"] == "daily" and a.get("last_fired") == today:
+        elif a["scope"] == "stock" and a["trigger"] == "daily" and a.get("last_fired") == today:
             continue
         else:
             live.append(a)
@@ -184,6 +230,10 @@ def main() -> int:
     users = {a["user_id"] for a in live if a["scope"] == "watchlist"}
     for u in users:
         lists[u] = [(r["exchange"], r["symbol"]) for r in get(f"watchlist_items?user_id=eq.{u}&select=exchange,symbol") if r["exchange"] in ("NSE", "BSE")]
+    # Once a day means once per stock on a watch list alert: the ones already logged today are skipped.
+    done: set[tuple[str, str, str]] = set()
+    if any(a["scope"] == "watchlist" and a["trigger"] == "daily" and a.get("last_fired") == today for a in live):
+        done = {(r["alert_id"], r["exchange"], r["symbol"]) for r in get(f"alert_log?fired_at=gte.{today}T00:00:00Z&select=alert_id,exchange,symbol&order=id")}
     cache: dict[tuple[str, str, bool], dict | None] = {}
 
     def data(ex: str, sym: str, long: bool) -> dict | None:
@@ -193,42 +243,18 @@ def main() -> int:
         return cache[k]
 
     logs: list[dict] = []
-    fired_n = 0
+    fired_n = failed = 0
     for a in live:
-        long = a["target"].get("type") == "ema" or any(isinstance(v, dict) and v.get("type") == "ema" for v in a["target"].values())
-        stocks = [(a["exchange"], a["symbol"])] if a["scope"] == "stock" else lists.get(a["user_id"], [])
-        hit = False
-        last_price = None
-        for ex, sym in stocks:
-            c = data(ex, sym, long)
-            if not c:
-                continue
-            # A watch list alert compares with the previous close; a stock alert with the price it last saw.
-            prev = a.get("last_price") if a["scope"] == "stock" else None
-            try:
-                fired, price, what = check(a, c, float(prev) if prev is not None else None)
-            except (KeyError, TypeError, ValueError):
-                continue
-            last_price = price
-            if fired:
-                hit = True
-                msg = f"{sym} {WORDS[a['condition']]} {what}" if what else f"{sym} {WORDS[a['condition']]}"
-                if a.get("message"):
-                    msg += f": {a['message']}"
-                logs.append({"user_id": a["user_id"], "alert_id": a["id"], "exchange": ex, "symbol": sym, "message": msg[:600], "price": round(price, 4)})
-        patch: dict = {}
-        if a["scope"] == "stock" and last_price is not None:
-            patch["last_price"] = last_price
-        if hit:
-            fired_n += 1
-            patch["last_fired"] = today
-            if a["trigger"] == "once":
-                patch["active"] = False
-        if patch:
-            send("PATCH", f"alerts?id=eq.{a['id']}", patch)
-    for start in range(0, len(logs), 200):
-        send("POST", "alert_log", logs[start : start + 200])
-    log(f"{len(live)} alerts checked, {fired_n} fired ({len(logs)} log entries).")
+        # One alert's trouble doesn't stop the rest; an alert not updated here is checked again next scan.
+        try:
+            mine = run(a, lists, data, done, today)
+        except requests.RequestException as e:
+            failed += 1
+            log(f"Alert {a['id']} not finished ({e}); the next scan tries again.")
+            continue
+        logs += mine
+        fired_n += bool(mine)
+    log(f"{len(live)} alerts checked, {fired_n} fired ({len(logs)} log entries), {failed} failed.")
     if priv is not None:
         try:
             push.deliver(get, send, priv, logs, log)

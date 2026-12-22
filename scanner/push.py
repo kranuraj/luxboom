@@ -89,11 +89,11 @@ def deliver(get, send, priv: ec.EllipticCurvePrivateKey, logs: list[dict], log) 
     tokens: dict[str, str] = {}
     sent = gone = 0
     for e in logs:
-        # Tagged per alert, so a repeat replaces the earlier notification instead of piling up.
+        # Tagged per alert and stock, so a repeat replaces the earlier notification instead of piling up.
         payload = json.dumps({
             "title": "LuxBoom alert",
             "body": e["message"],
-            "tag": f"lb-alert-{e['alert_id']}",
+            "tag": f"lb-alert-{e['alert_id']}-{e['symbol']}",
             "url": f"/chart/{e['exchange']}/{quote(e['symbol'])}",
         }).encode()
         for s in subs.get(e["user_id"], []):
