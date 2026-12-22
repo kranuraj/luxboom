@@ -14,6 +14,8 @@ type Props = {
   symbol: string;
   listName: string | null;
   onGo: (item: ChartListItem) => void;
+  /** The wheel is on its way to this one: its chart can start loading during the glide. */
+  onPeek?: (item: ChartListItem) => void;
   onOpenList: () => void;
   listOpen: boolean;
   /** The tap works without a list too (the stock wheel opens the search). */
@@ -31,7 +33,7 @@ type Props = {
  * The footer's stock picker, like TradingView's: the names follow the finger while swiping, the
  * one in the middle grows and the others fade, and on release it settles on the next stock.
  */
-export function StockWheel({ items, at, symbol, listName, onGo, onOpenList, listOpen, alwaysOpen = false, noun = "stock", maxWidth = "40vw", className, openLabel = "Show the list" }: Props) {
+export function StockWheel({ items, at, symbol, listName, onGo, onPeek, onOpenList, listOpen, alwaysOpen = false, noun = "stock", maxWidth = "40vw", className, openLabel = "Show the list" }: Props) {
   const [offset, setOffset] = useState(0);
   const [settling, setSettling] = useState(false);
   const start = useRef<{ y: number; t: number } | null>(null);
@@ -59,6 +61,7 @@ export function StockWheel({ items, at, symbol, listName, onGo, onOpenList, list
     if (!has(dir) || settling) return;
     setSettling(true);
     setOffset(-dir * ROW);
+    onPeek?.(items[at + dir]);
     timer.current = window.setTimeout(() => {
       onGo(items[at + dir]);
       // If the switch doesn't happen (say, no data for that stock), don't stay stuck.

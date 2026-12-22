@@ -5,7 +5,7 @@ import { COLUMNS, rsPage, toRow, type DbRow } from "@/lib/rs-shared";
 import { withSignalAdr } from "@/lib/signal-adr";
 import { sampleRs } from "@/lib/sample-rs";
 import { createClient } from "@/lib/supabase/client";
-import { rsFeed } from "@/app/feeds-actions";
+import { rsFeed } from "@/lib/ask";
 import type { Exchange, Timeframe } from "@/lib/types";
 
 export { RS_LIMIT } from "@/lib/rs-shared";

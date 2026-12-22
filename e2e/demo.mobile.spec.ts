@@ -442,6 +442,41 @@ test("phone: the drawing toolbar opens in its saved place without sliding", asyn
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 });
 
+test("phone search: looks through every stock, shows the stock opening, and stays open if it can't be loaded", async ({ page }) => {
+  let fail = true;
+  await page.route("**/chart/data?**", async (r) => {
+    if (fail) return r.fulfill({ json: { ok: false, reason: "none" } });
+    await new Promise((f) => setTimeout(f, 700));
+    await r.continue();
+  });
+  await page.goto("/chart/NSE/RELIANCE");
+  await expect(page.getByTestId("chart").locator("canvas").first()).toBeVisible();
+  const open = page.getByRole("navigation", { name: "Chart controls" }).getByRole("button", { name: /Search stocks/ });
+  await open.tap();
+  const search = page.getByRole("dialog", { name: "Search stocks" });
+  // On a short list, a stock that isn't in it is still found, under "All stocks".
+  await search.getByRole("tab", { name: /^RT/ }).tap();
+  const inList = await search.getByRole("option").allInnerTexts();
+  const input = search.getByLabel("Search stocks");
+  await input.fill("consultancy");
+  await expect(search.getByRole("option", { name: /TCS/ })).toBeVisible();
+  if (!inList.some((t) => t.includes("TCS"))) await expect(search.getByText("All stocks")).toBeVisible();
+  // The ✕ stays on the screen while something is typed.
+  const x = (await search.getByRole("button", { name: "Close search" }).boundingBox())!;
+  expect(x.x + x.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  // No chart for it: a message, and the search is still there with the words typed.
+  await input.press("Enter");
+  await expect(page.getByText("No chart for TCS yet")).toBeVisible();
+  await expect(search).toBeVisible();
+  await expect(input).toHaveValue("consultancy");
+  // It loads: a spinner on its row, then the new chart with the search closed.
+  fail = false;
+  await search.getByRole("option", { name: /TCS/ }).tap();
+  await expect(search.getByRole("status", { name: "Opening TCS" })).toBeVisible();
+  await expect(search).toBeHidden();
+  await expect(page).toHaveURL(/\/chart\/NSE\/TCS/);
+});
+
 test("phone ⋯ menu: tiles, the six lists in two rows of three, Indicators opens its sheet", async ({ page }) => {
   await page.goto("/chart/NSE/RELIANCE");
   await expect(page.getByTestId("chart").locator("canvas").first()).toBeVisible();
