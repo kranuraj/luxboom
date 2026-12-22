@@ -3192,9 +3192,8 @@ input {
     flex-wrap: nowrap;
   }
   .filters .search {
-    flex: 1 1 280px;
+    flex: 0 1 250px; /* the same on every tab */
     min-width: 170px;
-    max-width: 320px;
   }
   .filters .chips {
     flex: 0 0 auto;
