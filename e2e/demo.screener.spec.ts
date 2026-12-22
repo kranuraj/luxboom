@@ -408,3 +408,16 @@ test("computers: a click on a stock name opens LuxChart in a new tab as a plain 
   // The screener stays where it was.
   expect(new URL(page.url()).pathname).toBe("/");
 });
+
+test("computers: the LuxChart button opens the last chart in a new tab, even when pop-ups are blocked", async ({ page, context }) => {
+  // A pop-up blocker: scripted windows never open.
+  await page.addInitScript(() => {
+    window.open = () => null;
+    localStorage.setItem("lb_last_chart", JSON.stringify({ exchange: "NSE", symbol: "INFY" }));
+  });
+  await page.goto("/");
+  const tab = context.waitForEvent("page");
+  await page.getByRole("link", { name: "LuxChart" }).click();
+  await expect(await tab).toHaveURL(/\/chart\/NSE\/INFY/);
+  await expect(page).toHaveURL(/\/$/);
+});

@@ -1,5 +1,6 @@
 "use client";
 
+import { Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { pickChart } from "@/components/ChartPicker";
@@ -156,14 +157,30 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
           </button>
         ))}
       </div>
-      <div className="scan-filters" role="group" aria-label="Filters">
-        <input type="search" className="scan-search" placeholder="Search" aria-label="Search stocks in this scan" value={q} onChange={(e) => setQ(e.target.value)} />
-        <ViewToggle view={view} onChange={setView} />
-        {FILTERS.map(([f, label]) => (
-          <button key={f} type="button" className="chip" aria-pressed={on.has(f)} onClick={() => toggle(f)}>
-            {label}
-          </button>
-        ))}
+      {/* The same search and filter row as the other tabs (on phones the top bar's search button opens it). */}
+      <div className="filters scan-filters">
+        <label className="search">
+          <span className="sr-only">Search stocks in this scan</span>
+          <Search size={17} strokeWidth={1.75} aria-hidden="true" />
+          <input
+            type="search"
+            inputMode="search"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            placeholder="Search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </label>
+        <div className="chips" role="group" aria-label="Filters">
+          <ViewToggle view={view} onChange={setView} />
+          {FILTERS.map(([f, label]) => (
+            <button key={f} type="button" className="chip" aria-pressed={on.has(f)} onClick={() => toggle(f)}>
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="scan-bar">
         <span className="scr-meta">

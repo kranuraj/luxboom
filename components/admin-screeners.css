@@ -68,9 +68,7 @@
 .scan-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .scan-bar .scr-meta { margin: 0; }
 
-/* Scan tab filters: search plus the same chips as the GD / GD Breakout tabs; one scrolling line on phones. */
-.scan-filters { display: flex; gap: 8px; align-items: center; margin: 10px 0 4px; overflow-x: auto; scrollbar-width: none; }
-.scan-filters::-webkit-scrollbar { display: none; }
-.scan-filters .chip { flex: none; }
-.scan-search { flex: 0 0 160px; height: 34px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; }
+/* Scan tab: the shared filter row (.filters), closer to the scans above it. */
+.scan-tab { grid-template-columns: minmax(0, 1fr); }
+.scan-tab .scan-filters { padding: 0; }
 .scr-members { display: flex; align-items: center; gap: 6px; margin: 8px 0 14px; font-size: 14px; color: var(--ink-2); }
