@@ -4209,6 +4209,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             symbol={payload.symbol}
             listName={list?.name ?? null}
             onGo={goTo}
+            onPeek={(i) => i.exchange !== "MKT" && prefetchChart(i.exchange, i.symbol, isIntraday(tf) ? "D" : tf, prefs.rsBench)}
             // A tap on the ticker opens the search (TradingView's app); a swipe still steps through the list.
             onOpenList={() => setMenu(menu === "pick" ? null : "pick")}
             listOpen={menu === "pick"}
@@ -4227,6 +4228,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             listName="Timeframe"
             openLabel="Change timeframe"
             onGo={(i) => setTf(tfs.find((v) => tfWheel(v) === i.symbol) ?? tf)}
+            onPeek={(i) => !market && prefetchChart(exchange, symbol, tfs.find((v) => tfWheel(v) === i.symbol) ?? tf, prefs.rsBench)}
             onOpenList={() => setMenu(menu === "tf" ? null : "tf")}
             listOpen={menu === "tf"}
           />

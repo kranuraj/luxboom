@@ -461,6 +461,9 @@ test("phone search: looks through every stock, shows the stock opening, and stay
   await input.fill("consultancy");
   await expect(search.getByRole("option", { name: /TCS/ })).toBeVisible();
   if (!inList.some((t) => t.includes("TCS"))) await expect(search.getByText("All stocks")).toBeVisible();
+  // The ✕ stays on the screen while something is typed.
+  const x = (await search.getByRole("button", { name: "Close search" }).boundingBox())!;
+  expect(x.x + x.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   // No chart for it: a message, and the search is still there with the words typed.
   await input.press("Enter");
   await expect(page.getByText("No chart for TCS yet")).toBeVisible();

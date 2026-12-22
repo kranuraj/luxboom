@@ -4,7 +4,7 @@ import { PanelIcon } from "./SidePanel";
 import { activeList, useWatchlists } from "@/lib/watchlist";
 import { hasLogo, StockLogo } from "@/components/StockLogo";
 import { Clock3, Search, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { loadSearchLists, readRecent, readyLists, SEARCH_TABS, searchItems, type SearchItem, type SearchLists, type SearchTab } from "@/lib/chart/search-data";
 import type { Exchange } from "@/lib/types";
 
@@ -65,6 +65,14 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onPeek, 
   const enterWaits = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  // The chosen list's tab is in view (narrow phones show only the first few).
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const counted = lists !== null;
+  useLayoutEffect(() => {
+    const T = tabsRef.current;
+    const el = T?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (T && el) T.scrollLeft = el.offsetLeft - T.offsetLeft - (T.clientWidth - el.offsetWidth) / 2;
+  }, [tab, counted]);
   const recent = useMemo(() => readRecent().filter((i) => i.exchange === exchange), [exchange]);
 
   useEffect(() => {
@@ -225,7 +233,7 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onPeek, 
           <X size={20} strokeWidth={1.8} aria-hidden="true" />
         </button>
         </div>
-        <div className="ss-tabs" role="tablist" aria-label="Lists">
+        <div className="ss-tabs" ref={tabsRef} role="tablist" aria-label="Lists">
           <button type="button" role="tab" aria-selected={tab === "watch"} onClick={() => setTab("watch")}>
             <PanelIcon id="watch" size={15} />
             Watchlist
