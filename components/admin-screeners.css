@@ -63,8 +63,7 @@
 .scr-add h2 { margin: 0; }
 
 /* Scan tab (admins): one chip per scan, its stocks below. */
-.scan-tab { display: grid; gap: 12px; padding-top: 12px; }
-.scan-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.scan-tab { display: grid; gap: 10px; padding-top: 12px; }
 .scan-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .scan-bar .scr-meta { margin: 0; }
 

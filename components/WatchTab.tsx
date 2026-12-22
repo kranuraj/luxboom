@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { pickChart } from "@/components/ChartPicker";
+import { ScanPicker } from "@/components/ScanPicker";
 import { StockLogo } from "@/components/StockLogo";
 import { WatchFailed } from "@/components/WatchFailed";
 import { WatchStar } from "@/components/WatchStar";
@@ -21,15 +22,7 @@ export function WatchTab({ demo }: { demo: boolean }) {
   if (s.failed) return <WatchFailed className="admin-hint" />;
   return (
     <div className="watch-tab">
-      {s.lists.length > 1 && (
-        <div className="scan-chips" role="group" aria-label="Watch lists">
-          {s.lists.map((l) => (
-            <button key={l.id} type="button" className="chip" aria-pressed={l.id === list?.id} onClick={() => setActiveList(l.id)}>
-              {l.name}
-            </button>
-          ))}
-        </div>
-      )}
+      {s.lists.length > 1 && <ScanPicker label="Watch lists" items={s.lists} value={list?.id ?? null} onPick={setActiveList} />}
       {items.length === 0 ? (
         <p className="admin-hint">Your watch list is empty. Tap the star next to any stock to add it here.</p>
       ) : (
