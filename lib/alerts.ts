@@ -86,6 +86,17 @@ export async function listAlerts(demo: boolean): Promise<Alert[]> {
   return (data ?? []) as Alert[];
 }
 
+/** The stock's latest stored close (what the scan compares with), so only crossings after now count. */
+async function latestClose(exchange: string | null, symbol: string | null): Promise<number | null> {
+  if (!exchange || !symbol) return null;
+  const { data } = await createClient().from("chart_candles").select("close").eq("exchange", exchange).eq("symbol", symbol).order("period", { ascending: false }).limit(2);
+  for (const row of (data ?? []) as { close: (number | null)[] }[]) {
+    const c = row.close.filter((v) => v !== null).at(-1);
+    if (c != null) return Number(c);
+  }
+  return null;
+}
+
 export type AlertInput = Omit<Alert, "id" | "active" | "last_fired" | "created_at"> & { active?: boolean };
 
 /** Saves a new alert (id undefined) or changes one. Refused past 50 active ones. */
@@ -99,22 +110,22 @@ export async function saveAlert(demo: boolean, input: AlertInput, id?: string): 
     writeDemo(DEMO_KEY, old ? all.map((x) => (x.id === id ? a : x)) : [a, ...all]);
     return a;
   }
+  // A changed alert starts afresh from today's price: it may go off again.
+  const row = { ...input, active: input.active ?? true, last_price: await latestClose(input.exchange, input.symbol) };
   const db = createClient().from("alerts");
-  // A changed alert starts afresh: it may go off again.
-  const row = { ...input, active: input.active ?? true, last_price: null };
   const { data, error } = await (id ? db.update(row).eq("id", id) : db.insert(row)).select("*").single();
   if (error) throw new Error(/limit/i.test(error.message) ? `Alert limit reached (${MAX_ALERTS} active alerts)` : "Couldn't save the alert. Try again.");
   return data as Alert;
 }
 
-export async function setAlertActive(demo: boolean, id: string, active: boolean): Promise<void> {
+export async function setAlertActive(demo: boolean, { id, exchange, symbol }: Pick<Alert, "id" | "exchange" | "symbol">, active: boolean): Promise<void> {
   if (demo) {
     const all = readDemo<Alert>(DEMO_KEY);
     if (active && all.filter((a) => a.active).length >= MAX_ALERTS) throw new Error(`Alert limit reached (${MAX_ALERTS} active alerts)`);
     writeDemo(DEMO_KEY, all.map((a) => (a.id === id ? { ...a, active } : a)));
     return;
   }
-  const { error } = await createClient().from("alerts").update({ active, ...(active ? { last_price: null } : {}) }).eq("id", id);
+  const { error } = await createClient().from("alerts").update({ active, ...(active ? { last_price: await latestClose(exchange, symbol) } : {}) }).eq("id", id);
   if (error) throw new Error(/limit/i.test(error.message) ? `Alert limit reached (${MAX_ALERTS} active alerts)` : "Couldn't change the alert.");
 }
 

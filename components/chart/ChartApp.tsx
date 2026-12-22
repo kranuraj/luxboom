@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ActionType, DomPosition, dispose, init, OverlayMode, type Chart, type KLineData, type OverlayCreate } from "klinecharts";
 import { CopyGuard } from "@/components/CopyGuard";
-import { loadDrawings, saveDrawings } from "@/lib/chart/drawings";
+import { loadDrawings, saveMerged } from "@/lib/chart/drawings";
 import type { ChartPayload } from "@/lib/chart/payload";
 import { isIntraday, type Timeframe } from "@/lib/chart/types";
 import { BINANCE_INTERVAL, MARKET_NAMES, MARKET_PAIRS, MARKET_STREAM } from "@/lib/chart/market-pairs";
@@ -434,6 +434,15 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const pendingId = useRef<string | null>(null);
   const saveTimer = useRef<number | null>(null);
   const loaded = useRef(false);
+  /** The saved copy this stock's chart last showed (a new object per stock), to merge other devices' changes. */
+  const base = useRef<{ list: SavedDrawing[] }>({ list: [] });
+  /** Saves go one after another; `saving` counts those on their way, `unsaved` marks one that failed. */
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const saving = useRef(0);
+  const unsaved = useRef(false);
+  const savePending = () => saveTimer.current !== null || saving.current > 0 || unsaved.current;
+  /** Something is being drawn, picked or typed: the drawings aren't swapped under it. */
+  const busyRef = useRef(false);
   const proRef = useRef(false);
   /** Saved drawings not on the chart (their tool failed to load); kept when saving. */
   const unplaced = useRef<SavedDrawing[]>([]);
@@ -574,7 +583,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   // ↑ at the left of every panel but the top one (shown on hover), to move it up one place.
   const [movers, setMovers] = useState<{ id: string; left: number; top: number }[]>([]);
   const [hoverPane, setHoverPane] = useState<string | null>(null);
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error" | "loaderror">("idle");
   const [proReady, setProReady] = useState(false);
   const [me, setMe] = useState<Me | undefined>(cache.me);
   // The bottom bar's Scan item: known from the saved sign-in before the account loads, so the bar doesn't jump.
@@ -774,6 +783,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const redoStack = useRef<SavedDrawing[][]>([]);
   const [, setHistoryTick] = useState(0);
 
+  const flushRef = useRef<() => void>(() => undefined);
   const scheduleSave = useCallback((record = true) => {
     if (!loaded.current) return;
     if (record) {
@@ -787,20 +797,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     }
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     setSaveState("saving");
-    saveTimer.current = window.setTimeout(() => {
-      const p = payloadRef.current;
-      const list = serialize();
-      // The other side of a split view shows the same drawings straight away.
-      splitCh.current?.postMessage({ t: "draw", from: selfId.current, ex: p.exchange, sym: p.symbol, list });
-      saveDrawings(demo || p.exchange === "MKT", p.exchange, p.symbol, list).then(
-        () => setSaveState("saved"),
-        (e) => {
-          console.error("save drawings:", e);
-          setSaveState("error");
-        },
-      );
-    }, 700);
-  }, [demo, serialize]);
+    saveTimer.current = window.setTimeout(() => flushRef.current(), 700);
+  }, [serialize]);
 
   // Callbacks every drawing gets, new or restored.
   const freeMove = useRef<{ id: string; sx: number; sy: number; px: number; py: number } | null>(null);
@@ -933,6 +931,98 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       }
     },
     [handlers],
+  );
+
+  /** Swaps the drawings on the chart for this list. */
+  const showDrawings = useCallback(
+    (chart: Chart, list: SavedDrawing[]) => {
+      const old = [...ids.current];
+      ids.current.clear();
+      for (const id of old) chart.removeOverlay(id);
+      unplaced.current = [];
+      restore(chart, list);
+      snap.current = serialize();
+    },
+    [restore, serialize],
+  );
+  /** Another device's changes came in: earlier snapshots don't have them, so undo starts afresh. */
+  const clearHistory = useCallback(() => {
+    undoStack.current = [];
+    redoStack.current = [];
+    setHistoryTick((n) => n + 1);
+  }, []);
+
+  /** Saves this stock's drawings now, merged with what another device saved meanwhile. */
+  const flushSave = useCallback(() => {
+    if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    if (!loaded.current) return;
+    const p = payloadRef.current;
+    const at = base.current;
+    const list = serialize();
+    unsaved.current = false;
+    saving.current++;
+    // The other side of a split view shows the same drawings straight away.
+    splitCh.current?.postMessage({ t: "draw", from: selfId.current, ex: p.exchange, sym: p.symbol, list });
+    saveQueue.current = saveQueue.current.then(async () => {
+      try {
+        const merged = await saveMerged(demo || p.exchange === "MKT", p.exchange, p.symbol, at.list, list);
+        saving.current--;
+        if (base.current !== at) return;
+        const chart = chartRef.current;
+        if (merged && chart && !savePending() && !busyRef.current) {
+          showDrawings(chart, merged);
+          clearHistory();
+          at.list = merged;
+        } else {
+          // Changes from elsewhere not shown yet stay out of the base, so the next save still sees them as new.
+          at.list = list;
+        }
+        if (!savePending()) setSaveState("saved");
+      } catch (e) {
+        saving.current--;
+        console.error("save drawings:", e);
+        if (base.current !== at) return;
+        // Tried again with the next change, or when the tab is looked at or back online.
+        unsaved.current = true;
+        setSaveState("error");
+      }
+    });
+  }, [clearHistory, demo, serialize, showDrawings]);
+  flushRef.current = flushSave;
+
+  /** Brings in the saved drawings; until they arrive nothing is saved, so they can't be overwritten. */
+  const loadSaved = useCallback(
+    (tries = 0) => {
+      const p = payloadRef.current;
+      const at = base.current;
+      // Moved on to another stock meanwhile: these drawings aren't for this chart.
+      const stale = () => base.current !== at || !chartRef.current || loaded.current;
+      loadDrawings(demo || p.exchange === "MKT", p.exchange, p.symbol).then(
+        (list) => {
+          if (stale()) return;
+          const drawnMeanwhile = ids.current.size > 0;
+          restore(chartRef.current!, list);
+          at.list = list;
+          snap.current = serialize();
+          loaded.current = true;
+          setSaveState("idle");
+          if (drawnMeanwhile) scheduleSave(false);
+        },
+        (e) => {
+          console.error("load drawings:", e);
+          if (stale()) return;
+          setSaveState("loaderror");
+          const again = () => {
+            if (stale()) return;
+            if (document.hidden) window.setTimeout(again, 5000);
+            else loadSaved(tries + 1);
+          };
+          window.setTimeout(again, Math.min(30_000, 2000 * 2 ** tries));
+        },
+      );
+    },
+    [demo, restore, scheduleSave, serialize],
   );
 
   // Anchored VWAP and the volume profiles: their sums come from the server.
@@ -1144,11 +1234,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const newStock = !first && (prev.exchange !== payload.exchange || prev.symbol !== payload.symbol);
     if (newStock) {
       // A drawing change still waiting to be saved belongs to the stock we're leaving.
-      if (saveTimer.current) {
-        window.clearTimeout(saveTimer.current);
-        saveTimer.current = null;
-        if (loaded.current) void saveDrawings(demo || prev.exchange === "MKT", prev.exchange, prev.symbol, serialize()).catch((e) => console.error("save drawings:", e));
-      }
+      if (saveTimer.current !== null || unsaved.current) flushSave();
+      base.current = { list: [] };
+      unsaved.current = false;
       cancelPending();
       setTool(null);
       setSelected(null);
@@ -1193,22 +1281,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     }
     if (first || newStock) {
       // Drawings come once the chart has candles to place them on.
-      const forStock = `${payload.exchange}:${payload.symbol}`;
-      const stillHere = () => `${payloadRef.current.exchange}:${payloadRef.current.symbol}` === forStock;
-      loadDrawings(demo || payload.exchange === "MKT", payload.exchange, payload.symbol).then(
-        (list) => {
-          // Moved on to another stock meanwhile: these drawings aren't for this chart.
-          if (!stillHere()) return;
-          restore(chart, list);
-          snap.current = serialize();
-          loaded.current = true;
-        },
-        (e) => {
-          console.error("load drawings:", e);
-          loaded.current = true;
-          setSaveState("error");
-        },
-      );
+      loadSaved();
       if (first)
         void loadProOverlays().then((ok) => {
           proRef.current = ok;
@@ -1651,41 +1724,39 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   // Drawings follow the member across devices: when this tab comes back into view (or the window
   // gets focus), fetch the saved copy again and show it if another device changed it. Skipped while
   // a change here is still waiting to be saved, or something is being drawn, picked or typed.
-  const busyRef = useRef(false);
   busyRef.current = Boolean(tool || selected || textEdit);
   useEffect(() => {
     let last = 0;
     const sync = () => {
       const chart = chartRef.current;
-      if (document.hidden || !chart || !loaded.current || saveTimer.current || busyRef.current) return;
+      if (document.hidden || !chart || !loaded.current) return;
+      // A save that failed is tried again first.
+      if (unsaved.current && saveTimer.current === null) return flushSave();
+      if (savePending() || busyRef.current) return;
       if (Date.now() - last < 3000) return;
       last = Date.now();
       const p = payloadRef.current;
       loadDrawings(demo || p.exchange === "MKT", p.exchange, p.symbol).then(
         (list) => {
           const now = payloadRef.current;
-          if (now.exchange !== p.exchange || now.symbol !== p.symbol || saveTimer.current || busyRef.current) return;
+          if (now.exchange !== p.exchange || now.symbol !== p.symbol || savePending() || busyRef.current) return;
+          base.current.list = list;
           if (JSON.stringify(list) === JSON.stringify(serialize())) return;
-          const old = [...ids.current];
-          ids.current.clear();
-          for (const id of old) chart.removeOverlay(id);
-          unplaced.current = [];
-          restore(chart, list);
-          snap.current = serialize();
-          undoStack.current = [];
-          redoStack.current = [];
-          setHistoryTick((n) => n + 1);
+          showDrawings(chart, list);
+          clearHistory();
         },
         (e) => console.error("sync drawings:", e),
       );
     };
     document.addEventListener("visibilitychange", sync);
     window.addEventListener("focus", sync);
+    window.addEventListener("online", sync);
     return () => {
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("focus", sync);
+      window.removeEventListener("online", sync);
     };
-  }, [demo, restore, serialize]);
+  }, [clearHistory, demo, flushSave, serialize, showDrawings]);
 
   // Quiet refresh every 30 minutes (the scan stores new candles a few times a day).
   useEffect(() => {
@@ -2693,12 +2764,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       } else if (m.t === "draw") {
         if (m.ex !== p.exchange || m.sym !== p.symbol || !loaded.current) return;
         // Our own change still waiting to be saved wins; it is sent across in a moment.
-        if (saveTimer.current) return;
-        for (const id of ids.current) c.removeOverlay(id);
-        ids.current.clear();
-        unplaced.current = [];
-        restore(c, m.list as SavedDrawing[]);
-        snap.current = serialize();
+        if (savePending()) return;
+        showDrawings(c, m.list as SavedDrawing[]);
+        // That side is saving this list.
+        base.current.list = m.list as SavedDrawing[];
       } else if (m.t === "focus") {
         setActiveSide("other");
       } else if (m.t === "active") {
@@ -4065,7 +4134,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               onBlur={() => saveText(textEdit.value)}
             />
           )}
-          {(toolLabel || confirmClear || saveState === "error") && (
+          {(toolLabel || confirmClear || saveState === "error" || saveState === "loaderror") && (
             <div className="ct-hint" role="status">
               {confirmClear ? (
                 <span>Tap the bin again to clear all drawings on {symbol}</span>
@@ -4076,6 +4145,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                     <X size={15} strokeWidth={2} aria-hidden="true" />
                   </button>
                 </>
+              ) : saveState === "loaderror" ? (
+                <span className="err">Your saved drawings didn&apos;t load. Trying again; new ones save after that.</span>
               ) : (
                 <span className="err">Drawings couldn&apos;t be saved. Check your connection.</span>
               )}

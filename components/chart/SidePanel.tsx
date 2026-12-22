@@ -6,6 +6,7 @@ import { StockLogo } from "@/components/StockLogo";
 import { toast } from "@/lib/toast";
 import { IndicatorIcon, type IndicatorId } from "./IndicatorIcon";
 import { WatchStar } from "@/components/WatchStar";
+import { WatchFailed } from "@/components/WatchFailed";
 import { loadSearchLists, type SearchItem, type SearchLists, type SearchTab } from "@/lib/chart/search-data";
 import type { Exchange } from "@/lib/types";
 import {
@@ -351,6 +352,8 @@ export function WatchPanel({ demo, exchange, current, onGo, onList }: { demo: bo
 
       {!s.ready ? (
         <p className="sp-empty">Loading…</p>
+      ) : s.failed ? (
+        <WatchFailed className="sp-empty" />
       ) : items.length === 0 ? (
         <p className="sp-empty">
           No stocks yet. Tap ☆ beside a stock on the GD, GD Breakout, RT or RS lists, on this chart&apos;s name, or use +.

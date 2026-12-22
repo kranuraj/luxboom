@@ -292,7 +292,7 @@ export function AlertsPanel({
                     {a.message ? ` · ${a.message}` : ""}
                   </small>
                 </button>
-                <button type="button" className="ot-eye" title={a.active ? "Pause" : "Restart"} aria-label={`${a.active ? "Pause" : "Restart"} ${describe(a)}`} onClick={() => void run(() => setAlertActive(demo, a.id, !a.active))}>
+                <button type="button" className="ot-eye" title={a.active ? "Pause" : "Restart"} aria-label={`${a.active ? "Pause" : "Restart"} ${describe(a)}`} onClick={() => void run(() => setAlertActive(demo, a, !a.active))}>
                   {a.active ? <Pause size={15} strokeWidth={1.8} /> : <Play size={15} strokeWidth={1.8} />}
                 </button>
                 <button type="button" className="ot-eye" title="Edit" aria-label={`Edit ${describe(a)}`} onClick={() => onEdit(a)}>
