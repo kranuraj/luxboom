@@ -5,6 +5,7 @@ import { TermsGate } from "@/components/TermsGate";
 import { TERMS_HEADER } from "@/lib/terms-default";
 import { getCurrentTerms } from "@/lib/terms-store";
 import "./globals.css";
+import "./look.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { AppCheck } from "@/components/AppCheck";
 import { ChartPicker } from "@/components/ChartPicker";

@@ -2147,7 +2147,6 @@ input {
   flex-direction: column;
   overflow: hidden;
   background: linear-gradient(180deg, var(--bg) 0%, #fbfcfd 55%, #f6f5fd 100%);
-  --art-h: clamp(190px, 38vh, 440px);
 }
 
 .login-top {
@@ -2170,7 +2169,7 @@ input {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: clamp(12px, 5vh, 56px) var(--gutter) calc(var(--art-h) * 0.55);
+  padding: clamp(12px, 5vh, 56px) var(--gutter) 32px;
 }
 
 .login-card {
@@ -2215,47 +2214,6 @@ input {
   background: #262b33;
 }
 
-.login-indicators {
-  margin: 22px -24px -22px;
-  padding: 18px 24px 20px;
-  border-top: 1px solid var(--rule);
-  border-radius: 0 0 16px 16px;
-  background: var(--bg-sub);
-}
-
-.login-indicators h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 6px;
-  font-size: 13px;
-  font-weight: 650;
-  color: var(--ink);
-}
-
-.login-indicators p {
-  margin: 0 0 8px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--ink-2);
-  text-wrap: pretty;
-}
-
-.login-indicators a {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--purple);
-  text-decoration: none;
-}
-
-.login-indicators a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 .welcome-signout {
   display: flex;
   justify-content: center;
@@ -2277,37 +2235,9 @@ input {
   gap: 10px;
 }
 
-.login-art {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 1;
-  height: var(--art-h);
-  pointer-events: none;
-  /* The glow melts into the page instead of ending in a line. */
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 38%);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 38%);
-}
-
-.login-art-svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
 @media (max-width: 759px) {
-  .login {
-    --art-h: 230px;
-  }
-
   .login-card {
     padding: 24px 20px 20px;
-  }
-
-  .login-indicators {
-    margin: 20px -20px -20px;
-    padding: 16px 20px 18px;
   }
 }
 
@@ -2653,7 +2583,7 @@ input {
   color: var(--ink);
 }
 
-/* Login: the footer sits under the card, above the artwork. */
+/* Set-up and waiting pages: the footer sits under the card. */
 .login-main {
   flex-direction: column;
   align-items: center;
@@ -2681,11 +2611,6 @@ input {
   color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-/* Set-up and waiting pages: the login layout without the artwork. */
-.login.plain .login-main {
-  padding-bottom: 32px;
 }
 
 .terms-check {
@@ -3423,6 +3348,7 @@ input {
 /* Tablets and small laptops: the RT table keeps its full width and scrolls sideways. */
 @media (min-width: 760px) and (max-width: 1119px) {
   .list[data-tab="rt"] { width: 1140px; min-width: 0; }
+  .rt-risk { display: block; }
 }
 
 /* Tablets and small laptops: the filter chips wrap onto a second line instead of running off the page. */
