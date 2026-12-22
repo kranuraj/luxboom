@@ -1,0 +1,97 @@
+/* Sign-in page. Computers: pointers and a sample chart in a violet panel on the left, the form on the
+   right. Phones and small tablets: the form first, then the pointers, then the footer. */
+.lx {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100dvh;
+  align-content: start;
+  background: var(--bg);
+}
+
+.lx-main { width: 100%; max-width: 408px; margin: 0 auto; padding: 24px 24px 28px; }
+.lx-main .wordmark { justify-self: auto; }
+.lx-main h1 { margin: 40px 0 6px; font-size: 28px; line-height: 1.15; letter-spacing: -0.025em; font-weight: 650; }
+.lx-sub { margin: 0 0 26px; font-size: 15px; line-height: 1.45; color: var(--ink-3); }
+.lx-main .notice { margin-bottom: 18px; }
+.lx-main .button { width: 100%; height: 46px; }
+.lx-main .check input { accent-color: var(--brand-solid); }
+.lx-main form + .text-link,
+.lx-main form > .text-link { display: block; margin: 16px auto 0; }
+
+.lx-tv {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px;
+  margin-top: 26px; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 12px; background: var(--bg-sub);
+}
+.lx-tv h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.lx-tv a { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--brand-ink); text-decoration: none; }
+.lx-tv a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.lx .footer.lx-foot {
+  max-width: 408px; margin: 0 auto; padding: 20px 24px 28px;
+  flex-direction: column; align-items: center; text-align: center; font-size: 11.5px;
+}
+
+/* The panel stays dark violet in both themes. */
+.lx-aside {
+  position: relative; overflow: hidden; margin: 0 12px; padding: 26px 22px; border-radius: 20px; color: #fff;
+  background:
+    radial-gradient(90% 70% at 100% 0%, rgba(158, 119, 237, 0.55), transparent 70%),
+    radial-gradient(70% 60% at 0% 100%, rgba(105, 65, 198, 0.6), transparent 70%),
+    #1c1033;
+}
+.lx-copy h2 { margin: 0; font-size: 20px; line-height: 1.2; letter-spacing: -0.02em; font-weight: 600; text-wrap: balance; }
+.lx-points { display: grid; gap: 16px; margin: 20px 0 0; padding: 0; list-style: none; }
+.lx-points li { display: flex; gap: 12px; }
+.lx-points strong { display: block; font-size: 14.5px; font-weight: 600; line-height: 1.35; }
+.lx-text { display: block; margin-top: 2px; font-size: 13px; line-height: 1.45; color: #cfc3e8; text-wrap: pretty; }
+.lx-icon {
+  flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.08);
+}
+.lx-shot { display: none; }
+
+.lx-shot-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 13px; }
+.lx-shot-name { font-weight: 600; }
+.lx-shot-tag { padding: 3px 9px; border-radius: 999px; background: #7f56d9; font-size: 12px; font-weight: 600; }
+.lx-shot svg { display: block; width: 100%; height: auto; }
+.lx-grid { stroke: rgba(255, 255, 255, 0.08); }
+.lx-ema { fill: none; stroke: #b692f6; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; opacity: 0.8; }
+.lx-up { fill: #6fcf97; stroke: #6fcf97; }
+.lx-down { fill: #8f83ab; stroke: #8f83ab; }
+.lx-hot { fill: #fff; stroke: #fff; }
+.lx-mark { fill: #d6bbfb; }
+
+@media (min-width: 960px) {
+  .lx {
+    grid-template-columns: minmax(0, 1.1fr) minmax(440px, 0.9fr);
+    grid-template-rows: 1fr auto;
+    align-content: stretch;
+  }
+  .lx-aside {
+    grid-column: 1; grid-row: 1 / 3; display: flex; flex-direction: column; justify-content: space-between; gap: 40px;
+    margin: 14px 0 14px 14px; padding: clamp(32px, 4.4vw, 64px) clamp(32px, 4.4vw, 64px) 0; border-radius: 24px;
+  }
+  .lx-copy { max-width: 600px; }
+  .lx-copy h2 { font-size: clamp(30px, 3.1vw, 44px); line-height: 1.1; letter-spacing: -0.03em; }
+  .lx-points { grid-template-columns: 1fr 1fr; gap: 26px 28px; margin-top: 36px; }
+  .lx-points li { flex-direction: column; }
+  .lx-points strong { font-size: 15px; }
+  .lx-text { font-size: 13.5px; }
+  .lx-shot {
+    display: block; width: 100%; max-width: 600px; padding: 18px 20px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.16); border-bottom: 0; border-radius: 16px 16px 0 0;
+    background: rgba(18, 9, 36, 0.62); box-shadow: 0 -20px 60px -20px rgba(0, 0, 0, 0.5);
+  }
+  .lx-main { grid-column: 2; grid-row: 1; align-self: center; padding-block: 40px 20px; }
+  .lx .footer.lx-foot { grid-column: 2; grid-row: 2; }
+}
+/* Short windows: the pointers matter more than the picture. */
+@media (min-width: 960px) and (max-height: 719px) {
+  .lx-shot { display: none; }
+  .lx-aside { justify-content: center; padding-block: 28px; }
+  .lx-main { padding-block: 20px 8px; }
+  .lx-main h1 { margin-top: 20px; }
+  .lx-sub { margin-bottom: 16px; }
+  .lx-tv { margin-top: 16px; padding-block: 10px; }
+  .lx .footer.lx-foot { padding-block: 10px 16px; }
+}
