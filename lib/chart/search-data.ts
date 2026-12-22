@@ -1,7 +1,7 @@
 // The chart's stock search: the screener's lists (GD, GD Breakout, RT, RS) and every ranked stock,
 // read with the member's own session (the database decides what they may see), plus the stocks
 // they opened recently (this device).
-import { loadFeed, loadMe } from "@/lib/client-data";
+import { loadFeed, sharedMe } from "@/lib/client-data";
 import { shortDate } from "@/lib/dates";
 import { fetchRetests } from "@/lib/retest";
 import { DEFAULT_RS_FILTERS } from "@/lib/rs";
@@ -71,7 +71,7 @@ export function readyLists(exchange: Exchange): SearchLists | null {
 }
 
 async function build(demo: boolean, exchange: Exchange): Promise<SearchLists> {
-  const me = await loadMe(demo).catch(() => null);
+  const me = await sharedMe(demo).catch(() => null);
   const lookback = me?.lookbackDays ?? 90;
   const [feed, rt, rs, everyone] = await Promise.allSettled([
     loadFeed(demo, exchange, lookback),

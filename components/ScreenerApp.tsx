@@ -13,7 +13,7 @@ import { SearchToggle } from "@/components/SearchToggle";
 import { Tour } from "@/components/Tour";
 import { TopBar } from "@/components/TopBar";
 import { freshnessNote, StaleNotice, UpdateClock } from "@/components/UpdateClock";
-import { cache, readMeSnapshot, FRESH_MS, loadFeed, loadMe, loadWeeklyFeed, SIGNED_OUT, type Feed, type Me } from "@/lib/client-data";
+import { cache, readMeSnapshot, FRESH_MS, loadFeed, loadWeeklyFeed, sharedMe, SIGNED_OUT, type Feed, type Me } from "@/lib/client-data";
 import { signOut } from "@/app/actions";
 import { DEFAULT_LOOKBACK_DAYS } from "@/lib/config";
 import { shortDate } from "@/lib/dates";
@@ -75,12 +75,12 @@ export function ScreenerApp(props: Props) {
   const meRef = useRef<Promise<Me> | null>(null);
 
   const getMe = useCallback(() => {
-    if (cache.me) return Promise.resolve(cache.me);
-    meRef.current ??= loadMe(demo).then(
+    // Already loaded on an earlier page: its terms check was done then.
+    const known = cache.me;
+    meRef.current ??= sharedMe(demo).then(
       (m) => {
         // New terms published: agreed in the pop-up over this page.
-        if (m.termsOutdated) termsOutdated();
-        cache.me = m;
+        if (m.termsOutdated && !known) termsOutdated();
         setChartLinks(m.chartLinks);
         setMe(m);
         return m;
@@ -99,6 +99,16 @@ export function ScreenerApp(props: Props) {
       if (!quiet) setLoading(ex);
       const task = (async () => {
         try {
+          // The newest signals show as soon as they arrive (unless a full list is already on screen).
+          const show = (rows: Feed["rows"]) => {
+            if (cache.feeds[ex]) return;
+            setFeeds((f) => (f[ex] ? f : { ...f, [ex]: { rows, meta: null, at: 0 } }));
+          };
+          // While the settings load, start on the list with the ones this device last saw; it is used if
+          // they turn out the same. (Failing here is fine: it is read again below.)
+          const last = cache.me ?? readMeSnapshot();
+          const days = last?.lookbackDays ?? DEFAULT_LOOKBACK_DAYS;
+          const early = !demo && (!last || last.exchanges.includes(ex)) ? loadFeed(demo, ex, days, last ? show : (rows) => void getMe().then(() => show(rows), () => undefined)).catch(() => null) : null;
           const m = await getMe();
           // The admin switched this exchange off: move to one that is on.
           if (!m.exchanges.includes(ex)) {
@@ -110,11 +120,7 @@ export function ScreenerApp(props: Props) {
             if (!cache.feeds[on]) await load(on, { quiet });
             return;
           }
-          // The newest signals show as soon as they arrive (unless a full list is already on screen).
-          const feed = await loadFeed(demo, ex, m.lookbackDays, (rows) => {
-            if (cache.feeds[ex]) return;
-            setFeeds((f) => (f[ex] ? f : { ...f, [ex]: { rows, meta: null, at: 0 } }));
-          });
+          const feed = (m.lookbackDays === days && (await early)) || (await loadFeed(demo, ex, m.lookbackDays, show));
           cache.feeds = { ...cache.feeds, [ex]: feed };
           setFeeds(cache.feeds);
           setError(null);

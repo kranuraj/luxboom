@@ -12,7 +12,7 @@ import { loadDrawings, saveMerged } from "@/lib/chart/drawings";
 import type { ChartPayload } from "@/lib/chart/payload";
 import { isIntraday, type Timeframe } from "@/lib/chart/types";
 import { BINANCE_INTERVAL, MARKET_NAMES, MARKET_PAIRS, MARKET_STREAM } from "@/lib/chart/market-pairs";
-import { cache, loadMe, readMeSnapshot, type Me } from "@/lib/client-data";
+import { cache, sharedMe, readMeSnapshot, type Me } from "@/lib/client-data";
 import { readList, saveList, type ChartList } from "@/lib/chart/list";
 import { loadSearchLists } from "@/lib/chart/search-data";
 import { addRecent, tabForList } from "@/lib/chart/search-data";
@@ -630,14 +630,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
   // ── Who is looking (copy protection for members) and their saved preferences ──
   useEffect(() => {
-    if (cache.me) return;
-    loadMe(demo).then(
-      (m) => {
-        cache.me = m;
-        setMe(m);
-      },
-      () => {},
-    );
+    sharedMe(demo).then(setMe, () => {});
   }, [demo]);
 
   useEffect(() => {
