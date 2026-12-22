@@ -15,7 +15,10 @@ type Props = {
   symbol: string;
   /** The tab the chart was opened from. */
   startTab: SearchTab;
-  onPick: (item: SearchItem, from: { tab: SearchTab; label: string; items: SearchItem[] } | null) => void;
+  /** Resolves when the chart has opened, or couldn't be (the search then stays, to try another). */
+  onPick: (item: SearchItem, from: { tab: SearchTab; label: string; items: SearchItem[] } | null) => Promise<void>;
+  /** A listed ticker typed in full: its chart can start loading before it's picked. */
+  onPeek: (symbol: string) => void;
   onClose: () => void;
 };
 
@@ -46,7 +49,7 @@ function Avatar({ symbol }: { symbol: string }) {
  * screener's lists (the one the chart came from is selected), and stocks with their company names.
  * With nothing typed, "All" suggests recently viewed stocks and today's breakouts.
  */
-export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose }: Props) {
+export function StockSearch({ demo, exchange, symbol, startTab, onPick, onPeek, onClose }: Props) {
   const [q, setQ] = useState("");
   // "watch": the member's watch list, first among the tabs as on TradingView's app.
   const [tab, setTab] = useState<SearchTab | "watch">(startTab);
@@ -56,6 +59,10 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose 
   const [lists, setLists] = useState<SearchLists | null>(() => readyLists(exchange));
   const [failed, setFailed] = useState(false);
   const [active, setActive] = useState(0);
+  /** The stock being opened ("NSE:TCS"): its row shows a spinner until the chart is here. */
+  const [opening, setOpening] = useState<string | null>(null);
+  /** Enter pressed before the lists arrived: opens the best match as soon as they do. */
+  const enterWaits = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const recent = useMemo(() => readRecent().filter((i) => i.exchange === exchange), [exchange]);
@@ -84,10 +91,23 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose 
       if (lists?.gd.length) out.push({ title: "Latest Green Dots", items: lists.gd.slice(0, 8) });
       return out;
     }
-    const found = searchItems(source, query, tab === "all" ? 60 : 500);
-    // A ticker typed in full that isn't listed can still be opened.
-    const typed = query && SYMBOL_RE.test(query) && !found.some((i) => i.symbol === query) ? [{ exchange, symbol: query, name: "Open this symbol" }] : [];
-    return [{ title: null, items: [...found, ...typed] }];
+    const found = searchItems(source, query, query ? 60 : 500);
+    if (!query) return [{ title: null, items: found }];
+    // Typing always looks through every stock: the open list's matches first, then the rest. The exact
+    // ticker comes before everything, whichever list it is in.
+    const inList = new Set(found.map((i) => i.symbol));
+    const rest = tab === "all" || !lists ? [] : searchItems(lists.all, query, 60).filter((i) => !inList.has(i.symbol));
+    const label = tab === "watch" ? (watchList?.name ?? "Watchlist") : SEARCH_TABS.find((t) => t.id === tab)?.label;
+    const out = [
+      { title: rest.length ? (label ?? null) : null, items: found },
+      { title: tab === "all" ? null : "All stocks", items: rest },
+    ].filter((s) => s.items.length);
+    if (rest[0]?.symbol === query) out.reverse();
+    // A ticker typed in full that isn't in any list can still be opened (never the first choice).
+    if (SYMBOL_RE.test(query) && query.length > 1 && !found.some((i) => i.symbol === query) && !rest.some((i) => i.symbol === query)) {
+      out.push({ title: "Not in the lists", items: [{ exchange, symbol: query, name: "Try this symbol" }] });
+    }
+    return out;
   }, [lists, tab, query, recent, exchange, watchList]);
   const flat = sections.flatMap((s) => s.items);
 
@@ -103,11 +123,55 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose 
     else if (top + el.offsetHeight > L.scrollTop + L.clientHeight) L.scrollTop = top + el.offsetHeight - L.clientHeight + 8;
   }, [active]);
 
+  // The phone keyboard covers the bottom of the page: the search keeps to what's left above it, so the
+  // last results can be reached.
+  const back = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const fit = () => {
+      const el = back.current;
+      if (!el || vv.scale > 1.01) return; // zoomed in with two fingers: leave it
+      el.style.top = `${Math.max(0, vv.offsetTop)}px`;
+      el.style.bottom = `${Math.max(0, window.innerHeight - vv.height - vv.offsetTop)}px`;
+    };
+    fit();
+    vv.addEventListener("resize", fit);
+    vv.addEventListener("scroll", fit);
+    return () => {
+      vv.removeEventListener("resize", fit);
+      vv.removeEventListener("scroll", fit);
+    };
+  }, []);
+
+  // A listed ticker typed in full: start on its chart now.
+  const exact = query.length > 1 && lists?.all.some((i) => i.symbol === query) ? query : null;
+  const peek = useRef(onPeek);
+  peek.current = onPeek;
+  useEffect(() => {
+    if (!exact) return;
+    const t = window.setTimeout(() => peek.current(exact), 250);
+    return () => window.clearTimeout(t);
+  }, [exact]);
+
   const pick = (item: SearchItem) => {
+    const key = `${item.exchange}:${item.symbol}`;
+    if (opening === key) return;
+    setOpening(key);
     const items = tab === "watch" ? (watchList?.items ?? []).map((i) => ({ exchange: i.exchange, symbol: i.symbol, name: "" })) : lists ? lists[tab] : [];
     const label = tab === "watch" ? (watchList?.name ?? "Watchlist") : (SEARCH_TABS.find((t) => t.id === tab)?.label ?? "All");
-    onPick(item, tab !== "all" && items.some((i) => i.symbol === item.symbol) ? { tab: tab === "watch" ? "all" : tab, label, items } : null);
+    onPick(item, tab !== "all" && items.some((i) => i.symbol === item.symbol) ? { tab: tab === "watch" ? "all" : tab, label, items } : null).finally(() => setOpening((o) => (o === key ? null : o)));
   };
+  // Enter was pressed while the lists were still loading.
+  const pickRef = useRef(pick);
+  pickRef.current = pick;
+  const first = flat[0];
+  useEffect(() => {
+    if (!enterWaits.current || !(lists || failed)) return;
+    enterWaits.current = false;
+    if (first) pickRef.current(first);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the lists arrive
+  }, [lists, failed]);
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
@@ -119,16 +183,17 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose 
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((a) => Math.max(0, a - 1));
-    } else if (e.key === "Enter" && flat[active]) {
+    } else if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT" && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      pick(flat[active]);
+      if (!lists && !failed) enterWaits.current = Boolean(query);
+      else if (flat[active]) pick(flat[active]);
     }
   };
 
   let n = -1;
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut
-    <div className="ss-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={onKey}>
+    <div ref={back} className="ss-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={onKey}>
       <div className="ss" role="dialog" aria-modal="true" aria-label="Search stocks">
         <div className="ss-top">
         <div className="ss-bar">
@@ -136,12 +201,19 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose 
           <input
             ref={input}
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              enterWaits.current = false;
+              setQ(e.target.value);
+            }}
             placeholder="Symbol or company name"
             aria-label="Search stocks"
             maxLength={60}
             spellCheck={false}
             autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            inputMode="search"
+            enterKeyHint="go"
           />
           {q && (
             <button type="button" className="ss-clear" onClick={() => (setQ(""), input.current?.focus())}>
@@ -167,8 +239,9 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose 
             </button>
           ))}
         </div>
-        <div className="ss-list" ref={listRef} role="listbox" aria-label="Stocks">
-          {!lists && !failed && (
+        {/* A finger scrolling the results puts the keyboard away, as phone apps do. */}
+        <div className="ss-list" ref={listRef} role="listbox" aria-label="Stocks" onTouchMove={() => document.activeElement === input.current && input.current?.blur()}>
+          {!lists && !failed && !(tab === "all" && !query && flat.length > 0) && (
             <div className="ss-loading" aria-busy="true">
               {Array.from({ length: 6 }, (_, k) => (
                 <div key={k} className="ss-skel" />
@@ -176,7 +249,7 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose 
             </div>
           )}
           {failed && <p className="ss-empty">Couldn&apos;t load the lists. Type a symbol and press Enter to open it.</p>}
-          {lists &&
+          {(lists || failed || (tab === "all" && !query)) &&
             sections.map((sec, si) => (
               <section key={si}>
                 {sec.title && (
@@ -209,7 +282,9 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onClose 
                           {i.tag && <span className="ss-tag">{i.tag}</span>}
                         </span>
                       </span>
-                      {typeof i.price === "number" ? (
+                      {opening === `${i.exchange}:${i.symbol}` ? (
+                        <span className="ct-spinner ss-opening" role="status" aria-label={`Opening ${i.symbol}`} />
+                      ) : typeof i.price === "number" ? (
                         <span className="ss-quote">
                           <span className="ss-price">{i.price.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                           {typeof i.pct === "number" && (

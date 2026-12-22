@@ -129,7 +129,7 @@ export function toRow(r: DbRow): RtRow {
 export async function fetchRetests(exchange: Exchange, timeframe: Timeframe, demo: boolean): Promise<RtRow[]> {
   if (demo) return sampleRetests(timeframe);
   // The shared cache first; the database directly if it can't answer.
-  const { rtFeed } = await import("@/app/feeds-actions");
+  const { rtFeed } = await import("@/lib/ask");
   const shared = await rtFeed(exchange, timeframe).catch(() => ({ ok: false as const }));
   if (shared.ok) return withSignalAdr(exchange, onePerStock(shared.rows));
   const { data, error } = await createClient()

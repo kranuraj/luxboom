@@ -16,7 +16,7 @@ import { cache, sharedMe, readMeSnapshot, type Me } from "@/lib/client-data";
 import { readList, saveList, type ChartList } from "@/lib/chart/list";
 import { loadSearchLists } from "@/lib/chart/search-data";
 import { addRecent, tabForList } from "@/lib/chart/search-data";
-import { chartData, chartReplay, earningsFor, splitsFor, squeezeFor, volumeToolFor } from "@/app/chart/actions";
+import { chartData, chartReplay, earningsFor, splitsFor, squeezeFor, volumeToolFor } from "@/lib/ask";
 import { setVolumeToolFetcher } from "./volumeTools";
 import { reloadIfStale } from "@/lib/stale";
 import { cachedChart, prefetchChart } from "@/lib/chart/chart-cache";
@@ -2439,6 +2439,17 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     return () => window.removeEventListener("pointerdown", onDown, true);
   }, [menu]);
 
+  // Android's Back closes the open search, menu or list instead of leaving the chart (CloseWatcher:
+  // Chrome on Android and the app; elsewhere Back works as before).
+  const menuOpen = menu !== null;
+  useEffect(() => {
+    const Watcher = (window as Window & { CloseWatcher?: new () => { onclose: (() => void) | null; destroy: () => void } }).CloseWatcher;
+    if (!menuOpen || !Watcher) return;
+    const w = new Watcher();
+    w.onclose = () => setMenu(null);
+    return () => w.destroy();
+  }, [menuOpen]);
+
   // Keyboard: Delete removes the selected drawing, Escape drops the tool.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -2681,7 +2692,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
    * screener rather than through every stock.
    */
   const switchSeq = useRef(0);
-  const switchTo = (ex: string, sym: string, wantTf: Timeframe) => {
+  /** Resolves true once the new chart is on screen; false if it couldn't be loaded (or a newer switch won). */
+  const switchTo = (ex: string, sym: string, wantTf: Timeframe) => new Promise<boolean>((done) => {
     // Markets open on 15-minute candles; a stock has no minutes, so it goes back to daily.
     const nextTf: Timeframe = ex === "MKT" ? (ex === exchange ? wantTf : split ? "1" : "15") : isIntraday(wantTf) ? "D" : wantTf;
     // Another stock or timeframe ends a replay.
@@ -2694,7 +2706,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         reloadIfStale(e, url);
         return null;
       });
-      if (seq !== switchSeq.current) return; // a newer switch won
+      if (seq !== switchSeq.current) return done(false); // a newer switch won
+      done(res?.ok === true);
       if (res?.ok) {
         setPayload(res.payload);
         // No state of our own: Next.js then takes the new address as the page's. Passing its own state
@@ -2713,7 +2726,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         );
       }
     });
-  };
+  });
   const switchRef = useRef(switchTo);
   switchRef.current = switchTo;
   // Split view: crosshair, drawings, stock and drawing tool follow the other side.
@@ -2793,7 +2806,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const goTo = (item: { exchange: string; symbol: string } | null) => {
     if (!item) return;
     setMenu(null);
-    switchTo(item.exchange, item.symbol, tf);
+    void switchTo(item.exchange, item.symbol, tf);
   };
 
   // The stock search's lists load while the chart is being looked at, so the search opens with its
@@ -3681,13 +3694,18 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               symbol={symbol}
               startTab={tabForList(list?.name)}
               onClose={() => setMenu(null)}
-              onPick={(item, from) => {
+              onPeek={(sym) => sym !== symbol && prefetchChart(market ? "NSE" : exchange, sym, isIntraday(tf) ? "D" : tf, prefs.rsBench)}
+              onPick={async (item, from) => {
+                // The search closes once the new chart is here. If it can't be loaded, the search stays
+                // open with what was typed, instead of dropping back to the old chart.
+                const same = item.exchange === exchange && item.symbol === symbol;
+                if (!same && !(await switchTo(item.exchange, item.symbol, tf))) return;
                 // Picked from a list: the wheel and side list follow that list from now on.
                 if (from) {
                   const l = saveList(from.label, from.items);
                   if (l) setList(l);
                 }
-                goTo(item);
+                setMenu((m) => (m === "pick" ? null : m));
               }}
             />
           )}
@@ -3890,6 +3908,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             } else setActiveSide("main");
           }}
         >
+          {pending && settled && <div className="ct-progress" role="progressbar" aria-label="Loading chart" />}
           {!settled && (
             <div className="ct-loading" aria-hidden="true">
               <span className="ct-spinner" aria-hidden="true" />

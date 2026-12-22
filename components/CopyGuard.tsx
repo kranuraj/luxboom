@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { reportGuard } from "@/app/actions";
+import { reportGuard } from "@/lib/ask";
 
 type Props = {
   /** On for members; admins and the demo are left alone. */

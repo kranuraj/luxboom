@@ -120,24 +120,46 @@ function uniq(items: SearchItem[]): SearchItem[] {
   });
 }
 
+/** Whether two words differ by one letter at most (wrong, missing, extra, or two swapped). */
+function nearly(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i += 1;
+  const x = a.slice(i), y = b.slice(i);
+  return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+}
+
 /**
  * Best matches first: the exact ticker, tickers starting with the text, company names with a word
- * starting with it, then anything containing it.
+ * starting with it, then anything containing it, then names with every word typed in any order
+ * ("bank hdfc"). Only when nothing matches: tickers and names one letter away ("relaince").
  */
 export function searchItems(items: SearchItem[], query: string, limit = 80): SearchItem[] {
-  const q = query.trim().toUpperCase();
+  const q = query.trim().toUpperCase().replace(/\s+/g, " ");
   if (!q) return items.slice(0, limit);
+  const words = q.split(" ");
+  const joined = words.join("");
   const scored: [number, SearchItem][] = [];
   for (const i of items) {
     const sym = i.symbol.toUpperCase();
     const name = i.name.toUpperCase();
     let s = -1;
     if (sym === q) s = 0;
-    else if (sym.startsWith(q)) s = 1;
+    else if (sym.startsWith(joined)) s = 1;
     else if (name.startsWith(q) || name.includes(` ${q}`)) s = 2;
-    else if (sym.includes(q)) s = 3;
+    else if (sym.includes(joined)) s = 3;
     else if (name.includes(q)) s = 4;
+    else if (words.length > 1 && words.every((w) => sym.includes(w) || name.startsWith(w) || name.includes(` ${w}`))) s = 5;
     if (s >= 0) scored.push([s, i]);
+  }
+  if (!scored.length && words.length === 1 && q.length >= 4) {
+    for (const i of items) {
+      const near = [i.symbol, ...i.name.split(/[^A-Za-z0-9&]+/)].some((w) => {
+        const u = w.toUpperCase();
+        return u.length >= 4 && (nearly(q, u) || nearly(q, u.slice(0, q.length)));
+      });
+      if (near) scored.push([6, i]);
+    }
   }
   scored.sort((a, b) => a[0] - b[0] || a[1].symbol.length - b[1].symbol.length || a[1].symbol.localeCompare(b[1].symbol));
   return scored.slice(0, limit).map(([, i]) => i);
