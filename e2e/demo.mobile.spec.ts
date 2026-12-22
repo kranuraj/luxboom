@@ -579,3 +579,19 @@ test("phone ⋯ menu: Indicators, Object tree and every list open as the same bo
     await expect(sheet).toBeHidden();
   }
 });
+
+test("phone: the list picker (scans, watch lists) stays on one scrolling line with the chosen one in view", async ({ page }) => {
+  await page.addInitScript(() => {
+    const names = ["Swing ideas", "Breakouts to watch", "Long term", "Results week", "Banks", "Defence names", "Small caps"];
+    localStorage.setItem("lb_watchlists", JSON.stringify(names.map((name, i) => ({ id: `l${i}`, name, items: [{ exchange: "NSE", symbol: `S${i}` }] }))));
+    localStorage.setItem("lb_watchlist_active", "l6");
+  });
+  await page.goto("/?tab=watch");
+  const row = page.getByRole("group", { name: "Watch lists" });
+  await expect(row.getByRole("button", { name: "Small caps" })).toBeInViewport({ ratio: 1 });
+  expect((await row.boundingBox())!.height).toBeLessThan(45);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await row.getByRole("button", { name: "Banks" }).click();
+  await expect(row.getByRole("button", { name: "Banks" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("link", { name: /S4/ })).toBeVisible();
+});

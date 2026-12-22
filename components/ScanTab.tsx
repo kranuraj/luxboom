@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { pickChart } from "@/components/ChartPicker";
 import { MiniChartGrid, useViewMode, ViewToggle } from "@/components/MiniChartGrid";
+import { ScanPicker } from "@/components/ScanPicker";
 import { StockLogo } from "@/components/StockLogo";
 import { createClient } from "@/lib/supabase/client";
 import { cache, loadFeed } from "@/lib/client-data";
@@ -112,6 +113,7 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
     };
   }, [pick]);
 
+  const choices = useMemo(() => (scans ?? []).map((s) => ({ id: s.id, name: s.name, title: isAdmin ? s.note || undefined : undefined })), [scans, isAdmin]);
   const scan = scans?.find((s) => s.id === pick);
   const vcp = Boolean(scan?.builtin?.startsWith("vcp"));
   const lead = scan?.builtin === "luxlead";
@@ -150,13 +152,7 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
 
   return (
     <div className="scan-tab">
-      <div className="scan-chips" role="group" aria-label="Scans">
-        {scans.map((s) => (
-          <button key={s.id} type="button" className="chip" aria-pressed={s.id === pick} onClick={() => setPick(s.id)} title={isAdmin ? s.note || undefined : undefined}>
-            {s.name}
-          </button>
-        ))}
-      </div>
+      <ScanPicker label="Scans" items={choices} value={pick} onPick={setPick} />
       {/* The same search and filter row as the other tabs (on phones the top bar's search button opens it). */}
       <div className="filters scan-filters">
         <label className="search">
