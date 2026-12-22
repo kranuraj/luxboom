@@ -401,6 +401,33 @@ test("drawing like TradingView: press-drag-release draws a rectangle, the brush 
   expect(path.filter((_, k) => k % 2 === 0).some((d) => !Number.isInteger(d))).toBe(true);
 });
 
+test("a drawing made on another device while this chart is open is kept, twice in a row", async ({ page }) => {
+  await open(page);
+  const key = "lb_drawings:NSE:RELIANCE";
+  const names = () => page.evaluate((k) => (JSON.parse(localStorage.getItem(k) ?? "[]") as { name: string }[]).map((d) => d.name).sort(), key);
+  const elsewhere = (v: number) =>
+    page.evaluate(([k, value]) => {
+      const list = JSON.parse(localStorage.getItem(k as string) ?? "[]") as object[];
+      localStorage.setItem(k as string, JSON.stringify([...list, { name: "horizontalStraightLine", points: [{ t: Date.UTC(2026, 0, 5), v: value }] }]));
+    }, [key, v] as const);
+  const box = (await chart(page).boundingBox())!;
+  const rect = async (fx: number) => {
+    await page.getByRole("button", { name: "Rectangle" }).click();
+    await page.waitForTimeout(600);
+    await page.mouse.move(box.x + box.width * fx, box.y + box.height * 0.2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * (fx + 0.1), box.y + box.height * 0.3, { steps: 6 });
+    await page.mouse.up();
+  };
+  await expect(page.getByRole("button", { name: "Rectangle" })).toBeEnabled();
+  await elsewhere(1000);
+  await rect(0.2);
+  await expect.poll(names).toEqual(["horizontalStraightLine", "rect"]);
+  await elsewhere(1100);
+  await rect(0.5);
+  await expect.poll(names).toEqual(["horizontalStraightLine", "horizontalStraightLine", "rect", "rect"]);
+});
+
 test("the sidebar can be reordered by dragging, and the cursor mode is kept", async ({ page }) => {
   await open(page);
   const tools = page.getByRole("navigation", { name: "Drawing tools" });
