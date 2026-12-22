@@ -3810,7 +3810,7 @@ th.right .sort-head { flex-direction: row; }
    narrower windows scroll the table sideways (the stock stays pinned). */
 @media (min-width: 760px) {
   .list[data-tab="rt"] { min-width: 1140px; }
-  .list[data-tab="rs"] { min-width: 1172px; }
+  .list[data-tab="rs"] { min-width: 1250px; }
 }
 /* Wide screens: every screener tab (GD, GD Breakout, RT, RS, Themes) uses the width the widest one
    (RT / RS) needs, so switching tabs never changes the page width. The scrollbar's space is always
@@ -3821,7 +3821,13 @@ html { scrollbar-gutter: stable; }
 }
 /* Between tablet and wide: if the table still doesn't fit, it scrolls sideways (as on tablets). */
 @media (min-width: 1120px) and (max-width: 1199px) {
-  .table-scroll:has(.list[data-tab="rt"]),
+  .table-scroll:has(.list[data-tab="rt"]) {
+    position: relative;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+}
+@media (min-width: 1120px) and (max-width: 1359px) {
   .table-scroll:has(.list[data-tab="rs"]) {
     position: relative;
     overflow-x: auto;
@@ -3980,6 +3986,15 @@ html { scrollbar-gutter: stable; }
 }
 .watch-star:disabled {
   cursor: default;
+}
+/* The star always shows: a symbol too long for its column is cut ("…") before the star is. */
+.list[data-tab="rs"] .c-stock .symbol,
+.list[data-tab="rt"] .c-stock .symbol {
+  display: inline-block;
+  max-width: calc(100% - 28px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
 }
 @media (hover: none) {
   .watch-star {
@@ -4249,6 +4264,10 @@ html { scrollbar-gutter: stable; }
 .mini-card:hover { border-color: var(--rule-strong); }
 .mini-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; min-width: 0; }
 .mini-head .symbol { font-weight: 650; color: var(--ink); text-decoration: none; }
+.mini-head .watch-star { align-self: center; width: 22px; height: 20px; margin-left: -4px; }
+.mini-card:hover .watch-star,
+.scr-table tr:hover .watch-star,
+.theme-stocks tr:hover .watch-star { opacity: 1; }
 .mini-note { font-size: 11px; color: var(--ink-3); white-space: nowrap; }
 .mini-price { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-2); white-space: nowrap; }
 .mini-price .up { color: var(--green); }

@@ -137,6 +137,10 @@
 :root .chip,
 :root .view-toggle,
 :root .toggle span { border-radius: 8px; box-shadow: var(--lift); }
+:root .filters .mini-settings-btn { flex: none; border-radius: 8px; box-shadow: var(--lift); }
+@media (min-width: 760px) {
+  :root .filters .mini-settings-btn { width: 40px; height: 40px; }
+}
 :root .view-toggle button:focus-visible { border-radius: 8px; }
 :root .chip[aria-pressed="true"],
 :root .chip[data-active="true"],

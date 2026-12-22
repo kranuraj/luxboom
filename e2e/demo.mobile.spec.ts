@@ -595,3 +595,13 @@ test("phone: the list picker (scans, watch lists) stays on one scrolling line wi
   await expect(row.getByRole("button", { name: "Banks" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("link", { name: /S4/ })).toBeVisible();
 });
+
+test("RS: every TS choice can be reached on a short phone, above the bottom bar", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 520 });
+  await page.goto("/?tab=rs");
+  await page.getByRole("button", { name: /^TS – Trend Score$/ }).click();
+  const last = page.getByRole("menuitemradio", { name: "20 to 30" });
+  await last.scrollIntoViewIfNeeded();
+  await last.click();
+  await expect(page.getByRole("button", { name: "TS 20–30 – Trend Score" })).toBeVisible();
+});

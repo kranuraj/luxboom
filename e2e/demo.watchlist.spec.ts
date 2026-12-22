@@ -69,3 +69,34 @@ test("the right strip shows today's GD Breakout list, with stars", async ({ page
   await expect(panel.locator(".sp-row").first()).toBeVisible();
   await expect(panel.getByRole("button", { name: /to watch list$/ }).first()).toBeVisible();
 });
+
+test("every stock has its star, whole and beside the name: all lists, the charts view and Themes", async ({ page }) => {
+  test.setTimeout(60_000);
+  // Stars missing, or cut off by the cell they sit in.
+  const bad = (cell: string) =>
+    page.locator(cell).evaluateAll((cells) =>
+      cells
+        .filter((c) => {
+          const star = c.querySelector(".watch-star")?.getBoundingClientRect();
+          const name = c.querySelector("a")?.getBoundingClientRect();
+          return !star || !name || name.width < 10 || star.width < 14 || star.left < name.right - 6 || star.right > c.getBoundingClientRect().right + 1;
+        })
+        .map((c) => c.textContent),
+    );
+  for (const width of [1440, 1280, 1100, 412]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const tab of ["breakout", "dot", "rt", "rs"]) {
+      await page.goto(`/?tab=${tab}`);
+      await expect(page.locator("tr.row").first()).toBeVisible();
+      expect(await bad("tr.row td.c-stock"), `${tab} at ${width}`).toEqual([]);
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.getByRole("button", { name: /^Charts, / }).click();
+  await expect(page.locator(".mini-card").first()).toBeVisible();
+  expect(await bad(".mini-head")).toEqual([]);
+  await page.goto("/?tab=themes");
+  await page.getByRole("button", { name: /^Setups/ }).first().click();
+  await expect(page.locator(".setups-table tbody tr").first()).toBeVisible();
+  expect(await bad(".setups-table tbody td:first-child")).toEqual([]);
+});

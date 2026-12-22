@@ -12,6 +12,8 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { miniCharts } from "@/app/chart/actions";
 import { openAsNewTabLink, openChartWindow, pickChart } from "@/components/ChartPicker";
+import { WatchStar } from "@/components/WatchStar";
+import { isDemo } from "@/lib/config";
 import { rememberListFrom } from "@/lib/chart/list";
 import { chartUrl } from "@/lib/chart/url";
 import { MINI_BATCH, type MiniChart } from "@/lib/chart/mini";
@@ -589,6 +591,7 @@ function MiniCard({
         >
           {item.symbol}
         </Link>
+        <WatchStar demo={isDemo} exchange={item.exchange} symbol={item.symbol} />
         {item.note && <span className="mini-note">{item.note}</span>}
         {last && (
           <span className="mini-price">

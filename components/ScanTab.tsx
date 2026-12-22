@@ -7,6 +7,7 @@ import { pickChart } from "@/components/ChartPicker";
 import { MiniChartGrid, useViewMode, ViewToggle } from "@/components/MiniChartGrid";
 import { ScanPicker } from "@/components/ScanPicker";
 import { StockLogo } from "@/components/StockLogo";
+import { WatchStar } from "@/components/WatchStar";
 import { createClient } from "@/lib/supabase/client";
 import { cache, loadFeed } from "@/lib/client-data";
 import { DEFAULT_LOOKBACK_DAYS } from "@/lib/config";
@@ -228,6 +229,7 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
                       <StockLogo symbol={h.symbol} size={20} />
                       {h.symbol}
                     </Link>
+                    <WatchStar demo={demo} exchange={h.exchange} symbol={h.symbol} />
                   </td>
                   <td className="num">{h.info.close?.toLocaleString("en-IN") ?? "—"}</td>
                   <td className={`num ${(h.info.chg ?? 0) > 0 ? "up" : (h.info.chg ?? 0) < 0 ? "down" : ""}`}>{h.info.chg == null ? "—" : `${h.info.chg > 0 ? "+" : ""}${h.info.chg.toFixed(2)}%`}</td>
