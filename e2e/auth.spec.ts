@@ -72,6 +72,17 @@ test.describe("sign in", () => {
     await expect(page.getByRole("link", { name: /View on TradingView/ })).toHaveAttribute("href", "https://www.tradingview.com/u/luxbro/#published-scripts");
   });
 
+  test("the pointers sit left of the form on computers and below it on phones", async ({ page }) => {
+    const about = page.getByRole("complementary", { name: "About LuxBoom" });
+    const form = page.locator("form");
+    await expect(about.getByRole("listitem")).toHaveCount(4);
+    const [a, f] = [(await about.boundingBox())!, (await form.boundingBox())!];
+    expect(a.x + a.width).toBeLessThanOrEqual(f.x);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(async () => (await about.boundingBox())!.y > (await form.boundingBox())!.y).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
   test("the eye button shows and hides the password; hidden by default", async ({ page }) => {
     const box = page.getByLabel("Password", { exact: true });
     await box.fill("maple482");

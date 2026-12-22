@@ -461,7 +461,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
                       <Fragment key={`${row.symbol}-${row.day}`}>
                         {newGroup && (
                           <tr className="group-row" role="row">
-                            <th colSpan={16} scope="colgroup" role="rowheader">
+                            <th colSpan={17} scope="colgroup" role="rowheader">
                               <span className="group-label">
                                 <span className="stamp">{dayLabel(row.day, today, true)}</span>
                                 <span className="group-count rs">
