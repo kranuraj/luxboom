@@ -54,7 +54,7 @@
 .scr-table .down { color: var(--danger); }
 .scr-sort { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .scr-table th[aria-sort] .scr-sort { color: var(--ink); }
-.scr-stock { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 600; text-decoration: none; }
+.scr-stock { display: inline-flex; vertical-align: middle; align-items: center; gap: 8px; color: var(--ink); font-weight: 600; text-decoration: none; }
 .scr-stock:hover { text-decoration: underline; }
 @media (max-width: 600px) {
   .scr-add-row .button.primary { margin-left: 0; width: 100%; }

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { chartUrl } from "@/lib/chart/url";
 import { pickChart } from "@/components/ChartPicker";
+import { WatchStar } from "@/components/WatchStar";
+import { isDemo } from "@/lib/config";
 import { ChartGantt, ChevronDown, Flame, Info, Share2, Rocket, Sprout, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -616,6 +618,7 @@ function StockRow({ stock: s, period }: { stock: ThemeStock; period: ThemePeriod
         <Link className="theme-symbol" href={chartUrl("NSE", s.symbol)} prefetch={false} onClick={(e) => pickChart(e, "NSE", s.symbol)} title={`Open the ${s.symbol} chart`}>
           {s.symbol}
         </Link>
+        <WatchStar demo={isDemo} exchange="NSE" symbol={s.symbol} />
         <span className="theme-company">{s.name}</span>
       </td>
       <td className={`right num tone-${tone(ret)}`}>{pct(ret)}</td>
@@ -1016,6 +1019,7 @@ function SetupsDrawer({ open, onClose, setups }: { open: boolean; onClose: () =>
                         <Link className="theme-symbol" href={chartUrl("NSE", s.symbol)} prefetch={false} onClick={(e) => pickChart(e, "NSE", s.symbol)} title={`Open the ${s.symbol} chart`}>
                           {s.symbol}
                         </Link>
+                        <WatchStar demo={isDemo} exchange="NSE" symbol={s.symbol} />
                         <span className="theme-company setup-company">{s.name}</span>
                       </td>
                       <td>
@@ -1125,6 +1129,7 @@ function EarlyDrawer({ open, onClose, early }: { open: boolean; onClose: () => v
                         <Link className="theme-symbol" href={chartUrl("NSE", s.symbol)} prefetch={false} onClick={(e) => pickChart(e, "NSE", s.symbol)} title={`Open the ${s.symbol} chart`}>
                           {s.symbol}
                         </Link>
+                        <WatchStar demo={isDemo} exchange="NSE" symbol={s.symbol} />
                         <span className="theme-company setup-company">{s.name}</span>
                       </td>
                       <td>

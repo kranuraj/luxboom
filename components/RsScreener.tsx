@@ -7,7 +7,7 @@ import { chartUrl } from "@/lib/chart/url";
 import { pickChart } from "@/components/ChartPicker";
 import { AdrPill } from "@/components/AdrPill";
 import { RsiPill } from "@/components/RsiPill";
-import { ArrowUpRight, Check, ChevronDown, Info, Search, Share2 } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, Info, RotateCcw, Search, Share2 } from "lucide-react";
 import { Fragment, type KeyboardEvent as ReactKeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { publishList } from "@/lib/chart/list";
 import { EmaOrder } from "@/components/EmaOrder";
@@ -88,6 +88,12 @@ function shortName(name: string) {
 }
 
 
+
+/** In the Trend Score menu: upward crosses, on the session the row belongs to. [flag, menu text, on the chip] */
+const TS_CROSSES: [RsFlag, string, string][] = [
+  ["trendUp", "Crossed above 0", "↑0"],
+  ["strongBull", "Crossed above 60", "↑60"],
+];
 
 /** "TS ≥ 20", "TS 10–20", or null when any. */
 function scoreLabel(prefix: string, f: ScoreFilter) {
@@ -398,10 +404,19 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
           >
             70+
           </button>
-          <ScoreMenu label="Trend Score" short="TS" options={TS_OPTIONS} value={filters.ts} onChange={(ts) => update({ ts })} />
+          <ScoreMenu
+            label="Trend Score"
+            short="TS"
+            options={TS_OPTIONS}
+            value={filters.ts}
+            onChange={(ts) => update(ts.mode === "any" ? { ts, flags: filters.flags.filter((f) => !TS_CROSSES.some(([c]) => c === f)) } : { ts })}
+            crosses={TS_CROSSES}
+            crossed={filters.flags}
+            onCross={toggleFlag}
+          />
           <ScoreMenu label="Momentum Score" short="MS" options={MS_OPTIONS} value={filters.ms} onChange={(ms) => update({ ms })} />
           <span className="chip-sep" aria-hidden="true" />
-          {RS_FLAGS.map(([flag, label, hint]) => {
+          {RS_FLAGS.filter(([flag]) => !TS_CROSSES.some(([c]) => c === flag)).map(([flag, label, hint]) => {
             const on = filters.flags.includes(flag);
             return (
               <button key={flag} type="button" className="chip" aria-pressed={on} title={hint} aria-label={`${label} – ${hint.split(":")[0]}`} onClick={() => toggleFlag(flag)}>
@@ -410,8 +425,8 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
             );
           })}
           {!isDefault && (
-            <button type="button" className="chip rs-clear" onClick={reset}>
-              Reset
+            <button type="button" className="chip rs-clear" aria-label="Reset" title="Reset filters" onClick={reset}>
+              <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />
             </button>
           )}
         </div>
@@ -642,18 +657,25 @@ function ScoreMenu({
   options,
   value,
   onChange,
+  crosses = [],
+  crossed = [],
+  onCross,
 }: {
   label: string;
   short: string;
   options: [string, ScoreFilter][];
   value: ScoreFilter;
   onChange: (f: ScoreFilter) => void;
+  /** Extra on / off choices ("Crossed above 0"); "Any" clears them too. */
+  crosses?: [RsFlag, string, string][];
+  crossed?: RsFlag[];
+  onCross?: (f: RsFlag) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ top: 0, left: 0 });
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const width = 168;
+  const width = crosses.length ? 192 : 168;
 
   const place = () => {
     const r = button.current?.getBoundingClientRect();
@@ -682,6 +704,8 @@ function ScoreMenu({
     const scrolled = (e: Event) => {
       const t = e.target;
       if (t instanceof Element && t.contains(button.current)) return place();
+      // Scrolling inside the menu itself.
+      if (t instanceof Node && menu.current?.contains(t)) return;
       shut();
     };
     window.addEventListener("scroll", scrolled, true);
@@ -704,7 +728,7 @@ function ScoreMenu({
   };
 
   const onMenuKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    const items = Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []);
+    const items = Array.from(menu.current?.querySelectorAll<HTMLElement>(".chip-option") ?? []);
     const i = items.indexOf(document.activeElement as HTMLElement);
     const go = (n: number) => {
       e.preventDefault();
@@ -717,7 +741,8 @@ function ScoreMenu({
     else if (e.key === "Tab") setOpen(false);
   };
 
-  const active = scoreLabel(short, value);
+  const marks = crosses.filter(([f]) => crossed.includes(f)).map(([, , mark]) => mark);
+  const active = marks.length ? [scoreLabel(short, value) ?? short, ...marks].join(" ") : scoreLabel(short, value);
   const thresholds = options.filter(([, f]) => f.mode !== "between");
   const ranges = options.filter(([, f]) => f.mode === "between");
 
@@ -727,7 +752,7 @@ function ScoreMenu({
         ref={button}
         type="button"
         className="chip chip-menu"
-        data-active={value.mode !== "any"}
+        data-active={active !== null}
         aria-haspopup="menu"
         aria-expanded={open}
         // The visible text first (WCAG: what you see is part of what you can say), then the full name.
@@ -747,14 +772,32 @@ function ScoreMenu({
           role="menu"
           tabIndex={-1}
           aria-label={label}
-          style={{ top: pos.top, left: pos.left, width }}
+          style={{ top: pos.top, left: pos.left, width, maxHeight: `calc(100dvh - ${Math.round(pos.top)}px - var(--menu-floor, 12px))` }}
           onKeyDown={onMenuKey}
         >
           <p className="rs-popover-title" aria-hidden="true">
             Threshold
           </p>
           {thresholds.map(([text, f]) => (
-            <Option key={text} text={text} checked={sameFilter(f, value)} onPick={() => pick(f)} />
+            <Option key={text} text={text} checked={sameFilter(f, value) && (f.mode !== "any" || !marks.length)} onPick={() => pick(f)} />
+          ))}
+          {crosses.length > 0 && (
+            <p className="rs-popover-title" aria-hidden="true">
+              That day
+            </p>
+          )}
+          {crosses.map(([flag, text]) => (
+            <Option
+              key={flag}
+              many
+              text={text}
+              checked={crossed.includes(flag)}
+              onPick={() => {
+                onCross?.(flag);
+                setOpen(false);
+                button.current?.focus();
+              }}
+            />
           ))}
           <p className="rs-popover-title" aria-hidden="true">
             Between
@@ -768,9 +811,9 @@ function ScoreMenu({
   );
 }
 
-function Option({ text, checked, onPick }: { text: string; checked: boolean; onPick: () => void }) {
+function Option({ text, checked, onPick, many = false }: { text: string; checked: boolean; onPick: () => void; /** On / off by itself, not one of a set. */ many?: boolean }) {
   return (
-    <button type="button" role="menuitemradio" aria-checked={checked} className="chip-option" tabIndex={-1} onClick={onPick}>
+    <button type="button" role={many ? "menuitemcheckbox" : "menuitemradio"} aria-checked={checked} className="chip-option" tabIndex={-1} onClick={onPick}>
       <span className="chip-option-label">{text}</span>
       {checked && <Check size={14} strokeWidth={2} aria-hidden="true" />}
     </button>

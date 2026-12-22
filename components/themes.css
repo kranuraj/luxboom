@@ -1151,7 +1151,8 @@
 }
 
 .theme-symbol {
-  display: block;
+  display: inline-block;
+  vertical-align: middle;
   font-weight: 650;
   color: var(--ink);
   text-decoration: none;

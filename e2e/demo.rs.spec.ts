@@ -47,9 +47,12 @@ test("score and flag filters narrow the list, Reset brings back the default", as
 
 test("a filter set with no matches says so and offers Reset", async ({ page }) => {
   await page.goto("/?tab=rs");
-  for (const name of ["RS new high before price", "Strong bullish", "Trend turned up"]) {
-    await page.getByRole("button", { name: new RegExp(` – ${name}$`) }).click();
+  await page.getByRole("button", { name: / – RS new high before price$/ }).click();
+  for (const name of ["Crossed above 0", "Crossed above 60"]) {
+    await page.getByRole("button", { name: / – Trend Score$/ }).click();
+    await page.getByRole("menuitemcheckbox", { name, exact: true }).click();
   }
+  await expect(page.getByRole("button", { name: "TS ↑0 ↑60 – Trend Score" })).toBeVisible();
   await page.getByRole("button", { name: /^MS – Momentum Score$/ }).click();
   await page.getByRole("menuitemradio", { name: "0 to 20" }).click();
   await expect(page.getByText("No stocks match these filters.")).toBeVisible();
@@ -76,4 +79,20 @@ test("RS FnO chip narrows the results to F&O stocks", async ({ page }) => {
   await chip.click();
   await expect(chip).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "Reset" })).toBeVisible();
+});
+
+test("the filters stay on one line in the grid view, with a cross picked in the TS menu; Any clears it", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/?tab=rs");
+  const group = page.getByRole("group", { name: "RS filters" });
+  await page.getByRole("button", { name: /^TS – Trend Score$/ }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Crossed above 60" }).click();
+  await group.getByRole("button", { name: /^Charts, / }).click();
+  await expect(group.getByRole("button", { name: "Reset" })).toBeVisible();
+  expect((await group.boundingBox())!.height).toBeLessThan(50);
+
+  await page.getByRole("button", { name: "TS ↑60 – Trend Score" }).click();
+  await page.getByRole("menuitemradio", { name: "Any" }).click();
+  await expect(page.getByRole("button", { name: /^TS – Trend Score$/ })).toBeVisible();
+  await expect(group.getByRole("button", { name: "Reset" })).toHaveCount(0);
 });
