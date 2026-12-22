@@ -4384,6 +4384,16 @@ html { scrollbar-gutter: stable; }
     height: var(--nav-h); padding: 8px 8px env(safe-area-inset-bottom, 0px);
     background: var(--bg); border-top: 1px solid var(--rule);
   }
+  /* A tapped section on its way: a plain screen above the bar, which stays put with the new section lit. */
+  .pnav-wait {
+    position: fixed; inset: 0 0 var(--nav-h) 0; z-index: 59; background: var(--bg);
+    animation: ct-fade 0.2s ease-out;
+  }
+  .pnav-wait::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px;
+    border: 2.5px solid var(--rule-strong); border-top-color: var(--brand, var(--ink)); border-radius: 50%;
+    animation: pnav-spin 0.8s linear infinite;
+  }
   .pnav-item {
     flex: 1; display: flex; align-items: flex-start; justify-content: center;
     background: none; border: 0; padding: 0; color: var(--ink-3); cursor: pointer;
@@ -4482,6 +4492,10 @@ html.ct-going body::after {
   z-index: 100;
   background: var(--bg) radial-gradient(circle, transparent 11px, var(--ink) 12px, var(--ink) 14px, transparent 15px) no-repeat center / 40px 40px;
   animation: ct-fade 0.25s ease-out;
+}
+@keyframes pnav-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .pnav-wait, .pnav-wait::after { animation: none; }
 }
 @keyframes ct-fade {
   from {
