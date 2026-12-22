@@ -49,6 +49,11 @@ function guardPreview() {
 export function ScreenerApp(props: Props) {
   const { today, demo } = props;
   const [exchange, setExchange] = useState<Exchange>(props.exchange);
+  // The exchange on screen now, for the delayed refresh below (the member may have switched since it was set).
+  const exchangeRef = useRef(exchange);
+  useEffect(() => {
+    exchangeRef.current = exchange;
+  }, [exchange]);
   const [timeframe, setTimeframe] = useState<Timeframe>("D");
   const [weekly, setWeekly] = useState(cache.weekly);
   const [weeklyError, setWeeklyError] = useState(false);
@@ -157,7 +162,8 @@ export function ScreenerApp(props: Props) {
   };
 
   const dropOther = () => {
-    cache.feeds = { [exchange]: cache.feeds[exchange] };
+    const ex = exchangeRef.current;
+    cache.feeds = { [ex]: cache.feeds[ex] };
     setFeeds(cache.feeds);
     // Weekly signals are read again with the next settings (the effect above reloads them).
     cache.weekly = {};
@@ -168,16 +174,17 @@ export function ScreenerApp(props: Props) {
   // Settings and terms are read again too, in case the admin changed them. Scheduled scans can run
   // late, so if nothing new has arrived, look once more 10 minutes later.
   const onDue = () => {
-    const before = cache.feeds[exchange]?.meta?.updatedAt;
+    const updatedAt = () => cache.feeds[exchangeRef.current]?.meta?.updatedAt;
     const refresh = () => {
       cache.me = undefined;
       meRef.current = null;
       dropOther();
-      return load(exchange, { quiet: true });
+      return load(exchangeRef.current, { quiet: true });
     };
     window.setTimeout(() => {
+      const before = updatedAt();
       void refresh().then(() => {
-        if (cache.feeds[exchange]?.meta?.updatedAt === before) window.setTimeout(() => void refresh(), 10 * 60_000);
+        if (updatedAt() === before) window.setTimeout(() => void refresh(), 10 * 60_000);
       });
     }, Math.random() * 120_000);
   };
