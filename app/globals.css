@@ -589,6 +589,7 @@ input {
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
+  text-decoration: none;
   cursor: pointer;
 }
 .chart-link:hover { background: var(--green); color: var(--bg); }
