@@ -578,12 +578,9 @@ function MiniCard({
       ? (last.c[last.c.length - 1] / last.c[last.c.length - 2] - 1) * 100
       : null;
   return (
-    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut
-    <li
-      ref={box}
-      className="mini-card"
-      onClick={(e) => openChart(e, item.exchange, item.symbol, tf)}
-    >
+    // The stock's link covers the whole card (.mini-head .symbol::after): a real link, so no pop-up
+    // blocker can stop a click on the chart itself.
+    <li ref={box} className="mini-card">
       <div className="mini-head">
         <Link
           className="symbol"

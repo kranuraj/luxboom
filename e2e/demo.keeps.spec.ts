@@ -76,6 +76,26 @@ test.describe("computer", () => {
   });
 });
 
+test("grid view: a click anywhere on a card opens its chart, even with pop-ups blocked; the star only stars", async ({ page, context }) => {
+  // A pop-up blocker stops scripted windows; a click on a real link still opens.
+  await page.addInitScript(() => { window.open = () => null; });
+  await open(page, "/");
+  await page.locator(".view-toggle button").nth(1).click();
+  const card = page.locator(".mini-card").nth(1);
+  const symbol = (await card.locator(".symbol").innerText()).trim();
+  const box = (await card.boundingBox())!;
+  for (const [x, y] of [[box.width / 2, box.height - 60], [box.width - 12, 14], [8, box.height - 6]]) {
+    const opened = context.waitForEvent("page");
+    await card.click({ position: { x, y } });
+    const chart = await opened;
+    await expect(chart).toHaveURL(new RegExp(`/chart/NSE/${encodeURIComponent(symbol)}`));
+    await chart.close();
+  }
+  await card.locator(".watch-star").click();
+  await expect(card.locator(".watch-star")).toHaveAttribute("aria-pressed", "true");
+  expect(context.pages()).toHaveLength(1);
+});
+
 // The labels once slid down over the day's first stock where the table scrolls sideways.
 for (const width of [1150, 1280, 1440, 1920])
   for (const tab of ["breakout", "rt", "rs"])
@@ -113,6 +133,15 @@ test.describe("phone", () => {
     await expect(search).toHaveValue("A");
     await page.getByRole("button", { name: "Close search" }).click();
     await expect(search).toHaveValue("");
+  });
+
+  test("phone: a tap on a small chart opens the big one, and Back returns to the grid", async ({ page }) => {
+    await open(page, "/");
+    await page.locator(".view-toggle button").nth(1).tap();
+    await page.locator(".mini-card").first().tap({ position: { x: 150, y: 150 } });
+    await page.waitForURL(/\/chart\/NSE\//);
+    await page.goBack();
+    await expect(page.locator(".mini-card").first()).toBeVisible();
   });
 
   test("phone: the menu opened from a chart does not open again after the next chart", async ({ page }) => {
