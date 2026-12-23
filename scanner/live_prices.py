@@ -22,7 +22,10 @@ IST = timezone(timedelta(hours=5, minutes=30))
 PREFIXES = string.ascii_uppercase + string.digits
 TOOLS = ("cm_get_equity_stocks", "cm_get_sme_stocks")
 CAP = 500  # most rows one answer holds
-MIN_STOCKS = 2500
+# A good answer lists nearly every stock (about 3,600); right after the open many haven't traded yet, so
+# fewer have a price from today (about 2,650 at 9:22 am on 23 Dec 2026).
+MIN_ROWS = 3000
+MIN_STOCKS = 1500
 # A stock listed in more than one series: the first of these wins.
 SERIES = {"EQ": 0, "BE": 1, "BZ": 2, "SM": 3, "ST": 4, "SZ": 5}
 
@@ -107,6 +110,15 @@ def compact(rows: list[dict], today: str) -> tuple[dict[str, list[float]], str]:
     return {s: v for s, (_, v) in sorted(best.items())}, newest
 
 
+def refuse(rows: int, prices: int, failed: int) -> str:
+    """Why this answer isn't stored, or nothing."""
+    if failed > 3:
+        return f"{failed} requests failed"
+    if rows < MIN_ROWS:
+        return f"only {rows} stocks listed"
+    return f"only {prices} stocks with a price from today" if prices < MIN_STOCKS else ""
+
+
 def rest(method: str, path: str, body=None):
     key = os.environ["SUPABASE_SERVICE_KEY"]
     req = urllib.request.Request(
@@ -128,7 +140,7 @@ def main() -> int:
     try:
         rows, failed = fetch(Mcp())
         prices, newest = compact(rows, today)
-        why = f"{failed} requests failed" if failed > 3 else f"only {len(prices)} stocks with a price from today" if len(prices) < MIN_STOCKS else ""
+        why = refuse(len(rows), len(prices), failed)
     except Exception as e:  # noqa: BLE001
         rows, failed, prices, newest, why = [], 0, {}, "", f"{type(e).__name__}: {str(e)[:200]}"
     print(f"{len(rows)} rows, {len(prices)} prices, newest {newest or 'none'}, now {now:%H:%M:%S} IST, {time.time() - began:.0f} s, {failed} failed")

@@ -35,6 +35,11 @@ class LivePrices(unittest.TestCase):
         self.assertIn("SA", asked)
         self.assertNotIn("AA", asked)
 
+    def test_soon_after_the_open_is_stored_but_a_thin_or_old_answer_is_not(self):
+        self.assertEqual(L.refuse(3627, 2100, 0), "")
+        for bad in ((3627, 0, 0), (900, 900, 0), (3627, 2600, 4)):
+            self.assertTrue(L.refuse(*bad), bad)
+
 
 if __name__ == "__main__":
     unittest.main()
