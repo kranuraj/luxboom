@@ -3826,6 +3826,9 @@ html { scrollbar-gutter: stable; }
     overflow-x: auto;
     overscroll-behavior-x: contain;
   }
+  /* Inside its own scroller a label can't stick to the page: it would slide down over the first stock. */
+  .list[data-tab="rt"] .results-head th,
+  .list[data-tab="rt"] .group-row th { position: static; }
 }
 @media (min-width: 1120px) and (max-width: 1359px) {
   .table-scroll:has(.list[data-tab="rs"]) {
@@ -3833,6 +3836,9 @@ html { scrollbar-gutter: stable; }
     overflow-x: auto;
     overscroll-behavior-x: contain;
   }
+  /* Inside its own scroller a label can't stick to the page: it would slide down over the first stock. */
+  .list[data-tab="rs"] .results-head th,
+  .list[data-tab="rs"] .group-row th { position: static; }
 }
 
 /* Larger screens where the RT / RS table scrolls sideways: the pinned label copy sticks under the top
@@ -4264,6 +4270,9 @@ html { scrollbar-gutter: stable; }
 .mini-card:hover { border-color: var(--rule-strong); }
 .mini-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; min-width: 0; }
 .mini-head .symbol { font-weight: 650; color: var(--ink); text-decoration: none; }
+.mini-card { position: relative; }
+.mini-head .symbol::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.mini-head .watch-star { position: relative; z-index: 2; }
 .mini-head .watch-star { align-self: center; width: 22px; height: 20px; margin-left: -4px; }
 .mini-card:hover .watch-star,
 .scr-table tr:hover .watch-star,

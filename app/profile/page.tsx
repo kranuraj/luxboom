@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { BackToScreener } from "@/components/BackToScreener";
 import { ChangePassword } from "@/components/ChangePassword";
 import { ChartChoice } from "@/components/ChartChoice";
 import { ProfileForm } from "@/components/ProfileForm";
@@ -19,10 +19,7 @@ export default async function ProfilePage() {
     <>
       <TopBar isAdmin={me.isAdmin} viewer={{ id: me.id, name: me.name || null, email: me.email }} demo={isDemo} />
       <main className="wrap admin">
-        <Link href="/" className="back-link">
-          <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
-          Back to screener
-        </Link>
+        <BackToScreener label="Back to screener" />
         <h1>Your profile</h1>
         <div className="profile-grid">
           <section className="profile-card" aria-labelledby="details-title">

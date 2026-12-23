@@ -38,7 +38,8 @@ export function useViewMode(): [ViewMode, (v: ViewMode) => void] {
   useEffect(() => {
     try {
       window.localStorage.removeItem(VIEW_KEY); // the old, permanent choice
-      const [v, at] = (window.sessionStorage.getItem(VIEW_KEY) ?? "").split(
+      // A chart opened in a new tab goes back to the view it was opened from.
+      const [v, at] = (window.sessionStorage.getItem(VIEW_KEY) ?? window.localStorage.getItem(`${VIEW_KEY}-last`) ?? "").split(
         "|",
       );
       if (v === "grid" && Date.now() - Number(at) < VIEW_TTL_MS) {
@@ -55,6 +56,7 @@ export function useViewMode(): [ViewMode, (v: ViewMode) => void] {
   const set = (v: ViewMode) => {
     try {
       window.sessionStorage.setItem(VIEW_KEY, `${v}|${Date.now()}`);
+      window.localStorage.setItem(`${VIEW_KEY}-last`, `${v}|${Date.now()}`);
     } catch {
       // not remembered
     }
@@ -576,12 +578,9 @@ function MiniCard({
       ? (last.c[last.c.length - 1] / last.c[last.c.length - 2] - 1) * 100
       : null;
   return (
-    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut
-    <li
-      ref={box}
-      className="mini-card"
-      onClick={(e) => openChart(e, item.exchange, item.symbol, tf)}
-    >
+    // The stock's link covers the whole card (.mini-head .symbol::after): a real link, so no pop-up
+    // blocker can stop a click on the chart itself.
+    <li ref={box} className="mini-card">
       <div className="mini-head">
         <Link
           className="symbol"

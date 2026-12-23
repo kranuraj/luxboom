@@ -2,6 +2,7 @@
 
 import { Check, Copy, Download, Flame, Share2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useKept } from "@/lib/kept";
 import { shortDate } from "@/lib/dates";
 import { STATE_HINT, STATE_LABEL, type Theme, type ThemeFeed, type ThemeState, type TrailPoint } from "@/lib/themes";
 import { useModalFocus } from "@/lib/use-modal-focus";
@@ -74,10 +75,10 @@ type Props = {
 
 export function TimelineDrawer({ open, onClose, feed, canShare, onPick }: Props) {
   const panel = useRef<HTMLDivElement>(null);
-  const [sort, setSort] = useState<Sort>("rising");
+  const [sort, setSort] = useKept<Sort>("timeline.sort", "rising");
   // Flips any sort: strongest first (default) or weakest first.
-  const [reversed, setReversed] = useState(false);
-  const [filter, setFilter] = useState<Filter>("all");
+  const [reversed, setReversed] = useKept("timeline.reversed", false);
+  const [filter, setFilter] = useKept<Filter>("timeline.filter", "all");
   useModalFocus(open, panel);
 
   useEffect(() => {

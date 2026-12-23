@@ -3,6 +3,7 @@
 import { WatchStar } from "@/components/WatchStar";
 
 import Link from "next/link";
+import { useKept, useKeptSearch } from "@/lib/kept";
 import { chartUrl } from "@/lib/chart/url";
 import { pickChart } from "@/components/ChartPicker";
 import { AdrPill } from "@/components/AdrPill";
@@ -72,23 +73,23 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
   const key = `${exchange}|${timeframe}`;
   const [rows, setRows] = useState<RtRow[] | undefined>(() => memory.get(key));
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useKeptSearch("rt.query");
   const [view, setView] = useViewMode();
-  const [status, setStatus] = useState<"all" | "retesting" | "bounced">("all");
-  const [ema, setEma] = useState<0 | 10 | 20>(0);
-  const [insideOnly, setInsideOnly] = useState(false);
-  const [tightOnly, setTightOnly] = useState(false);
-  const [dryOnly, setDryOnly] = useState(false);
-  const [squeezeOnly, setSqueezeOnly] = useState(false);
-  const [stackedOnly, setStackedOnly] = useState(false);
-  const [rsi70Only, setRsi70Only] = useState(false);
-  const [sort, setSort] = useState<SortState<RtSortKey>>(null);
+  const [status, setStatus] = useKept<"all" | "retesting" | "bounced">("rt.status", "all");
+  const [ema, setEma] = useKept<0 | 10 | 20>("rt.ema", 0);
+  const [insideOnly, setInsideOnly] = useKept("rt.insideOnly", false);
+  const [tightOnly, setTightOnly] = useKept("rt.tightOnly", false);
+  const [dryOnly, setDryOnly] = useKept("rt.dryOnly", false);
+  const [squeezeOnly, setSqueezeOnly] = useKept("rt.squeezeOnly", false);
+  const [stackedOnly, setStackedOnly] = useKept("rt.stackedOnly", false);
+  const [rsi70Only, setRsi70Only] = useKept("rt.rsi70Only", false);
+  const [sort, setSort] = useKept<SortState<RtSortKey>>("rt.sort", null);
   const onSort = (key: RtSortKey) => setSort((cur) => nextSort(cur, key));
-  const [fnoOnly, setFnoOnly] = useState(false);
+  const [fnoOnly, setFnoOnly] = useKept("rt.fnoOnly", false);
   const [fnoSet, setFnoSet] = useState<Set<string> | null>(null);
-  const [strongOnly, setStrongOnly] = useState(false);
+  const [strongOnly, setStrongOnly] = useKept("rt.strongOnly", false);
   const [themeOf, setThemeOf] = useState<Map<string, { name: string; state: ThemeState }> | null>(null);
-  const [limit, setLimit] = useState(PAGE);
+  const [limit, setLimit] = useKept("rt.limit", PAGE, { share: false });
 
   useEffect(() => {
     let live = true;

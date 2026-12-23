@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { BackToScreener } from "@/components/BackToScreener";
 import { Wordmark } from "@/components/Marks";
 import { TermsContent } from "@/components/TermsContent";
 import { getCurrentTerms } from "@/lib/terms-store";
@@ -16,10 +16,7 @@ export default async function TermsPage() {
         </Link>
       </header>
       <main className="wrap terms">
-        <Link href="/" className="back-link">
-          <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
-          Back to LuxBoom
-        </Link>
+        <BackToScreener label="Back to LuxBoom" />
         <h1>Terms of use</h1>
         <TermsContent terms={terms} />
       </main>
