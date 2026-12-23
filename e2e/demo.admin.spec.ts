@@ -107,3 +107,11 @@ test("Profile → Appearance switches the whole site to dark and remembers it", 
   await page.getByRole("radiogroup", { name: "Appearance" }).getByRole("radio", { name: "Light" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
+
+test("the backtest shows what is left after costs and the market, and marks the older years' best entry", async ({ page }) => {
+  await page.getByRole("tablist", { name: "Admin" }).getByRole("tab", { name: "Lab" }).click();
+  const table = page.getByRole("table").filter({ has: page.getByRole("columnheader", { name: "Months ahead" }) });
+  await expect(table.getByRole("row")).toHaveCount(5);
+  await expect(table.getByRole("row", { name: /Between 10 and 20 EMA/ })).toContainText("Best on the older years");
+  await expect(table.getByRole("row", { name: /Back to 10 EMA/ })).toContainText("22 of 32");
+});
