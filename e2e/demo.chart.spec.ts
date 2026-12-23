@@ -151,6 +151,8 @@ test("text is typed right on the chart, with no dialog", async ({ page }) => {
   await page.waitForTimeout(600);
   await page.mouse.dblclick(at.x + 12, at.y + 8);
   await expect(editor).toBeFocused();
+  // Its blue border is not ink (the text snaps to a candle, so the border can fall inside the picture).
+  await editor.evaluate((el) => (el.style.borderColor = "transparent"));
   await page.waitForTimeout(200);
   const after = await inkTop(await page.screenshot({ clip }));
   expect(before.top).toBeGreaterThan(0);
@@ -574,6 +576,12 @@ test("right panel: ticker only, and the up / down keys step through its stocks",
   await expect(page.getByRole("heading", { level: 1 })).toContainText(second);
   await page.keyboard.press("ArrowUp");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(sym);
+});
+
+test("the chart reaches the window's right edge: no empty strip beside the icons", async ({ page }) => {
+  await open(page);
+  const gap = await page.evaluate(() => window.innerWidth - document.querySelector(".sp-rail")!.getBoundingClientRect().right);
+  expect(gap).toBe(0);
 });
 
 test("price action: its own indicator, on from the Indicators menu, each part switchable in its settings", async ({ page }) => {

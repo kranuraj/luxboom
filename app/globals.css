@@ -3816,6 +3816,8 @@ th.right .sort-head { flex-direction: row; }
    (RT / RS) needs, so switching tabs never changes the page width. The scrollbar's space is always
    kept, so a short tab doesn't shift the page sideways either. */
 html { scrollbar-gutter: stable; }
+/* The chart fills the window and never scrolls: no empty strip at its right edge. */
+html:has(.chart-page) { scrollbar-gutter: auto; }
 @media (min-width: 1120px) {
   body:has(.signal-tabs) .wrap, body:has(.screener-main) .wrap { max-width: 1200px; }
 }
