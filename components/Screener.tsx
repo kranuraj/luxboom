@@ -22,6 +22,9 @@ import { STATE_LABEL, STATE_HINT, type ThemeState } from "@/lib/themes";
 import { DiamondMark } from "@/components/Marks";
 import { AdrPill } from "@/components/AdrPill";
 import { RsiPill } from "@/components/RsiPill";
+import { LtpHead } from "@/components/LtpHead";
+import { useLiveOver } from "@/lib/live-prices";
+import { quoteOf } from "@/lib/live-shared";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { PhoneMenu, PhoneNav, type PhoneSection } from "@/components/PhoneNav";
 import { lastChartUrl } from "@/components/ChartShortcut";
@@ -140,6 +143,8 @@ let openedChart = false;
 
 type Props = {
   rows: SignalRow[];
+  /** When these rows were scanned (newer NSE prices are shown over them). */
+  scannedAt?: string | null;
   today: string;
   session: string | null;
   lookbackDays: number;
@@ -163,7 +168,8 @@ type Props = {
 };
 
 export function Screener({
-  rows,
+  rows: scanned,
+  scannedAt = null,
   today,
   session,
   lookbackDays,
@@ -180,6 +186,17 @@ export function Screener({
   onTimeframe,
 }: Props) {
   const isWeekly = timeframe === "W";
+  const live = useLiveOver(demo, exchange, scannedAt);
+  const rows = useMemo(
+    () =>
+      live
+        ? scanned.map((r) => {
+            const now = quoteOf(live, r.symbol);
+            return now ? { ...r, close: now[0] } : r;
+          })
+        : scanned,
+    [scanned, live],
+  );
   const router = useRouter();
   // The app (Android, or added to the home screen) opens on the chart: the latest session's GD Breakout
   // stocks, first one shown, next / previous through the rest. Back returns to the screener.
@@ -516,7 +533,7 @@ export function Screener({
 
   const sessionChip = session ? (session === today ? "Today" : shortDate(session)) : "Latest";
 
-  const Head = ({ label, right, sortKey }: { label: string; right?: boolean; sortKey?: SortKey }) => {
+  const Head = ({ label, right, sortKey }: { label: React.ReactNode; right?: boolean; sortKey?: SortKey }) => {
     if (!sortKey)
       return (
         <th className={right ? "right" : undefined} scope="col" role="columnheader">
@@ -577,7 +594,7 @@ export function Screener({
         <Head label="Stock" />
         {tab === "breakout" && <Head label="GD" right />}
         <Head label={tab === "dot" ? "GD" : "Breakout"} right />
-        <Head label="LTP" right />
+        <Head label={<LtpHead live={live} />} right />
         <Head label="EMA order" sortKey="ema" />
         <Head label="Volume" right sortKey="vol" />
         {tab === "breakout" && <Head label="Delta" right sortKey="delta" />}
@@ -695,6 +712,7 @@ export function Screener({
             demo={demo}
             showThemes={showThemes}
             canShare={canShare}
+            scannedAt={scannedAt}
             timeframe={timeframe}
             onTimeframe={onTimeframe}
           />

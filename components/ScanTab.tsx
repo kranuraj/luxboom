@@ -12,6 +12,9 @@ import { createClient } from "@/lib/supabase/client";
 import { cache, loadFeed } from "@/lib/client-data";
 import { DEFAULT_LOOKBACK_DAYS } from "@/lib/config";
 import { loadFno } from "@/lib/fno";
+import { LtpHead } from "@/components/LtpHead";
+import { useLiveOver } from "@/lib/live-prices";
+import { quoteOf } from "@/lib/live-shared";
 import { fetchThemes } from "@/lib/themes-query";
 import "./admin-screeners.css";
 
@@ -116,6 +119,9 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
 
   const choices = useMemo(() => (scans ?? []).map((s) => ({ id: s.id, name: s.name, title: isAdmin ? s.note || undefined : undefined })), [scans, isAdmin]);
   const scan = scans?.find((s) => s.id === pick);
+  const live = useLiveOver(demo, "NSE", scan?.last_run);
+  const quote = (h: Hit) => (h.exchange === "NSE" ? quoteOf(live, h.symbol) : null);
+  const chg = (h: Hit) => quote(h)?.[1] ?? h.info.chg;
   const vcp = Boolean(scan?.builtin?.startsWith("vcp"));
   const lead = scan?.builtin === "luxlead";
   const st2 = scan?.builtin === "stage2";
@@ -193,7 +199,7 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
             <thead>
               <tr>
                 <th scope="col">Stock</th>
-                <th scope="col" className="num">Close</th>
+                <th scope="col" className="num"><LtpHead live={live} label="Close" /></th>
                 <th scope="col" className="num">Change</th>
                 {vcp && (
                   <>
@@ -231,8 +237,8 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
                     </Link>
                     <WatchStar demo={demo} exchange={h.exchange} symbol={h.symbol} />
                   </td>
-                  <td className="num">{h.info.close?.toLocaleString("en-IN") ?? "—"}</td>
-                  <td className={`num ${(h.info.chg ?? 0) > 0 ? "up" : (h.info.chg ?? 0) < 0 ? "down" : ""}`}>{h.info.chg == null ? "—" : `${h.info.chg > 0 ? "+" : ""}${h.info.chg.toFixed(2)}%`}</td>
+                  <td className="num">{(quote(h)?.[0] ?? h.info.close)?.toLocaleString("en-IN") ?? "—"}</td>
+                  <td className={`num ${(chg(h) ?? 0) > 0 ? "up" : (chg(h) ?? 0) < 0 ? "down" : ""}`}>{chg(h) == null ? "—" : `${chg(h)! > 0 ? "+" : ""}${chg(h)!.toFixed(2)}%`}</td>
                   {vcp && (
                     <>
                       <td>
