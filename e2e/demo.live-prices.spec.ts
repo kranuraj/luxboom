@@ -27,7 +27,6 @@ test("newer NSE prices show in the lists with their time, and only for stocks th
 test("the chart's last daily candle follows the newer price; weekly and prices older than the scan don't", async ({ page }) => {
   const put = (asOf: string) =>
     page.evaluate(([d, a, p]) => localStorage.setItem("lb_live_sample", JSON.stringify({ day: d, asOf: a, prices: { TCS: [p, 1, p, p] } })), [day, asOf, last] as const);
-  const legend = page.locator(".chart-app, main").first();
   const shown = last.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   await page.goto("/chart/NSE/TCS");
   await put("2020-01-01T05:05:00Z");
@@ -37,5 +36,8 @@ test("the chart's last daily candle follows the newer price; weekly and prices o
   await put("2099-01-01T05:05:00Z");
   await page.reload();
   await expect(page.locator(".ct-foot")).toContainText("price 10:35 (NSE)");
-  await expect(legend).toContainText(shown);
+  await expect(page.getByText(shown).first()).toBeVisible();
+  await page.getByRole("radio", { name: "W", exact: true }).first().click();
+  await expect(page.locator(".ct-foot")).toContainText("Weekly");
+  await expect(page.locator(".ct-foot")).not.toContainText("price 10:35");
 });
