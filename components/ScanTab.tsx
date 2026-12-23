@@ -8,6 +8,7 @@ import { MiniChartGrid, useViewMode, ViewToggle } from "@/components/MiniChartGr
 import { ScanPicker } from "@/components/ScanPicker";
 import { StockLogo } from "@/components/StockLogo";
 import { WatchStar } from "@/components/WatchStar";
+import { readKept, useKept, useKeptSearch, writeKept } from "@/lib/kept";
 import { createClient } from "@/lib/supabase/client";
 import { cache, loadFeed } from "@/lib/client-data";
 import { DEFAULT_LOOKBACK_DAYS } from "@/lib/config";
@@ -38,18 +39,14 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useViewMode();
   // Filters, like the GD / GD Breakout tabs: kept while switching scans.
-  const [q, setQ] = useState("");
-  const [on, setOn] = useState<Set<Filter>>(new Set());
+  const [q, setQ] = useKeptSearch("scan.query");
+  const [onList, setOnList] = useKept<Filter[]>("scan.on", [], { ok: (l) => l.every((x) => FILTERS.some(([f]) => f === x)) });
+  const on = useMemo(() => new Set(onList), [onList]);
   const [signals, setSignals] = useState<{ gd: Set<string>; breakout: Set<string> } | null>(null);
   const [fno, setFno] = useState<Set<string> | null>(null);
   const [strong, setStrong] = useState<Set<string> | null>(null);
   const toggle = (f: Filter) =>
-    setOn((cur) => {
-      const next = new Set(cur);
-      if (next.has(f)) next.delete(f);
-      else next.add(f);
-      return next;
-    });
+    setOnList((cur) => (cur.includes(f) ? cur.filter((x) => x !== f) : [...cur, f]));
   // What each filter needs, loaded the first time it's switched on.
   useEffect(() => {
     if ((on.has("gd") || on.has("breakout")) && !signals)
@@ -85,19 +82,14 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
         if (e) return setError("Couldn't load the scans. Try again in a moment.");
         const list = (data ?? []) as Scan[];
         setScans(list);
-        let saved = NaN;
-        try {
-          saved = Number(sessionStorage.getItem("lb_scan_pick"));
-        } catch {}
+        const saved = readKept<number>("scan.pick");
         setPick(list.find((s) => s.id === saved)?.id ?? list[0]?.id ?? null);
       });
   }, [demo, isAdmin]);
 
   useEffect(() => {
     if (pick == null) return;
-    try {
-      sessionStorage.setItem("lb_scan_pick", String(pick));
-    } catch {}
+    writeKept("scan.pick", pick);
     setHits(null);
     let live = true;
     void createClient()

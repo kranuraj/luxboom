@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ActionType, DomPosition, dispose, init, OverlayMode, type Chart, type KLineData, type OverlayCreate } from "klinecharts";
 import { CopyGuard } from "@/components/CopyGuard";
+import { screenerHref } from "@/lib/kept";
 import { loadDrawings, saveMerged } from "@/lib/chart/drawings";
 import type { ChartPayload } from "@/lib/chart/payload";
 import { isIntraday, type Timeframe } from "@/lib/chart/types";
@@ -380,12 +381,16 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [backHref, setBackHref] = useState("/");
   useEffect(() => {
     const t = readLocal("lb_screener_tab");
-    if (t && /^[a-z]{2,12}$/.test(t) && t !== "breakout") setBackHref(`/?tab=${t}`);
+    setBackHref(screenerHref());
+    setScanHref(screenerHref("scan"));
+    setMenuHref(screenerHref(t, "menu=1"));
     const s = readLocal("lb_setup_tab");
-    if (s && /^(dot|breakout|rt|rs)$/.test(s)) setSetupHref(`/?tab=${s}`);
+    if (s && /^(dot|breakout|rt|rs)$/.test(s)) setSetupHref(screenerHref(s));
   }, []);
   /** Phones' bottom bar: Setups returns to the setup last open. */
   const [setupHref, setSetupHref] = useState("/?tab=dot");
+  const [scanHref, setScanHref] = useState("/?tab=scan");
+  const [menuHref, setMenuHref] = useState("/?menu=1");
   const splitCh = useRef<BroadcastChannel | null>(null);
   const pickToolRef = useRef<(id: ToolId | null) => void>(() => undefined);
   const selfId = useRef(Math.random().toString(36).slice(2));
@@ -4270,7 +4275,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       <PhoneNav
         section="chart"
         isAdmin={me ? Boolean(me.isAdmin) || demo : adminHint || demo}
-        hrefs={{ setups: setupHref, scan: "/?tab=scan", menu: "/?menu=1" }}
+        hrefs={{ setups: setupHref, scan: scanHref, menu: menuHref }}
       />
       {menu === "dockMore" && (
         // Phones: everything the desktop toolbar and sidebars offer, in one full-screen menu.

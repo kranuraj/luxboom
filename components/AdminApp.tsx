@@ -1,8 +1,9 @@
 "use client";
 
+import { BackToScreener } from "@/components/BackToScreener";
 import { termsOutdated } from "@/lib/terms-check";
 import Link from "next/link";
-import { ArrowLeft, ChartCandlestick, ChevronLeft, ChevronRight, Globe, History, Info, Layers, ListFilter, TrendingUp } from "lucide-react";
+import { ChartCandlestick, ChevronLeft, ChevronRight, Globe, History, Info, Layers, ListFilter, TrendingUp } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { ChartLinksForm, MiniLuxSuperToggle } from "@/app/admin/chart-links-form";
 import { ExchangesForm } from "@/app/admin/exchanges-form";
@@ -95,10 +96,7 @@ export function AdminApp({ demo }: { demo: boolean }) {
     <>
       <TopBar isAdmin viewer={me?.viewer ?? snap?.viewer ?? null} demo={demo} />
       <main className="wrap admin">
-        <Link href="/" className="back-link">
-          <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
-          Back to screener
-        </Link>
+        <BackToScreener label="Back to screener" />
         <h1>Admin</h1>
         {demo && <p className="notice">Demo mode: sample people, actions are off.</p>}
         {error && (

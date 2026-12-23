@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { BackToScreener } from "@/components/BackToScreener";
 import { DiamondMark, RetestMark, Wordmark } from "@/components/Marks";
 import { SiteFooter } from "@/components/SiteFooter";
 
@@ -69,10 +69,7 @@ export default function HelpPage() {
         </Link>
       </header>
       <main className="wrap terms help">
-        <Link href="/" className="back-link">
-          <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
-          Back to LuxBoom
-        </Link>
+        <BackToScreener label="Back to LuxBoom" />
         <h1>Help</h1>
         <p className="terms-meta">A quick guide to the signals, columns and filters.</p>
 

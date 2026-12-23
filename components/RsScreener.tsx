@@ -3,6 +3,7 @@
 import { WatchStar } from "@/components/WatchStar";
 
 import Link from "next/link";
+import { useKept, useKeptSearch } from "@/lib/kept";
 import { chartUrl } from "@/lib/chart/url";
 import { pickChart } from "@/components/ChartPicker";
 import { AdrPill } from "@/components/AdrPill";
@@ -104,6 +105,8 @@ function scoreLabel(prefix: string, f: ScoreFilter) {
   return f.mode === "min" ? `${prefix} ≥ ${f.min}` : `${prefix} ${f.min}–${f.max}`;
 }
 
+const goodFilters = (f: RsFilters) => Boolean(f?.ts?.mode && f.ms?.mode && Array.isArray(f.flags)) && f.flags.every((x) => RS_FLAGS.some(([k]) => k === x));
+
 const sameFilter = (a: ScoreFilter, b: ScoreFilter) => JSON.stringify(a) === JSON.stringify(b);
 
 type Props = {
@@ -123,14 +126,14 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
   const [sharing, setSharing] = useState<ShareRequest | null>(null);
   const [view, setView] = useViewMode();
   const closeShare = useCallback(() => setSharing(null), []);
-  const [filters, setFilters] = useState<RsFilters>(DEFAULT_RS_FILTERS);
-  const [query, setQuery] = useState("");
-  const [limit, setLimit] = useState(PAGE);
+  const [filters, setFilters] = useKept<RsFilters>("rs.filters", DEFAULT_RS_FILTERS, { ok: goodFilters });
+  const [query, setQuery] = useKeptSearch("rs.query");
+  const [limit, setLimit] = useKept("rs.limit", PAGE, { share: false });
   // FnO: only stocks with futures & options (NSE).
-  const [fnoOnly, setFnoOnly] = useState(false);
-  const [stackedOnly, setStackedOnly] = useState(false);
-  const [rsi70Only, setRsi70Only] = useState(false);
-  const [sort, setSort] = useState<SortState<RsSortKey>>(null);
+  const [fnoOnly, setFnoOnly] = useKept("rs.fnoOnly", false);
+  const [stackedOnly, setStackedOnly] = useKept("rs.stackedOnly", false);
+  const [rsi70Only, setRsi70Only] = useKept("rs.rsi70Only", false);
+  const [sort, setSort] = useKept<SortState<RsSortKey>>("rs.sort", null);
   const onSort = (key: RsSortKey) => setSort((cur) => nextSort(cur, key));
   const fno = fnoOnly && exchange === "NSE";
   const key = `${exchange}|${timeframe}|${JSON.stringify(filters)}|${fno ? "fno" : "all"}`;

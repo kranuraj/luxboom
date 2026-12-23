@@ -38,7 +38,8 @@ export function useViewMode(): [ViewMode, (v: ViewMode) => void] {
   useEffect(() => {
     try {
       window.localStorage.removeItem(VIEW_KEY); // the old, permanent choice
-      const [v, at] = (window.sessionStorage.getItem(VIEW_KEY) ?? "").split(
+      // A chart opened in a new tab goes back to the view it was opened from.
+      const [v, at] = (window.sessionStorage.getItem(VIEW_KEY) ?? window.localStorage.getItem(`${VIEW_KEY}-last`) ?? "").split(
         "|",
       );
       if (v === "grid" && Date.now() - Number(at) < VIEW_TTL_MS) {
@@ -55,6 +56,7 @@ export function useViewMode(): [ViewMode, (v: ViewMode) => void] {
   const set = (v: ViewMode) => {
     try {
       window.sessionStorage.setItem(VIEW_KEY, `${v}|${Date.now()}`);
+      window.localStorage.setItem(`${VIEW_KEY}-last`, `${v}|${Date.now()}`);
     } catch {
       // not remembered
     }

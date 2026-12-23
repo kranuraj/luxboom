@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { readKept, useKept, writeKept } from "@/lib/kept";
 import { chartUrl } from "@/lib/chart/url";
 import { pickChart } from "@/components/ChartPicker";
 import { WatchStar } from "@/components/WatchStar";
@@ -77,12 +78,13 @@ type Props = {
 export function Themes({ demo, isAdmin, exchange }: Props) {
   const [feed, setFeed] = useState<ThemeFeed | null | undefined>(memory.feed);
   const [error, setError] = useState<string | null>(null);
-  const [period, setPeriod] = useState<ThemePeriod>("d");
-  const [sort, setSort] = useState<Sort>("score");
+  const [period, setPeriod] = useKept<ThemePeriod>("themes.period", "d");
+  const [sort, setSort] = useKept<Sort>("themes.sort", "score");
   // Flips any sort: best first (default) or weakest first.
-  const [reversed, setReversed] = useState(false);
-  const [open, setOpen] = useState<Set<number>>(() => new Set());
-  const [ignitionOnly, setIgnitionOnly] = useState(false);
+  const [reversed, setReversed] = useKept("themes.reversed", false);
+  const [open, setOpen] = useState<Set<number>>(() => new Set(readKept<number[]>("themes.open", { share: false }) ?? []));
+  useEffect(() => writeKept("themes.open", [...open], { share: false }), [open]);
+  const [ignitionOnly, setIgnitionOnly] = useKept("themes.ignition", false);
   const [guideSlot, setGuideSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const phone = window.matchMedia("(max-width: 759px)");

@@ -28,6 +28,7 @@ import { quoteOf } from "@/lib/live-shared";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { PhoneMenu, PhoneNav, type PhoneSection } from "@/components/PhoneNav";
 import { lastChartUrl } from "@/components/ChartShortcut";
+import { saveScreenerRest, useKept, useKeptSearch } from "@/lib/kept";
 import { BACK_KEY } from "@/components/ChartPicker";
 import { addDays, dayLabel, shortDate } from "@/lib/dates";
 import { isStacked } from "@/lib/ema";
@@ -222,13 +223,13 @@ export function Screener({
   const [pick, setPick] = useState<Tab>(tab);
   const pickSeq = useRef(0);
   useEffect(() => setPick(tab), [tab]);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useKeptSearch("gd.query");
   const [view, setView] = useViewMode();
-  const [stackedOnly, setStackedOnly] = useState(false);
-  const [rsi70Only, setRsi70Only] = useState(false);
-  const [ipoOnly, setIpoOnly] = useState(false);
+  const [stackedOnly, setStackedOnly] = useKept("gd.stackedOnly", false);
+  const [rsi70Only, setRsi70Only] = useKept("gd.rsi70Only", false);
+  const [ipoOnly, setIpoOnly] = useKept("gd.ipoOnly", false);
   // FnO: only NSE stocks with futures & options (list loaded when first switched on).
-  const [fnoOnly, setFnoOnly] = useState(false);
+  const [fnoOnly, setFnoOnly] = useKept("gd.fnoOnly", false);
   const [fnoSet, setFnoSet] = useState<Set<string> | null>(null);
   const [fnoError, setFnoError] = useState(false);
   // Read the list each time FnO is switched on (the loader keeps it for 30 minutes).
@@ -239,7 +240,7 @@ export function Screener({
   const fnoActive = fnoOnly && exchange === "NSE";
   // Theme tags: each NSE stock's strongest theme (by score), when the Themes tab is visible.
   const [themeOf, setThemeOf] = useState<Map<string, { name: string; state: ThemeState }> | null>(null);
-  const [strongOnly, setStrongOnly] = useState(false);
+  const [strongOnly, setStrongOnly] = useKept("gd.strongOnly", false);
   useEffect(() => {
     if (!showThemes || exchange !== "NSE" || themeOf) return;
     fetchThemes(demo).then(
@@ -257,13 +258,13 @@ export function Screener({
   }, [showThemes, exchange, demo, themeOf]);
   const tagsOn = exchange === "NSE" && themeOf != null && themeOf.size > 0;
   const strongActive = strongOnly && tagsOn;
-  const [zone, setZone] = useState<Zone>("any");
-  const [range, setRange] = useState<Range>("all");
+  const [zone, setZone] = useKept<Zone>("gd.zone", "any");
+  const [range, setRange] = useKept<Range>("gd.range", "all");
   // Column sort within each day: none (A–Z), then high to low, then low to high.
-  const [sortBy, setSortBy] = useState<{ key: SortKey; dir: SortDir } | null>(null);
+  const [sortBy, setSortBy] = useKept<{ key: SortKey; dir: SortDir } | null>("gd.sort", null);
   const cycleSort = (key: SortKey) =>
     setSortBy((cur) => (!cur || cur.key !== key ? { key, dir: "desc" } : cur.dir === "desc" ? { key, dir: "asc" } : null));
-  const [limit, setLimit] = useState(PAGE);
+  const [limit, setLimit] = useKept("gd.limit", PAGE, { share: false });
   const [sharing, setSharing] = useState<ShareRequest | null>(null);
   const closeShare = useCallback(() => setSharing(null), []);
   const q = useDeferredValue(query.trim().toUpperCase());
@@ -409,6 +410,7 @@ export function Screener({
       // private mode: Back goes to the default tab
     }
   }, [tab]);
+  useEffect(() => saveScreenerRest(exchange, isWeekly), [exchange, isWeekly]);
 
   // Each tab keeps its scroll position (this browser tab only), so coming back from a chart or another
   // section continues where the member left off. The list may draw in steps, so try for a moment.
@@ -470,7 +472,6 @@ export function Screener({
         setTab(value);
       }, 0),
     );
-    setLimit(PAGE);
     // Keep the tab in the address, so a reload or a shared link opens it.
     const url = new URL(window.location.href);
     if (value === "breakout") url.searchParams.delete("tab");
@@ -497,7 +498,12 @@ export function Screener({
   // Phones: the bottom bar's sections. Setups holds GD, GD Breakout, Retest and RS (switched at the top).
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("menu") === "1") setMenuOpen(true);
+    if (new URLSearchParams(window.location.search).get("menu") !== "1") return;
+    setMenuOpen(true);
+    // Once only: coming back from a chart later must not open the menu again.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("menu");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
   }, []);
   const SETUP_TABS = TABS.filter(([v]) => v === "dot" || v === "breakout" || v === "rt" || v === "rs");
   const isSetup = pick === "dot" || pick === "breakout" || pick === "rt" || pick === "rs";
