@@ -10,6 +10,7 @@ import { ExchangesForm } from "@/app/admin/exchanges-form";
 import { LookbackForm } from "@/app/admin/lookback-form";
 import { AdminLab } from "@/components/AdminLab";
 import { AdminBacktest } from "@/components/AdminBacktest";
+import { AdminCrypto } from "@/components/AdminCrypto";
 import { AdminPeople } from "@/components/AdminPeople";
 import { AdminRs } from "@/components/AdminRs";
 import { AdminSecurity } from "@/components/AdminSecurity";
@@ -231,6 +232,7 @@ export function AdminApp({ demo }: { demo: boolean }) {
             <div id="admin-lab" role="tabpanel">
               <AdminLab demo={demo} />
               <AdminBacktest demo={demo} />
+              <AdminCrypto demo={demo} />
             </div>
           )}
 

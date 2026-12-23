@@ -115,3 +115,11 @@ test("the backtest shows what is left after costs and the market, and marks the 
   await expect(table.getByRole("row", { name: /Between 10 and 20 EMA/ })).toContainText("Best on the older years");
   await expect(table.getByRole("row", { name: /Back to 10 EMA/ })).toContainText("22 of 32");
 });
+
+test("the Lab's crypto paper trades say they use pretend money, with both coins and their trades", async ({ page }) => {
+  await page.getByRole("tablist", { name: "Admin" }).getByRole("tab", { name: "Lab" }).click();
+  const box = page.getByRole("region", { name: "Crypto paper trading" });
+  await expect(box).toContainText("no order is ever placed");
+  await expect(box.getByRole("table").first().getByRole("row")).toHaveCount(3);
+  await expect(box.getByRole("table").nth(1)).toContainText("Bitcoin");
+});
