@@ -3826,6 +3826,9 @@ html { scrollbar-gutter: stable; }
     overflow-x: auto;
     overscroll-behavior-x: contain;
   }
+  /* Inside its own scroller a label can't stick to the page: it would slide down over the first stock. */
+  .list[data-tab="rt"] .results-head th,
+  .list[data-tab="rt"] .group-row th { position: static; }
 }
 @media (min-width: 1120px) and (max-width: 1359px) {
   .table-scroll:has(.list[data-tab="rs"]) {
@@ -3833,6 +3836,9 @@ html { scrollbar-gutter: stable; }
     overflow-x: auto;
     overscroll-behavior-x: contain;
   }
+  /* Inside its own scroller a label can't stick to the page: it would slide down over the first stock. */
+  .list[data-tab="rs"] .results-head th,
+  .list[data-tab="rs"] .group-row th { position: static; }
 }
 
 /* Larger screens where the RT / RS table scrolls sideways: the pinned label copy sticks under the top

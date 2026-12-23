@@ -300,7 +300,7 @@ test("RT and RS columns sort within each day, and RS has a Stacked EMAs filter",
 
   await page.getByRole("tab", { name: "RS", exact: true }).click();
   const rsHead = page.locator('table[data-tab="rs"] thead');
-  await rsHead.getByRole("button", { name: "Trend" }).click();
+  await rsHead.getByRole("button", { name: "Trend" }).click({ force: true }); // lands on the pinned copy above it, which passes it on
   await expect(rsHead.getByRole("columnheader", { name: "Trend" })).toHaveAttribute("aria-sort", "descending");
   await page.getByRole("button", { name: "Stacked EMAs" }).click();
   await expect(page.getByRole("button", { name: "Stacked EMAs" })).toHaveAttribute("aria-pressed", "true");
