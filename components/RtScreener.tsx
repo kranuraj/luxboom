@@ -22,6 +22,9 @@ import { isStacked } from "@/lib/ema";
 import { byValue, emaScore, nextSort, type SortState } from "@/lib/sort";
 import { SortHead } from "@/components/SortHead";
 import { loadFno } from "@/lib/fno";
+import { LtpHead } from "@/components/LtpHead";
+import { useLiveOver } from "@/lib/live-prices";
+import { quoteOf } from "@/lib/live-shared";
 import { fetchRetests, TIGHT_MIN, type RtRow } from "@/lib/retest";
 import { renderRtImage } from "@/lib/rt-share-image";
 import { STATE_HINT, STATE_LABEL, type ThemeState } from "@/lib/themes";
@@ -44,6 +47,8 @@ type Props = {
   showThemes: boolean;
   /** Share images are for the admin, like the other tabs'. */
   canShare?: boolean;
+  /** When the list was scanned (newer NSE prices are shown over it). */
+  scannedAt?: string | null;
   timeframe?: Timeframe;
   onTimeframe?: (tf: Timeframe) => void;
 };
@@ -59,7 +64,9 @@ function rtValue(r: RtRow, key: RtSortKey): number | null {
   return r.rsi;
 }
 
-export function RtScreener({ exchange, today, demo, showThemes, canShare = false, timeframe = "D", onTimeframe }: Props) {
+export function RtScreener({ exchange, today, demo, showThemes, canShare = false, scannedAt = null, timeframe = "D", onTimeframe }: Props) {
+  const live = useLiveOver(demo, exchange, scannedAt);
+  const ltp = (r: RtRow) => quoteOf(live, r.symbol)?.[0] ?? r.close;
   const [sharing, setSharing] = useState<ShareRequest | null>(null);
   const closeShare = useCallback(() => setSharing(null), []);
   const key = `${exchange}|${timeframe}`;
@@ -373,7 +380,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                       Breakout
                     </th>
                     <th scope="col" role="columnheader" className="right">
-                      LTP
+                      <LtpHead live={live} />
                     </th>
                     <th scope="col" role="columnheader" className="right">
                       Trigger
@@ -428,7 +435,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                           </span>
                         </td>
                         <td role="cell" className="c-close">
-                          {r.close == null ? "—" : `₹${price.format(r.close)}`}
+                          {ltp(r) == null ? "—" : `₹${price.format(ltp(r)!)}`}
                         </td>
                         <td role="cell" className="c-num">
                           {r.status === "bounced" ? <span className="quiet">—</span> : r.trigger == null ? "—" : price.format(r.trigger)}

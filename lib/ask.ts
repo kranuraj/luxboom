@@ -19,4 +19,5 @@ export const squeezeFor = ask("squeezeFor");
 export const volumeToolFor = ask("volumeToolFor");
 export const rsFeed = ask("rsFeed");
 export const rtFeed = ask("rtFeed");
+export const livePrices = ask("livePrices");
 export const reportGuard = ask("reportGuard");

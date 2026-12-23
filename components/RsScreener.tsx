@@ -29,6 +29,9 @@ import {
   type ScoreFilter,
 } from "@/lib/rs";
 import { loadFno } from "@/lib/fno";
+import { LtpHead } from "@/components/LtpHead";
+import { useLiveOver } from "@/lib/live-prices";
+import { quoteOf } from "@/lib/live-shared";
 import { fetchRs, type RsResult } from "@/lib/rs-query";
 import { MiniChartGrid, useViewMode, ViewToggle } from "@/components/MiniChartGrid";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -270,6 +273,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
   }, [measure, visible.length]);
 
   const meta = result?.meta ?? null;
+  const live = useLiveOver(demo, exchange, meta?.updatedAt);
 
   // Column widths and labels, shared with the pinned copy of the labels on phones.
   const columns = (
@@ -303,7 +307,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
           Stock
         </th>
         <th scope="col" role="columnheader" className="right">
-          LTP
+          <LtpHead live={live} />
         </th>
         <SortHead label="Trend" sortKey="ts" sort={sort} onSort={onSort} className="right" title="Trend Score, −100 to +100" />
         <SortHead label="Mom." sortKey="ms" sort={sort} onSort={onSort} className="right" title="Momentum Score, (RSI − 50) × 2" />
@@ -497,7 +501,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
                             </th>
                           </tr>
                         )}
-                        <RsRowView row={row} demo={demo} />
+                        <RsRowView row={row} ltp={quoteOf(live, row.symbol)?.[0] ?? row.ltp} demo={demo} />
                       </Fragment>
                     );
                   })}
@@ -532,7 +536,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
   );
 }
 
-function RsRowView({ row, demo }: { row: RsRow; demo: boolean }) {
+function RsRowView({ row, ltp, demo }: { row: RsRow; ltp: number | null; demo: boolean }) {
   const rel = row.dayChange != null && row.marketChange != null ? row.dayChange - row.marketChange : null;
   return (
     <tr className="row" role="row" onClick={(e) => pickChart(e, row.exchange, row.symbol)}>
@@ -558,7 +562,7 @@ function RsRowView({ row, demo }: { row: RsRow; demo: boolean }) {
         )}
       </td>
       <td role="cell" className="c-close">
-        {row.ltp == null ? "—" : `₹${price.format(row.ltp)}`}
+        {ltp == null ? "—" : `₹${price.format(ltp)}`}
       </td>
       <td role="cell" className={`c-num rs-score ${scoreTone(row.ts)}`}>
         {row.ts == null ? (

@@ -4635,3 +4635,13 @@ html.ct-going body::after {
 .menu-clock .clock-label {
   display: none;
 }
+
+/* LTP column: the time of the 15-minute NSE prices, beside the label (its tooltip on phones). */
+.ltp-at {
+  font-weight: 500;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 760px) {
+  .results-head .ltp-at { display: none; }
+}

@@ -17,6 +17,8 @@ import { cache, readMeSnapshot, FRESH_MS, loadFeed, loadWeeklyFeed, sharedMe, SI
 import { signOut } from "@/app/actions";
 import { DEFAULT_LOOKBACK_DAYS } from "@/lib/config";
 import { shortDate } from "@/lib/dates";
+import { useLiveOver } from "@/lib/live-prices";
+import { liveTime } from "@/lib/live-shared";
 import type { Exchange, Timeframe } from "@/lib/types";
 import { setChartLinks } from "@/components/ChartPicker";
 
@@ -229,6 +231,7 @@ export function ScreenerApp(props: Props) {
   }, [timeframe, exchange, me, demo]);
 
   const daily = feeds[exchange];
+  const live = useLiveOver(demo, exchange, daily?.meta?.updatedAt);
   const holidayDays = useMemo(() => (me?.holidays ?? []).map((h) => h.day), [me]);
   const holidayToday = (me?.holidays ?? []).find((h) => h.day === today);
   const feed = timeframe === "W" ? weekly[exchange] : daily;
@@ -299,6 +302,7 @@ export function ScreenerApp(props: Props) {
             timeframe={timeframe}
             onTimeframe={changeTimeframe}
             rows={feed?.rows ?? []}
+            scannedAt={feed?.meta?.updatedAt}
             today={today}
             session={session}
             lookbackDays={me?.lookbackDays ?? DEFAULT_LOOKBACK_DAYS}
@@ -317,6 +321,7 @@ export function ScreenerApp(props: Props) {
                 </div>
                 <div className="menu-updates">
                   {freshnessNote(daily?.meta ?? null) && <span className="menu-note">{freshnessNote(daily?.meta ?? null)}</span>}
+                  {live && <span className="menu-note">NSE prices as of {liveTime(live)} IST</span>}
                   <span className="menu-clock">
                     <span className="menu-clock-label">Next update in</span>
                     <UpdateClock meta={daily?.meta ?? null} onDue={onDue} exchangesOn={me?.exchanges.length ?? 2} holidays={holidayDays} />

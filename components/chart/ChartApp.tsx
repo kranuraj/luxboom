@@ -17,6 +17,8 @@ import { readList, saveList, type ChartList } from "@/lib/chart/list";
 import { loadSearchLists } from "@/lib/chart/search-data";
 import { addRecent, tabForList } from "@/lib/chart/search-data";
 import { chartData, chartReplay, earningsFor, splitsFor, squeezeFor, volumeToolFor } from "@/lib/ask";
+import { useLiveOver } from "@/lib/live-prices";
+import { liveCandle, liveTime, quoteOf } from "@/lib/live-shared";
 import { setVolumeToolFetcher } from "./volumeTools";
 import { reloadIfStale } from "@/lib/stale";
 import { cachedChart, prefetchChart } from "@/lib/chart/chart-cache";
@@ -1714,6 +1716,21 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [market, symbol, tf, kind]);
 
+  // NSE stocks: today's daily candle follows the 15-minute prices between scans, changed in place like the
+  // markets above. The indicators stay as the last scan worked them out.
+  const livePrice = useLiveOver(demo, exchange, payload.updatedAt);
+  useEffect(() => {
+    if (!livePrice || tf !== "D" || replayFull.current) return;
+    const c = payload.candles;
+    const i = c.time.length - 1;
+    if (i < 0) return;
+    const next = liveCandle({ time: c.time[i], high: c.high[i], low: c.low[i], close: c.close[i] }, livePrice, payload.symbol);
+    if (!next) return;
+    [c.high[i], c.low[i], c.close[i]] = [next.high, next.low, next.close];
+    if (kind !== "ha") chartRef.current?.updateData({ timestamp: c.time[i], open: c.open[i], high: next.high, low: next.low, close: next.close, volume: c.volume[i] });
+    setLiveTick((x) => x + 1);
+  }, [livePrice, payload, tf, kind]);
+
   // Drawings follow the member across devices: when this tab comes back into view (or the window
   // gets focus), fetch the saved copy again and show it if another device changed it. Skipped while
   // a change here is still waiting to be saved, or something is being drawn, picked or typed.
@@ -3007,6 +3024,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const updated = payload.updatedAt
     ? new Date(payload.updatedAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })
     : null;
+  const priceAt = livePrice && tf === "D" && quoteOf(livePrice, payload.symbol) ? ` · price ${liveTime(livePrice)} (NSE)` : "";
   const shownIndicators = [
     prefs.panels.boom && "LuxBoom",
     prefs.panels.pac && "Price action",
@@ -4167,7 +4185,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           <div className="ct-foot">
             <span>
               {TF_NAME[tf]} · {fmtWhen(candles.time[last])}
-              {market ? " · live · prices: Binance (US$)" : updated && ` · updated ${updated}`}
+              {market ? " · live · prices: Binance (US$)" : updated && ` · updated ${updated}${priceAt}`}
             </span>
             {saveState === "saving" && <span>Saving…</span>}
             {saveState === "saved" && <span>Drawings saved</span>}
@@ -4266,7 +4284,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               <strong>{symbol}</strong>
               <span className="mm-info">
                 {TF_NAME[tf]} · {fmtWhen(candles.time[last])}
-                {market ? " · live · prices: Binance (US$)" : updated && ` · updated ${updated}`}
+                {market ? " · live · prices: Binance (US$)" : updated && ` · updated ${updated}${priceAt}`}
                 {saveState === "saving" && " · Saving…"}
                 {saveState === "saved" && " · Drawings saved"}
               </span>
