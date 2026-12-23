@@ -6,7 +6,7 @@ name: Report failed jobs
 
 on:
   workflow_run:
-    workflows: ["Scan NSE and BSE", "Chart history", "Earnings dates", "Market holidays", "Back up members and terms"]
+    workflows: ["Scan NSE and BSE", "NSE prices", "Chart history", "Earnings dates", "Market holidays", "Back up members and terms"]
     types: [completed]
 
 permissions:
