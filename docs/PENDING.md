@@ -6,7 +6,7 @@ they confirm them.
 
 ## Needed now
 
-- [ ] **NSE prices every 15 minutes (built 23 Dec, on `next`):** run `supabase/live-prices.sql` in Supabase → SQL Editor, then tell Claude ("live prices sql done"). The site shows the scan's prices as before until it is run and merged. NSE's terms allow personal, non-commercial use and ask for permission to redistribute; the owner chose to go ahead as a non-commercial site.
+- [x] (SQL ran 23 Dec; waiting for "merge" after 3:30 pm.) **NSE prices every 15 minutes (built 23 Dec, on `next`):** run `supabase/live-prices.sql` in Supabase → SQL Editor, then tell Claude ("live prices sql done"). The site shows the scan's prices as before until it is run and merged. NSE's terms allow personal, non-commercial use and ask for permission to redistribute; the owner chose to go ahead as a non-commercial site.
 - [ ] **Lab report:** run `docs/sql/lab-report.sql` in Supabase → SQL Editor (read-only) and paste the one result cell to Claude, for insights from the forward test.
 - [x] (SQL ran 22 Dec; the next scan saves the key.) **Alert notifications can't be turned on (found 22 Dec):** run `supabase/push-key.sql` in Supabase → SQL Editor, then tell Claude ("push key sql done"). The database refused the notification key the scan saves, since at least 10 Dec. No code waits on it; the next scan saves the key, then turn notifications on in the Alerts panel on each device.
 - [ ] **Code security (free on public repos):** GitHub → Settings → Code security: turn on Secret scanning, Push protection and Dependabot security updates. See docs/AUDIT-2026-12.md.
