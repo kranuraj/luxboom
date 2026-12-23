@@ -4,7 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import { TableLoader } from "@/components/TableLoader";
 import { createClient } from "@/lib/supabase/client";
 
+type Vs = { trades: number; net?: number; market?: number; edge?: number };
 type Stats = {
+  /** After costs, against the index (scanner/backtest.py, versus_market). Missing in runs before 23 Dec 2026. */
+  vs?: Vs & { cost: number; months: number; months_ahead: number; older: Vs; recent: Vs & { from: string; to: string } };
   trades: number;
   open: number;
   win_rate?: number;
@@ -39,10 +42,10 @@ const pct = (v: number | null | undefined, sign = true) => (v == null ? "—" : 
 const tone = (v: number | null | undefined) => (v == null ? "" : v > 0 ? "up" : v < 0 ? "down" : "");
 
 const DEMO: Omit<Run, "setup">[] = [
-  { entry_kind: "next_open", run_at: "2026-12-11T14:10:00Z", breakouts: 3120, stats: { trades: 3080, open: 40, win_rate: 38.2, avg_ret: 1.42, avg_win: 9.8, avg_loss: -3.7, profit_factor: 1.63, median_days: 9, max_dd_pts: -210.4, by_reason: { stop: 1210, trend: 1640, time: 230 } } },
-  { entry_kind: "ema10", run_at: "2026-12-11T14:10:00Z", breakouts: 3120, stats: { trades: 1950, open: 30, win_rate: 41.5, avg_ret: 1.88, avg_win: 9.1, avg_loss: -3.2, profit_factor: 1.98, median_days: 10, max_dd_pts: -150.2, by_reason: { stop: 700, trend: 1100, time: 150 } } },
-  { entry_kind: "ema1020", run_at: "2026-12-11T14:10:00Z", breakouts: 3120, stats: { trades: 1520, open: 22, win_rate: 42.3, avg_ret: 2.01, avg_win: 8.9, avg_loss: -3.0, profit_factor: 2.11, median_days: 11, max_dd_pts: -120.8, by_reason: { stop: 520, trend: 880, time: 120 } } },
-  { entry_kind: "ema20", run_at: "2026-12-11T14:10:00Z", breakouts: 3120, stats: { trades: 1100, open: 15, win_rate: 40.1, avg_ret: 1.74, avg_win: 8.6, avg_loss: -3.1, profit_factor: 1.85, median_days: 11, max_dd_pts: -98.1, by_reason: { stop: 410, trend: 610, time: 80 } } },
+  { entry_kind: "next_open", run_at: "2026-12-11T14:10:00Z", breakouts: 3120, stats: { trades: 3080, open: 40, win_rate: 38.2, avg_ret: 1.42, avg_win: 9.8, avg_loss: -3.7, profit_factor: 1.63, median_days: 9, max_dd_pts: -210.4, by_reason: { stop: 1210, trend: 1640, time: 230 }, vs: { trades: 1, net: 0.97, market: 0.4, edge: 0.57, cost: 0.45, months: 32, months_ahead: 19, older: { trades: 1, net: 1.1, edge: 0.71 }, recent: { trades: 1, net: 0.2, edge: 0.22, from: "2025-08-23", to: "2026-08-23" } } } },
+  { entry_kind: "ema10", run_at: "2026-12-11T14:10:00Z", breakouts: 3120, stats: { trades: 1950, open: 30, win_rate: 41.5, avg_ret: 1.88, avg_win: 9.1, avg_loss: -3.2, profit_factor: 1.98, median_days: 10, max_dd_pts: -150.2, by_reason: { stop: 700, trend: 1100, time: 150 }, vs: { trades: 1, net: 1.43, market: 0.4, edge: 1.03, cost: 0.45, months: 32, months_ahead: 22, older: { trades: 1, net: 1.1, edge: 1.31 }, recent: { trades: 1, net: 0.2, edge: 0.38, from: "2025-08-23", to: "2026-08-23" } } } },
+  { entry_kind: "ema1020", run_at: "2026-12-11T14:10:00Z", breakouts: 3120, stats: { trades: 1520, open: 22, win_rate: 42.3, avg_ret: 2.01, avg_win: 8.9, avg_loss: -3.0, profit_factor: 2.11, median_days: 11, max_dd_pts: -120.8, by_reason: { stop: 520, trend: 880, time: 120 }, vs: { trades: 1, net: 1.56, market: 0.4, edge: 1.16, cost: 0.45, months: 32, months_ahead: 21, older: { trades: 1, net: 1.1, edge: 1.62 }, recent: { trades: 1, net: 0.2, edge: -0.14, from: "2025-08-23", to: "2026-08-23" } } } },
+  { entry_kind: "ema20", run_at: "2026-12-11T14:10:00Z", breakouts: 3120, stats: { trades: 1100, open: 15, win_rate: 40.1, avg_ret: 1.74, avg_win: 8.6, avg_loss: -3.1, profit_factor: 1.85, median_days: 11, max_dd_pts: -98.1, by_reason: { stop: 410, trend: 610, time: 80 }, vs: { trades: 1, net: 1.29, market: 0.4, edge: 0.89, cost: 0.45, months: 32, months_ahead: 20, older: { trades: 1, net: 1.1, edge: 0.95 }, recent: { trades: 1, net: 0.2, edge: 0.41, from: "2025-08-23", to: "2026-08-23" } } } },
 ];
 
 const DEMO_ALL: Run[] = ["gd", "lux", "gd_lux", "dot_lux"].flatMap((setup, k) => DEMO.map((r) => ({ ...r, setup, breakouts: Math.round(r.breakouts / (k + 1)) })));
@@ -87,6 +90,8 @@ export function AdminBacktest({ demo }: { demo: boolean }) {
 
   const rows = (runs ?? []).filter((r) => r.setup === setup);
   const chosen = rows.find((r) => r.entry_kind === pick);
+  const vsRows = rows.flatMap((r) => (r.stats.vs ? [{ entry_kind: r.entry_kind, vs: r.stats.vs }] : []));
+  const bestOlder = vsRows.reduce<(typeof vsRows)[number] | null>((b, r) => ((r.vs.older.edge ?? -99) > (b?.vs.older.edge ?? -99) ? r : b), null)?.entry_kind;
   return (
     <section className="admin-panel lab" aria-labelledby="bt-title" style={{ marginTop: 40 }}>
       <div className="terms-admin-head">
@@ -96,7 +101,7 @@ export function AdminBacktest({ demo }: { demo: boolean }) {
             Every setup over three years of NSE candles, traded four ways. Pullback orders wait up to 15 sessions and are
             cancelled if a close goes below the 50 EMA or the setup candle&apos;s low first. Exit: the stop (the higher of that
             candle&apos;s low and 8% below the entry), the first close below the 50 EMA (sold next open), or 60 sessions. Returns
-            are per trade, before costs. Refreshed by the Friday evening scan.
+            are per trade. Refreshed by the Friday evening scan.
           </p>
         </div>
       </div>
@@ -155,8 +160,51 @@ export function AdminBacktest({ demo }: { demo: boolean }) {
           </div>
           <p className="admin-hint">
             Profit factor: total gains ÷ total losses (above 1 makes money). Worst run: the deepest fall, in % points, if every
-            trade were taken one after another at the same size. Tap a row for its trades.
+            trade were taken one after another at the same size. Tap a row for its trades. These figures are before costs.
           </p>
+
+          {vsRows.length > 0 && (
+            <>
+              <h3 className="lab-sub">{SETUP[setup].label} · after costs, against the market</h3>
+              <div className="terms-log-scroll">
+                <table className="terms-log lab-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Entry</th>
+                      <th scope="col" className="num">After costs</th>
+                      <th scope="col" className="num">Market</th>
+                      <th scope="col" className="num">Edge</th>
+                      <th scope="col" className="num">Months ahead</th>
+                      <th scope="col" className="num">Edge, older years</th>
+                      <th scope="col" className="num">Edge, latest year</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {vsRows.map(({ entry_kind, vs }) => (
+                      <tr key={entry_kind}>
+                        <td className="nowrap">
+                          <strong>{ENTRY[entry_kind]?.label ?? entry_kind}</strong>
+                          {entry_kind === bestOlder && <span className="lab-note">Best on the older years</span>}
+                        </td>
+                        <td className={`num ${tone(vs.net)}`}>{pct(vs.net)}</td>
+                        <td className="num">{pct(vs.market)}</td>
+                        <td className={`num ${tone(vs.edge)}`}>{pct(vs.edge)}</td>
+                        <td className="num">{vs.months_ahead} of {vs.months}</td>
+                        <td className={`num ${tone(vs.older.edge)}`}>{pct(vs.older.edge)}</td>
+                        <td className={`num ${tone(vs.recent.edge)}`}>{pct(vs.recent.edge)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="admin-hint">
+                Costs: {vsRows[0].vs.cost}% per trade for buying and selling (taxes and charges, plus a slightly worse price). Market:
+                the RS tab&apos;s index over the same days. Edge: what is left after both. Trust an entry only if it beats the market in
+                well over half the months and its edge holds in the latest year ({vsRows[0].vs.recent.from} to {vsRows[0].vs.recent.to}; newer
+                signals are left out while their trades finish). Only stocks listed today are tested, so real results would be a little lower.
+              </p>
+            </>
+          )}
 
           {chosen?.stats.by_year && (
             <>

@@ -18,11 +18,16 @@ Exits (the first one hit):
   - trend: the first close below the 50 EMA, sold at the next day's open;
   - time: MAX_DAYS sessions after the entry, at that day's close.
 Trades still open on the last candle are counted at the last close and marked open.
+Costs and the market: every trade is also judged after COST_PCT and against the benchmark index over the
+same number of sessions. The older years and the latest settled year are totalled apart, so an entry
+that only looked best on the older ones shows up.
 """
 
 from __future__ import annotations
 
 import math
+from bisect import bisect_right
+from datetime import date, timedelta
 
 from retest import ema
 
@@ -31,6 +36,12 @@ LUX = 47  # LuxSuper: EMAs of the highs and lows (lib/chart/aura.ts)
 SETUPS = ("gd", "lux", "gd_lux", "dot_lux")
 STOP_PCT = 8.0
 MAX_DAYS = 60
+# Buying and selling, in % of the trade: taxes and charges about 0.25 (STT 0.1 each way, stamp duty,
+# exchange and depository fees), and 0.10 each way for getting a slightly worse price.
+COST_PCT = 0.45
+# Signals this recent (calendar days) may still have open trades: losers close first, so counting them
+# would make the latest year look worse than it was. WINDOW + MAX_DAYS sessions.
+SETTLE_DAYS = 110
 ENTRIES = ("next_open", "ema10", "ema1020", "ema20")
 
 
@@ -127,7 +138,52 @@ def _exit(j, price, gd_low, o, l, c, e50):
     return n - 1, c[n - 1], "open"
 
 
-def summary(rows: list[dict]) -> dict:
+def add_market(rows: list[dict], dates: list[str], closes: list[float]) -> None:
+    """Each trade's `market`: the index's return from the entry day's close to the exit day's close (%), the
+    same number of sessions as the trade. None where the index has no close by then."""
+    known = [(d, float(c)) for d, c in zip(dates, closes) if c is not None and math.isfinite(float(c)) and float(c) > 0]
+    days = [d for d, _ in known]
+
+    def at(day: str) -> float | None:
+        k = bisect_right(days, day) - 1
+        return known[k][1] if k >= 0 else None
+
+    for r in rows:
+        a, b = at(r["entry_date"]), at(r["exit_date"])
+        r["market"] = _r((b / a - 1) * 100) if a and b else None
+
+
+def _against_market(rows: list[dict]) -> dict:
+    """After costs, and after costs minus the index, for these trades."""
+    got = [r for r in rows if r.get("market") is not None]
+    if not got:
+        return {"trades": len(rows)}
+    n = len(got)
+    ret, market = sum(r["ret"] for r in got) / n, sum(r["market"] for r in got) / n
+    return {"trades": n, "net": _r(ret - COST_PCT), "market": _r(market), "edge": _r(ret - COST_PCT - market)}
+
+
+def versus_market(closed: list[dict], last_day: str) -> dict:
+    """The fuller picture: overall, how many months beat the index, and older years against the latest one."""
+    end = (date.fromisoformat(last_day) - timedelta(days=SETTLE_DAYS)).isoformat()
+    split = (date.fromisoformat(end) - timedelta(days=365)).isoformat()
+    settled = [r for r in closed if r["signal_date"] <= end]
+    months: dict[str, list[float]] = {}
+    for r in settled:
+        if r.get("market") is not None:
+            months.setdefault(r["signal_date"][:7], []).append(r["ret"] - COST_PCT - r["market"])
+    ahead = [sum(v) / len(v) > 0 for v in months.values()]
+    return {
+        **_against_market(closed),
+        "cost": COST_PCT,
+        "months": len(ahead),
+        "months_ahead": sum(ahead),
+        "older": _against_market([r for r in settled if r["signal_date"] <= split]),
+        "recent": {**_against_market([r for r in settled if r["signal_date"] > split]), "from": split, "to": end},
+    }
+
+
+def summary(rows: list[dict], last_day: str | None = None) -> dict:
     """Totals for one entry style (closed trades only; open ones are counted apart)."""
     closed = [r for r in rows if r["reason"] != "open"]
     rets = [r["ret"] for r in closed]
@@ -159,4 +215,5 @@ def summary(rows: list[dict]) -> dict:
             for y in sorted({r["exit_date"][:4] for r in closed})
             for g in [[r["ret"] for r in closed if r["exit_date"][:4] == y]]
         },
+        **({"vs": versus_market(closed, last_day)} if last_day and any(r.get("market") is not None for r in closed) else {}),
     }

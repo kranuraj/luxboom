@@ -953,19 +953,23 @@ def write_fno(universe: set[str]) -> None:
 BACKTEST_KEEP = 500  # latest trades kept per setup and entry style for the trade list
 
 
-def write_backtest(trades: list[dict], events: Counter, run_at: str) -> None:
+def write_backtest(trades: list[dict], events: Counter, run_at: str, index: pd.Series | None = None) -> None:
     """Totals per setup and entry style, and the latest trades (Admin → Lab → Backtest)."""
     if not trades:
         annotate("warning", "Backtest: no trades found; keeping the stored results.")
         return
+    # The market over the same days (the RS tab's index, Nifty 500 by default); without it, as before.
+    if index is not None and len(index):
+        backtest.add_market(trades, [pd.Timestamp(d).strftime("%Y-%m-%d") for d in index.index], list(index))
+    last_day = max(t["exit_date"] for t in trades)
     keep: list[dict] = []
     runs: list[dict] = []
     for setup in backtest.SETUPS:
         for kind in backtest.ENTRIES:
             rows = [t for t in trades if t["setup"] == setup and t["entry_kind"] == kind]
-            stats = backtest.summary(rows)
+            stats = backtest.summary(rows, last_day)
             runs.append({"setup": setup, "entry_kind": kind, "run_at": run_at, "breakouts": events.get(setup, 0), "stats": stats})
-            keep.extend({**t, "run_at": run_at} for t in sorted(rows, key=lambda t: t["entry_date"])[-BACKTEST_KEEP:])
+            keep.extend({**{k: v for k, v in t.items() if k != "market"}, "run_at": run_at} for t in sorted(rows, key=lambda t: t["entry_date"])[-BACKTEST_KEEP:])
         best = max((r for r in runs if r["setup"] == setup), key=lambda r: r["stats"].get("avg_ret") or -99)
         annotate("notice", f"Backtest {setup}: {events.get(setup, 0)} events; best entry {best['entry_kind']} ({best['stats'].get('trades', 0)} trades, average {best['stats'].get('avg_ret')}%).")
     sb("POST", "backtest_runs", json=runs, headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
@@ -1248,7 +1252,7 @@ def main() -> int:
 
     if do_backtest:
         try:
-            write_backtest(bt_trades, bt_events, run_at)
+            write_backtest(bt_trades, bt_events, run_at, rs_closes)
         except Exception as e:  # noqa: BLE001
             annotate("warning", f"Backtest not saved ({type(e).__name__}: {str(e)[:200]}). Run supabase/backtest.sql if you haven't.")
 
