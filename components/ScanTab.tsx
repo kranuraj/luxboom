@@ -20,7 +20,14 @@ import { fetchThemes } from "@/lib/themes-query";
 import "./admin-screeners.css";
 
 type Scan = { id: number; name: string; note: string; builtin: string | null; last_run: string | null };
-type Hit = { symbol: string; exchange: string; info: { close?: number; chg?: number | null; t?: number; depths?: number[]; pivot?: number; dry?: number; weeks?: number; vol?: number; base?: number; high52?: number; rs?: number; st?: boolean; rsi?: number; r70?: boolean; days?: number; volb?: boolean; dist?: number } };
+type Hit = { symbol: string; exchange: string; info: { close?: number; chg?: number | null; t?: number; depths?: number[]; pivot?: number; dry?: number; weeks?: number; vol?: number; base?: number; high52?: number; rs?: number; st?: boolean; rsi?: number; r70?: boolean; days?: number; volb?: boolean; dist?: number; level?: Level; gap?: number } };
+/** Highest volume + gap up: how far back the volume is the highest. */
+type Level = "ever" | "year" | "quarter";
+const LEVELS: [Level, string][] = [
+  ["ever", "Ever"],
+  ["year", "Year"],
+  ["quarter", "Quarter"],
+];
 type Filter = "gd" | "breakout" | "stacked" | "r70" | "fno" | "strong";
 const FILTERS: [Filter, string][] = [
   ["gd", "GD"],
@@ -30,6 +37,8 @@ const FILTERS: [Filter, string][] = [
   ["fno", "FnO"],
   ["strong", "Strong themes"],
 ];
+
+const daysAgo = (n?: number) => (!n ? "Today" : n === 1 ? "1 day ago" : `${n} days ago`);
 
 /** Admins only: the screeners made in Admin → Settings → Screeners, one chip each, their stocks below. */
 export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: boolean }) {
@@ -42,6 +51,7 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
   const [q, setQ] = useKeptSearch("scan.query");
   const [onList, setOnList] = useKept<Filter[]>("scan.on", [], { ok: (l) => l.every((x) => FILTERS.some(([f]) => f === x)) });
   const on = useMemo(() => new Set(onList), [onList]);
+  const [levels, setLevels] = useKept<Level[]>("scan.levels", [], { ok: (l) => l.every((x) => LEVELS.some(([f]) => f === x)) });
   const [signals, setSignals] = useState<{ gd: Set<string>; breakout: Set<string> } | null>(null);
   const [fno, setFno] = useState<Set<string> | null>(null);
   const [strong, setStrong] = useState<Set<string> | null>(null);
@@ -101,7 +111,8 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
         if (!live) return;
         if (e) return setError("Couldn't load this scan. Try again in a moment.");
         const list = (data ?? []) as Hit[];
-        list.sort((a, b) => (b.info.chg ?? -Infinity) - (a.info.chg ?? -Infinity));
+        // Highest volume + gap up: today's first. Every scan: the biggest move first.
+        list.sort((a, b) => (a.info.level ? (a.info.days ?? 0) - (b.info.days ?? 0) : 0) || (b.info.chg ?? -Infinity) - (a.info.chg ?? -Infinity));
         setHits(list);
       });
     return () => {
@@ -117,11 +128,13 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
   const vcp = Boolean(scan?.builtin?.startsWith("vcp"));
   const lead = scan?.builtin === "luxlead";
   const st2 = scan?.builtin === "stage2";
+  const vol = scan?.builtin === "volgap";
   const query = q.trim().toUpperCase();
   const shown = useMemo(
     () =>
       hits?.filter((h) => {
         if (query && !h.symbol.includes(query)) return false;
+        if (vol && levels.length && !levels.includes(h.info.level!)) return false;
         if (on.has("gd") && !signals?.gd.has(h.symbol)) return false;
         if (on.has("breakout") && !signals?.breakout.has(h.symbol)) return false;
         if (on.has("stacked") && !h.info.st) return false;
@@ -130,7 +143,7 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
         if (on.has("strong") && !strong?.has(h.symbol)) return false;
         return true;
       }) ?? null,
-    [hits, query, on, signals, fno, strong],
+    [hits, query, on, signals, fno, strong, vol, levels],
   );
   const items = useMemo(() => (shown ?? []).map((h) => ({ exchange: h.exchange, symbol: h.symbol })), [shown]);
 
@@ -170,6 +183,12 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
         </label>
         <div className="chips" role="group" aria-label="Filters">
           <ViewToggle view={view} onChange={setView} />
+          {vol &&
+            LEVELS.map(([l, label]) => (
+              <button key={l} type="button" className="chip" aria-pressed={levels.includes(l)} title={`Highest volume: ${label.toLowerCase()}`} onClick={() => setLevels((cur) => (cur.includes(l) ? cur.filter((x) => x !== l) : [...cur, l]))}>
+                {label}
+              </button>
+            ))}
           {FILTERS.map(([f, label]) => (
             <button key={f} type="button" className="chip" aria-pressed={on.has(f)} onClick={() => toggle(f)}>
               {label}
@@ -217,6 +236,14 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
                     <th scope="col" className="num">Above 30W average</th>
                   </>
                 )}
+                {vol && (
+                  <>
+                    <th scope="col">Day</th>
+                    <th scope="col">Highest volume</th>
+                    <th scope="col" className="num">Gap up</th>
+                    <th scope="col" className="num">Volume vs average</th>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -241,7 +268,7 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
                   )}
                   {lead && (
                     <>
-                      <td>{!h.info.days ? "Today" : h.info.days === 1 ? "1 day ago" : `${h.info.days} days ago`}</td>
+                      <td>{daysAgo(h.info.days)}</td>
                       <td className="num">{h.info.pivot?.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                       <td className="num">{h.info.base?.toFixed(1)}%</td>
                       <td className="num">{h.info.vol?.toFixed(1)}×</td>
@@ -255,6 +282,14 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
                       <td>{h.info.volb ? "Heavy (2×+)" : "Light"}</td>
                       <td className="num">{h.info.rs?.toFixed(1)}</td>
                       <td className="num">{h.info.dist?.toFixed(1)}%</td>
+                    </>
+                  )}
+                  {vol && (
+                    <>
+                      <td>{daysAgo(h.info.days)}</td>
+                      <td>{LEVELS.find(([l]) => l === h.info.level)?.[1] ?? "—"}</td>
+                      <td className="num">{h.info.gap == null ? "—" : `${h.info.gap.toFixed(1)}%`}</td>
+                      <td className="num">{h.info.vol == null ? "—" : `${h.info.vol.toFixed(1)}×`}</td>
                     </>
                   )}
                 </tr>

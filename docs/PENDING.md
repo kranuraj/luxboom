@@ -6,6 +6,7 @@ they confirm them.
 
 ## Needed now
 
+- [ ] **Scan "Highest volume + gap up" (built 23 Dec, on `next`):** run `supabase/volume-gap.sql` in Supabase → SQL Editor, then tell Claude ("volume gap sql done"). It adds the scan to the Scan tab; the stocks appear after the merge and the next scan.
 - [x] (SQL ran and merged 23 Dec.) **NSE prices every 15 minutes (built 23 Dec, on `next`):** run `supabase/live-prices.sql` in Supabase → SQL Editor, then tell Claude ("live prices sql done"). The site shows the scan's prices as before until it is run and merged. NSE's terms allow personal, non-commercial use and ask for permission to redistribute; the owner chose to go ahead as a non-commercial site.
 - [ ] **Try the Scan tab once (live since 23 Dec):** set a filter, open a chart, come back; the filter should still be on.
 - [ ] **Crypto paper trading (live since 23 Dec):** open Admin → Lab once and check that the Bitcoin and Ethereum prices load.

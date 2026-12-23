@@ -18,6 +18,7 @@ import pandas as pd
 import requests
 
 import screener_data
+import volume_gap
 
 MAX_HITS = 500
 
@@ -540,6 +541,7 @@ def run(screener: dict, data: dict[str, pd.DataFrame]) -> list[tuple[str, dict]]
     if builtin == "stage2" and index_stage(data.get("^NSEI")) == 4:
         log("Stage 2: Nifty 50 is in Stage 4: no signals.")
         return []
+    newest = max((df.index[-1] for s, df in data.items() if not s.startswith("^") and df is not None and len(df)), default=None)
     for sym, df in data.items():
         if sym.startswith("^"):
             continue
@@ -554,6 +556,10 @@ def run(screener: dict, data: dict[str, pd.DataFrame]) -> list[tuple[str, dict]]
                 info = stage2_hit(df, bench)
                 if info is not None:
                     hits.append((sym, info))
+            elif builtin == "volgap":
+                info = volume_gap.hit(df, newest)
+                if info is not None:
+                    hits.append((sym, info))
             elif builtin in ("vcp_forming", "vcp_breakout"):
                 info = vcp_hit(df, builtin)
                 if info is not None:
@@ -563,6 +569,8 @@ def run(screener: dict, data: dict[str, pd.DataFrame]) -> list[tuple[str, dict]]
                     hits.append((sym, {}))
         except Exception:  # noqa: BLE001  (one odd stock never stops the screener)
             continue
+    if builtin == "volgap":
+        hits = volume_gap.settle(hits, data, screener.get("exchange") or "NSE")
     for sym, info in hits:
         # For the Scan tab's filters: EMAs stacked (10 > 20 > 50 > 200), RSI (14), and 70+ (RSI first above 70 today).
         try:
@@ -602,7 +610,7 @@ def main() -> int:
     url = os.environ["SUPABASE_URL"].rstrip("/")
     key = os.environ["SUPABASE_SERVICE_KEY"]
     head = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
-    r = requests.get(f"{url}/rest/v1/screeners?enabled=eq.true&exchange=eq.{exchange}&select=id,name,ast,builtin", headers=head, timeout=60)
+    r = requests.get(f"{url}/rest/v1/screeners?enabled=eq.true&exchange=eq.{exchange}&select=id,name,ast,builtin,exchange", headers=head, timeout=60)
     if r.status_code == 404 or (r.status_code >= 400 and "screeners" in r.text):
         log("No screeners table yet (supabase/screeners.sql not run): skipped.")
         return 0
