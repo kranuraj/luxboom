@@ -513,6 +513,11 @@ input {
   animation: shimmer 1.2s linear infinite;
 }
 
+/* A list takes over from its loader softly. */
+@keyframes list-in { from { opacity: 0.3; } }
+.table-scroll > .list,
+.scr-table { animation: list-in 160ms ease-out; }
+
 @keyframes shimmer {
   to {
     background-position: -200% 0;
