@@ -4445,8 +4445,9 @@ html:has(.chart-page) { scrollbar-gutter: auto; }
   .setup-seg-item[aria-pressed="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
   .pmenu {
     display: block; position: fixed; inset: 0 0 var(--nav-h) 0; z-index: 55; overflow-y: auto;
-    background: var(--bg); padding: 12px 16px;
+    background: var(--bg); padding: 12px 16px; animation: pmenu-in 180ms var(--ease-out);
   }
+  @keyframes pmenu-in { from { opacity: 0; transform: translateY(16px); } }
   .pmenu-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
   .pmenu-head h2 { margin: 0; font-size: 20px; }
   .pmenu-close { background: none; border: 0; color: var(--ink); padding: 8px; cursor: pointer; }
