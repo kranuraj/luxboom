@@ -4456,6 +4456,8 @@ html:has(.chart-page) { scrollbar-gutter: auto; }
   }
   .pnav-item > svg { box-sizing: content-box; padding: 8px 18px; border-radius: 999px; transition: background-color .12s; }
   .pnav-item[aria-current="page"] { color: var(--ink); }
+  /* The icons' parts turn and grow about the icon's middle (lib/motion.ts, playIcon). */
+  .pnav-item > svg > * { transform-box: view-box; transform-origin: 50% 50%; }
   .pnav-item[aria-current="page"] > svg { background: color-mix(in srgb, var(--ink) 9%, transparent); }
   .setup-seg {
     display: flex; gap: 2px; margin: 6px 0 2px; padding: 3px; border-radius: 10px;
