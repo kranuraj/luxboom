@@ -6,6 +6,7 @@ import { Bookmark, CircleHelp, LayoutGrid, LogOut, Menu, Radar, Settings2, UserR
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/actions";
+import { playIcon } from "@/lib/motion";
 import { cacheClear } from "@/lib/local-cache";
 import { forgetMeSnapshot } from "@/lib/client-data";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
@@ -30,7 +31,7 @@ export function ChartIcon({ size = 24, strokeWidth = 1.8 }: { size?: number; str
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <rect x="3" y="3" width="18" height="18" rx="5" />
-      <path d="M7 13.5l3-3 3.5 3.5L17 10.5" />
+      <path d="M7 13.5l3-3 3.5 3.5L17 10.5" pathLength={1} />
     </svg>
   );
 }
@@ -135,6 +136,9 @@ export function PhoneNav({
       {items.map(({ id, label, icon }) => {
         const active = (tapped ?? section) === id;
         const href = hrefs?.[id];
+        const play = (e: React.SyntheticEvent) => {
+          if (!active) playIcon(e.currentTarget.querySelector("svg"), id);
+        };
         const common = { className: "pnav-item", "aria-label": label, title: label, "aria-current": active ? ("page" as const) : undefined };
         return href ? (
           <Link
@@ -143,12 +147,15 @@ export function PhoneNav({
             prefetch={false}
             {...common}
             onPointerDown={(e) => {
-              if (e.pointerType !== "mouse") press(id, href);
+              if (e.pointerType === "mouse") return;
+              if (!going) play(e);
+              press(id, href);
             }}
             onPointerCancel={settle}
             onClick={(e) => {
               if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
               if (going) return e.preventDefault();
+              play(e);
               leave(id);
               backInstead(e, id);
             }}
@@ -163,12 +170,14 @@ export function PhoneNav({
             // Touch: switch the moment the finger lands, as app tab bars do; the click is then a no-op.
             onPointerDown={(e) => {
               if (e.pointerType === "mouse") return;
+              if (!going) play(e);
               if (leaving.includes(id)) press(id);
               else on?.[id]?.();
             }}
             onPointerCancel={leaving.includes(id) ? settle : undefined}
-            onClick={() => {
+            onClick={(e) => {
               if (going) return;
+              play(e);
               if (leaving.includes(id)) leave(id);
               on?.[id]?.();
             }}

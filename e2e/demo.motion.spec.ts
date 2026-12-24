@@ -84,3 +84,20 @@ test("nothing slides or pops for people who turn motion off", async ({ page }) =
   await expect(page.locator("#tab-rs")).toHaveAttribute("aria-selected", "true");
   expect((await moved(page)).filter(([n]) => n.endsWith("script"))).toEqual([]);
 });
+
+test("phone: each bottom bar icon moves once when its section is picked", async ({ page }) => {
+  test.skip(!phone(page), "phone layout");
+  await page.goto("/?tab=breakout");
+  await expect(page.locator("tbody .symbol").first()).toBeVisible();
+  const runs = async () => (await moved(page)).filter(([n]) => n.endsWith("script")).map(([, d]) => d);
+  const item = (name: string) => page.locator(".pnav-item").and(page.getByLabel(name, { exact: true }));
+  expect(await runs()).toEqual([]); // not while the page loads
+  for (const [name, times] of [["Scan", [600]], ["Menu", [260, 260, 260]], ["Setups", [380]]] as const) {
+    await forget(page);
+    await item(name).tap();
+    await expect(item(name)).toHaveAttribute("aria-current", "page");
+    expect(await runs()).toEqual(times);
+    await item(name).tap(); // already open
+    expect(await runs()).toEqual(times);
+  }
+});
