@@ -10,7 +10,7 @@
   font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; touch-action: manipulation;
 }
 .scan-pick-row button:hover { color: var(--ink); }
-.scan-pick-row button[aria-pressed="true"] { background: var(--seg-on); color: var(--brand-ink); box-shadow: 0 0 0 1px var(--rule), 0 1px 3px rgba(14, 17, 22, 0.1); }
+.scan-pick-row button[aria-pressed="true"] { color: var(--brand-ink); }
 .scan-pick-row button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 .scan-pick-go {
   position: absolute; top: 50%; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; transform: translateY(-50%);

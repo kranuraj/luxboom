@@ -312,9 +312,29 @@ input {
 }
 
 .segmented button[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--on-ink);
-  box-shadow: 0 1px 2px rgba(14, 17, 22, 0.24);
+  color: var(--ink);
+}
+
+/* Every switch's highlight is a layer under its labels, so it can slide between them (lib/motion.ts). */
+.segmented,
+.setup-seg,
+.theme-switch,
+.scan-pick-row { isolation: isolate; }
+.segmented button,
+.setup-seg-item,
+.theme-switch button,
+.scan-pick-row button { position: relative; }
+.segmented button[aria-pressed="true"]::before,
+.setup-seg-item[aria-pressed="true"]::before,
+.theme-switch button[aria-checked="true"]::before,
+.scan-pick-row button[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--seg-on);
+  box-shadow: 0 0 0 1px var(--rule), 0 1px 3px rgba(14, 17, 22, 0.1);
 }
 
 .segmented button:not([aria-pressed="true"]):hover {
@@ -655,9 +675,7 @@ input {
   bottom: -1px;
   height: 2px;
   background: var(--ink);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 260ms var(--ease-out);
+  opacity: 0;
 }
 
 .tab[aria-selected="true"] {
@@ -665,7 +683,7 @@ input {
 }
 
 .tab[aria-selected="true"]::after {
-  transform: scaleX(1);
+  opacity: 1;
 }
 
 .tab-count {
@@ -3901,7 +3919,7 @@ html:has(.chart-page) { scrollbar-gutter: auto; }
   display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 0; border-radius: 9px;
   background: none; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
 }
-.theme-switch button[aria-checked="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.theme-switch button[aria-checked="true"] { color: var(--ink); }
 
 
 /* Dark theme: the few spots drawn with fixed light colours. */
@@ -4447,7 +4465,7 @@ html:has(.chart-page) { scrollbar-gutter: auto; }
     flex: 1; border: 0; background: none; color: var(--ink-3); font: inherit; font-size: 13px; font-weight: 600;
     padding: 6px 0; border-radius: 8px; cursor: pointer; touch-action: manipulation;
   }
-  .setup-seg-item[aria-pressed="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+  .setup-seg-item[aria-pressed="true"] { color: var(--ink); }
   .pmenu {
     display: block; position: fixed; inset: 0 0 var(--nav-h) 0; z-index: 55; overflow-y: auto;
     background: var(--bg); padding: 12px 16px; animation: pmenu-in 180ms var(--ease-out);

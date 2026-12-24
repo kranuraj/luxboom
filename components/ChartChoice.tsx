@@ -1,7 +1,8 @@
 "use client";
 
 import { ChartCandlestick, ExternalLink } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSlide } from "@/lib/motion";
 import { readChartChoice, writeChartChoice, type ChartChoiceValue } from "@/components/ChartPicker";
 
 const OPTIONS: [ChartChoiceValue, string, typeof ChartCandlestick][] = [
@@ -13,8 +14,10 @@ const OPTIONS: [ChartChoiceValue, string, typeof ChartCandlestick][] = [
 export function ChartChoice() {
   const [v, setV] = useState<ChartChoiceValue>("lux");
   useEffect(() => setV(readChartChoice()), []);
+  const row = useRef<HTMLDivElement>(null);
+  useSlide(row);
   return (
-    <div className="theme-switch" role="radiogroup" aria-label="Stock names open">
+    <div className="theme-switch" ref={row} role="radiogroup" aria-label="Stock names open">
       {OPTIONS.map(([k, label, Icon]) => (
         <button
           key={k}

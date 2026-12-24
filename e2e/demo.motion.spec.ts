@@ -36,3 +36,51 @@ test("menus grow out of their button, quickly", async ({ page }) => {
     if (panel === "menu-panel" && (await page.locator(".menu[open]").count())) await page.locator(".menu > summary").click();
   }
 });
+
+test("the highlight slides between tabs and switches, only after a click, and ends in place", async ({ page }) => {
+  await page.goto("/?tab=rt");
+  await expect(page.locator("tbody .symbol").first()).toBeVisible();
+  expect((await moved(page)).filter(([n]) => n.endsWith("script"))).toEqual([]); // the tab in the address is simply there
+  await forget(page);
+  if (phone(page)) await page.locator(".setup-seg-item").first().click();
+  else await page.locator("#tab-rs").click();
+  await expect.poll(async () => (await moved(page)).filter(([n]) => n.endsWith("script"))).toEqual([[phone(page) ? "setup-seg-item::before script" : "tab-rs::after script", 200]]);
+  if (phone(page)) return;
+  await forget(page);
+  await page.getByRole("group", { name: "Exchange" }).getByRole("button", { name: "BSE" }).click();
+  await expect.poll(async () => (await moved(page)).filter(([n]) => n.includes("::before"))).toEqual([["BSE::before script", 200]]);
+  await page.waitForTimeout(300);
+  const box = await page.locator('.topbar .segmented [aria-pressed="true"]').evaluate((el) => [parseFloat(getComputedStyle(el, "::before").width), el.getBoundingClientRect().width]);
+  expect(Math.abs(box[0] - box[1])).toBeLessThan(0.6);
+});
+
+test("the star pops when a stock is added, not when it is taken off", async ({ page }) => {
+  test.skip(phone(page), "computer layout");
+  await page.goto("/?tab=breakout");
+  const star = page.locator("tbody .watch-star").first();
+  await star.click();
+  await expect(star).toHaveAttribute("aria-pressed", "true");
+  const pops = async () => (await moved(page)).filter(([n, d]) => n.includes("lucide-star") && d === 260).length;
+  expect(await pops()).toBe(1);
+  await star.click();
+  await expect(star).toHaveAttribute("aria-pressed", "false");
+  expect(await pops()).toBe(1);
+});
+
+test("the list fades in, and the phone Menu slides up", async ({ page }) => {
+  await page.goto("/?tab=breakout");
+  await expect.poll(async () => (await moved(page)).some(([n]) => n === "list list-in")).toBe(true);
+  if (!phone(page)) return;
+  await page.locator(".pnav-item").last().click();
+  await expect.poll(async () => (await moved(page)).find(([n]) => n === "pmenu pmenu-in")?.[1]).toBe(180);
+});
+
+test("nothing slides or pops for people who turn motion off", async ({ page }) => {
+  test.skip(phone(page), "computer layout");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?tab=breakout");
+  await page.locator("tbody .watch-star").first().click();
+  await page.locator("#tab-rs").click();
+  await expect(page.locator("#tab-rs")).toHaveAttribute("aria-selected", "true");
+  expect((await moved(page)).filter(([n]) => n.endsWith("script"))).toEqual([]);
+});

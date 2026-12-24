@@ -90,13 +90,6 @@
 
 :root .segmented { border-radius: 10px; }
 :root .segmented button { border-radius: 7px; }
-:root .segmented button[aria-pressed="true"],
-:root .setup-seg-item[aria-pressed="true"],
-:root .theme-switch button[aria-checked="true"] {
-  background: var(--seg-on);
-  color: var(--ink);
-  box-shadow: 0 0 0 1px var(--rule), 0 1px 3px rgba(14, 17, 22, 0.1);
-}
 :root .topbar-end > .clock {
   border: 1px solid var(--rule-strong);
   border-radius: 8px;

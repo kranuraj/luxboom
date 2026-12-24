@@ -14,9 +14,9 @@ const ON = '[aria-selected="true"], [aria-pressed="true"], [aria-checked="true"]
 
 /**
  * Slides the highlight (the chosen button's ::before or ::after) from the last choice to the new one.
- * Only after a tap, click or key: a choice restored while the page loads is simply there.
+ * Looks at the row after every draw, as some rows appear later than the page. Only after a tap, click or key: a choice restored while the page loads is simply there.
  */
-export function useSlide(row: RefObject<HTMLElement | null>, value: unknown, pseudo: "::before" | "::after" = "::before"): void {
+export function useSlide(row: RefObject<HTMLElement | null>, pseudo: "::before" | "::after" = "::before"): void {
   const last = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     const now = row.current?.querySelector<HTMLElement>(ON) ?? null;
@@ -31,5 +31,5 @@ export function useSlide(row: RefObject<HTMLElement | null>, value: unknown, pse
       ],
       { duration: 200, easing: EASE, pseudoElement: pseudo },
     );
-  }, [row, value, pseudo]);
+  });
 }

@@ -2,6 +2,7 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useSlide } from "@/lib/motion";
 import "./scan-picker.css";
 
 type Item<T> = { id: T; name: string; title?: string };
@@ -12,6 +13,7 @@ type Item<T> = { id: T; name: string; title?: string };
  */
 export function ScanPicker<T extends string | number>({ label, items, value, onPick }: { label: string; items: Item<T>[]; value: T | null; onPick: (id: T) => void }) {
   const row = useRef<HTMLDivElement>(null);
+  useSlide(row);
   const [more, setMore] = useState({ left: false, right: false });
 
   const measure = useCallback(() => {

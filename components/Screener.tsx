@@ -9,6 +9,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Blend, Circle, CircleHel
 import { ChartShortcut } from "@/components/ChartShortcut";
 import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { publishList, saveList } from "@/lib/chart/list";
+import { useSlide } from "@/lib/motion";
 import { useRouter } from "next/navigation";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
@@ -222,6 +223,10 @@ export function Screener({
   // never waits for the page.
   const [pick, setPick] = useState<Tab>(tab);
   const pickSeq = useRef(0);
+  const tabRow = useRef<HTMLDivElement>(null);
+  const setupRow = useRef<HTMLDivElement>(null);
+  useSlide(tabRow, "::after");
+  useSlide(setupRow);
   useEffect(() => setPick(tab), [tab]);
   const [query, setQuery] = useKeptSearch("gd.query");
   const [view, setView] = useViewMode();
@@ -633,7 +638,7 @@ export function Screener({
       <div className="tabs signal-tabs">
         {/* Left and Right arrows move between the tabs; only the selected one is in the Tab order. */}
         <h1 className="sr-only">LuxBoom stock screener</h1>
-        <div className="tablist" role="tablist" aria-label="Signal" tabIndex={-1} onKeyDown={onTabKey}>
+        <div className="tablist" ref={tabRow} role="tablist" aria-label="Signal" tabIndex={-1} onKeyDown={onTabKey}>
           {TABS.map(([value, label]) => (
             <button
               key={value}
@@ -674,7 +679,7 @@ export function Screener({
       </div>
 
       {isSetup && (
-        <div className="setup-seg" role="group" aria-label="Setups">
+        <div className="setup-seg" ref={setupRow} role="group" aria-label="Setups">
           {SETUP_TABS.map(([value]) => (
             <button key={value} type="button" className="setup-seg-item" aria-pressed={pick === value} onClick={() => selectTab(value)}>
               {TAB_SHORT[value]}
