@@ -4,7 +4,7 @@ import { BackToScreener } from "@/components/BackToScreener";
 import { termsOutdated } from "@/lib/terms-check";
 import Link from "next/link";
 import { ChartCandlestick, ChevronLeft, ChevronRight, Globe, History, Info, Layers, ListFilter, TrendingUp } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChartLinksForm, MiniLuxSuperToggle } from "@/app/admin/chart-links-form";
 import { ExchangesForm } from "@/app/admin/exchanges-form";
 import { LookbackForm } from "@/app/admin/lookback-form";
@@ -19,6 +19,7 @@ import { AdminThemes } from "@/components/AdminThemes";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TopBar } from "@/components/TopBar";
 import { cache, readMeSnapshot, loadMe, loadPeople, type Me } from "@/lib/client-data";
+import { useSlide } from "@/lib/motion";
 import type { Person } from "@/lib/types";
 
 type Tab = "people" | "settings" | "lab" | "terms" | "security";
@@ -46,6 +47,8 @@ const SETTING_SECTIONS: { id: Section; label: string; hint: string; Icon: typeof
 // The middleware only lets admins reach this page, and the database only returns everyone's rows to admins.
 export function AdminApp({ demo }: { demo: boolean }) {
   const [tab, setTab] = useState<Tab>("people");
+  const tabRow = useRef<HTMLDivElement>(null);
+  useSlide(tabRow, "::after");
   const [section, setSection] = useState<Section | null>(null);
   const openSection = (s: Section | null) => {
     setSection(s);
@@ -107,7 +110,7 @@ export function AdminApp({ demo }: { demo: boolean }) {
           </p>
         )}
 
-        <div className="tabs admin-tabs" role="tablist" aria-label="Admin">
+        <div className="tabs admin-tabs" ref={tabRow} role="tablist" aria-label="Admin">
           {TABS.map(([value, label]) => (
             <button
               key={value}

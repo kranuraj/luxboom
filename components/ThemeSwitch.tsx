@@ -1,7 +1,8 @@
 "use client";
 
 import { Monitor, Moon, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSlide } from "@/lib/motion";
 
 type Mode = "light" | "dark" | "system";
 
@@ -22,6 +23,9 @@ export function ThemeSwitch({ noSystem = false }: { noSystem?: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const row = useRef<HTMLDivElement>(null);
+  useSlide(row);
+
   const pick = (m: Mode) => {
     setMode(m);
     document.documentElement.dataset.theme = m;
@@ -29,7 +33,7 @@ export function ThemeSwitch({ noSystem = false }: { noSystem?: boolean }) {
   };
 
   return (
-    <div className="theme-switch" role="radiogroup" aria-label="Appearance">
+    <div className="theme-switch" ref={row} role="radiogroup" aria-label="Appearance">
       {MODES.filter(([m]) => !noSystem || m !== "system").map(([m, label, Icon]) => (
         <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => pick(m)}>
           <Icon size={16} strokeWidth={1.9} aria-hidden="true" />

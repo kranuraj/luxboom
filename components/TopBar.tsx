@@ -11,6 +11,7 @@ import { forgetMeSnapshot } from "@/lib/client-data";
 import { Avatar } from "@/components/Avatar";
 import { Wordmark } from "@/components/Marks";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
+import { useSlide } from "@/lib/motion";
 import type { Exchange, Viewer } from "@/lib/types";
 
 type Props = {
@@ -29,6 +30,8 @@ type Props = {
 
 export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo, children, menuNote }: Props) {
   const menuRef = useRef<HTMLDetailsElement>(null);
+  const exRef = useRef<HTMLDivElement>(null);
+  useSlide(exRef);
 
   // Close the account menu on a tap or click anywhere outside it, or with Escape.
   useEffect(() => {
@@ -66,7 +69,7 @@ export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo,
 
         <div className="topbar-center">
           {showSwitch && exchange && onExchange && exchanges && (
-            <div className="segmented" role="group" aria-label="Exchange">
+            <div className="segmented" role="group" aria-label="Exchange" ref={exRef}>
               {exchanges.map((ex) => (
                 <button key={ex} type="button" aria-pressed={ex === exchange} onClick={() => onExchange(ex)}>
                   {ex}

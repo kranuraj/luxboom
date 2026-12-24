@@ -1,6 +1,7 @@
 "use client";
 
 import { Star } from "lucide-react";
+import { pop } from "@/lib/motion";
 import { canAdd, inWatchlist, MEMBER_LIMIT, toggleItem, useWatchlists } from "@/lib/watchlist";
 
 /** Adds a stock to (or takes it off) the member's watch list. Filled when it's on the list. */
@@ -20,6 +21,7 @@ export function WatchStar({ demo, exchange, symbol, size = 15, className = "watc
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
+        if (!on) pop(e.currentTarget.firstElementChild);
         void toggleItem({ exchange, symbol });
       }}
     >
