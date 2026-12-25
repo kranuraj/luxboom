@@ -11,19 +11,19 @@ const headers = async (page: Page) =>
 
 test.beforeEach(async ({ page }) => {
   await allColumns(page);
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   await expect(stockRows(page).first()).toBeVisible();
   await settled(page);
 });
 
 test("opens on GD Breakout with its columns", async ({ page }) => {
-  await expect(page.getByRole("tab", { name: "GD Breakout" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Breakout" })).toHaveAttribute("aria-selected", "true");
   expect(await headers(page)).toEqual(["Stock", "GD", "Breakout", "LTP", "EMA order", "Volume", "Delta", "ADR %", "RSI", "52W High"]);
 });
 
 test("GD tab has the same columns without Breakout and Delta", async ({ page }) => {
-  await page.getByRole("tab", { name: "GD", exact: true }).click();
-  await expect(page.getByRole("tab", { name: "GD", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Green Dot", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Green Dot", exact: true })).toHaveAttribute("aria-selected", "true");
   expect(await headers(page)).toEqual(["Stock", "GD", "LTP", "EMA order", "Volume", "ADR %", "RSI", "52W High"]);
 });
 
@@ -84,11 +84,11 @@ test("filter chips toggle on and off", async ({ page }) => {
 test("exchange switch moves between NSE and BSE", async ({ page }) => {
   const group = page.getByRole("group", { name: "Exchange" });
   await group.getByRole("button", { name: "BSE" }).click();
-  await expect(page).toHaveURL(/\?ex=BSE$/);
+  await expect(page).toHaveURL(/[?&]ex=BSE$/);
   await expect(group.getByRole("button", { name: "BSE" })).toHaveAttribute("aria-pressed", "true");
   await expect(stockRows(page).first()).toBeVisible();
   await group.getByRole("button", { name: "NSE" }).click();
-  await expect(page).toHaveURL(/\?ex=NSE$/);
+  await expect(page).toHaveURL(/[?&]ex=NSE$/);
 });
 
 test("Share makes an image of the day's stocks", async ({ page }) => {
@@ -129,7 +129,7 @@ test("a stock opens LuxChart by default, or TradingView once chosen in the profi
   await choice.getByRole("radio", { name: "TradingView" }).click();
   // TradingView itself can't load in the tests: answer for it.
   await page.context().route("https://www.tradingview.com/**", (r) => r.fulfill({ body: "TradingView" }));
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   await page.locator("tbody .symbol").first().waitFor();
   const [tv] = await Promise.all([page.context().waitForEvent("page"), page.locator("tbody .symbol").first().click()]);
   await expect.poll(() => tv.url()).toContain("tradingview.com/chart/?symbol=NSE");
@@ -145,7 +145,7 @@ test("columns stay put when filters change the rows", async ({ page }) => {
     if (await empty.count()) return;
     await expect.poll(columnEdges).toEqual(before);
   };
-  for (const tab of ["GD Breakout", "GD"]) {
+  for (const tab of ["Breakout", "Green Dot"]) {
     await page.getByRole("tab", { name: tab, exact: true }).click();
     await expect(stockRows(page).first()).toBeVisible();
     await settled(page);
@@ -212,7 +212,7 @@ test("FnO keeps only stocks with futures & options", async ({ page }) => {
 });
 
 test("Daily / Weekly dropdown: Daily by default, Weekly switches the list and the address", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   const tf = page.getByRole("button", { name: /^Timeframe:/ });
   await expect(tf).toHaveAccessibleName("Timeframe: Daily");
   await expect((await filters(page)).getByRole("button", { name: /^\d+ days$/ })).toBeVisible();
@@ -223,16 +223,16 @@ test("Daily / Weekly dropdown: Daily by default, Weekly switches the list and th
   await expect((await filters(page)).getByRole("button", { name: /^\d+ weeks$/ })).toBeVisible();
   await done(page);
   await expect(page.locator("tbody tr").first()).toBeVisible();
-  // The RS tab shares the choice.
-  await page.getByRole("tab", { name: "RS" }).click();
+  // The Strength list shares the choice.
+  await page.getByRole("tab", { name: "Strength" }).click();
   await expect(page.getByRole("button", { name: /^Timeframe:/ })).toHaveAccessibleName("Timeframe: Weekly");
   await expect(page.getByRole("columnheader", { name: "Week vs mkt" })).toBeVisible();
 });
 
 test("RT tab lists retests with status, trigger and inside candles; filters work", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("tab", { name: "RT", exact: true }).click();
-  await expect(page.getByRole("tab", { name: "RT" })).toHaveAttribute("aria-selected", "true");
+  await page.goto("/?tab=breakout");
+  await page.getByRole("tab", { name: "Retest", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Retest" })).toHaveAttribute("aria-selected", "true");
   const rows = page.locator(".table-scroll .row");
   await expect(rows.first()).toBeVisible();
   const all = await rows.count();
@@ -254,15 +254,15 @@ test("RT tab lists retests with status, trigger and inside candles; filters work
 });
 
 test("RT share button makes an image (admin)", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("tab", { name: "RT", exact: true }).click();
+  await page.goto("/?tab=breakout");
+  await page.getByRole("tab", { name: "Retest", exact: true }).click();
   await page.locator(".table-scroll .row").first().waitFor();
   await page.getByRole("button", { name: "Share the retests as an image" }).click();
   await expect(page.getByRole("dialog").locator("img")).toBeVisible();
 });
 
 test("column sort works within each day: high to low, low to high, then back to A–Z", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
   // ADR % per row, grouped by the day rows above them.
   const groups = () =>
@@ -287,7 +287,7 @@ test("column sort works within each day: high to low, low to high, then back to 
 });
 
 test("ADR % is coloured by band", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   const pill = page.locator(".adr-pill").first();
   await expect(pill).toBeVisible();
   const value = parseFloat((await pill.textContent()) ?? "");
@@ -296,14 +296,14 @@ test("ADR % is coloured by band", async ({ page }) => {
 });
 
 test("RT and RS columns sort within each day, and RS has a Stacked EMAs filter", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("tab", { name: "RT", exact: true }).click();
+  await page.goto("/?tab=breakout");
+  await page.getByRole("tab", { name: "Retest", exact: true }).click();
   const rtHead = page.locator('table[data-tab="rt"] thead');
   for (const label of ["Tight", "Setup", "EMA order", "ADR %", "RSI"]) await expect(rtHead.getByRole("button", { name: label })).toBeVisible();
   await rtHead.getByRole("button", { name: "RSI" }).click();
   await expect(rtHead.getByRole("columnheader", { name: "RSI" })).toHaveAttribute("aria-sort", "descending");
 
-  await page.getByRole("tab", { name: "RS", exact: true }).click();
+  await page.getByRole("tab", { name: "Strength", exact: true }).click();
   const rsHead = page.locator('table[data-tab="rs"] thead');
   await rsHead.getByRole("button", { name: "Trend" }).click({ force: true }); // lands on the pinned copy above it, which passes it on
   await expect(rsHead.getByRole("columnheader", { name: "Trend" })).toHaveAttribute("aria-sort", "descending");
@@ -313,15 +313,15 @@ test("RT and RS columns sort within each day, and RS has a Stacked EMAs filter",
 
 test("Themes on a computer shows movers, mood trend, top setups and breadth beside the mood", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/");
-  await page.getByRole("tab", { name: "Themes", exact: true }).click();
+  await page.goto("/?tab=breakout");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Themes" }).click();
   for (const h of ["Theme movers", "Mood trend", "Top setups", "Breadth"]) await expect(page.getByRole("heading", { name: new RegExp(`^${h}`) })).toBeVisible();
 });
 
 test("on a computer, the Market mood title folds the mood and the four cards together", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/");
-  await page.getByRole("tab", { name: "Themes", exact: true }).click();
+  await page.goto("/?tab=breakout");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Themes" }).click();
   await expect(page.getByRole("heading", { name: /^Breadth/ })).toBeVisible();
   await page.locator(".mood-summary").click();
   await expect(page.getByRole("heading", { name: /^Breadth/ })).toBeHidden();
@@ -330,7 +330,7 @@ test("on a computer, the Market mood title folds the mood and the four cards tog
 });
 
 test("the chart steps through the tab you came from, with its filters and order", async ({ page }) => {
-  await page.getByRole("tab", { name: /GD Breakout/ }).click();
+  await page.getByRole("tab", { name: "Breakout" }).click();
   const all = await page.locator("tbody .symbol").count();
   await page.getByPlaceholder("Search", { exact: true }).fill("A");
   const symbols = page.locator("tbody .symbol");
@@ -347,8 +347,8 @@ test("the chart steps through the tab you came from, with its filters and order"
 });
 
 test("every tab has an RSI 70+ filter that narrows the list and clears again", async ({ page }) => {
-  await page.goto("/");
-  for (const tab of ["GD Breakout", "GD", "RT", "RS"]) {
+  await page.goto("/?tab=breakout");
+  for (const tab of ["Breakout", "Green Dot", "Retest", "Strength"]) {
     await page.getByRole("tab", { name: tab, exact: true }).click();
     const rows = page.locator("tbody tr");
     await expect(rows.first()).toBeVisible();
@@ -365,7 +365,7 @@ test("every tab has an RSI 70+ filter that narrows the list and clears again", a
 
 test("on a computer the charts button switches 3 and 2 in a row", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   const charts = page.getByRole("group", { name: "Show as" }).getByRole("button", { name: /Charts/ });
   await charts.click();
   const grid = page.locator(".mini-grid");
@@ -404,7 +404,7 @@ test("the app's start page shows the splash, then the chart straight away; Back 
 });
 
 test("computers: a click on a stock name opens LuxChart in a new tab as a plain link (no pop-up to block)", async ({ page, context }) => {
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   const link = page.locator("a.symbol").first();
   await expect(link).toBeVisible();
   const [tab] = await Promise.all([context.waitForEvent("page"), link.click()]);
@@ -420,9 +420,9 @@ test("computers: the LuxChart button opens the last chart in a new tab, even whe
     window.open = () => null;
     localStorage.setItem("lb_last_chart", JSON.stringify({ exchange: "NSE", symbol: "INFY" }));
   });
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   const tab = context.waitForEvent("page");
-  await page.getByRole("link", { name: "LuxChart" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Chart" }).click();
   await expect(await tab).toHaveURL(/\/chart\/NSE\/INFY/);
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/tab=breakout$/);
 });

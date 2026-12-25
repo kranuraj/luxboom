@@ -1,0 +1,142 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Today (the start page) and the main menu, on a computer and on a phone.
+
+const phone = (page: Page) => (page.viewportSize()?.width ?? 0) < 760;
+const card = (page: Page, name: string | RegExp) => page.getByRole("region", { name });
+const fresh = (page: Page) => card(page, /^New (today|on )/);
+const menu = (page: Page, name: string) =>
+  phone(page) ? page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name, exact: true }) : page.getByRole("navigation", { name: "Main" }).getByRole("link", { name, exact: true });
+/** The list open under Stocks, whichever way this screen shows it. */
+const openList = (page: Page, name: string) =>
+  phone(page)
+    ? expect(page.getByRole("group", { name: "Stock lists" }).getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true")
+    : expect(page.getByRole("tab", { name, exact: true })).toHaveAttribute("aria-selected", "true");
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("lb_watchlists")) return;
+    localStorage.setItem("lb_watchlists", JSON.stringify([{ id: "a", name: "Mine", items: ["HAL", "TITAN", "BEL", "CDSL", "INFY"].map((symbol) => ({ exchange: "NSE", symbol })) }]));
+  });
+  await page.goto("/");
+  await expect(fresh(page)).toBeVisible();
+});
+
+test("the site opens on Today: health in a sentence, what is new, themes, the watch list and setups", async ({ page }) => {
+  await expect(menu(page, "Today")).toHaveAttribute("aria-current", "page");
+  const health = page.locator(".td-health");
+  await expect(health).toContainText(/The market is\s*(Healthy|Mixed|Weak)/);
+  await expect(health).toContainText(/\d+% of stocks are above their 50-day average/);
+  await expect(page.getByRole("heading", { name: "Stages (weekly)" })).toBeHidden();
+  await health.locator("summary").click();
+  for (const h of ["52W highs vs lows", "Stocks up vs down", "Above their 50 EMA", "Stages (weekly)"]) await expect(health.getByRole("heading", { name: h })).toBeVisible();
+  await expect(card(page, "Strongest themes").getByRole("listitem")).toHaveCount(4);
+  await expect(card(page, "Your watch list").getByRole("listitem")).toHaveCount(4);
+  await expect(card(page, "Best setups in strong themes").getByRole("link").first()).toHaveAttribute("href", /^\/chart\/NSE\//);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("each number opens its own list, and the breakout count is that list's latest day", async ({ page }) => {
+  const count = Number(await fresh(page).getByRole("button", { name: /^Breakouts/ }).locator(".td-n").innerText());
+  for (const [row, list] of [["Breakouts", "Breakout"], ["Green Dots", "Green Dot"], ["Retests", "Retest"], ["Strength highs", "Strength"]] as const) {
+    await expect(fresh(page).getByRole("button", { name: new RegExp(`^${row}`) }).locator(".td-n")).toHaveText(/^\d+$/);
+    await fresh(page).getByRole("button", { name: new RegExp(`^${row}`) }).click();
+    await openList(page, list);
+    await expect(page.locator("tbody .symbol").first()).toBeVisible();
+    if (list === "Breakout") await expect(page.locator("tbody .group-count").first()).toHaveText(new RegExp(`^${count} stock`));
+    await menu(page, "Today").click();
+    await expect(fresh(page)).toBeVisible();
+  }
+});
+
+test("Today counts daily signals even when the lists are on weekly", async ({ page }) => {
+  const count = await fresh(page).getByRole("button", { name: /^Breakouts/ }).innerText();
+  await page.goto("/?tf=w");
+  await expect(fresh(page).getByRole("button", { name: /^Breakouts/ })).toHaveText(count.replace(/\n/g, ""), { useInnerText: false });
+  await fresh(page).getByRole("button", { name: /^Breakouts/ }).click();
+  await expect(page.getByRole("button", { name: /^Timeframe:/ })).toHaveAccessibleName("Timeframe: Daily");
+});
+
+test("a theme opens its stocks; All opens Themes, All setups its Setups list", async ({ page }) => {
+  await card(page, "Strongest themes").getByRole("listitem").first().getByRole("button").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await card(page, "Strongest themes").getByRole("button", { name: /^Strongest themes: All/ }).click();
+  await expect(page.getByRole("list", { name: /^Themes/ })).toBeVisible();
+  await menu(page, "Today").click();
+  await card(page, "Best setups in strong themes").getByRole("button", { name: /All/ }).click();
+  await expect(page.getByRole("dialog", { name: "Setups in strong themes" })).toBeVisible();
+});
+
+test("the watch list shows today's signals first and opens in full", async ({ page }) => {
+  await expect(card(page, "Your watch list").getByRole("listitem").first()).toContainText(/Breakout|Green Dot/);
+  await card(page, "Your watch list").getByRole("button", { name: /Open/ }).click();
+  await expect(page).toHaveURL(/tab=watch/);
+  await expect(page.locator(".watch-row")).toHaveCount(5);
+});
+
+test("search finds any stock and opens its chart; Back returns to Today", async ({ page }) => {
+  if (phone(page)) await page.locator(".topbar-end > .nav-search").click();
+  else await page.getByRole("button", { name: "Search a stock" }).click();
+  const box = page.getByRole("dialog", { name: "Search stocks" });
+  await box.getByRole("textbox", { name: "Search stocks" }).or(box.getByRole("searchbox", { name: "Search stocks" })).fill("TCS");
+  await expect(box.getByRole("option").first()).toContainText("TCS");
+  await page.keyboard.press("Escape");
+  await expect(box).toHaveCount(0);
+  if (phone(page)) await page.locator(".topbar-end > .nav-search").click();
+  else await page.getByRole("button", { name: "Search a stock" }).click();
+  await page.keyboard.type("TCS");
+  await box.getByRole("option").first().click();
+  await expect(page).toHaveURL(/\/chart\/NSE\/TCS/);
+  await page.goBack();
+  await expect(fresh(page)).toBeVisible();
+});
+
+test("Stocks opens the list last open, and nothing from the old tabs is lost", async ({ page }) => {
+  await menu(page, "Stocks").click();
+  await openList(page, "Breakout");
+  const lists = phone(page) ? page.getByRole("group", { name: "Stock lists" }).getByRole("button") : page.getByRole("tab");
+  await expect(lists).toHaveText(["Green Dot", "Breakout", "Retest", "Strength", "Scans"]);
+  await lists.nth(4).click();
+  await expect(page).toHaveURL(/tab=scan/);
+  await expect(page.getByRole("group", { name: "Scans" })).toBeVisible();
+  await menu(page, "Themes").click();
+  await expect(page.getByRole("list", { name: /^Themes/ })).toBeVisible();
+  await menu(page, "Stocks").click();
+  await openList(page, "Scans");
+  // Reload and old links keep working.
+  await page.reload();
+  await openList(page, "Scans");
+  await page.goto("/?tab=breakout");
+  await openList(page, "Breakout");
+});
+
+test("computers: the menu is on the other pages too, as links back; Help is in the account menu", async ({ page }) => {
+  test.skip(phone(page), "computer layout");
+  await page.getByRole("tab", { name: "Strength" }).or(menu(page, "Stocks")).first().click();
+  await page.getByRole("tab", { name: "Strength" }).click();
+  await expect(page).toHaveURL(/tab=rs/);
+  await page.goto("/admin");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.getByRole("link", { name: "Themes" })).toBeVisible();
+  await nav.getByRole("link", { name: "Stocks" }).click();
+  await openList(page, "Strength");
+  await page.locator(".menu > summary").click();
+  await expect(page.locator(".menu-panel").getByRole("link", { name: "Help" })).toBeVisible();
+  await expect(page.locator(".menu-panel").getByRole("link", { name: "Model Book" })).toBeVisible();
+});
+
+test("the five lists and the bottom bar fit small phones", async ({ page }) => {
+  test.skip(!phone(page), "phone layout");
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 740 });
+    for (const url of ["/", "/?tab=breakout"]) {
+      await page.goto(url);
+      await expect(page.locator(".td-card, tbody .symbol").first()).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${url} at ${width}`).toBeLessThanOrEqual(0);
+      const cut = await page.locator(".setup-seg-item, .pnav-label").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline").map((e) => e.textContent));
+      expect(cut, `cut off at ${width}`).toEqual([]);
+    }
+  }
+});

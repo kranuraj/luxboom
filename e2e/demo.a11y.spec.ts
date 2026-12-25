@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 // Automated accessibility scan (WCAG 2.1 A and AA) of every page in the demo build.
-const PAGES = ["/", "/?tab=dot", "/?tab=themes", "/?tab=rs", "/login", "/terms", "/privacy", "/help", "/admin", "/profile", "/no-such-page"];
+const PAGES = ["/", "/?tab=breakout", "/?tab=dot", "/?tab=rt", "/?tab=scan", "/?tab=watch", "/?tab=themes", "/?tab=rs", "/login", "/terms", "/privacy", "/help", "/admin", "/profile", "/no-such-page"];
 
 for (const path of PAGES) {
   test(`no WCAG A/AA violations on ${path}`, async ({ page }) => {

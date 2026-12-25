@@ -73,7 +73,7 @@ test("a filter in use shows beside the button and comes off with a tap", async (
 
 test("hiding the sorted column takes its sort off; Escape closes a menu first, then the panel", async ({ page }) => {
   test.skip(phone(page), "computer layout");
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   await page.locator(".table-scroll [data-sort=adr]").click();
   await page.getByRole("button", { name: "Columns", exact: true }).click();
   await page.getByRole("dialog", { name: "Columns" }).getByRole("button", { name: "ADR %" }).click();

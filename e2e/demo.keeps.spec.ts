@@ -50,9 +50,9 @@ test.describe("computer", () => {
     const now = () => page.locator('#results button[aria-pressed="true"]').allInnerTexts();
     const set = await now();
     expect(set.map((t) => t.trim())).toContain(name);
-    await page.locator("#tab-rs").click();
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Stocks" }).click();
     await expect(symbols(page).first()).toBeVisible();
-    await page.locator("#tab-themes").click();
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Themes" }).click();
     await expect.poll(now).toEqual(set);
   });
 
@@ -80,7 +80,7 @@ test.describe("computer", () => {
 test("grid view: a click anywhere on a card opens its chart, even with pop-ups blocked; the star only stars", async ({ page, context }) => {
   // A pop-up blocker stops scripted windows; a click on a real link still opens.
   await page.addInitScript(() => { window.open = () => null; });
-  await open(page, "/");
+  await open(page, "/?tab=breakout");
   await page.locator(".view-toggle button").nth(1).click();
   const card = page.locator(".mini-card").nth(1);
   const symbol = (await card.locator(".symbol").innerText()).trim();
@@ -139,7 +139,7 @@ test.describe("phone", () => {
   });
 
   test("phone: a tap on a small chart opens the big one, and Back returns to the grid", async ({ page }) => {
-    await open(page, "/");
+    await open(page, "/?tab=breakout");
     await page.locator(".view-toggle button").nth(1).tap();
     await page.locator(".mini-card").first().tap({ position: { x: 150, y: 150 } });
     await page.waitForURL(/\/chart\/NSE\//);

@@ -7,8 +7,8 @@ const rows = (page: import("@playwright/test").Page) => page.locator("#rs-result
 
 test("RS tab opens with RS line new high on and results grouped by session", async ({ page }) => {
   await allColumns(page);
-  await page.goto("/");
-  await page.getByRole("tab", { name: "RS" }).click();
+  await page.goto("/?tab=breakout");
+  await page.getByRole("tab", { name: "Strength" }).click();
   await expect(page).toHaveURL(/tab=rs/);
   const flag = (await openFilters(page)).getByRole("button", { name: / – RS line new high$/ });
   await expect(flag).toHaveAttribute("aria-pressed", "true");
@@ -67,13 +67,13 @@ test("a filter set with no matches says so and offers Reset", async ({ page }) =
 test("RS rows link to the in-app chart and the tab is reachable by arrow keys", async ({ page }) => {
   await page.goto("/?tab=rs");
   await expect(rows(page).first().locator("a.symbol")).toHaveAttribute("href", /^\/chart\/NSE\/[^/?]+$/);
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   // GD Breakout → RT → RS.
-  await page.getByRole("tab", { name: "GD Breakout" }).focus();
+  await page.getByRole("tab", { name: "Breakout" }).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tab", { name: "RT" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Retest" })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tab", { name: "RS" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Strength" })).toHaveAttribute("aria-selected", "true");
 });
 
 test("RS FnO chip narrows the results to F&O stocks", async ({ page }) => {

@@ -64,7 +64,7 @@ test("Themes tab lists the baskets, the members switch, and missing symbols", as
   await expect(list.getByText("Defence", { exact: true })).toBeVisible();
   await expect(list.getByText("Railways", { exact: true })).toBeVisible();
   await expect(page.getByText(/Not found: OLDNAME/)).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: /Show the Themes tab to members/ })).toBeDisabled();
+  await expect(page.getByRole("checkbox", { name: /Show the Themes page to members/ })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Add theme" })).toBeDisabled();
 
   await page.getByRole("searchbox", { name: "Search themes" }).fill("irctc");
@@ -101,7 +101,7 @@ test("Profile → Appearance switches the whole site to dark and remembers it", 
   const group = page.getByRole("radiogroup", { name: "Appearance" });
   await group.getByRole("radio", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.goto("/profile");
   await page.getByRole("radiogroup", { name: "Appearance" }).getByRole("radio", { name: "Light" }).click();
