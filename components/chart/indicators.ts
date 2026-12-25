@@ -1009,24 +1009,6 @@ function rsColor(t: Num, pal: Palette) {
   return pal.rsNeutral;
 }
 
-/** LuxRS's trend background, behind LuxRS and DVRS: above 20 bullish, below −20 bearish. */
-function trendBackground(
-  ctx: CanvasRenderingContext2D,
-  trend: Num[],
-  from: number,
-  to: number,
-  x: (i: number) => number,
-  half: number,
-  height: number,
-  [bull, bear, neutral]: [string, string, string],
-) {
-  const color = (i: number) => {
-    const t = trend[i];
-    return t === null ? null : t > 20 ? bull : t < -20 ? bear : neutral;
-  };
-  fillColumns(ctx, Math.max(from - 1, 0), Math.min(to, trend.length), color, x, half, height);
-}
-
 function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis }: IndicatorDrawParams): boolean {
   const ext = indicator.extendData as Extend | undefined;
   const r = ext?.p.rs;
@@ -1046,7 +1028,19 @@ function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis
     ctx.fillText("LuxRS starts after 20 trading days", bounding.width / 2, bounding.height / 2 + 10);
   }
 
-  trendBackground(ctx, r.trend, from, to, x, barSpace.halfBar, bounding.height, [pal.bgBull, pal.bgBear, pal.bgNeutral]);
+  // Trend background: above 20 bullish, below −20 bearish.
+  fillColumns(
+    ctx,
+    Math.max(from - 1, 0),
+    end,
+    (i) => {
+      const t = r.trend[i];
+      return t === null ? null : t > 20 ? pal.bgBull : t < -20 ? pal.bgBear : pal.bgNeutral;
+    },
+    x,
+    barSpace.halfBar,
+    bounding.height,
+  );
 
   // Cloud between the fast EMA and slow SMA of the RS line.
   for (let i = Math.max(from, 1); i < Math.min(to + 1, r.rs.length); i++) {
@@ -1107,7 +1101,12 @@ function drawDvrs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAx
   const { rs, avg } = d;
   const show = ext.boom;
   const inView = (i: number) => i >= from - 1 && i <= to;
-  if (show.dvrsBg && ext.p.rs) trendBackground(ctx, ext.p.rs.trend, from, to, x, barSpace.halfBar, bounding.height, [pal.dvrsBgBull, pal.dvrsBgBear, pal.dvrsBgNeutral]);
+  // Background: DVRS's own reading of its line (lib/chart/dvrs.ts), not LuxRS's.
+  const { bg } = d;
+  if (show.dvrsBg && bg) {
+    const tint: Record<string, string> = { g: pal.dvrsBgBull, r: pal.dvrsBgBear, n: pal.dvrsBgNeutral };
+    fillColumns(ctx, Math.max(from - 1, 0), Math.min(to, bg.length), (i) => tint[bg[i]] ?? null, x, barSpace.halfBar, bounding.height);
+  }
   // Filled between the line and its average, split where they cross.
   const piece = (up: boolean, pts: [number, number][]) => {
     ctx.fillStyle = up ? pal.dvrsAbove : pal.dvrsBelow;

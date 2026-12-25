@@ -68,6 +68,7 @@ export function buildPayload(
       avg: line(scaled(d.avg, kd)),
       up: at(d.up),
       down: at(d.down),
+      bg: d.bg,
       newHigh: at(d.newHigh),
       beforePrice: at(d.beforePrice),
       rating,
