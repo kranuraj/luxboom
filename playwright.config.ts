@@ -31,8 +31,8 @@ export default defineConfig({
     },
     {
       name: "demo-mobile",
-      // The motion tests run at both sizes: each has its phone and its computer part.
-      testMatch: /demo\.(mobile|motion)\.spec\.ts/,
+      // These run at both sizes: the motion and theme-tag tests cover phones and computers.
+      testMatch: /demo\.(mobile|motion|theme-tags)\.spec\.ts/,
       use: { ...devices["Pixel 7"], baseURL: `http://localhost:${DEMO_PORT}` },
     },
     {

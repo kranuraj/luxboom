@@ -1,0 +1,92 @@
+/* Themes beside a stock, the Themes filter, and the list of a theme's stocks (screener and chart). */
+.theme-tags { display: inline-flex; gap: 4px; max-width: 100%; vertical-align: middle; }
+button.stock-theme-tag { border: 0; font-family: inherit; line-height: 1.6; cursor: pointer; }
+button.stock-theme-tag:hover { text-decoration: underline; text-underline-offset: 2px; }
+button.stock-theme-tag:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.theme-more { font-weight: 700; }
+@media (max-width: 720px) {
+  .theme-tags { display: flex; }
+}
+/* A bigger tap area than the small tag shows, without making the row taller. */
+@media (pointer: coarse) {
+  .row button.stock-theme-tag { position: relative; overflow: visible; max-width: none; }
+  .row button.stock-theme-tag::after { content: ""; position: absolute; inset: -5px -10px -9px -6px; }
+}
+
+.theme-pick { width: 270px; display: flex; flex-direction: column; padding: 8px; }
+.theme-pick ul { list-style: none; margin: 6px 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; min-height: 60px; }
+.theme-pick li { display: flex; align-items: center; }
+.theme-pick li .chip-option { flex: 1; min-width: 0; padding: 7px 8px; }
+.theme-pick li .chip-option-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.theme-pick li[data-exc] .chip-option-label { text-decoration: line-through; color: var(--ink-3); }
+.theme-pick-label { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.theme-pick-hint { margin: 8px 4px 0; font-size: 11.5px; color: var(--ink-3); }
+.theme-pick-hint svg { vertical-align: -1px; }
+.theme-pick-search { display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--rule); border-radius: var(--radius-sm); color: var(--ink-3); }
+.theme-pick-search:focus-within { border-color: var(--ink-3); }
+.theme-pick-search input { flex: 1; min-width: 0; height: 34px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; outline: none; }
+.theme-pick-box { display: grid; place-items: center; flex: none; width: 16px; height: 16px; border: 1.5px solid var(--ink-3); border-radius: 4px; }
+.chip-option[aria-pressed="true"] .theme-pick-box { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.theme-pick-not { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-3); cursor: pointer; }
+.theme-pick-not:hover { background: var(--bg-sub); color: var(--ink); }
+.theme-pick-not[aria-pressed="true"] { color: var(--danger); background: var(--bg-sub); }
+.theme-pick-not:focus-visible, .theme-pick-clear:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.theme-pick-none { padding: 10px 8px; font-size: 13px; color: var(--ink-3); }
+.theme-pick-clear { flex: none; height: 34px; border: 0; border-top: 1px solid var(--rule); background: none; color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.theme-pick-clear:disabled { color: var(--ink-3); cursor: default; }
+@media (pointer: coarse) {
+  .theme-pick-not { width: 44px; height: 44px; }
+  /* 16px: iPhones zoom the page into smaller boxes. */
+  .theme-pick-search input { height: 42px; font-size: 16px; }
+}
+
+/* Above the chart's bars and the phone's bottom bar. */
+.theme-panel { z-index: 95; }
+.theme-panel .drawer-panel { padding-top: calc(12px + env(safe-area-inset-top, 0px)); padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); color: var(--ink); }
+.theme-panel .drawer-panel:focus { outline: none; }
+.tp-back { display: inline-flex; align-items: center; gap: 2px; min-height: 40px; margin-left: -6px; padding: 0 10px 0 2px; border: 0; border-radius: 8px; background: none; color: var(--green); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.tp-back:hover { background: var(--bg-sub); }
+.tp-back:focus { outline: none; }
+.tp-back:focus-visible { background: var(--bg-sub); outline: 2px solid var(--ink); outline-offset: -2px; }
+.theme-panel h2 { margin: 6px 0 4px; font-size: 20px; font-weight: 650; }
+.tp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 12px; font-size: 12.5px; color: var(--ink-3); }
+.tp-meta .stock-theme-tag { margin: 0; font-size: 11px; }
+.tp-homes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; font-size: 12.5px; color: var(--ink-3); }
+.tp-periods { margin-bottom: 8px; }
+.tp-stocks { list-style: none; margin: 0; padding: 0; }
+.tp-stocks li { display: flex; align-items: center; border-bottom: 1px solid var(--rule); }
+.tp-stocks li[data-here] { background: var(--bg-sub); }
+.tp-stocks a { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 9px 4px; color: inherit; text-decoration: none; }
+.tp-stocks a:hover strong { text-decoration: underline; text-underline-offset: 2px; }
+.tp-stocks a:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 6px; }
+.tp-name, .tp-nums { display: grid; gap: 1px; font-size: 12px; color: var(--ink-3); }
+.tp-name { flex: 1; min-width: 0; }
+.tp-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-name strong { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.tp-nums { flex: none; text-align: right; font-size: 13px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.tp-nums .up { color: var(--green); }
+.tp-nums .down { color: var(--danger); }
+
+/* The stock's themes, in the chart's top-left corner. Only the names take clicks; the chart around them doesn't lose any. */
+.ct-themes { position: absolute; top: 6px; left: 8px; z-index: 3; max-width: calc(100% - 340px); pointer-events: none; }
+.ct-themes[data-below] { top: 30px; }
+.ct-themes .theme-tags { flex-wrap: wrap; }
+.ct-themes button.stock-theme-tag { margin: 0; padding: 1px 8px; font-size: 11.5px; max-width: 200px; pointer-events: auto; }
+@media (max-width: 720px) {
+  /* Under the ADR / RSI strip. */
+  .ct-themes { top: 24px; left: 6px; max-width: 70%; }
+  .ct-themes[data-below] { top: 48px; }
+}
+
+/* Smaller laptops: the filter row makes room for "Themes", so it stays on one line; what still doesn't
+   fit wraps instead of running past the page edge. */
+@media (min-width: 1000px) and (max-width: 1359px) {
+  .filters .theme-pick-label { max-width: 92px; }
+  .filters .chips { gap: 5px; }
+  .filters .chips .chip:not(.rs-clear) { padding: 0 8px; }
+}
+@media (min-width: 1100px) {
+  /* The search box gives up its spare width before a chip has to wrap. */
+  .filters:has(> .chips) .search { flex: 0 99999 250px; min-width: 130px; }
+  .filters > .chips { flex: 0 1 auto; min-width: 0; }
+}

@@ -9,12 +9,13 @@ import { pickChart } from "@/components/ChartPicker";
 import { AdrPill } from "@/components/AdrPill";
 import { RsiPill } from "@/components/RsiPill";
 import { ArrowUpRight, Check, ChevronDown, Info, RotateCcw, Search, Share2 } from "lucide-react";
-import { Fragment, type KeyboardEvent as ReactKeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { publishList } from "@/lib/chart/list";
 import { EmaOrder } from "@/components/EmaOrder";
 import { SortHead } from "@/components/SortHead";
 import { isStacked } from "@/lib/ema";
 import { byValue, emaScore, nextSort, type SortState } from "@/lib/sort";
+import { useThemeTags } from "@/components/useThemeTags";
 import { TableLoader } from "@/components/TableLoader";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { dayLabel, shortDate } from "@/lib/dates";
@@ -110,6 +111,7 @@ const goodFilters = (f: RsFilters) => Boolean(f?.ts?.mode && f.ms?.mode && Array
 const sameFilter = (a: ScoreFilter, b: ScoreFilter) => JSON.stringify(a) === JSON.stringify(b);
 
 type Props = {
+  showThemes?: boolean;
   exchange: Exchange;
   today: string;
   demo: boolean;
@@ -122,7 +124,7 @@ type Props = {
   onTimeframe?: (tf: Timeframe) => void;
 };
 
-export function RsScreener({ exchange, today, demo, benchmarkName, canShare = false, timeframe = "D", onTimeframe }: Props) {
+export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = false, canShare = false, timeframe = "D", onTimeframe }: Props) {
   const [sharing, setSharing] = useState<ShareRequest | null>(null);
   const [view, setView] = useViewMode();
   const closeShare = useCallback(() => setSharing(null), []);
@@ -134,6 +136,8 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
   const [stackedOnly, setStackedOnly] = useKept("rs.stackedOnly", false);
   const [rsi70Only, setRsi70Only] = useKept("rs.rsi70Only", false);
   const [sort, setSort] = useKept<SortState<RsSortKey>>("rs.sort", null);
+  const themes = useThemeTags({ demo, on: showThemes && exchange === "NSE", keep: "rs" });
+  const { passes: inThemes } = themes;
   const onSort = (key: RsSortKey) => setSort((cur) => nextSort(cur, key));
   const fno = fnoOnly && exchange === "NSE";
   const key = `${exchange}|${timeframe}|${JSON.stringify(filters)}|${fno ? "fno" : "all"}`;
@@ -184,12 +188,14 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
     DEFAULT_RS_FILTERS.flags.every((f) => filters.flags.includes(f)) &&
     !fnoOnly &&
     !stackedOnly &&
-    !rsi70Only;
+    !rsi70Only &&
+    !themes.picked;
   const reset = () => {
     setFilters(DEFAULT_RS_FILTERS);
     setFnoOnly(false);
     setStackedOnly(false);
     setRsi70Only(false);
+    themes.clear();
     setQuery("");
     setLimit(PAGE);
   };
@@ -197,13 +203,13 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
   const filtered = useMemo(
     () => {
       const list = (result?.rows ?? []).filter(
-        (r) => (!q || r.symbol.includes(q) || r.name.toUpperCase().includes(q)) && (!stackedOnly || isStacked(r.emaOrder)) && (!rsi70Only || r.rsi70),
+        (r) => (!q || r.symbol.includes(q) || r.name.toUpperCase().includes(q)) && (!stackedOnly || isStacked(r.emaOrder)) && (!rsi70Only || r.rsi70) && inThemes(r.symbol),
       );
       // Newest day first; within a day, by the chosen column (blanks last), else as the database ordered them.
       if (sort) list.sort((a, b) => b.day.localeCompare(a.day) || byValue(rsValue(a, sort.key), rsValue(b, sort.key), sort.dir) || a.symbol.localeCompare(b.symbol));
       return list;
     },
-    [result, q, stackedOnly, rsi70Only, sort],
+    [result, q, stackedOnly, rsi70Only, inThemes, sort],
   );
   // The first screenful paints straight away; the rest a moment later (fast tab switches on phones).
   const [drawn, drawEnd] = useProgressive(limit, exchange + timeframe);
@@ -349,6 +355,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
 
   return (
     <div className="rs">
+      {themes.panel}
       {canShare && <ShareDialog request={sharing} onClose={closeShare} />}
       <div className="filters rs-filters" ref={filtersRef}>
         <label className="search">
@@ -431,6 +438,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
               </button>
             );
           })}
+          {themes.filter(() => setLimit(PAGE))}
           {!isDefault && (
             <button type="button" className="chip rs-clear" aria-label="Reset" title="Reset filters" onClick={reset}>
               <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />
@@ -504,7 +512,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
                             </th>
                           </tr>
                         )}
-                        <RsRowView row={row} ltp={quoteOf(live, row.symbol)?.[0] ?? row.ltp} demo={demo} />
+                        <RsRowView row={row} ltp={quoteOf(live, row.symbol)?.[0] ?? row.ltp} demo={demo} tag={themes.tag(row.symbol)} />
                       </Fragment>
                     );
                   })}
@@ -539,7 +547,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, canShare = fa
   );
 }
 
-function RsRowView({ row, ltp, demo }: { row: RsRow; ltp: number | null; demo: boolean }) {
+function RsRowView({ row, ltp, demo, tag }: { row: RsRow; ltp: number | null; demo: boolean; tag: ReactNode }) {
   const rel = row.dayChange != null && row.marketChange != null ? row.dayChange - row.marketChange : null;
   return (
     <tr className="row" role="row" onClick={(e) => pickChart(e, row.exchange, row.symbol)}>
@@ -563,6 +571,7 @@ function RsRowView({ row, ltp, demo }: { row: RsRow; ltp: number | null; demo: b
             </span>
           </>
         )}
+        {tag}
       </td>
       <td role="cell" className="c-close">
         {ltp == null ? "—" : `₹${price.format(ltp)}`}

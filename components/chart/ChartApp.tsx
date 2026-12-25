@@ -60,9 +60,12 @@ import { AXIS_INK, chartStyles, cleanCandles, defaultCandles, palette, type Cand
 import { boldEveryOtherPrice } from "./axisFont";
 import { ALL_TOOLS, bboxOf, circleHandles, smoothPath, rectHandles, emojiCorners, emojiSizeFor, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, textLineHeight, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
 import "./chart.css";
+import { ThemeTagButton } from "@/components/ThemeTagButton";
+import { loadThemeNames, type ThemeIndex } from "@/lib/theme-tags";
 import dynamic from "next/dynamic";
 
 // Panels opened on demand load their code the first time they show, so the chart itself draws sooner.
+const ThemePanel = dynamic(() => import("@/components/ThemePanel").then((m) => m.ThemePanel), { ssr: false });
 const EmojiPicker = dynamic(() => import("./EmojiPicker").then((m) => m.EmojiPicker), { ssr: false });
 const ObjectTree = dynamic(() => import("./ObjectTree").then((m) => m.ObjectTree), { ssr: false });
 const AlertDialog = dynamic(() => import("./Alerts").then((m) => m.AlertDialog), { ssr: false });
@@ -2877,6 +2880,24 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     goTo(item);
   };
 
+  // The stock's themes, written on the chart (NSE; only while the admin shows members the themes).
+  const [themeIndex, setThemeIndex] = useState<ThemeIndex | null>(null);
+  const [themeOpen, setThemeOpen] = useState<number | null>(null);
+  const seesThemes = Boolean(me?.isAdmin || me?.themesVisible);
+  useEffect(() => {
+    if (!settled || !seesThemes || exchange !== "NSE" || themeIndex) return;
+    let live = true;
+    // After the chart itself, so it never slows the chart.
+    loadThemeNames(demo).then(
+      (i) => live && setThemeIndex(i),
+      () => {}, // the chart works without them
+    );
+    return () => {
+      live = false;
+    };
+  }, [settled, seesThemes, exchange, demo, themeIndex]);
+  const stockThemes = exchange === "NSE" ? themeIndex?.of.get(symbol) : undefined;
+
   // ── Bar replay, as on TradingView: Replay → pick a bar → play or step forward, every indicator
   //    worked out on the bars so far only (the server builds each step; nothing peeks ahead). ──
   type Replay = { phase: "select" } | { phase: "on"; at: number; playing: boolean };
@@ -3665,6 +3686,19 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
   return (
     <div className="chart-page" data-chart-theme={theme} data-pane={paneId ? "" : undefined} data-full={fullscreen && !compact ? "" : undefined}>
+      {themeOpen !== null && (
+        <ThemePanel
+          demo={demo}
+          themeId={themeOpen}
+          symbol={symbol}
+          onTheme={setThemeOpen}
+          onClose={() => setThemeOpen(null)}
+          onPick={(item, name, items) => {
+            setThemeOpen(null);
+            goFromList(item, name, items);
+          }}
+        />
+      )}
       <CopyGuard active={!demo && Boolean(me) && !me?.isAdmin} />
       <header className="ct-head">
         <Link href={backHref} prefetch className="ct-back" aria-label="Back to the screener" onClick={(e) => {
@@ -3951,6 +3985,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           />
           <canvas ref={demoRef} className="ct-demo" aria-hidden="true" hidden={cursorMode !== "demo"} />
           {market && <span ref={countRef} className="ct-countdown" aria-hidden="true" hidden />}
+          {stockThemes && !tool && !replay && (
+            <div className="ct-themes" data-below={paneId || split ? "" : undefined}>
+              <ThemeTagButton all tags={stockThemes} onOpen={setThemeOpen} />
+            </div>
+          )}
           {(paneId || split) && <span className="ct-tf-chip" aria-hidden="true">{TF_NAME[tf]}</span>}
           {replay?.phase === "on" && startX !== null && replayStart.current !== null && replayFull.current && (
             <span className="rp-start" style={{ left: startX, height: "calc(100% - 26px)" }} aria-hidden="true">

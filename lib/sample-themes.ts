@@ -264,6 +264,15 @@ export function sampleThemes(): ThemeFeed {
     };
   }
 
+  // One stock in two themes, as many real ones are (the made-up readings above stay the same).
+  const second = themes.find((t) => t.name === "Renewable Energy");
+  const shared = themes.find((t) => t.name === "Power & Utilities")?.stocks.find((s) => s.symbol === "TATAPOWER");
+  if (second && shared) {
+    second.stocks.push(shared);
+    second.count += 1;
+    second.size += 1;
+  }
+
   return {
     exchange: "NSE",
     updatedAt: new Date().toISOString(),
