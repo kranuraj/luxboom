@@ -9,11 +9,25 @@ const OPTIONS: [Timeframe, string][] = [
   ["W", "Weekly"],
 ];
 
-/**
- * Daily / Weekly candles for the signal and RS tabs: a chip with a menu, the same as the Channel
- * filter. The menu floats above the page (fixed position) so the scrolling chip row on phones can't clip it.
- */
+/** Daily / Weekly candles for the signal and RS tabs. */
 export function TimeframeSelect({ value, onChange }: { value: Timeframe; onChange: (tf: Timeframe) => void }) {
+  return <ChipSelect name="Timeframe" title="Candle timeframe for the signals" options={OPTIONS} value={value} onChange={onChange} />;
+}
+
+type SelectProps<T extends string> = {
+  /** What is being chosen, for screen readers ("Timeframe: Daily"). */
+  name: string;
+  title: string;
+  /** The first is the usual one: anything else lights the chip up. */
+  options: [T, string][];
+  value: T;
+  onChange: (v: T) => void;
+};
+
+/**
+ * Pick one: a chip with a menu, the same as the Channel filter. The menu floats above the page (fixed position) so the scrolling chip row on phones can't clip it.
+ */
+export function ChipSelect<T extends string>({ name, title, options, value, onChange }: SelectProps<T>) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ top: 0, left: 0 });
   const button = useRef<HTMLButtonElement>(null);
@@ -63,8 +77,8 @@ export function TimeframeSelect({ value, onChange }: { value: Timeframe; onChang
     if (open) menu.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
   }, [open]);
 
-  const pick = (tf: Timeframe) => {
-    onChange(tf);
+  const pick = (v: T) => {
+    onChange(v);
     setOpen(false);
     button.current?.focus();
   };
@@ -83,18 +97,18 @@ export function TimeframeSelect({ value, onChange }: { value: Timeframe; onChang
     else if (e.key === "Tab") setOpen(false);
   };
 
-  const label = OPTIONS.find(([v]) => v === value)?.[1] ?? "Daily";
+  const label = options.find(([v]) => v === value)?.[1] ?? options[0][1];
   return (
     <>
       <button
         ref={button}
         type="button"
         className="chip chip-menu"
-        data-active={value === "W"}
+        data-active={value !== options[0][0]}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Timeframe: ${label}`}
-        title="Candle timeframe for the signals"
+        aria-label={`${name}: ${label}`}
+        title={title}
         onClick={() => {
           place();
           setOpen((o) => !o);
@@ -104,8 +118,8 @@ export function TimeframeSelect({ value, onChange }: { value: Timeframe; onChang
         <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />
       </button>
       {open && (
-        <div ref={menu} className="chip-popover" role="menu" aria-label="Timeframe" tabIndex={-1} style={{ top: pos.top, left: pos.left }} onKeyDown={onMenuKey}>
-          {OPTIONS.map(([v, text]) => (
+        <div ref={menu} className="chip-popover" role="menu" aria-label={name} tabIndex={-1} style={{ top: pos.top, left: pos.left }} onKeyDown={onMenuKey}>
+          {options.map(([v, text]) => (
             <button key={v} type="button" role="menuitemradio" aria-checked={value === v} className="chip-option" tabIndex={-1} onClick={() => pick(v)}>
               <span className="chip-option-label">{text}</span>
               {value === v && <Check size={14} strokeWidth={2} aria-hidden="true" />}
