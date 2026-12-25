@@ -273,7 +273,7 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
             {isNew.map(({ list: to, label, n }) => (
               <li key={to}>
                 <button type="button" className="td-row" onClick={() => onList(to)}>
-                  <svg className={`td-mark ${to}`} viewBox="0 0 24 24" aria-hidden="true">
+                  <svg className={`td-mark td-${to}`} viewBox="0 0 24 24" aria-hidden="true">
                     <path d={MARKS[to]} />
                   </svg>
                   <span className="td-name">{label}</span>

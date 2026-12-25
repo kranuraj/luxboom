@@ -27,9 +27,9 @@ test("the site opens on Today: health in a sentence, what is new, themes, the wa
   const health = page.locator(".td-health");
   await expect(health).toContainText(/The market is\s*(Healthy|Mixed|Weak)/);
   await expect(health).toContainText(/\d+% of stocks are above their 50-day average/);
-  await expect(page.getByRole("heading", { name: "Stages (weekly)" })).toBeHidden();
+  await expect(health.getByRole("tablist")).toHaveCount(0);
   await health.locator("summary").click();
-  for (const h of ["52W highs vs lows", "Stocks up vs down", "Above their 50 EMA", "Stages (weekly)"]) await expect(health.getByRole("heading", { name: h })).toBeVisible();
+  for (const h of ["Five checks", "Breadth"]) await expect(health.getByRole("heading", { name: h })).toBeVisible();
   await expect(card(page, "Strongest themes").getByRole("listitem")).toHaveCount(4);
   await expect(card(page, "Your watch list").getByRole("listitem")).toHaveCount(4);
   await expect(card(page, "Best setups in strong themes").getByRole("link").first()).toHaveAttribute("href", /^\/chart\/NSE\//);
