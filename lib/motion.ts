@@ -47,3 +47,34 @@ export function useSlide(row: RefObject<HTMLElement | null>, pseudo: "::before" 
     );
   });
 }
+
+/**
+ * Rows glide to their new places when their order changes after a tap (`order`: the ids, joined).
+ * Only those on or near the screen move; the rest are simply there.
+ */
+export function useGlide(list: RefObject<HTMLElement | null>, order: string): void {
+  const tops = useRef(new Map<string, number>());
+  const last = useRef(order);
+  useLayoutEffect(() => {
+    const rows = [...(list.current?.children ?? [])] as HTMLElement[];
+    const was = tops.current;
+    const now = new Map(rows.map((r) => [r.id, r.offsetTop]));
+    const changed = last.current !== order;
+    last.current = order;
+    tops.current = now;
+    if (!changed || !was.size || !list.current || navigator.userActivation?.isActive === false || stillness()) return;
+    const top = list.current.getBoundingClientRect().top;
+    const near = (y: number) => top + y > -200 && top + y < window.innerHeight + 200;
+    for (const r of rows) {
+      const from = was.get(r.id);
+      const to = now.get(r.id)!;
+      if (from === undefined) {
+        if (near(to)) r.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
+      } else if (from !== to && near(to)) {
+        // A row from far away starts just off the screen, so nothing streaks past.
+        const shift = Math.max(-420, Math.min(420, from - to));
+        r.animate([{ transform: `translateY(${shift}px)` }, { transform: "none" }], { duration: 520, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+      }
+    }
+  });
+}

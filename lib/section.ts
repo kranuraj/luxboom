@@ -44,3 +44,5 @@ export function lastList(): StockList {
 
 /** Asks the Themes page to open on its Setups drawer (Today's "See all"). */
 export const themesOpensWith = { setups: false };
+/** Asks Today to open on what is behind the market's verdict (the Themes page's line about it). */
+export const todayOpensWith = { market: false };

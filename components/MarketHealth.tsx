@@ -1,8 +1,7 @@
 "use client";
 
 import "./market-health.css";
-import { Check, ChevronDown, X } from "lucide-react";
-import { useState } from "react";
+import { Check, X } from "lucide-react";
 import { shortDate } from "@/lib/dates";
 import type { MarketHealth as Health } from "@/lib/themes";
 
@@ -12,26 +11,6 @@ const STAGES = ["Basing", "Rising", "Topping", "Falling"];
 const n = (v: number) => v.toLocaleString("en-IN");
 
 /** Is the whole market helping breakouts? Five yes / no checks, each with its history (scanner/health.py). */
-export function MarketHealth({ health: h, asOf }: { health: Health; asOf: string }) {
-  // Open on computers; on phones one line, so the themes stay near the top.
-  const [open, setOpen] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 760px)").matches);
-  const total = Object.keys(h.checks).length;
-  return (
-    <details className={`market-health ${h.verdict.toLowerCase()}`} open={open} onToggle={(e) => setOpen(e.currentTarget.open)} aria-label="Market health">
-      <summary className="mh-summary">
-        <span className="mh-title">Market health</span>
-        <span className="mh-verdict">{h.verdict}</span>
-        <span className="mh-count">
-          {h.good} of {total} good
-        </span>
-        <ChevronDown className="mh-chevron" size={16} strokeWidth={2} aria-hidden="true" />
-      </summary>
-      <HealthDetails health={h} asOf={asOf} />
-    </details>
-  );
-}
-
-/** The five checks with their history. */
 export function HealthDetails({ health: h, asOf }: { health: Health; asOf: string }) {
   const last = h.days.length - 1;
   const stages = h.stages.at(-1);

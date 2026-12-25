@@ -38,6 +38,7 @@
 .td-health .mh-foot { padding: 0 24px 18px; color: var(--ink-2); }
 .td-health .mh-value, .td-health .mh-key { color: var(--ink-2); }
 @media (min-width: 1024px) { .td-health .mh-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.td-health .mood-row { padding: 0 24px 22px; }
 .td-wait { min-height: 88px; }
 
 .td-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
@@ -79,7 +80,7 @@
   .td-hello, .td-find { display: none; }
   .td-date { margin: 0 !important; }
   .td-health > summary { padding: 16px 18px; }
-  .td-health .mh-grid, .td-health .mh-foot { padding-left: 18px; padding-right: 18px; }
+  .td-health .mh-grid, .td-health .mh-foot, .td-health .mood-row { padding-left: 18px; padding-right: 18px; }
   .td-dashes i { width: 14px; }
   .td-long { display: none; }
   .td-grid, .td-grid[data-cards="2"] { grid-template-columns: minmax(0, 1fr); gap: 12px; }
