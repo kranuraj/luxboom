@@ -17,7 +17,7 @@ import { cache, sharedMe, readMeSnapshot, type Me } from "@/lib/client-data";
 import { readList, saveList, type ChartList } from "@/lib/chart/list";
 import { loadSearchLists } from "@/lib/chart/search-data";
 import { addRecent, tabForList } from "@/lib/chart/search-data";
-import { chartData, chartReplay, earningsFor, splitsFor, squeezeFor, volumeToolFor } from "@/lib/ask";
+import { chartData, chartReplay, dvrsAverageFor, earningsFor, splitsFor, squeezeFor, volumeToolFor } from "@/lib/ask";
 import { useLiveOver } from "@/lib/live-prices";
 import { liveCandle, liveTime, quoteOf } from "@/lib/live-shared";
 import { setVolumeToolFetcher } from "./volumeTools";
@@ -60,9 +60,12 @@ import { AXIS_INK, chartStyles, cleanCandles, defaultCandles, palette, type Cand
 import { boldEveryOtherPrice } from "./axisFont";
 import { ALL_TOOLS, bboxOf, circleHandles, smoothPath, rectHandles, emojiCorners, emojiSizeFor, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, textLineHeight, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
 import "./chart.css";
+import { ThemeTagButton } from "@/components/ThemeTagButton";
+import { loadThemeNames, type ThemeIndex } from "@/lib/theme-tags";
 import dynamic from "next/dynamic";
 
 // Panels opened on demand load their code the first time they show, so the chart itself draws sooner.
+const ThemePanel = dynamic(() => import("@/components/ThemePanel").then((m) => m.ThemePanel), { ssr: false });
 const EmojiPicker = dynamic(() => import("./EmojiPicker").then((m) => m.EmojiPicker), { ssr: false });
 const ObjectTree = dynamic(() => import("./ObjectTree").then((m) => m.ObjectTree), { ssr: false });
 const AlertDialog = dynamic(() => import("./Alerts").then((m) => m.AlertDialog), { ssr: false });
@@ -74,12 +77,12 @@ type Props = { payload: ChartPayload; demo: boolean; savedSettings?: Record<stri
 const GROUP = "drawings";
 /** Drawings show only on the chart: no price boxes on the right scale, no time boxes on the timeline. */
 const NO_AXIS_MARKS = { needDefaultXAxisFigure: false, needDefaultYAxisFigure: false } as const;
-const PANES = { rs: "lux_rs", rsi: "lux_rsi", vol: "lux_vol", sqz: "lux_sqz" };
+const PANES = { rs: "lux_rs", dvrs: "lux_dvrs", rsi: "lux_rsi", vol: "lux_vol", sqz: "lux_sqz" };
 /** The Object tree's defaults: the price panel's layers top to bottom (as they drew before), and the panels. */
 const LAYER_DEFAULT = ["LUXAVWAP", "LUXCP", "LUXPAC", "LUXBOOM", "LUXSTAGE", "LUXAURA", "LUXCHAN", "candles"];
-const PANE_DEFAULT = ["candle_pane", PANES.rs, PANES.rsi, PANES.sqz, PANES.vol];
+const PANE_DEFAULT = ["candle_pane", PANES.rs, PANES.dvrs, PANES.rsi, PANES.sqz, PANES.vol];
 const LAYER_PANEL: Record<string, Panel> = { LUXAVWAP: "avwap", LUXCP: "cp", LUXPAC: "pac", LUXBOOM: "boom", LUXAURA: "aura", LUXCHAN: "chan", LUXSTAGE: "stage" };
-const PANE_PANEL: Record<string, Panel> = { [PANES.rs]: "rs", [PANES.rsi]: "rsi", [PANES.sqz]: "sqz", [PANES.vol]: "vol" };
+const PANE_PANEL: Record<string, Panel> = { [PANES.rs]: "rs", [PANES.dvrs]: "dvrs", [PANES.rsi]: "rsi", [PANES.sqz]: "sqz", [PANES.vol]: "vol" };
 const HEIGHTS_KEY = "lb_chart_heights";
 const TOOL_ORDER_KEY = "lb_tool_order";
 const FAV_KEY = "lb_fav_tools";
@@ -157,19 +160,20 @@ function saveHeight(id: string, height: number) {
 const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
-type Panels = { boom: boolean; pac: boolean; cp: boolean; avwap: boolean; rs: boolean; rsi: boolean; vol: boolean; sqz: boolean; chan: boolean; aura: boolean; stage: boolean };
+type Panels = { boom: boolean; pac: boolean; cp: boolean; avwap: boolean; rs: boolean; dvrs: boolean; rsi: boolean; vol: boolean; sqz: boolean; chan: boolean; aura: boolean; stage: boolean };
 type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** Panels top to bottom, as the member arranged them. */ paneOrder?: string[]; /** The price panel's layers top to bottom ("candles" for the candles). */ layers?: string[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string; /** TTM Squeeze inputs. */ sqzIn?: SqzInputs; /** Own candle colours (used while LuxBoom is off). */ candles?: CandleColors; /** Earnings markers (on unless switched off). */ earnings?: boolean; /** Split / bonus markers (on unless switched off). */ splits?: boolean };
 /** TTM Squeeze inputs, as in the script (the sums run on the server: app/chart/actions.ts squeezeFor). */
 type SqzInputs = { length: number; bb: number; kc1: number; kc2: number; kc3: number; alertStart: boolean; alertFire: boolean };
 const SQZ_DEFAULTS: SqzInputs = { length: 20, bb: 2, kc1: 1, kc2: 1.5, kc3: 2, alertStart: true, alertFire: true };
-const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, cp: false, avwap: false, rs: true, rsi: false, vol: true, sqz: false, chan: true, aura: false, stage: false }, styles: EMPTY_STYLES };
-const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS", rsi: "RSI", vol: "LuxVol", sqz: "TTM Squeeze", chan: "Deviation channel", aura: "LuxSuper", stage: "Stage analysis" };
+const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, cp: false, avwap: false, rs: true, dvrs: false, rsi: false, vol: true, sqz: false, chan: true, aura: false, stage: false }, styles: EMPTY_STYLES };
+const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS", dvrs: "DVRS", rsi: "RSI", vol: "LuxVol", sqz: "TTM Squeeze", chan: "Deviation channel", aura: "LuxSuper", stage: "Stage analysis" };
 const IND_NOTES: Record<Panel, string> = {
   boom: "Trend, signals and breakouts",
   pac: "Structure and key levels",
   cp: "Named candle patterns",
   avwap: "Average price from an anchor",
   rs: "Strength vs the index",
+  dvrs: "RS line with new highs and rating",
   rsi: "Momentum, 14 bars",
   vol: "Volume and its average",
   sqz: "Bands squeeze and momentum",
@@ -177,7 +181,7 @@ const IND_NOTES: Record<Panel, string> = {
   aura: "Soft trend channel",
   stage: "Weinstein's four stages, weekly",
 };
-const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS V05.02", rsi: "RSI 14", vol: "LuxVol V03", sqz: "TTM Squeeze", chan: "Deviation channel", aura: "LuxSuper", stage: "Stage analysis" };
+const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS V05.02", dvrs: "DVRS", rsi: "RSI 14", vol: "LuxVol V03", sqz: "TTM Squeeze", chan: "Deviation channel", aura: "LuxSuper", stage: "Stage analysis" };
 function cleanSqzIn(raw: unknown): SqzInputs | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const r = raw as Partial<SqzInputs>;
@@ -698,7 +702,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const resetStyles = (p: Panel) => {
     const ids = new Set(STYLE_FIELDS[p].map((f) => f.id));
     const keep = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => !ids.has(k)));
-    changePrefs({ ...prefs, styles: { colors: keep(prefs.styles.colors), widths: keep(prefs.styles.widths) } });
+    // DVRS: its average and the shown parts go back too.
+    const { dvrsAvgOn, dvrsNewHigh, dvrsBefore, dvrsCross, dvrsType, dvrsLength } = DEFAULT_BOOM;
+    const boom = p === "dvrs" ? { ...prefs.boom, dvrsAvgOn, dvrsNewHigh, dvrsBefore, dvrsCross, dvrsType, dvrsLength } : prefs.boom;
+    changePrefs({ ...prefs, boom, styles: { colors: keep(prefs.styles.colors), widths: keep(prefs.styles.widths) } });
   };
 
   // A choice only in this browser (not yet on the account the page was built from): fetched once.
@@ -731,7 +738,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       const now = payloadRef.current;
       if (!res?.ok || now.exchange !== p.exchange || now.symbol !== p.symbol) return;
       setPayload(res.payload);
-      if (res.payload.benchmark === choice.symbol) toast(`LuxRS now compares with ${choice.name}`);
+      if (res.payload.benchmark === choice.symbol) toast(`Now comparing with ${choice.name}`);
       else toast(`${choice.name} prices arrive with the next scan; showing ${benchName(res.payload.benchmark)} for now`, { tone: "error" });
     });
   };
@@ -1055,11 +1062,32 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [payload, prefs.panels.sqz, sqzCustom, sqzIn.length, sqzIn.bb, sqzIn.kc1, sqzIn.kc2, sqzIn.kc3]);
 
+  // DVRS with the member's own average: also asked of the server (EMA 21 comes with the chart).
+  const { dvrsType, dvrsLength } = prefs.boom;
+  const dvrsCustom = dvrsType !== DEFAULT_BOOM.dvrsType || dvrsLength !== DEFAULT_BOOM.dvrsLength;
+  const dvrsKey = (p: ChartPayload) => `${p.exchange}:${p.symbol}:${p.tf}:${p.benchmark}:${p.dvrs?.rs.length}:${p.dvrs?.rs.at(-1)}:${dvrsType}${dvrsLength}`;
+  const [dvrsOwn, setDvrsOwn] = useState<{ key: string; dvrs: Pick<NonNullable<ChartPayload["dvrs"]>, "avg" | "up" | "down"> } | null>(null);
+  useEffect(() => {
+    const rs = payload.dvrs?.rs;
+    if (!prefs.panels.dvrs || !dvrsCustom || !rs) return;
+    const key = dvrsKey(payload);
+    if (dvrsOwn?.key === key) return;
+    const t = window.setTimeout(() => {
+      dvrsAverageFor(rs, { type: dvrsType, length: dvrsLength })
+        .then((res) => {
+          if (res.ok) setDvrsOwn({ key, dvrs: res.dvrs });
+        })
+        .catch(() => undefined);
+    }, 250);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [payload, prefs.panels.dvrs, dvrsCustom, dvrsType, dvrsLength]);
+
   // ── The chart itself ──
   const extend = useCallback(
-    (p: ChartPayload): Extend => ({ p, pal: styledPalette(palette(theme), styles), boom: { ...prefs.boom, volumeCandles: true }, compact, styles, kind, sqz: sqzOwn && sqzOwn.key === sqzKey(p) ? sqzOwn.sqz : undefined }),
+    (p: ChartPayload): Extend => ({ p: p.dvrs && dvrsCustom && dvrsOwn?.key === dvrsKey(p) ? { ...p, dvrs: { ...p.dvrs, ...dvrsOwn.dvrs } } : p, pal: styledPalette(palette(theme), styles), boom: { ...prefs.boom, volumeCandles: true }, compact, styles, kind, sqz: sqzOwn && sqzOwn.key === sqzKey(p) ? sqzOwn.sqz : undefined }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [theme, prefs.boom, styles, compact, kind, sqzOwn],
+    [theme, prefs.boom, styles, compact, kind, sqzOwn, dvrsOwn],
   );
 
   const toData = (p: ChartPayload, ha: boolean) => {
@@ -1139,7 +1167,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     document.addEventListener("pointerover", onHover);
     // A panel's table grew or shrank (two rows on a narrow screen, another stock): match its top gap.
     onTableRoom(() => {
-      for (const [name, id] of [["LUXRS", PANES.rs], ["LUXVOL", PANES.vol], ["LUXRSI", PANES.rsi]] as const) {
+      for (const [name, id] of [["LUXRS", PANES.rs], ["LUXDVRS", PANES.dvrs], ["LUXVOL", PANES.vol], ["LUXRSI", PANES.rsi]] as const) {
         if (tableRoom[name] && chart.getIndicatorByPaneId(id, name)) chart.setPaneOptions({ id, gap: { top: tableRoom[name], bottom: 0.1 } });
       }
     });
@@ -1513,6 +1541,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     sync("LUXRS", PANES.rs, prefs.panels.rs && Boolean(payload.rs), saved[PANES.rs] ?? Math.round(h * (compact ? 0.2 : 0.22)), {
       lines: [{ color: pal.rsWeakBull }, { color: pal.rsFast }, { color: pal.rsSlow }],
     });
+    sync("LUXDVRS", PANES.dvrs, prefs.panels.dvrs && Boolean(payload.dvrs), saved[PANES.dvrs] ?? Math.round(h * (compact ? 0.2 : 0.22)), {
+      lines: [{ color: pal.dvrsLine }, { color: pal.dvrsAvg }],
+    });
     sync("LUXRSI", PANES.rsi, prefs.panels.rsi, saved[PANES.rsi] ?? Math.round(h * (compact ? 0.16 : 0.18)), {
       lines: [{ color: pal.rsiLine }, { color: pal.rsiMa }],
     });
@@ -1544,7 +1575,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const ink = AXIS_INK[theme];
     raf = requestAnimationFrame(() => {
       if (!box) return;
-      boldEveryOtherPrice(chart, box, ["candle_pane", PANES.rs, PANES.rsi, PANES.vol, PANES.sqz], () => ink);
+      boldEveryOtherPrice(chart, box, ["candle_pane", PANES.rs, PANES.dvrs, PANES.rsi, PANES.vol, PANES.sqz], () => ink);
       chart.resize();
     });
     });
@@ -2877,6 +2908,24 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     goTo(item);
   };
 
+  // The stock's themes, written on the chart (NSE; only while the admin shows members the themes).
+  const [themeIndex, setThemeIndex] = useState<ThemeIndex | null>(null);
+  const [themeOpen, setThemeOpen] = useState<number | null>(null);
+  const seesThemes = Boolean(me?.isAdmin || me?.themesVisible);
+  useEffect(() => {
+    if (!settled || !seesThemes || exchange !== "NSE" || themeIndex) return;
+    let live = true;
+    // After the chart itself, so it never slows the chart.
+    loadThemeNames(demo).then(
+      (i) => live && setThemeIndex(i),
+      () => {}, // the chart works without them
+    );
+    return () => {
+      live = false;
+    };
+  }, [settled, seesThemes, exchange, demo, themeIndex]);
+  const stockThemes = exchange === "NSE" ? themeIndex?.of.get(symbol) : undefined;
+
   // ── Bar replay, as on TradingView: Replay → pick a bar → play or step forward, every indicator
   //    worked out on the bars so far only (the server builds each step; nothing peeks ahead). ──
   type Replay = { phase: "select" } | { phase: "on"; at: number; playing: boolean };
@@ -3036,6 +3085,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     prefs.panels.cp && "Candle patterns",
     prefs.panels.avwap && "Anchored VWAP",
     prefs.panels.rs && payload.rs && "LuxRS",
+    prefs.panels.dvrs && payload.dvrs && "DVRS",
     prefs.panels.rsi && "RSI",
     prefs.panels.vol && "LuxVol",
     prefs.panels.sqz && "TTM Squeeze",
@@ -3462,6 +3512,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     { id: "cp", label: "Candle patterns", on: prefs.panels.cp, toggle: () => panel("cp") },
     { id: "avwap", label: "Anchored VWAP", on: prefs.panels.avwap, toggle: () => panel("avwap") },
     { id: "rs", label: "LuxRS", on: prefs.panels.rs && Boolean(payload.rs), disabled: !payload.rs, toggle: () => panel("rs") },
+    { id: "dvrs", label: "DVRS", on: prefs.panels.dvrs && Boolean(payload.dvrs), disabled: !payload.dvrs, toggle: () => panel("dvrs") },
     { id: "rsi", label: "RSI", on: prefs.panels.rsi, toggle: () => panel("rsi") },
     { id: "vol", label: "LuxVol", on: prefs.panels.vol, toggle: () => panel("vol") },
     { id: "sqz", label: "TTM Squeeze", on: prefs.panels.sqz, toggle: () => panel("sqz") },
@@ -3483,7 +3534,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       };
     }
     const k = PANE_PANEL[id];
-    const off = k === "rs" && !payload.rs;
+    const off = (k === "rs" && !payload.rs) || (k === "dvrs" && !payload.dvrs);
     return { id, rows: [{ id, label: PANEL_TITLES[k], on: prefs.panels[k] && !off, disabled: off, toggle: () => panel(k) }] };
   });
   // Alerts (TradingView's): made here, checked by the scanner after each scan; what went off is polled
@@ -3665,6 +3716,19 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
   return (
     <div className="chart-page" data-chart-theme={theme} data-pane={paneId ? "" : undefined} data-full={fullscreen && !compact ? "" : undefined}>
+      {themeOpen !== null && (
+        <ThemePanel
+          demo={demo}
+          themeId={themeOpen}
+          symbol={symbol}
+          onTheme={setThemeOpen}
+          onClose={() => setThemeOpen(null)}
+          onPick={(item, name, items) => {
+            setThemeOpen(null);
+            goFromList(item, name, items);
+          }}
+        />
+      )}
       <CopyGuard active={!demo && Boolean(me) && !me?.isAdmin} />
       <header className="ct-head">
         <Link href={backHref} prefetch className="ct-back" aria-label="Back to the screener" onClick={(e) => {
@@ -3951,6 +4015,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           />
           <canvas ref={demoRef} className="ct-demo" aria-hidden="true" hidden={cursorMode !== "demo"} />
           {market && <span ref={countRef} className="ct-countdown" aria-hidden="true" hidden />}
+          {stockThemes && !tool && !replay && (
+            <div className="ct-themes" data-below={paneId || split ? "" : undefined}>
+              <ThemeTagButton all tags={stockThemes} onOpen={setThemeOpen} />
+            </div>
+          )}
           {(paneId || split) && <span className="ct-tf-chip" aria-hidden="true">{TF_NAME[tf]}</span>}
           {replay?.phase === "on" && startX !== null && replayStart.current !== null && replayFull.current && (
             <span className="rp-start" style={{ left: startX, height: "calc(100% - 26px)" }} aria-hidden="true">
@@ -4598,7 +4667,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             <header className="sd-head">
               <h2 id="sd-title">{PANEL_TITLES[styleOf]}</h2>
               <label className="sd-switch">
-                <input type="checkbox" checked={prefs.panels[styleOf]} disabled={styleOf === "rs" && !payload.rs} onChange={() => panel(styleOf)} />
+                <input type="checkbox" checked={prefs.panels[styleOf]} disabled={(styleOf === "rs" && !payload.rs) || (styleOf === "dvrs" && !payload.dvrs)} onChange={() => panel(styleOf)} />
                 <span aria-hidden="true" />
                 Show on chart
               </label>
@@ -4815,12 +4884,45 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                       </button>
                     </section>
                   )}
-                  {styleOf === "rs" && (
+                  {styleOf === "dvrs" && (
+                    <section className="sd-group">
+                      <h3>Average of the line</h3>
+                      <div className="sd-row cs-row">
+                        <span className="sd-label">Type</span>
+                        <div className="cs-seg" role="radiogroup" aria-label="DVRS average type">
+                          {(["ema", "sma"] as const).map((v) => (
+                            <button key={v} type="button" role="radio" aria-checked={dvrsType === v} onClick={() => changePrefs({ ...prefs, boom: { ...prefs.boom, dvrsType: v } })}>
+                              {v.toUpperCase()}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <label className="sd-row cs-row">
+                        <span className="sd-label">Length</span>
+                        <input
+                          className="sd-num"
+                          type="number"
+                          inputMode="numeric"
+                          min={2}
+                          max={200}
+                          key={dvrsLength}
+                          defaultValue={dvrsLength}
+                          onBlur={(e) => {
+                            const v = Math.round(Number(e.target.value));
+                            if (v >= 2 && v <= 200) changePrefs({ ...prefs, boom: { ...prefs.boom, dvrsLength: v } });
+                            else e.target.value = String(dvrsLength);
+                          }}
+                          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                        />
+                      </label>
+                    </section>
+                  )}
+                  {(styleOf === "rs" || styleOf === "dvrs") && (
                     <section className="sd-group">
                       <h3>Compare with</h3>
                       <div className="sd-row cs-row">
                         <span className="sd-label">Index</span>
-                        <select className="sd-select" aria-label="LuxRS compares with" value={prefs.rsBench ?? payload.benchmark ?? CHART_RS_BENCHMARKS[0].symbol} onChange={(e) => setRsBench(e.target.value)}>
+                        <select className="sd-select" aria-label={`${PANEL_NAMES[styleOf]} compares with`} value={prefs.rsBench ?? payload.benchmark ?? CHART_RS_BENCHMARKS[0].symbol} onChange={(e) => setRsBench(e.target.value)}>
                           {CHART_RS_BENCHMARKS.map((b) => (
                             <option key={b.symbol} value={b.symbol}>
                               {b.name}
@@ -4828,7 +4930,10 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                           ))}
                         </select>
                       </div>
-                      <p className="sd-note">Nifty 500 by default. Only this chart changes; the RS tab keeps its own benchmark.</p>
+                      <p className="sd-note">Nifty 500 by default, the same for LuxRS and DVRS. Only this chart changes; the RS tab keeps its own benchmark.</p>
+                      {styleOf === "dvrs" && (
+                        <p className="sd-note">The line rises when the stock does better than the index: green above its average, red below. Green dot: RS new high. Pink dot: RS new high before the price. The latest value is the stock&apos;s RS Rating (1 to 99, against every stock); the box shows it over 1, 3, 6, 9 and 12 months.</p>
+                      )}
                     </section>
                   )}
                   {styleOf === "boom" && (

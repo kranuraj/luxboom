@@ -28,8 +28,7 @@ import { useLiveOver } from "@/lib/live-prices";
 import { quoteOf } from "@/lib/live-shared";
 import { fetchRetests, TIGHT_MIN, type RtRow } from "@/lib/retest";
 import { renderRtImage } from "@/lib/rt-share-image";
-import { STATE_HINT, STATE_LABEL, type ThemeState } from "@/lib/themes";
-import { fetchThemes } from "@/lib/themes-query";
+import { useThemeTags } from "@/components/useThemeTags";
 import type { Exchange, Timeframe } from "@/lib/types";
 import { useProgressive } from "@/lib/progressive";
 
@@ -88,7 +87,6 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
   const [fnoOnly, setFnoOnly] = useKept("rt.fnoOnly", false);
   const [fnoSet, setFnoSet] = useState<Set<string> | null>(null);
   const [strongOnly, setStrongOnly] = useKept("rt.strongOnly", false);
-  const [themeOf, setThemeOf] = useState<Map<string, { name: string; state: ThemeState }> | null>(null);
   const [limit, setLimit] = useKept("rt.limit", PAGE, { share: false });
 
   useEffect(() => {
@@ -111,23 +109,8 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
     if (fnoOnly && exchange === "NSE") loadFno(demo).then(setFnoSet, () => setFnoSet(new Set()));
   }, [fnoOnly, exchange, demo]);
 
-  // Theme tags: each stock's strongest theme, when the Themes tab is visible (NSE).
-  useEffect(() => {
-    if (!showThemes || exchange !== "NSE" || themeOf) return;
-    fetchThemes(demo).then(
-      (f) => {
-        const m = new Map<string, { name: string; state: ThemeState; score: number }>();
-        for (const t of f?.themes ?? [])
-          for (const st of t.stocks) {
-            const cur = m.get(st.symbol);
-            if (!cur || t.score > cur.score) m.set(st.symbol, { name: t.name, state: t.state, score: t.score });
-          }
-        setThemeOf(m);
-      },
-      () => setThemeOf(new Map()),
-    );
-  }, [showThemes, exchange, demo, themeOf]);
-  const tagsOn = exchange === "NSE" && themeOf != null && themeOf.size > 0;
+  const themes = useThemeTags({ demo, on: showThemes && exchange === "NSE", keep: "rt" });
+  const { passes: inThemes, strong: strongTheme, ready: tagsOn } = themes;
 
   const q = query.trim().toUpperCase();
   const filtered = useMemo(
@@ -143,10 +126,8 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
         if (stackedOnly && !isStacked(r.emaOrder)) return false;
         if (rsi70Only && !r.rsi70) return false;
         if (fnoOnly && exchange === "NSE" && !fnoSet?.has(r.symbol)) return false;
-        if (strongOnly && tagsOn) {
-          const th = themeOf!.get(r.symbol);
-          if (!th || (th.state !== "leading" && th.state !== "emerging")) return false;
-        }
+        if (strongOnly && tagsOn && !strongTheme(r.symbol)) return false;
+        if (!inThemes(r.symbol)) return false;
         return true;
       })
         // Tightest first, then the newest retest.
@@ -156,14 +137,14 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
               (b.touchDate ?? "").localeCompare(a.touchDate ?? "") || byValue(rtValue(a, sort.key), rtValue(b, sort.key), sort.dir) || a.symbol.localeCompare(b.symbol)
             : (b.tight ?? -1) - (a.tight ?? -1) || (b.touchDate ?? "").localeCompare(a.touchDate ?? ""),
         ),
-    [sort, rows, q, status, ema, insideOnly, tightOnly, dryOnly, squeezeOnly, stackedOnly, rsi70Only, fnoOnly, fnoSet, strongOnly, tagsOn, themeOf, exchange],
+    [sort, rows, q, status, ema, insideOnly, tightOnly, dryOnly, squeezeOnly, stackedOnly, rsi70Only, fnoOnly, fnoSet, strongOnly, tagsOn, strongTheme, inThemes, exchange],
   );
   // The first screenful paints straight away; the rest a moment later (fast tab switches on phones).
   const [drawn, drawEnd] = useProgressive(limit, exchange + timeframe);
   const visible = filtered.slice(0, drawn);
   // The chart's next / previous follow this tab, with its filters and order.
   useEffect(() => publishList("RT", filtered.map((r) => ({ exchange, symbol: r.symbol }))), [filtered, exchange]);
-  const filtersActive = q || status !== "all" || ema || insideOnly || tightOnly || dryOnly || squeezeOnly || stackedOnly || rsi70Only || fnoOnly || strongOnly;
+  const filtersActive = q || status !== "all" || ema || insideOnly || tightOnly || dryOnly || squeezeOnly || stackedOnly || rsi70Only || fnoOnly || strongOnly || themes.picked;
   const clear = () => {
     setQuery("");
     setStatus("all");
@@ -176,6 +157,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
     setRsi70Only(false);
     setFnoOnly(false);
     setStrongOnly(false);
+    themes.clear();
   };
 
   // Sideways-scroll edges, and the phone layout (pinned filters, table box below them), as in the screener.
@@ -231,6 +213,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
 
   return (
     <div className="rt">
+      {themes.panel}
       <div className="filters" ref={filtersRef}>
         <label className="search">
           <span className="sr-only">Search stocks</span>
@@ -286,6 +269,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
           {chip(rsi70Only, "70+", () => setRsi70Only((v) => !v), "RSI (14) closed above 70 for the first time on the latest day")}
           {exchange === "NSE" && chip(fnoOnly, "FnO", () => setFnoOnly((v) => !v), "Only stocks with futures & options on NSE")}
           {tagsOn && chip(strongOnly, "Strong themes", () => setStrongOnly((v) => !v), "Only stocks whose strongest theme is Emerging or Leading")}
+          {themes.filter(() => setLimit(PAGE))}
         </div>
       </div>
 
@@ -303,6 +287,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                 rsi70Only ? "70+" : "",
                 fnoOnly ? "FnO" : "",
                 strongOnly ? "Strong themes" : "",
+                themes.label,
               ].filter(Boolean);
               const shown = filtered;
               setSharing({
@@ -401,7 +386,6 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                 </thead>
                 <tbody>
                   {visible.map((r) => {
-                    const th = tagsOn ? themeOf!.get(r.symbol) : undefined;
                     return (
                       <tr key={r.id} className="row" role="row">
                         <td role="cell" className="c-mark">
@@ -420,11 +404,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                               </span>
                             </>
                           )}
-                          {th && (
-                            <span className={`stock-theme-tag state-${th.state}`} title={`${STATE_LABEL[th.state]}: ${STATE_HINT[th.state]}`}>
-                              {th.name}
-                            </span>
-                          )}
+                          {themes.tag(r.symbol)}
                         </td>
                         <td role="cell" className="c-rt-status">
                           <span className={`rt-pill ${r.status}`}>{r.status === "bounced" ? "Bounced" : "Retesting"}</span>

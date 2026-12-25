@@ -2,7 +2,7 @@
 // Anything not changed follows the theme's palette.
 import type { Palette } from "./palette";
 
-export type Panel = "boom" | "pac" | "cp" | "avwap" | "rs" | "rsi" | "vol" | "sqz" | "chan" | "aura" | "stage";
+export type Panel = "boom" | "pac" | "cp" | "avwap" | "rs" | "dvrs" | "rsi" | "vol" | "sqz" | "chan" | "aura" | "stage";
 
 /**
  * One editable part of an indicator: a palette colour, a thickness when it is a line, the group it
@@ -83,6 +83,17 @@ export const STYLE_FIELDS: Record<Panel, StyleField[]> = {
     { id: "rsBefore", label: "RS new high before price", color: "rsBefore", width: 2, dot: true, group: "Marks" },
     { id: "crossBull", label: "Bullish cross", color: "crossBull", group: "Marks" },
     { id: "crossBear", label: "Bearish cross", color: "crossBear", group: "Marks" },
+  ],
+  dvrs: [
+    { id: "dvrsLine", label: "RS line above its average", color: "dvrsLine", width: 2, group: "RS line" },
+    { id: "dvrsWeak", label: "RS line below its average", color: "dvrsWeak", group: "RS line" },
+    { id: "dvrsAvg", label: "Average", color: "dvrsAvg", width: 1, group: "RS line", toggle: "dvrsAvgOn" },
+    { id: "dvrsAbove", label: "Fill above the average", color: "dvrsAbove", group: "RS line" },
+    { id: "dvrsBelow", label: "Fill below the average", color: "dvrsBelow", group: "RS line" },
+    { id: "dvrsNewHigh", label: "RS new high", color: "dvrsNewHigh", width: 2, dot: true, group: "Marks", toggle: "dvrsNewHigh" },
+    { id: "dvrsBefore", label: "RS new high before price", color: "dvrsBefore", width: 2, dot: true, group: "Marks", toggle: "dvrsBefore" },
+    { id: "dvrsUp", label: "Cross marks (▲ above)", color: "dvrsUp", group: "Marks", toggle: "dvrsCross" },
+    { id: "dvrsDown", label: "Cross marks (▼ below)", color: "dvrsDown", group: "Marks" },
   ],
   rsi: [
     { id: "rsiLine", label: "RSI 14", color: "rsiLine", width: 2, group: "Lines" },

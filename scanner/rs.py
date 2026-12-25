@@ -82,6 +82,9 @@ def clamp(x: np.ndarray, lo: float = -100, hi: float = 100) -> np.ndarray:
     return np.clip(x, lo, hi)
 
 
+RATING_MONTHS = (1, 3, 6, 9)
+
+
 def crossover(a: np.ndarray, level: float) -> np.ndarray:
     prev = np.roll(a, 1)
     prev[0] = np.nan
@@ -180,6 +183,15 @@ def luxrs(df: pd.DataFrame, bench: pd.Series, year: int = YEAR) -> list[dict] | 
     with np.errstate(divide="ignore", invalid="ignore"):
         perf = sum(w * (base_rs / np.roll(base_rs, k * q)) for w, k in ((2, 1), (1, 2), (1, 3), (1, 4))) / 5
     perf[: year] = np.nan
+    # The same comparison over one plain period each: 1, 3, 6 and 9 months (daily candles only).
+    periods = []
+    if year >= 100:
+        for m in RATING_MONTHS:
+            n = round(year * m / 12)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                p = base_rs / np.roll(base_rs, n)
+            p[:n] = np.nan
+            periods.append(p)
 
     # Minervini's Trend Template (all but the RS Rating rule, added in add_ratings). Weekly candles use
     # the same spans in weeks (10/30/40, rising over 4 weeks).
@@ -221,24 +233,37 @@ def luxrs(df: pd.DataFrame, bench: pd.Series, year: int = YEAR) -> list[dict] | 
                 "ema_order": ema_order_at(emas, i),
                 "ltp": ltp,
                 "_perf": float(perf[i]) if np.isfinite(perf[i]) else None,
+                **({"_perfs": [float(p[i]) if np.isfinite(p[i]) else None for p in periods]} if periods else {}),
                 "_tt": bool(tt[i]),
             }
         )
     return out
 
 
-def add_ratings(rows: list[dict]) -> None:
-    """RS Rating 1–99 per day: each stock's percentile among all stocks that day (O'Neil's scale)."""
-    by_day: dict[str, list[dict]] = {}
-    for r in rows:
-        p = r.pop("_perf", None)
-        r["rs_rating"] = None
-        if p is not None:
-            by_day.setdefault(r["day"], []).append((p, r))
+def percentiles(rows: list[dict], values: list[float | None]) -> list[int | None]:
+    """Each value's place from 1 to 99 among all rows of the same day (None stays None)."""
+    by_day: dict[str, list[tuple[float, int]]] = {}
+    for i, v in enumerate(values):
+        if v is not None:
+            by_day.setdefault(rows[i]["day"], []).append((v, i))
+    out: list[int | None] = [None] * len(values)
     for items in by_day.values():
         items.sort(key=lambda x: x[0])
         n = len(items)
-        for k, (_, r) in enumerate(items):
-            r["rs_rating"] = max(1, min(99, int(k / max(n - 1, 1) * 98) + 1))
+        for k, (_, i) in enumerate(items):
+            out[i] = max(1, min(99, int(k / max(n - 1, 1) * 98) + 1))
+    return out
+
+
+def add_ratings(rows: list[dict]) -> None:
+    """RS Rating 1–99 per day: each stock's percentile among all stocks that day (O'Neil's scale)."""
+    for r, v in zip(rows, percentiles(rows, [r.pop("_perf", None) for r in rows])):
+        r["rs_rating"] = v
+    # rs_ratings: 1, 3, 6 and 9 months, then the rating itself (12 months). Daily readings only.
+    if rows and "_perfs" in rows[0]:
+        perfs = [r.pop("_perfs") for r in rows]
+        ranked = [percentiles(rows, [p[k] for p in perfs]) for k in range(len(RATING_MONTHS))]
+        for i, r in enumerate(rows):
+            r["rs_ratings"] = [*(column[i] for column in ranked), r["rs_rating"]]
     for r in rows:
         r["tt"] = bool(r.pop("_tt", False) and (r["rs_rating"] or 0) >= 70)

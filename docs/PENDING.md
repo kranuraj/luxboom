@@ -6,6 +6,9 @@ they confirm them.
 
 ## Needed now
 
+- [x] (ran 25 Dec) **DVRS ratings box, 1M to 12M:** `supabase/rs-ratings-periods.sql`. The numbers fill in with the next scan that writes data.
+- [ ] **More themes (56 new, 83 in all; written 25 Dec):** look through the list Claude sent, then run `supabase/more-themes.sql` in Supabase → SQL Editor (it ends with "83 themes, 678 stocks" if only the starter themes were there). Themes you already have are left as they are. They get their readings with the next full scan. Works with or without the theme tags merge.
+- [ ] **Before announcing theme tags to members:** Admin → Themes → "Show the Themes tab to members" must be on; the tags, the filter and the names on the chart follow the same switch.
 - [x] **Scan "Highest volume + gap up":** SQL ran and first scan done 23 Dec (41 stocks).
 - [x] (SQL ran and merged 23 Dec.) **NSE prices every 15 minutes (built 23 Dec, on `next`):** run `supabase/live-prices.sql` in Supabase → SQL Editor, then tell Claude ("live prices sql done"). The site shows the scan's prices as before until it is run and merged. NSE's terms allow personal, non-commercial use and ask for permission to redistribute; the owner chose to go ahead as a non-commercial site.
 - [ ] **Try the Scan tab once (live since 23 Dec):** set a filter, open a chart, come back; the filter should still be on.

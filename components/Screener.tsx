@@ -18,8 +18,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { TimeframeSelect } from "@/components/TimeframeSelect";
 import { TableLoader } from "@/components/TableLoader";
 import { loadFno } from "@/lib/fno";
-import { fetchThemes } from "@/lib/themes-query";
-import { STATE_LABEL, STATE_HINT, type ThemeState } from "@/lib/themes";
+import { useThemeTags } from "@/components/useThemeTags";
 import { DiamondMark } from "@/components/Marks";
 import { AdrPill } from "@/components/AdrPill";
 import { RsiPill } from "@/components/RsiPill";
@@ -244,25 +243,10 @@ export function Screener({
   }, [fnoOnly, demo]);
   const fnoActive = fnoOnly && exchange === "NSE";
   // Theme tags: each NSE stock's strongest theme (by score), when the Themes tab is visible.
-  const [themeOf, setThemeOf] = useState<Map<string, { name: string; state: ThemeState }> | null>(null);
+  const themes = useThemeTags({ demo, on: showThemes && exchange === "NSE" && (tab === "dot" || tab === "breakout"), keep: "gd" });
   const [strongOnly, setStrongOnly] = useKept("gd.strongOnly", false);
-  useEffect(() => {
-    if (!showThemes || exchange !== "NSE" || themeOf) return;
-    fetchThemes(demo).then(
-      (f) => {
-        const m = new Map<string, { name: string; state: ThemeState; score: number }>();
-        for (const t of f?.themes ?? [])
-          for (const st of t.stocks) {
-            const cur = m.get(st.symbol);
-            if (!cur || t.score > cur.score) m.set(st.symbol, { name: t.name, state: t.state, score: t.score });
-          }
-        setThemeOf(m);
-      },
-      () => setThemeOf(new Map()),
-    );
-  }, [showThemes, exchange, demo, themeOf]);
-  const tagsOn = exchange === "NSE" && themeOf != null && themeOf.size > 0;
-  const strongActive = strongOnly && tagsOn;
+  const strongActive = strongOnly && themes.ready;
+  const { passes: inThemes, strong: strongTheme } = themes;
   const [zone, setZone] = useKept<Zone>("gd.zone", "any");
   const [range, setRange] = useKept<Range>("gd.range", "all");
   // Column sort within each day: none (A–Z), then high to low, then low to high.
@@ -322,10 +306,8 @@ export function Screener({
       if (rsi70Only && !r.rsi70) return false;
       if (ipoOnly && !(r.listedOn && r.listedOn >= ipoSince)) return false;
       if (fnoActive && !fnoSet?.has(r.symbol)) return false;
-      if (strongActive) {
-        const th = themeOf!.get(r.symbol);
-        if (!th || (th.state !== "leading" && th.state !== "emerging")) return false;
-      }
+      if (strongActive && !strongTheme(r.symbol)) return false;
+      if (!inThemes(r.symbol)) return false;
       if (!inZone(r.channelDev, zone)) return false;
       if (range === "session" && r.date !== session) return false;
       if (range === "week" && r.date < weekStart) return false;
@@ -347,7 +329,7 @@ export function Screener({
       }
       return a.symbol.localeCompare(b.symbol);
     });
-  }, [rows, tab, stackedOnly, rsi70Only, ipoOnly, fnoActive, fnoSet, strongActive, themeOf, zone, range, q, session, today, sortBy]);
+  }, [rows, tab, stackedOnly, rsi70Only, ipoOnly, fnoActive, fnoSet, strongActive, strongTheme, inThemes, zone, range, q, session, today, sortBy]);
 
   // The first screenful paints straight away; the rest a moment later (fast tab switches on phones).
   const [drawn, drawEnd] = useProgressive(limit, tab);
@@ -371,7 +353,7 @@ export function Screener({
     return m;
   }, [filtered]);
 
-  const filtersActive = stackedOnly || rsi70Only || ipoOnly || fnoActive || strongActive || zone !== "any" || range !== "all" || q.length > 0;
+  const filtersActive = stackedOnly || rsi70Only || ipoOnly || fnoActive || strongActive || themes.picked || zone !== "any" || range !== "all" || q.length > 0;
   const ipoSince = addDays(today, -IPO_DAYS);
 
   // The day's stocks as currently filtered, for the share image (A–Z, all of them, not just the shown page).
@@ -393,6 +375,7 @@ export function Screener({
     setIpoOnly(false);
     setFnoOnly(false);
     setStrongOnly(false);
+    themes.clear();
     setZone("any");
     setRange("all");
     setLimit(PAGE);
@@ -709,7 +692,7 @@ export function Screener({
         </div>
       ) : tab === "scan" ? (
         <div id="results" role="tabpanel" aria-labelledby="tab-scan">
-          <ScanTab demo={demo} isAdmin={isAdmin || demo} />
+          <ScanTab demo={demo} isAdmin={isAdmin || demo} showThemes={showThemes} />
         </div>
       ) : tab === "themes" ? (
         <div id="results" role="tabpanel" aria-labelledby="tab-themes">
@@ -735,6 +718,7 @@ export function Screener({
             today={today}
             demo={demo}
             benchmarkName={rsBenchmarkName}
+            showThemes={showThemes}
             canShare={canShare}
             timeframe={timeframe}
             onTimeframe={onTimeframe}
@@ -742,6 +726,7 @@ export function Screener({
         </div>
       ) : (
       <>
+      {themes.panel}
       <div className="filters" ref={filtersRef}>
         <label className="search">
           <span className="sr-only">Search stocks</span>
@@ -814,7 +799,7 @@ export function Screener({
               FnO
             </button>
           )}
-          {tagsOn && (
+          {themes.ready && (
             <button
               type="button"
               className="chip"
@@ -828,6 +813,7 @@ export function Screener({
               Strong themes
             </button>
           )}
+          {themes.filter(() => setLimit(PAGE))}
           <ChannelFilter
             zone={zone}
             onChange={(z) => {
@@ -955,14 +941,7 @@ export function Screener({
                                 </span>
                               </>
                             )}
-                            {tagsOn && themeOf!.get(row.symbol) && (
-                              <span
-                                className={`stock-theme-tag state-${themeOf!.get(row.symbol)!.state}`}
-                                title={`${STATE_LABEL[themeOf!.get(row.symbol)!.state]}: ${STATE_HINT[themeOf!.get(row.symbol)!.state]}`}
-                              >
-                                {themeOf!.get(row.symbol)!.name}
-                              </span>
-                            )}
+                            {themes.tag(row.symbol)}
                           </td>
                           {row.type === "breakout" && (
                             <td role="cell" className="c-date">

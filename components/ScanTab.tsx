@@ -16,7 +16,7 @@ import { loadFno } from "@/lib/fno";
 import { LtpHead } from "@/components/LtpHead";
 import { useLiveOver } from "@/lib/live-prices";
 import { quoteOf } from "@/lib/live-shared";
-import { fetchThemes } from "@/lib/themes-query";
+import { useThemeTags } from "@/components/useThemeTags";
 import "./admin-screeners.css";
 
 type Scan = { id: number; name: string; note: string; builtin: string | null; last_run: string | null };
@@ -41,7 +41,7 @@ const FILTERS: [Filter, string][] = [
 const daysAgo = (n?: number) => (!n ? "Today" : n === 1 ? "1 day ago" : `${n} days ago`);
 
 /** Admins only: the screeners made in Admin → Settings → Screeners, one chip each, their stocks below. */
-export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: boolean }) {
+export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: boolean; isAdmin?: boolean; showThemes?: boolean }) {
   const [scans, setScans] = useState<Scan[] | null>(null);
   const [pick, setPick] = useState<number | null>(null);
   const [hits, setHits] = useState<Hit[] | null>(null);
@@ -54,7 +54,8 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
   const [levels, setLevels] = useKept<Level[]>("scan.levels", [], { ok: (l) => l.every((x) => LEVELS.some(([f]) => f === x)) });
   const [signals, setSignals] = useState<{ gd: Set<string>; breakout: Set<string> } | null>(null);
   const [fno, setFno] = useState<Set<string> | null>(null);
-  const [strong, setStrong] = useState<Set<string> | null>(null);
+  const themes = useThemeTags({ demo, on: showThemes, keep: "scan" });
+  const { passes: inThemes, strong: strongTheme, ready: themesReady } = themes;
   const toggle = (f: Filter) =>
     setOnList((cur) => (cur.includes(f) ? cur.filter((x) => x !== f) : [...cur, f]));
   // What each filter needs, loaded the first time it's switched on.
@@ -65,20 +66,7 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
         () => setSignals({ gd: new Set(), breakout: new Set() }),
       );
     if (on.has("fno") && !fno) loadFno(demo).then(setFno, () => setFno(new Set()));
-    if (on.has("strong") && !strong)
-      fetchThemes(demo).then(
-        (f) => {
-          const best = new Map<string, { state: string; score: number }>();
-          for (const t of f?.themes ?? [])
-            for (const st of t.stocks) {
-              const cur = best.get(st.symbol);
-              if (!cur || t.score > cur.score) best.set(st.symbol, { state: t.state, score: t.score });
-            }
-          setStrong(new Set([...best].filter(([, v]) => v.state === "leading" || v.state === "emerging").map(([k]) => k)));
-        },
-        () => setStrong(new Set()),
-      );
-  }, [on, demo, signals, fno, strong]);
+  }, [on, demo, signals, fno]);
 
   useEffect(() => {
     if (demo) return setScans([]);
@@ -140,10 +128,11 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
         if (on.has("stacked") && !h.info.st) return false;
         if (on.has("r70") && !h.info.r70) return false;
         if (on.has("fno") && !fno?.has(h.symbol)) return false;
-        if (on.has("strong") && !strong?.has(h.symbol)) return false;
+        if (on.has("strong") && themesReady && !strongTheme(h.symbol)) return false;
+        if (!inThemes(h.symbol)) return false;
         return true;
       }) ?? null,
-    [hits, query, on, signals, fno, strong, vol, levels],
+    [hits, query, on, signals, fno, themesReady, strongTheme, inThemes, vol, levels],
   );
   const items = useMemo(() => (shown ?? []).map((h) => ({ exchange: h.exchange, symbol: h.symbol })), [shown]);
 
@@ -189,13 +178,15 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
                 {label}
               </button>
             ))}
-          {FILTERS.map(([f, label]) => (
+          {FILTERS.filter(([f]) => f !== "strong" || themesReady).map(([f, label]) => (
             <button key={f} type="button" className="chip" aria-pressed={on.has(f)} onClick={() => toggle(f)}>
               {label}
             </button>
           ))}
+          {themes.filter()}
         </div>
       </div>
+      {themes.panel}
       <div className="scan-bar">
         <span className="scr-meta">
           {shown && hits ? (shown.length === hits.length ? `${hits.length} stocks` : `${shown.length} of ${hits.length} stocks`) : "Loading…"}
@@ -255,6 +246,7 @@ export function ScanTab({ demo, isAdmin = false }: { demo: boolean; isAdmin?: bo
                       {h.symbol}
                     </Link>
                     <WatchStar demo={demo} exchange={h.exchange} symbol={h.symbol} />
+                    {h.exchange === "NSE" && themes.tag(h.symbol)}
                   </td>
                   <td className="num">{(quote(h)?.[0] ?? h.info.close)?.toLocaleString("en-IN") ?? "—"}</td>
                   <td className={`num ${(chg(h) ?? 0) > 0 ? "up" : (chg(h) ?? 0) < 0 ? "down" : ""}`}>{chg(h) == null ? "—" : `${chg(h)! > 0 ? "+" : ""}${chg(h)!.toFixed(2)}%`}</td>

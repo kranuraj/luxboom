@@ -82,7 +82,7 @@ export function alignBenchmark(time: number[], benchTime: number[], benchClose: 
 /** Young listings: below `min` bars nothing; until a full window, the highest since the first bar
  *  (what a 52-week high is for a stock not yet a year old); after that the usual rolling high. */
 const YOUNG_MIN = 20;
-function highestSinceListing(s: Series, len: number): Series {
+export function highestSinceListing(s: Series, len: number): Series {
   const roll = highest(s, len);
   let max = NaN;
   return s.map((v, i) => {

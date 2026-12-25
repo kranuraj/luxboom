@@ -8,6 +8,7 @@ import { aura } from "./aura";
 import { stageAnalysis } from "./stage";
 import { alignBenchmark, luxrs } from "./luxrs";
 import { luxvol, volStats } from "./luxvol";
+import { dvrs } from "./dvrs";
 import { patterns } from "./patterns";
 import { rsi } from "./rsi";
 import { squeeze } from "./squeeze";
@@ -28,29 +29,50 @@ const VOL_CODE: Record<string, string> = { up: "u", down: "d", low: "l", pocket:
 
 /** All indicator results for one stock, from its daily candles (and the benchmark's closes). */
 export function buildPayload(
-  meta: { exchange: Exchange; symbol: string; name: string | null; updatedAt: string | null; benchmark: string | null },
+  meta: { exchange: Exchange; symbol: string; name: string | null; updatedAt: string | null; benchmark: string | null; /** Latest RS Rating (1–99) from the RS scan. */ rsRating?: number | null; rsRatings?: (number | null)[] | null },
   daily: Candles,
   bench: { time: number[]; close: number[] } | null,
   tf: Timeframe,
   /** Daily candles for the info table and volume stats when `daily` holds intraday candles (Markets). */
   infoDaily: Candles = daily,
 ): ChartPayload {
+  const { rsRating, rsRatings, ...about } = meta;
   const chart = tf === "W" ? toWeekly(daily) : tf === "M" ? toMonthly(daily) : daily;
   const { high, low } = chart;
   const boom = luxboom(chart);
   const gap = (i: number) => Math.max(Math.max(high[i] - low[i], TICK) * DOT_GAP, TICK * 5);
 
   let rs: ChartPayload["rs"] = null;
+  let dv: ChartPayload["dvrs"] = null;
   if (bench && bench.time.length) {
     const aligned = alignBenchmark(chart.time, bench.time, bench.close);
     // RS new highs look back one year: 252 sessions, 52 weeks or 12 months.
-    const r = luxrs(chart, aligned, tf === "W" ? 52 : tf === "M" ? 12 : 252);
+    const year = tf === "W" ? 52 : tf === "M" ? 12 : 252;
+    const r = luxrs(chart, aligned, year);
     const last = chart.close.length - 1;
     // The RS line is price ÷ benchmark, often a tiny number (0.00034): shown ×10ⁿ so it reads
     // between 1 and 100 (3.40), which keeps its scale narrow. Only its level changes, not its shape.
-    const latest = [...r.rs].reverse().find((v) => Number.isFinite(v) && v > 0);
-    const k = latest ? 10 ** -Math.floor(Math.log10(latest)) : 1;
-    const scaled = (s: number[]) => s.map((v) => v * k);
+    const factor = (s: number[]) => {
+      const latest = [...s].reverse().find((v) => Number.isFinite(v) && v > 0);
+      return latest ? 10 ** -Math.floor(Math.log10(latest)) : 1;
+    };
+    const k = factor(r.rs);
+    const scaled = (s: number[], by = k) => s.map((v) => v * by);
+    const d = dvrs(chart.close, aligned, year);
+    const lastRs = d.rs[last];
+    const rating = rsRating ?? null;
+    // The latest value reads as the RS Rating; the line's shape doesn't change.
+    const kd = rating && Number.isFinite(lastRs) ? rating / lastRs : factor(d.rs);
+    dv = {
+      rs: line(scaled(d.rs, kd)),
+      avg: line(scaled(d.avg, kd)),
+      up: at(d.up),
+      down: at(d.down),
+      newHigh: at(d.newHigh),
+      beforePrice: at(d.beforePrice),
+      rating,
+      ratings: rsRatings?.length === 5 ? rsRatings : null,
+    };
     rs = {
       rs: line(scaled(r.rs)),
       fast: line(scaled(r.fastMa)),
@@ -77,7 +99,7 @@ export function buildPayload(
   const keyCode = (k: string | null) => (k ? k.slice(0, 1).toUpperCase() + (k.endsWith("Up") ? "u" : "d") : "");
 
   return {
-    ...meta,
+    ...about,
     tf,
     candles: chart,
     boom: {
@@ -101,6 +123,7 @@ export function buildPayload(
     stage: stageAnalysis(daily, chart, tf, bench && bench.time.length ? alignBenchmark(daily.time, bench.time, bench.close) : null),
     info: infoValues(infoDaily, chart, boom),
     rs,
+    dvrs: dv,
     rsi: { rsi: line(r14.rsi), ma: line(r14.ma) },
     sqz: { mom: line(sq.mom), col: sq.col, dot: sq.dot },
     vol: {
