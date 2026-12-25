@@ -226,6 +226,15 @@ test("Map: themes by quadrant, a path for the one picked, past sessions, and int
   await expect(page.locator(".theme-item[data-open='true'] .theme-name-line").first()).toContainText(name);
 });
 
+test("phone: the Map to Share buttons never run into each other, even on a narrow one", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/?tab=themes");
+  await expect(page.locator(".theme-map-button").first()).toBeVisible();
+  const spill = await page.locator(".theme-map-button").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).length);
+  expect(spill).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test("Strong themes chip filters the screener to strong-theme stocks", async ({ page }) => {
   const chip = page.getByRole("button", { name: "Strong themes" });
   if (!(await chip.isVisible().catch(() => false))) test.skip(true, "no demo symbols in themes");

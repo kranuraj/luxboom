@@ -12,7 +12,7 @@ export function pop(el: Element | null | undefined): void {
 
 /**
  * The phone bar's icons, each moving once in its own way as its section is picked: the cards rise out of
- * the tray, the chart line draws itself, the radar's hand sweeps round, the menu's lines grow in turn.
+ * the tray, the chart line draws itself, the theme tiles spread out, the radar's hand sweeps round, the menu's lines grow in turn.
  */
 export function playIcon(svg: Element | null | undefined, id: string): void {
   if (!svg || stillness()) return;
@@ -20,6 +20,7 @@ export function playIcon(svg: Element | null | undefined, id: string): void {
   if (id === "setups") parts[0]?.animate([{ transform: "translateY(6px)", opacity: 0 }, { transform: "translateY(-1.5px)", opacity: 1, offset: 0.6 }, { transform: "none", opacity: 1 }], { duration: 380, easing: "ease-out" });
   // The line's length counts as 1 (pathLength).
   if (id === "chart") parts.at(-1)?.animate([{ strokeDasharray: "1 1", strokeDashoffset: 1 }, { strokeDasharray: "1 1", strokeDashoffset: 0 }], { duration: 450, easing: "ease-in-out" });
+  if (id === "themes") parts.forEach((tile, i) => tile.animate([{ transform: "scale(0.5)" }, { transform: "scale(1.08)", offset: 0.6 }, { transform: "none" }], { duration: 320, delay: i * 40, easing: "ease-out", fill: "backwards" }));
   if (id === "scan") parts.at(-1)?.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], { duration: 600, easing: "cubic-bezier(0.3, 0, 0.2, 1)" });
   if (id === "menu") parts.forEach((line, i) => line.animate([{ transform: "scaleX(0.2)" }, { transform: "none" }], { duration: 260, delay: i * 50, easing: EASE, fill: "backwards" }));
 }

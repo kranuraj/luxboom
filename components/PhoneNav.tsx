@@ -14,7 +14,7 @@ import { openRecorder } from "@/components/Recorder";
 import { Video } from "lucide-react";
 
 /** The phone's sections (bottom bar). Setups = GD, GD Breakout, Retest and RS, switched at the top. */
-export type PhoneSection = "setups" | "watch" | "chart" | "scan" | "menu";
+export type PhoneSection = "setups" | "watch" | "chart" | "themes" | "scan" | "menu";
 
 /** Setups: a stack of trays (the four lists). */
 export function SetupsIcon({ size = 24, strokeWidth = 1.8 }: { size?: number; strokeWidth?: number }) {
@@ -45,6 +45,7 @@ const FULL = { kind: "full" } as Parameters<ReturnType<typeof useRouter>["prefet
 function sectionOf(url: string): PhoneSection {
   const q = new URLSearchParams(url.split("?")[1] ?? "");
   if (q.get("tab") === "scan") return "scan";
+  if (q.get("tab") === "themes" && !q.get("menu")) return "themes";
   if (q.get("menu") || q.get("tab") === "watch") return "menu";
   return "setups";
 }
@@ -72,13 +73,14 @@ function backInstead(e: React.MouseEvent, id: PhoneSection) {
  */
 export function PhoneNav({
   section,
-  isAdmin,
+  showThemes,
   on,
   hrefs,
   leaving = NONE,
 }: {
   section: PhoneSection | null;
-  isAdmin: boolean;
+  /** Members see Themes when the admin shows it to them. */
+  showThemes: boolean;
   /** On the screener: what each item does. */
   on?: Partial<Record<PhoneSection, () => void>>;
   /** Elsewhere: where each item goes. */
@@ -122,6 +124,7 @@ export function PhoneNav({
   const items: { id: PhoneSection; label: string; icon: (active: boolean) => React.ReactNode }[] = [
     { id: "setups", label: "Setups", icon: (a) => <SetupsIcon strokeWidth={a ? 2.2 : 1.8} /> },
     { id: "chart", label: "Chart", icon: (a) => <ChartIcon strokeWidth={a ? 2.2 : 1.8} /> },
+    ...(showThemes ? [{ id: "themes" as const, label: "Themes", icon: (a: boolean) => <LayoutGrid size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> }] : []),
     { id: "scan" as const, label: "Scan", icon: (a: boolean) => <Radar size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> },
     { id: "menu", label: "Menu", icon: (a) => <Menu size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> },
   ];
@@ -197,8 +200,6 @@ export function PhoneMenu({
   onClose,
   isAdmin,
   demo,
-  showThemes,
-  onThemes,
   onWatch,
   top,
 }: {
@@ -206,8 +207,6 @@ export function PhoneMenu({
   onClose: () => void;
   isAdmin: boolean;
   demo: boolean;
-  showThemes: boolean;
-  onThemes: () => void;
   onWatch: () => void;
   top?: React.ReactNode;
 }) {
@@ -234,12 +233,6 @@ export function PhoneMenu({
             <Bookmark size={22} strokeWidth={1.8} aria-hidden="true" />
             Watch list
           </button>
-          {showThemes && (
-            <button type="button" className="pmenu-tile" onClick={onThemes}>
-              <LayoutGrid size={22} strokeWidth={1.8} aria-hidden="true" />
-              Themes
-            </button>
-          )}
           {!demo && (
             <Link href="/profile" className="pmenu-tile">
               <UserRound size={22} strokeWidth={1.8} aria-hidden="true" />

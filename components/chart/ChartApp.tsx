@@ -394,6 +394,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const t = readLocal("lb_screener_tab");
     setBackHref(screenerHref());
     setScanHref(screenerHref("scan"));
+    setThemesHref(screenerHref("themes"));
     setMenuHref(screenerHref(t, "menu=1"));
     const s = readLocal("lb_setup_tab");
     if (s && /^(dot|breakout|rt|rs)$/.test(s)) setSetupHref(screenerHref(s));
@@ -401,6 +402,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   /** Phones' bottom bar: Setups returns to the setup last open. */
   const [setupHref, setSetupHref] = useState("/?tab=dot");
   const [scanHref, setScanHref] = useState("/?tab=scan");
+  const [themesHref, setThemesHref] = useState("/?tab=themes");
   const [menuHref, setMenuHref] = useState("/?menu=1");
   const splitCh = useRef<BroadcastChannel | null>(null);
   const pickToolRef = useRef<(id: ToolId | null) => void>(() => undefined);
@@ -604,10 +606,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error" | "loaderror">("idle");
   const [proReady, setProReady] = useState(false);
   const [me, setMe] = useState<Me | undefined>(cache.me);
-  // The bottom bar's Scan item: known from the saved sign-in before the account loads, so the bar doesn't jump.
+  // The record button and the bottom bar's Themes item: known from the saved sign-in before the account loads, so the bar doesn't jump.
   const [adminHint, setAdminHint] = useState(Boolean(cache.me?.isAdmin));
+  const [themesHint, setThemesHint] = useState(Boolean(cache.me?.isAdmin || cache.me?.themesVisible));
   useLayoutEffect(() => {
-    if (readMeSnapshot()?.isAdmin) setAdminHint(true);
+    const last = readMeSnapshot();
+    if (last?.isAdmin) setAdminHint(true);
+    if (last?.isAdmin || last?.themesVisible) setThemesHint(true);
   }, []);
 
   const { candles, exchange, symbol, tf } = payload;
@@ -4347,8 +4352,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
       <PhoneNav
         section="chart"
-        isAdmin={me ? Boolean(me.isAdmin) || demo : adminHint || demo}
-        hrefs={{ setups: setupHref, scan: scanHref, menu: menuHref }}
+        showThemes={(me ? seesThemes : themesHint) || demo}
+        hrefs={{ setups: setupHref, themes: themesHref, scan: scanHref, menu: menuHref }}
       />
       {menu === "dockMore" && (
         // Phones: everything the desktop toolbar and sidebars offer, in one full-screen menu.
