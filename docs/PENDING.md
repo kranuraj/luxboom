@@ -214,8 +214,8 @@ they confirm them.
 
 ## Future ideas (from the indicator research, not started)
 
-- [ ] Market breadth: share of NSE stocks above their 50 / 200-day average, new highs minus new lows (cheap: the scan has the data); also a market filter for signals.
-- [ ] Relative Rotation Graph for themes / sectors (Leading, Weakening, Lagging, Improving from RS-Ratio and RS-Momentum).
+- [x] (Live 25 Dec: Market health card. Still open: a market filter for signals.) Market breadth: share of NSE stocks above their 50 / 200-day average, new highs minus new lows (cheap: the scan has the data); also a market filter for signals.
+- [x] (Live 25 Dec: Themes → Map.) Relative Rotation Graph for themes / sectors (Leading, Weakening, Lagging, Improving from RS-Ratio and RS-Momentum).
 - [ ] Auto chart patterns (zigzag-based, as Trendoscope's open-source work) and divergence-based support / resistance.
 - [ ] Volatility-adaptive (ATR) trailing stop as an exit guide for GD Breakout signals.
 - [x] (Shared with members 12 Dec with every scan; owner's call.) LuxLead (leadership breakout): built 9 Dec as an admin-only scan (`supabase/luxlead.sql`); validate it (watch its hits / backtest) before showing members.
