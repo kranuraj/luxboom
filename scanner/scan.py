@@ -26,6 +26,7 @@ import requests
 import yfinance as yf
 
 import charts as chart_store
+import health
 import lab
 import nse_prices
 import price_cache
@@ -634,7 +635,7 @@ def theme_stock(sym: str, name: str, df: pd.DataFrame) -> theme_math.StockData:
     )
 
 
-def write_themes(themes: list[dict], data: dict, rows: list[dict], as_of: str, status: str, breadth: dict | None = None) -> None:
+def write_themes(themes: list[dict], data: dict, rows: list[dict], as_of: str, status: str, breadth: dict | None = None, market: health.Health | None = None) -> None:
     """Works out and stores the Themes tab readings. A failure here never fails the scan."""
     for r in rows:
         d = data.get(r["symbol"])
@@ -658,6 +659,14 @@ def write_themes(themes: list[dict], data: dict, rows: list[dict], as_of: str, s
         closes_of(extra.get("^INDIAVIX")),
         closes_of(extra.get("GOLDBEES.NS")),
     )
+    try:
+        well = market.result() if market else None
+        if well:
+            feed["market"]["health"] = well
+            annotate("notice", f"Market health: {well['verdict']} ({well['good']} of {len(well['checks'])}). {well['days'][-1]}: {well['hi'][-1]} highs / {well['lo'][-1]} lows, "
+                     f"{well['up'][-1]} up / {well['dn'][-1]} down, 4%+ {well['up4'][-1]} / {well['dn4'][-1]}, {well['a50'][-1]}% above the 50 EMA, stages {well['stages'][-1] if well['stages'] else '-'}.")
+    except Exception as e:  # noqa: BLE001
+        annotate("warning", f"Market health: not updated ({type(e).__name__}: {str(e)[:200]}).")
     mood = (feed.get("market") or {}).get("mood")
     if mood:
         annotate(
@@ -1049,6 +1058,9 @@ def main() -> int:
     # Market weather: how many NSE stocks close above their 50 / 200-day EMAs.
     breadth = {"total": 0, "above50": 0, "above200": 0, "adv": 0, "dec": 0, "upVol": 0.0, "downVol": 0.0, "highs52": 0, "lows52": 0}
 
+    # Market health card (Themes tab): the whole market's highs, moves and stages, session by session.
+    market = health.Health()
+
     # RS tab: LuxRS readings for every stock, against the admin's benchmark.
     rs_bench, rs_closes = rs_benchmark() if exchange in RS_EXCHANGES else (None, None)
     rs_rows: list[dict] = []
@@ -1113,6 +1125,10 @@ def main() -> int:
                 if sym in theme_symbols:
                     theme_data[sym] = theme_stock(sym, names[sym], df)
                 if themes:
+                    try:
+                        market.add(df)
+                    except Exception as e:  # noqa: BLE001
+                        log(f"{sym} health: {e}")
                     closes = [to_float(v) for v in df["Close"]]
                     e50, e200 = theme_math.ema(closes, 50), theme_math.ema(closes, 200)
                     if e50 is not None:
@@ -1303,7 +1319,7 @@ def main() -> int:
 
     if themes:
         try:
-            write_themes(themes, theme_data, rows, latest_bar, "confirmed" if closed else "provisional", breadth)
+            write_themes(themes, theme_data, rows, latest_bar, "confirmed" if closed else "provisional", breadth, market)
         except Exception as e:  # noqa: BLE001
             annotate("warning", f"Themes: readings not updated ({type(e).__name__}: {e}).")
 
