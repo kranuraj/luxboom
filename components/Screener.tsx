@@ -408,15 +408,17 @@ export function Screener({
   // section continues where the member left off. The list may draw in steps, so try for a moment.
   const tabNow = useRef<Tab | null>(tab);
   tabNow.current = pick === tab ? tab : null; // mid-switch the page is a loader: don't record its scroll
+  // A page still being put back where it was is short at first: its place must not be saved from that.
+  const placing = useRef(true);
   useEffect(() => {
     let raf = 0;
     const save = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         // Leaving for a chart: the loading screen is short, so the browser pulls the scroll up; not the member's.
-        if (!tabNow.current || window.location.pathname !== "/" || !document.querySelector("tbody, .today")) return;
+        if (!tabNow.current || window.location.pathname !== "/" || !document.querySelector("tbody, .today, .theme-row, .mini-card, .watch-row")) return;
         try {
-          window.sessionStorage.setItem(`lb_scroll_${tabNow.current}`, String(Math.round(window.scrollY)));
+          if (!placing.current) window.sessionStorage.setItem(`lb_scroll_${tabNow.current}`, String(Math.round(window.scrollY)));
         } catch {
           // private mode: nothing kept
         }
@@ -438,19 +440,25 @@ export function Screener({
     }
     let tries = 0;
     let stop = false;
-    const onUser = () => (stop = true); // the member scrolls: leave it to them
-    window.addEventListener("touchstart", onUser, { passive: true, once: true });
-    window.addEventListener("wheel", onUser, { passive: true, once: true });
+    const done = () => {
+      stop = true;
+      placing.current = false;
+    };
+    // The member scrolls, taps or types: leave it to them.
+    const by = ["touchstart", "wheel", "pointerdown", "keydown"] as const;
+    by.forEach((e) => window.addEventListener(e, done, { passive: true, once: true }));
     const go = () => {
       if (stop) return;
       window.scrollTo(0, want);
-      if (Math.abs(window.scrollY - want) > 2 && ++tries < 40) setTimeout(go, 50);
+      // Themes take a moment to arrive, and the page is short until then.
+      if (Math.abs(window.scrollY - want) > 2 && ++tries < 160) setTimeout(go, 50);
+      else done();
     };
     go();
     return () => {
       stop = true;
-      window.removeEventListener("touchstart", onUser);
-      window.removeEventListener("wheel", onUser);
+      placing.current = true;
+      by.forEach((e) => window.removeEventListener(e, done));
     };
   }, [tab, pick]);
 

@@ -860,3 +860,18 @@ test("list rows: the ticker with its theme, no company name; the edge shadow sta
   );
   expect(strips).toBe(0);
 });
+
+test("a refresh keeps the place on every page, Themes too, even when its data comes late", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ["/?tab=themes", "/?tab=dot", "/?tab=rs", "/"]) {
+    await page.goto(path);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight), { message: path }).toBeGreaterThan(1600);
+    await page.waitForTimeout(600);
+    await page.evaluate(() => window.scrollTo(0, 700));
+    await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).some((k) => k.startsWith("lb_scroll_") && Math.abs(Number(sessionStorage.getItem(k)) - 700) < 3))).toBe(true);
+    await page.reload();
+    await page.waitForTimeout(1500);
+    await expect.poll(() => page.evaluate(() => Math.abs(window.scrollY - 700)), { message: path }).toBeLessThan(12);
+    await page.evaluate(() => sessionStorage.clear());
+  }
+});
