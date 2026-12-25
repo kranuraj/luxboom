@@ -164,6 +164,11 @@ export default function HelpPage() {
             above their 50-day average, and are more in the rising stage than the falling one (Weinstein&apos;s four stages, on weekly candles). Four or five ticks is
             Healthy, two or three Mixed, fewer Weak. The small charts show how each has moved.
           </p>
+          <p>
+            <strong>Map</strong> (Themes tab) shows every theme as a dot: to the right when it is ahead of Nifty over 1 month, higher when its strength rose over the last
+            week. Themes usually travel clockwise, from Emerging to Leading, Fading and Lagging. Tap a dot or a name to see its path, and press
+            play to watch the last 20 sessions.
+          </p>
 
           <h2 id="rs">RS</h2>
           <p>
