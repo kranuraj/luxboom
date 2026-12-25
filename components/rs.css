@@ -44,7 +44,7 @@
 
 @media (max-width: 759px) {
   .rs-popover {
-    --menu-floor: calc(84px + env(safe-area-inset-bottom));
+    --menu-floor: calc(var(--nav-h) + 2px);
   }
 }
 
