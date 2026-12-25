@@ -186,6 +186,8 @@ export function sampleRs(exchange: Exchange): { rows: RsRow[]; meta: RsMeta } {
         adrPct: round(1.6 + ((Math.abs(ms) * 7) % 70) / 10, 2),
         tt: ts > 40,
         rsRating: Math.max(1, Math.min(99, Math.round(50 + ts / 2))),
+        rsRatings: [ms, (ts + ms) / 2, ts, ts * 0.8, ts].map((v) => Math.max(1, Math.min(99, Math.round(50 + v / 2)))),
+        rsDays: Math.max(10, Math.min(90, Math.round(50 + ts / 3))),
         emaOrder: order.split(",").map(Number),
         ltp: null,
       });

@@ -1,8 +1,8 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { RS_FLAGS, type RsFilters, type RsMeta, type RsRow, type ScoreFilter } from "@/lib/rs";
-import { COLUMNS, RS_LIMIT, rsPage, toRow as rsRow, type DbRow as RsDb } from "@/lib/rs-shared";
+import { cleanRatings, RS_FLAGS, type RsFilters, type RsMeta, type RsRow, type ScoreFilter } from "@/lib/rs";
+import { extraColumns, missingColumn, RS_LIMIT, rsPage, toRow as rsRow, type DbRow as RsDb } from "@/lib/rs-shared";
 import { toRow as rtRow, type DbRow as RtDb, type RtRow } from "@/lib/retest";
 import type { Exchange, Timeframe } from "@/lib/types";
 
@@ -39,12 +39,13 @@ function okScore(f: unknown): ScoreFilter | null {
 }
 
 export function okFilters(f: unknown): RsFilters | null {
-  const v = f as { ts?: unknown; ms?: unknown; flags?: unknown } | null;
+  const v = f as { ts?: unknown; ms?: unknown; flags?: unknown; ratings?: unknown } | null;
   if (!v || typeof v !== "object" || !Array.isArray(v.flags) || v.flags.length > FLAGS.size) return null;
   const ts = okScore(v.ts);
   const ms = okScore(v.ms);
   const flags = [...new Set(v.flags)].filter((x): x is RsFilters["flags"][number] => FLAGS.has(x as RsFilters["flags"][number])).sort();
-  return ts && ms && flags.length === v.flags.length ? { ts, ms, flags } : null;
+  const ratings = cleanRatings(v.ratings);
+  return ts && ms && flags.length === v.flags.length ? { ts, ms, flags, ...(ratings ? { ratings } : {}) } : null;
 }
 
 export function okFno(f: unknown): string[] | null | undefined {
@@ -73,13 +74,14 @@ export const cachedRs = unstable_cache(
   async (exchange: Exchange, tf: Timeframe, filters: RsFilters, fno: string[] | null, _scan: string): Promise<RsRow[]> => {
     const supabase = await serverClient();
     const read = (columns: string) => Promise.all(Array.from({ length: Math.ceil(RS_LIMIT / 1000) }, (_, i) => rsPage(supabase, exchange, filters, fno, tf, i, columns)));
-    let pages = await read(`${COLUMNS}, adr_pct, rs_rating, tt`);
-    if (pages.some((p) => p.error && /adr_pct|rs_rating|tt/.test(p.error.message))) pages = await read(COLUMNS);
+    const [columns, ...fewer] = extraColumns(tf);
+    let pages = await read(columns);
+    for (const cols of fewer) if (pages.some((p) => missingColumn(p.error))) pages = await read(cols);
     const failed = pages.find((p) => p.error);
     if (failed) throw new Error(failed.error!.message); // not cached: the browser reads it itself
     return pages.flatMap((p) => (p.data ?? []) as unknown as RsDb[]).map((r) => rsRow(exchange, r));
   },
-  ["rs-feed-v1"],
+  ["rs-feed-v2"],
   { revalidate: 86_400 },
 );
 

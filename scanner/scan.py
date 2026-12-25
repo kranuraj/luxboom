@@ -866,10 +866,12 @@ def write_rs(
         for start in range(0, len(rows), 1000):
             sb("POST", table, json=rows[start : start + 1000], headers=upsert)
     except RuntimeError as e:
-        if "adr_pct" not in str(e):
+        # A column whose SQL hasn't been run yet: save the rest.
+        lacks = next((c for c in ("rs_days", "adr_pct") if c in str(e)), None)
+        if not lacks:
             raise
-        annotate("warning", f"Run supabase/adr-columns.sql: {table} lacks adr_pct; saved without it.")
-        rows = [{k: v for k, v in r.items() if k != "adr_pct"} for r in rows]
+        annotate("warning", f"Run supabase/{'rs-days' if lacks == 'rs_days' else 'adr-columns'}.sql: {table} lacks {lacks}; saved without it.")
+        rows = [{k: v for k, v in r.items() if k != lacks} for r in rows]
         for start in range(0, len(rows), 1000):
             sb("POST", table, json=rows[start : start + 1000], headers=upsert)
     days = sorted({r["day"] for r in rows})

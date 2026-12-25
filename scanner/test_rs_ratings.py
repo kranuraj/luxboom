@@ -40,9 +40,18 @@ class Ratings(unittest.TestCase):
         last, _ = rated({"A": np.linspace(100, 150, 80), "B": np.full(80, 100.0)}, 252)
         self.assertEqual(last["A"]["rs_ratings"], [99, 99, None, None, None])
 
+    def test_rs_days(self):
+        # Up on 3 of every 4 days against a flat index; too young for a month of days: none.
+        n = 100
+        steps = np.where(np.arange(n) % 4 == 0, 0.98, 1.01)
+        last, _ = rated({"A": 100 * np.cumprod(steps), "B": np.full(n, 100.0)}, 252)
+        self.assertIn(last["A"]["rs_days"], (71, 76))
+        self.assertEqual(last["B"]["rs_days"], 0)
+
     def test_weekly_has_no_set(self):
         last, _ = rated({"A": np.linspace(100, 150, 80), "B": np.full(80, 100.0)}, 52)
         self.assertNotIn("rs_ratings", last["A"])
+        self.assertNotIn("rs_days", last["A"])
         self.assertEqual(last["A"]["rs_rating"], 99)
 
 

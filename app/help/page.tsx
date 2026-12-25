@@ -34,6 +34,8 @@ const RS: [string, string][] = [
   ["RS new high before price", "The RS line made a new 52-week high while the price itself did not. Strength against the market often shows before the price breaks out."],
   ["Trend Score", "−100 to +100. A blend of RSI (25%), EMA trend (35%: the 10/21 and 5/20 daily EMAs and the 3/10 weekly EMAs), position within the Bollinger Bands (20%) and the day's move against the benchmark (20%), smoothed with a 5-day EMA. Above 10 is bullish, above 30 strongly so."],
   ["Momentum Score", "(RSI 14 − 50) × 2, so −100 to +100. Above 0 means RSI is above 50."],
+  ["RS Rating", "1 to 99: the stock's move against the benchmark, ranked against every stock scanned. 90 means it did better than about 90% of them. RS is the main rating (3, 6, 9 and 12 months, the latest quarter counted twice); 1M, 3M, 6M and 9M each cover just that period, so a high 1M beside a low 9M is a stock turning up."],
+  ["RS days", "The share of the last 21 sessions on which the stock did better than the benchmark. Above 60% while the market falls often points to the next leaders."],
   ["Bullish background", "The Trend Score is above 20 (the indicator's green background). Started means it crossed above 20 that session."],
   ["Trend turned up", "The Trend Score crossed above 0 that session."],
   ["Strong bullish", "The Trend Score crossed above 60 that session."],

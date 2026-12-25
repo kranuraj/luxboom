@@ -2,7 +2,7 @@
 // (lib/rs-query.ts) and the server's shared cache (lib/feeds-server.ts).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseOrder } from "@/lib/ema";
-import { FLAG_COLUMN, type RsFilters, type RsRow } from "@/lib/rs";
+import { FLAG_COLUMN, RS_RATINGS, type RsFilters, type RsRow } from "@/lib/rs";
 import type { Exchange, Timeframe } from "@/lib/types";
 
 /** Rows past this are left out; the screen says so. */
@@ -10,6 +10,14 @@ export const RS_LIMIT = 3000;
 
 export const COLUMNS =
   "symbol, name, day, ts, ms, rs_nh, rs_before, bg, bg_started, trend_up, strong_bull, close, day_change, market_change, from_high52, rvol, rsi, rsi70, ema_order, ltp";
+
+/** Columns added later, most recent last: a database without the newest is read without it. Weekly has no
+ *  ratings per period and no RS days. */
+export const extraColumns = (tf: Timeframe) =>
+  tf === "W"
+    ? [`${COLUMNS}, adr_pct, rs_rating, tt`, COLUMNS]
+    : [`${COLUMNS}, adr_pct, rs_rating, tt, rs_ratings, rs_days`, `${COLUMNS}, adr_pct, rs_rating, tt, rs_ratings`, `${COLUMNS}, adr_pct, rs_rating, tt`, COLUMNS];
+export const missingColumn = (e: { message: string } | null) => Boolean(e && /adr_pct|rs_rating|rs_days|tt/.test(e.message));
 
 export type DbRow = {
   symbol: string;
@@ -32,6 +40,8 @@ export type DbRow = {
   rsi70?: boolean | null;
   adr_pct?: number | null;
   rs_rating?: number | null;
+  rs_ratings?: (number | null)[] | null;
+  rs_days?: number | null;
   tt?: boolean | null;
   ema_order: string | null;
   ltp: number | null;
@@ -62,6 +72,8 @@ export function toRow(exchange: Exchange, r: DbRow): RsRow {
     rsi70: Boolean(r.rsi70),
     adrPct: num(r.adr_pct),
     rsRating: num(r.rs_rating),
+    rsRatings: Array.isArray(r.rs_ratings) ? r.rs_ratings.map(num) : null,
+    rsDays: num(r.rs_days),
     tt: Boolean(r.tt),
     emaOrder: parseOrder(r.ema_order),
     ltp: num(r.ltp),
@@ -80,6 +92,11 @@ export function rsPage(supabase: SupabaseClient, exchange: Exchange, filters: Rs
     if (f.mode === "min") query = query.gte(column, f.min);
     else if (f.mode === "between") query = query.gte(column, f.min).lte(column, f.max);
   }
+  if (timeframe !== "W")
+    for (const { key, at } of RS_RATINGS) {
+      const min = filters.ratings?.[key];
+      if (min != null) query = query.gte(key === "days" ? "rs_days" : key === "m12" ? "rs_rating" : `rs_ratings->${at}`, min);
+    }
   return query
     .order("day", { ascending: false })
     .order("ts", { ascending: false, nullsFirst: false })
