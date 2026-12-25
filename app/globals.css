@@ -848,10 +848,6 @@ input {
   text-decoration: underline;
 }
 
-.company,
-.company-short {
-  display: none;
-}
 
 /* A strong reading: volume 2× or more, ADR above 4%, RSI 55 or more. */
 .metric-hot {
@@ -1328,16 +1324,6 @@ input {
   .symbol {
     font-size: 13px;
     color: var(--ink);
-  }
-
-  .company-short {
-    display: block;
-    margin-top: 2px;
-    font-size: 11px;
-    line-height: 1.25;
-    color: var(--ink-3);
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .ipo {
@@ -2542,18 +2528,6 @@ input {
   table-layout: fixed;
 }
 
-.col-mark { width: 34px; }
-.col-date { width: 92px; }
-.col-ltp { width: 100px; }
-.col-ema { width: 156px; }
-.col-vol { width: 80px; }
-.col-delta { width: 80px; }
-.col-adr { width: 80px; }
-.col-rsi { width: 64px; }
-.col-high { width: 92px; }
-.col-open { width: 32px; }
-/* .col-stock takes the rest. */
-
 .c-stock {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2562,40 +2536,6 @@ input {
 
 .c-stock .company {
   max-width: 100%;
-}
-
-/* Tablets and small laptops: the fixed columns plus at least 160px for Stock; narrower screens scroll. */
-@media (min-width: 760px) and (max-width: 1119px) {
-  .list[data-tab="breakout"] {
-    min-width: 1062px;
-  }
-
-  .list[data-tab="dot"] {
-    min-width: 890px;
-  }
-}
-
-/* Phones: a fixed total width inside the sideways scroller. */
-@media (max-width: 759px) {
-  /* Each column is its widest content plus 12px (6px padding each side). */
-  .list[data-tab="breakout"] { width: 822px; min-width: 0; }
-  .list[data-tab="dot"] { width: 702px; min-width: 0; }
-
-  .col-mark { width: 32px; }
-  .col-stock { width: 150px; }
-  .col-date { width: 62px; }
-  .col-ltp { width: 72px; }
-  .col-ema { width: 122px; }
-  .col-vol { width: 70px; }
-  .col-delta { width: 58px; }
-  .col-adr { width: 70px; }
-  .col-rsi { width: 40px; }
-  .col-high { width: 84px; }
-  .col-open { width: 0; }
-
-  .c-stock .company-short {
-    max-width: 100%;
-  }
 }
 
 /* Fully reversed EMAs (200 › 50 › 20 › 10): the light-red mirror of the stacked green. */
@@ -3317,26 +3257,6 @@ input {
 }
 
 /* ───────── RT (retest) tab ───────── */
-/* Wider screens: a dozen columns share the page, so each is kept tight and the stock column gets the rest. */
-.col-rt-status { width: 84px; }
-.col-rt-price { width: 70px; }
-.col-rt-stop { width: 88px; }
-.col-rt-from { width: 68px; }
-.col-rt-tight { width: 64px; }
-.col-rt-setup { width: 124px; }
-@media (min-width: 760px) {
-  .list[data-tab="rt"] .col-date { width: 70px; }
-  .list[data-tab="rt"] .col-ltp { width: 86px; }
-  .list[data-tab="rt"] .col-ema { width: 128px; }
-  .list[data-tab="rt"] .col-rsi { width: 52px; }
-  /* Long company names truncate, so the stock column stays compact and the spare width goes to the rest. */
-  .list[data-tab="rt"] .col-stock { width: 168px; }
-  .list[data-tab="rt"] .col-rt-setup { width: 152px; }
-  /* RS filter chips wrap onto a second line rather than running past the page edge. */
-  .filters.rs-filters .chips.rs-chips { flex-wrap: wrap; row-gap: 8px; }
-  .filters.rs-filters { align-items: flex-start; }
-}
-
 .rt-mark {
   display: inline-block;
   width: 0;
@@ -3372,13 +3292,6 @@ input {
 .rt-inside.ib { background: var(--chip); color: var(--ink-2); }
 
 @media (max-width: 759px) {
-  .list[data-tab="rt"] { width: 1040px; min-width: 0; }
-  .col-rt-status { width: 92px; }
-  .col-rt-price { width: 66px; }
-  .col-rt-stop { width: 92px; }
-  .col-rt-from { width: 64px; }
-  .col-rt-tight { width: 58px; }
-  .col-rt-setup { width: 124px; }
   .rt-risk { display: block; }
 }
 
@@ -3389,12 +3302,6 @@ input {
 @media (max-width: 400px) {
   .tabs.signal-tabs:has(#tab-rt):has(#tab-rs) { gap: 13px; }
 }
-/* Tablets and small laptops: the RT table keeps its full width and scrolls sideways. */
-@media (min-width: 760px) and (max-width: 1119px) {
-  .list[data-tab="rt"] { width: 1140px; min-width: 0; }
-  .rt-risk { display: block; }
-}
-
 /* Tablets and small laptops: the filter chips wrap onto a second line instead of running off the page. */
 @media (min-width: 760px) and (max-width: 1099px) {
   .filters .chips,
@@ -3406,7 +3313,7 @@ input {
 
 /* RT tightness: a score with a small bar, and setup tags. */
 .rt-tight { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
-.rt-tight.hot { color: #0f6157; font-weight: 650; }
+.rt-tight.hot { color: var(--tag-teal-ink); font-weight: 650; }
 .rt-tight-bar { position: relative; width: 36px; height: 5px; border-radius: 3px; background: var(--track); overflow: hidden; }
 .rt-tight-bar span { position: absolute; inset: 0 auto 0 0; background: #99d5cf; border-radius: 3px; }
 .rt-tight.hot .rt-tight-bar span { background: #0d9488; }
@@ -3425,11 +3332,10 @@ input {
 
 /* Phones: tables without the arrow column (RT) keep the edge gutter after their last column. */
 @media (max-width: 759px) {
-  .table-scroll .results-head th:last-child:not(.c-open-head),
-  .table-scroll .results-head th:nth-last-child(2):has(+ .c-open-head),
+  .table-frame .results-head th:last-child:not(.c-open-head),
+  .table-frame .results-head th:nth-last-child(2):has(+ .c-open-head),
   .table-scroll .row td:last-child:not(.c-open),
   .table-scroll .row td:nth-last-child(2):has(+ .c-open) { padding-right: var(--gutter) !important; }
-  .list[data-tab="rt"] .col-rsi { width: 56px; }
 }
 
 /* Copy protection for members (CopyGuard adds .guarded; admins and the demo never get it). */
@@ -3850,12 +3756,6 @@ th.right .sort-head { flex-direction: row; }
 .menu-updates .menu-note { margin: 0; }
 .menu-clock-label { font-size: 12px; color: var(--ink-3); }
 
-/* RT and RS with ADR %: a minimum width on computers and tablets, so the stock column never squeezes;
-   narrower windows scroll the table sideways (the stock stays pinned). */
-@media (min-width: 760px) {
-  .list[data-tab="rt"] { min-width: 1140px; }
-  .list[data-tab="rs"] { min-width: 1250px; }
-}
 /* Wide screens: every screener tab (GD, GD Breakout, RT, RS, Themes) uses the width the widest one
    (RT / RS) needs, so switching tabs never changes the page width. The scrollbar's space is always
    kept, so a short tab doesn't shift the page sideways either. */
@@ -3866,26 +3766,10 @@ html:has(.chart-page) { scrollbar-gutter: auto; }
   body:has(.signal-tabs) .wrap, body:has(.screener-main) .wrap { max-width: 1200px; }
 }
 /* Between tablet and wide: if the table still doesn't fit, it scrolls sideways (as on tablets). */
-@media (min-width: 1120px) and (max-width: 1199px) {
-  .table-scroll:has(.list[data-tab="rt"]) {
-    position: relative;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-  }
-  /* Inside its own scroller a label can't stick to the page: it would slide down over the first stock. */
-  .list[data-tab="rt"] .results-head th,
-  .list[data-tab="rt"] .group-row th { position: static; }
-}
-@media (min-width: 1120px) and (max-width: 1359px) {
-  .table-scroll:has(.list[data-tab="rs"]) {
-    position: relative;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-  }
-  /* Inside its own scroller a label can't stick to the page: it would slide down over the first stock. */
-  .list[data-tab="rs"] .results-head th,
-  .list[data-tab="rs"] .group-row th { position: static; }
-}
+.table-scroll[data-wide] { position: relative; overflow-x: auto; overscroll-behavior-x: contain; }
+/* Inside its own scroller a label can't stick to the page: it would slide down over the first stock. */
+.table-scroll[data-wide] .results-head th,
+.table-scroll[data-wide] .group-row th { position: static; }
 
 /* Larger screens where the RT / RS table scrolls sideways: the pinned label copy sticks under the top
    bar, as the labels do on the other tabs. */
@@ -4040,8 +3924,7 @@ html:has(.chart-page) { scrollbar-gutter: auto; }
   cursor: default;
 }
 /* The star always shows: a symbol too long for its column is cut ("…") before the star is. */
-.list[data-tab="rs"] .c-stock .symbol,
-.list[data-tab="rt"] .c-stock .symbol {
+.list .c-stock .symbol {
   display: inline-block;
   max-width: calc(100% - 28px);
   overflow: hidden;
@@ -4515,7 +4398,6 @@ html:has(.chart-page) { scrollbar-gutter: auto; }
 @media (max-width: 759px) {
   tbody .c-stock .watch-star { position: relative; top: -3px; height: 20px; }
   tbody td { padding-top: 6px; padding-bottom: 6px; }
-  tbody .c-stock .company-short { margin-top: -1px; }
 }
 /* Dates read like numbers: right-aligned (header too), so "1 Dec" and "28 Nov" line up on the month. */
 td.c-date { text-align: right; }

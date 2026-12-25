@@ -194,82 +194,7 @@
   color: var(--ink-3);
 }
 
-/* Fixed columns, so filtering never moves them (Stock takes the rest). */
-.col-rs-ltp { width: 84px; }
-.col-rs-score { width: 72px; }
-.col-rs-ms { width: 58px; }
-.col-rs-rating { width: 64px; }
-.col-rs-period { width: 56px; }
-.col-rs-flag { width: 66px; }
-.col-rs-bg { width: 100px; }
-.col-rs-day { width: 128px; }
-.col-rs-high { width: 84px; }
-.col-rs-ema { width: 140px; }
-.col-rs-vol { width: 52px; }
-.col-rs-rsi { width: 50px; }
-
-/* Tablets and small laptops: the fixed columns plus room for Stock; narrower screens scroll. */
-@media (min-width: 760px) and (max-width: 1119px) {
-  .list[data-tab="rs"] {
-    min-width: calc(1330px + var(--rs-more, 0px));
-    --rs-mark: 34px;
-  }
-}
-
-/* Large screens: a little less padding so every column fits the page. */
-@media (min-width: 1120px) {
-  .list[data-tab="rs"] .row td,
-  .list[data-tab="rs"] .results-head th {
-    padding: 0 8px;
-  }
-
-  .list[data-tab="rs"] .row td.c-mark {
-    padding: 0 0 0 10px !important;
-  }
-
-  /* Each column at its widest content, so Stock keeps room for the whole symbol and its star. */
-  .list[data-tab="rs"] .col-mark { width: 28px; }
-  .list[data-tab="rs"] .col-rs-ltp { width: 80px; }
-  .list[data-tab="rs"] .col-rs-rating { width: 52px; }
-  .list[data-tab="rs"] .col-rs-ms + .col-rs-rating + .col-rs-flag { width: 50px; } /* TT */
-  .list[data-tab="rs"] .col-rs-flag { width: 68px; }
-  .list[data-tab="rs"] .col-rs-day { width: 124px; }
-  .list[data-tab="rs"] .col-rs-high { width: 88px; }
-  .list[data-tab="rs"] .col-rs-ema { width: 130px; }
-  .list[data-tab="rs"] .col-adr { width: 72px; }
-  .list[data-tab="rs"] .col-rs-rsi { width: 56px; }
-  .list[data-tab="rs"] .col-open { width: 20px; }
-  .list[data-tab="rs"] .row td.c-open { padding: 0; }
-}
-
-/* Laptops: the filter chips sit a little closer, so they stay on one line. */
-@media (min-width: 1100px) and (max-width: 1339px) {
-  .filters.rs-filters .search { min-width: 96px; }
-  .filters.rs-filters .chips.rs-chips { gap: 4px; }
-  .filters.rs-filters .chips.rs-chips .chip:not(.rs-clear) { padding: 0 7px; }
-  .filters.rs-filters .chips.rs-chips .chip-sep { margin-inline: 0; }
-}
-
-/* Phones: a fixed total width inside the sideways scroller, stock pinned on the left. */
 @media (max-width: 759px) {
-  /* Each column is its widest content plus 12px (6px padding each side). */
-  .list[data-tab="rs"] {
-    width: calc(1116px + var(--rs-more, 0px));
-    min-width: 0;
-  }
-
-  .col-rs-ltp { width: 84px; }
-  .col-rs-score { width: 62px; }
-  .col-rs-ms { width: 58px; }
-  .col-rs-rating { width: 64px; }
-  .col-rs-flag { width: 62px; }
-  .col-rs-bg { width: 92px; }
-  .col-rs-day { width: 140px; }
-  .col-rs-high { width: 80px; }
-  .col-rs-ema { width: 122px; }
-  .col-rs-vol { width: 50px; }
-  .col-rs-rsi { width: 52px; }
-
   /* One scrolling line of chips, like the Themes tab. */
   .rs-filters .rs-chips {
     flex-wrap: nowrap;
@@ -333,22 +258,3 @@
 @media (pointer: coarse) { .rs-rating-row button { min-height: 44px; } }
 .rs-rating-cols { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 9px 8px 5px; border-top: 1px solid var(--rule); font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
 @media (pointer: coarse) { .rs-rating-cols { min-height: 44px; } }
-/* With the extra columns the table is wider than the page, so it scrolls sideways; Stock keeps its room. */
-@media (min-width: 1120px) {
-  .list[data-tab="rs"][data-more] { min-width: calc(1310px + var(--rs-more, 0px)); }
-  .table-scroll:has(.list[data-tab="rs"][data-more]) { position: relative; overflow-x: auto; overscroll-behavior-x: contain; }
-  .list[data-tab="rs"][data-more] .results-head th,
-  .list[data-tab="rs"][data-more] .group-row th { position: static; }
-}
-/* Computers: the signal dot and Stock stay put while the rest scrolls sideways (as on phones). */
-@media (min-width: 760px) {
-  .list[data-tab="rs"] .row td.c-mark,
-  .list[data-tab="rs"] .row td.c-stock { position: sticky; left: 0; z-index: 2; background: var(--bg); }
-  .list[data-tab="rs"] .row td.c-stock { left: var(--rs-mark, 28px); }
-  .list[data-tab="rs"] .row:hover td.c-mark,
-  .list[data-tab="rs"] .row:hover td.c-stock { background: var(--bg-sub); }
-  .pinned-head .list[data-tab="rs"] .results-head th { position: static; }
-  .pinned-head .list[data-tab="rs"] .results-head th:nth-child(-n + 2) { position: relative; top: 0; left: 0; z-index: 2; background: var(--bg-sub); }
-  .list[data-tab="rs"] .group-label { position: sticky; left: 12px; }
-  .table-frame.rs-frame[data-scrolled="true"] .row td.c-stock { box-shadow: 1px 0 0 var(--rule); }
-}

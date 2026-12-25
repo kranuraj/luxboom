@@ -58,7 +58,7 @@ const THEMES: [string, string][] = [
   ["Badges", "★ Leader: in the top 5 at each of the last three weekly readings. ⚡ Thrust: the share of stocks above their 20-day EMA went from under 30% to 60% or more within 10 sessions. ▲ Highs: more stocks at new 52-week highs than a week ago."],
   ["Early list", "Leaders in themes that are just turning, before the breakout. The theme is a rank jumper (⇧ Jumper: up 8 or more places in 4 weeks from the bottom half), accumulating (◔ Accumulating: 20 or more points more of its stocks above their 20-day EMA in 2 weeks while it still trails Nifty) or Emerging. The stock's RS line (its price ÷ Nifty 50) is at or within 5% of its 52-week high, its 10-day range is tight or its volume is drying up, and it has no GD Breakout yet."],
   ["Setups", "Stocks with a GD in the last 10 sessions and no GD Breakout yet, inside Emerging or Leading themes; strongest themes first."],
-  ["In the screener", "On NSE, each stock shows its strongest theme as a small tag, coloured by the theme's state. The Strong themes chip keeps only stocks whose theme is Emerging or Leading."],
+  ["In the screener", "On NSE, each stock shows its strongest theme as a small tag, coloured by the theme's state. The Strong themes filter keeps only stocks whose theme is Emerging or Leading."],
   ["Sort", "Strongest orders by score; Rising puts the themes whose strength grew most over the last week first; Fit puts the themes with the largest share of stocks passing the checklist first; Move orders by the period's return. Tap a theme to see its stocks."],
 ];
 
@@ -119,6 +119,11 @@ export default function HelpPage() {
           </p>
 
           <h2 id="filters">The filters</h2>
+          <p>
+            Every list keeps its filters behind one <strong>Filters</strong> button. The ones in use show beside it: tap one to take it off, or use{" "}
+            <em>Clear all</em> inside. <strong>Columns</strong> chooses what the table shows; <em>Show all</em> brings every column, and your choice is kept on
+            this device, separately for each list.
+          </p>
           <p>
             <strong>Stacked EMAs</strong> keeps only stocks whose EMAs are in the 10 › 20 › 50 › 200 order. <strong>IPOs</strong> keeps
             stocks listed in the last 6 months; they also carry an IPO tag. The day chips limit the list to the full history window (90 days unless changed),

@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { allColumns, done, filters } from "./lists";
 
 // Phone layout (Pixel 7): the page never scrolls sideways, the table does, and the stock stays pinned.
 
-test("table scrolls inside its frame with the stock pinned", async ({ page }) => {
+test("with more columns, the table scrolls inside its frame with the stock pinned", async ({ page }) => {
+  await allColumns(page);
   await page.goto("/");
   const firstSymbol = page.locator("tbody .symbol").first();
   await expect(firstSymbol).toBeVisible();
@@ -42,8 +44,9 @@ test("columns stay put when filters change the rows", async ({ page }) => {
   const widths = () => page.getByRole("columnheader").evaluateAll((ths) => ths.map((th) => Math.round(th.getBoundingClientRect().width)));
   const before = await widths();
   // Filters that keep some rows on screen (an empty result hides the table).
-  await page.getByRole("button", { name: /^Channel/ }).click();
+  await (await filters(page)).getByRole("button", { name: /^Channel/ }).click();
   await page.getByRole("menuitemradio", { name: "3", exact: true }).click();
+  await done(page);
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
   await expect.poll(widths).toEqual(before);
   await page.getByRole("button", { name: "Search stocks" }).click();
@@ -603,7 +606,7 @@ test("phone: the list picker (scans, watch lists) stays on one scrolling line wi
 test("RS: every TS choice can be reached on a short phone, above the bottom bar", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 520 });
   await page.goto("/?tab=rs");
-  await page.getByRole("button", { name: /^TS – Trend Score$/ }).click();
+  await (await filters(page)).getByRole("button", { name: /^TS – Trend Score$/ }).click();
   const last = page.getByRole("menuitemradio", { name: "20 to 30" });
   await last.scrollIntoViewIfNeeded();
   await last.click();
