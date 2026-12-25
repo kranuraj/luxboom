@@ -190,6 +190,42 @@ test("market health: five checks with their history; one line on a phone until i
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test("Map: themes by quadrant, a path for the one picked, past sessions, and into the list", async ({ page }) => {
+  await page.goto("/?tab=themes");
+  await page.getByRole("button", { name: "Map", exact: true }).click();
+  const drawer = page.getByRole("dialog", { name: "Theme rotation map" });
+  await expect(drawer.getByRole("img", { name: /Rotation map on .+ Emerging/ })).toBeVisible();
+  const all = await drawer.locator(".map-dot").count();
+  await expect(drawer.locator(".map-table tbody tr")).toHaveCount(all);
+  await expect(drawer.locator(".map-path")).toHaveCount(5);
+  // One state only.
+  const leading = drawer.getByRole("button", { name: /^Leading \d+$/ });
+  await leading.click();
+  expect(await drawer.locator(".map-dot").count()).toBeLessThan(all);
+  await expect(drawer.locator(".map-dot:not(.leading)")).toHaveCount(0);
+  await drawer.getByRole("button", { name: "All", exact: true }).click();
+  // Pick from the table: its path alone; and on the map itself.
+  const row = drawer.locator(".map-table button").nth(6);
+  const name = ((await row.textContent()) ?? "").split(",")[0];
+  await row.click();
+  await expect(drawer.locator(".map-path")).toHaveCount(1);
+  await expect(drawer.getByRole("status")).toContainText(name);
+  await drawer.locator(".map-dot[data-picked]").click();
+  await expect(drawer.getByRole("status")).toBeHidden();
+  // Back in time, then play to the end.
+  const today = await drawer.locator(".map-day").textContent();
+  await drawer.getByRole("slider", { name: "Session" }).fill("16");
+  await expect(drawer.locator(".map-day")).not.toHaveText(today ?? "");
+  await drawer.getByRole("button", { name: "Play the last sessions" }).click();
+  await expect(drawer.locator(".map-day")).toHaveText(today ?? "");
+  await expect(drawer.getByRole("button", { name: "Play the last sessions" })).toBeVisible();
+  // Into the list.
+  await row.click();
+  await drawer.getByRole("button", { name: "Open theme" }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page.locator(".theme-item[data-open='true'] .theme-name-line").first()).toContainText(name);
+});
+
 test("Strong themes chip filters the screener to strong-theme stocks", async ({ page }) => {
   const chip = page.getByRole("button", { name: "Strong themes" });
   if (!(await chip.isVisible().catch(() => false))) test.skip(true, "no demo symbols in themes");

@@ -6,7 +6,7 @@ import { chartUrl } from "@/lib/chart/url";
 import { pickChart } from "@/components/ChartPicker";
 import { WatchStar } from "@/components/WatchStar";
 import { isDemo } from "@/lib/config";
-import { ChartGantt, ChevronDown, Flame, Info, Share2, Rocket, Sprout, X, Zap } from "lucide-react";
+import { ChartGantt, ChevronDown, Flame, Info, Orbit, Share2, Rocket, Sprout, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EmaOrder } from "@/components/EmaOrder";
@@ -16,6 +16,7 @@ import { ThemeSearch } from "@/components/ThemeSearch";
 import { DiamondMark } from "@/components/Marks";
 import { TableLoader } from "@/components/TableLoader";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
+import { MapDrawer } from "@/components/ThemeMap";
 import { TimelineDrawer } from "@/components/ThemeTimeline";
 import { SortToggle } from "@/components/SortToggle";
 import { renderThemesImage } from "@/lib/theme-share-image";
@@ -95,12 +96,15 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
     return () => phone.removeEventListener("change", pick);
   }, []);
   const [rotationOpen, setRotationOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const closeMap = useCallback(() => setMapOpen(false), []);
   const [sharing, setSharing] = useState<ShareRequest | null>(null);
   const closeShare = useCallback(() => setSharing(null), []);
   const closeRotation = useCallback(() => setRotationOpen(false), []);
-  // From the timeline: open that theme in the list and bring it into view.
+  // From the timeline or the map: open that theme in the list and bring it into view.
   const pickTheme = useCallback((id: number) => {
     setRotationOpen(false);
+    setMapOpen(false);
     setIgnitionOnly(false);
     setOpen((s) => new Set(s).add(id));
     window.setTimeout(() => {
@@ -299,6 +303,10 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
 
       <div className="theme-context">
         {guideSlot ? createPortal(guide, guideSlot) : guide}
+        <button type="button" className="theme-map-button" onClick={() => setMapOpen(true)} aria-haspopup="dialog">
+          <Orbit size={14} strokeWidth={1.75} aria-hidden="true" />
+          Map
+        </button>
         <button type="button" className="theme-map-button" onClick={() => setRotationOpen(true)} aria-haspopup="dialog">
           <ChartGantt size={14} strokeWidth={1.75} aria-hidden="true" />
           Timeline
@@ -370,6 +378,7 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
       {isAdmin && <ShareDialog request={sharing} onClose={closeShare} />}
       <SetupsDrawer open={setupsOpen} onClose={closeSetups} setups={setups} />
       <EarlyDrawer open={earlyOpen} onClose={closeEarly} early={early} />
+      <MapDrawer open={mapOpen} onClose={closeMap} feed={feed} onPick={pickTheme} />
       <TimelineDrawer open={rotationOpen} onClose={closeRotation} feed={feed} canShare={isAdmin} onPick={pickTheme} />
       <p className="theme-foot">
         Theme strength compares each theme with the others (0–100), from 1-month and 1-week strength against Nifty 50, how many
