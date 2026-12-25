@@ -74,14 +74,20 @@ test.describe("sign in", () => {
     await expect(page.getByRole("link", { name: /View on TradingView/ })).toHaveAttribute("href", "https://www.tradingview.com/u/luxbro/#published-scripts");
   });
 
-  test("the pointers sit left of the form on computers and below it on phones", async ({ page }) => {
+  test("the pointers sit left of the form on computers; phones show the form alone, without scrolling", async ({ page }) => {
     const about = page.getByRole("complementary", { name: "About LuxBoom" });
     const form = page.locator("form");
     await expect(about.getByRole("listitem")).toHaveCount(4);
     const [a, f] = [(await about.boundingBox())!, (await form.boundingBox())!];
     expect(a.x + a.width).toBeLessThanOrEqual(f.x);
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect.poll(async () => (await about.boundingBox())!.y > (await form.boundingBox())!.y).toBe(true);
+    await expect(about).toBeHidden();
+    await expect(page.getByRole("link", { name: /View on TradingView/ })).toBeHidden();
+    for (const [width, height] of [[390, 740], [320, 568]]) {
+      await page.setViewportSize({ width, height });
+      const button = (await page.getByRole("button", { name: "Sign in", exact: true }).boundingBox())!;
+      expect(button.y + button.height, `${width} wide`).toBeLessThanOrEqual(height);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 

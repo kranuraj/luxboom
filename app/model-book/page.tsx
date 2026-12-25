@@ -1,6 +1,7 @@
 import { BackToScreener } from "@/components/BackToScreener";
 import { CopyGuard } from "@/components/CopyGuard";
 import { ModelBook } from "@/components/ModelBook";
+import { PagePhoneNav } from "@/components/PagePhoneNav";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TopBar } from "@/components/TopBar";
 import { isDemo } from "@/lib/config";
@@ -23,6 +24,7 @@ export default async function ModelBookPage() {
         <ModelBook demo={isDemo} isAdmin={me.isAdmin} />
         <SiteFooter />
       </main>
+      <PagePhoneNav all={isDemo || me.isAdmin} />
     </>
   );
 }

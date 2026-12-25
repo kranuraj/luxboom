@@ -2067,7 +2067,7 @@ input {
 .drawer {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: 70; /* over the phones' bottom bar */
   pointer-events: none;
 }
 
@@ -2277,7 +2277,7 @@ input {
 .share-dialog {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 70;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3366,7 +3366,7 @@ html.guarded svg { -webkit-user-drag: none; }
 
   /* The whole page scrolls (so the browser can hide its toolbar), with space at the end so the last
      row clears the floating bar. The table box only scrolls sideways; PinnedHead pins its labels. */
-  body:has(.screener-main) { padding-bottom: var(--nav-h); }
+  body:has(.screener-main), body:has(.page-nav) { padding-bottom: var(--nav-h); }
   .table-scroll { max-height: none !important; overflow-x: auto; overflow-y: hidden; }
   .topbar { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .pinned-head {
@@ -4223,6 +4223,9 @@ html:has(.chart-page) { scrollbar-gutter: auto; }
 @media (max-width: 759px) {
   /* Phones on the screener: the account menu lives in the bottom bar's Menu page; only search stays up top. */
   body:has(.pnav) .topbar .menu { display: none; }
+  /* The disclaimer, the links and the copyright are at the end of the Menu. */
+  body:has(.pnav) .footer:not(.pmenu-foot) { display: none; }
+  .pmenu .pmenu-foot { margin: 0; padding: 18px 4px 12px; border: 0; }
   .pmenu-top { padding: 4px 4px 14px; border-bottom: 1px solid var(--rule); }
   .pmenu-top .menu-who, .pmenu-top .menu-updates { border: 0; padding: 0; margin: 0; }
   .pmenu-top .menu-who { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }

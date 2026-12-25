@@ -104,8 +104,17 @@ test("phone: each bottom bar icon moves once when its section is picked", async 
 
 test.describe("the first opening, before signing in", () => {
   const welcome = "Welcome to LuxBoom";
+  test.beforeEach(({ page }) => page.setViewportSize({ width: 390, height: 844 }));
 
-  test("plays over the sign-in page once per device; Get started opens the page under it", async ({ page }) => {
+  test("computers go straight to the sign-in page", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/login");
+    await expect(page.getByRole("heading", { name: "Sign in to LuxBoom" })).toBeVisible();
+    await expect(page.locator(".op")).toHaveCount(0);
+    expect(await page.locator(".lx").evaluate((e) => e.hasAttribute("inert"))).toBe(false);
+  });
+
+  test("plays over the sign-in page once per device, then gives way to it by itself", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("/login");
@@ -113,8 +122,7 @@ test.describe("the first opening, before signing in", () => {
     await expect(film).toBeVisible();
     await expect(page.locator(".op-lines [data-on]")).toHaveText(/Less searching/);
     await expect(page.locator(".op-lines [data-on]")).toHaveText(/Fresh breakouts/, { timeout: 10_000 });
-    await film.getByRole("link", { name: "Get started" }).click();
-    await expect(film).toHaveCount(0);
+    await expect(film).toHaveCount(0, { timeout: 25_000 });
     expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe("/login");
     await page.reload();
     await expect(page.getByRole("heading", { name: "Sign in to LuxBoom" })).toBeVisible();
@@ -122,20 +130,31 @@ test.describe("the first opening, before signing in", () => {
     expect(errors).toEqual([]);
   });
 
-  test("never covers a message, and its words and button fit every phone", async ({ page }) => {
+  test("never covers a message, and its words fit every phone", async ({ page }) => {
     await page.goto("/login?ended=1");
     await expect(page.getByRole("heading", { name: "Sign in to LuxBoom" })).toBeVisible();
     await expect(page.getByRole("dialog", { name: welcome })).toHaveCount(0);
-    for (const [width, height] of [[320, 568], [360, 740], [390, 844], [844, 390]]) {
+    for (const [width, height] of [[320, 568], [360, 740], [390, 844], [740, 360]]) {
       await page.setViewportSize({ width, height });
       await page.goto("/login");
       await expect(page.locator(".op-lines [data-on]")).toBeVisible();
-      const out = await page.locator(".op-lines span, .op-go").evaluateAll((els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth; }).length);
+      const out = await page.locator(".op-lines span, .op-skip").evaluateAll((els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth; }).length);
       expect(out, `${width} wide`).toBe(0);
     }
   });
 
-  test("with less motion asked for, it is a still picture", async ({ page }) => {
+  test("a tap anywhere, Skip or Escape goes straight to signing in", async ({ page, context }) => {
+    for (const go of [() => page.locator(".op canvas").click(), () => page.getByRole("link", { name: "Skip" }).click(), () => page.keyboard.press("Escape")]) {
+      await context.clearCookies();
+      await page.goto("/login");
+      await expect(page.locator(".op-lines [data-on]")).toBeVisible();
+      await go();
+      await expect(page.getByRole("dialog", { name: welcome })).toHaveCount(0, { timeout: 3000 });
+      expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe("/login");
+    }
+  });
+
+  test("with less motion asked for, it is a still picture that gives way too", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/login");
     const shot = () => page.locator(".op canvas").evaluate((c: HTMLCanvasElement) => c.toDataURL().length + c.toDataURL().slice(-400));
@@ -143,5 +162,6 @@ test.describe("the first opening, before signing in", () => {
     const first = await shot();
     await page.waitForTimeout(600);
     expect(await shot()).toBe(first);
+    await expect(page.getByRole("dialog", { name: welcome })).toHaveCount(0, { timeout: 8000 });
   });
 });

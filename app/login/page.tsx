@@ -25,12 +25,25 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     {opening && <Opening />}
     <div className="lx">
       {endedOn && !isDemo && <EndedNotice date={endedOn} />}
-      <main className="lx-main">
+      <main className="lx-main" id="sign-in" tabIndex={-1}>
+        {/* Phones: the splash's glowing logo in place of the name. */}
+        <span className="lx-logo" aria-hidden="true">
+          <span className="splash-glow">
+            <i />
+            <i />
+            <i />
+            <i />
+          </span>
+          <svg viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="50" fill="#0e1116" />
+            <path d="M50 22.5 77.5 50 50 77.5 22.5 50Z" fill="#fff" />
+          </svg>
+        </span>
         <span className="wordmark">
           <Wordmark />
         </span>
         <h1>Sign in to LuxBoom</h1>
-        <p className="lx-sub">Welcome back. Enter your details to continue.</p>
+        <p className="lx-sub">Welcome back. <span>Enter your details to continue.</span></p>
         {isDemo ? (
           <>
             <p className="notice">Demo mode: login is off until Supabase is connected.</p>

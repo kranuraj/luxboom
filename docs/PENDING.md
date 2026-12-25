@@ -215,9 +215,10 @@ they confirm them.
 
 ## Look and openings (25 Dec)
 
-- [ ] **Owner, after the merge:** open the site signed out (or in a private window) and see the first opening play over the
-  sign-in page, then "Get started"; open the app signed in and see the short logo opening; look at the new Today page and the
-  calmer chart on your phone. The first opening plays once per device.
+- [ ] **Owner, after the merge:** on your phone, open the site signed out (or in a private window): the splash plays once per
+  device and gives way to the new sign-in page (computers go straight to signing in). Then open the app signed in and see the
+  short logo opening; look at Today and the calmer chart; tap the lit bottom icon after scrolling (it goes to the top); and
+  on Android press Back with the Menu open (it closes).
 
 ## Future ideas (from the indicator research, not started)
 

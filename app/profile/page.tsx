@@ -3,6 +3,7 @@ import { BackToScreener } from "@/components/BackToScreener";
 import { ChangePassword } from "@/components/ChangePassword";
 import { ChartChoice } from "@/components/ChartChoice";
 import { ProfileForm } from "@/components/ProfileForm";
+import { PagePhoneNav } from "@/components/PagePhoneNav";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { TopBar } from "@/components/TopBar";
@@ -59,6 +60,7 @@ export default async function ProfilePage() {
         </div>
         <SiteFooter />
       </main>
+      <PagePhoneNav all={isDemo || me.isAdmin} />
     </>
   );
 }

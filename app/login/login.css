@@ -1,53 +1,83 @@
-/* Sign-in page. Computers: pointers and a sample chart in a violet panel on the left, the form on the
-   right. Phones and small tablets: the form first, then the pointers, then the footer. */
+/* Sign-in page, in the look of the opening (components/Opening.tsx): soft colours, tight headings, a solid
+   round button. Phones and tablets: the form alone. Computers: the pointers and a sample chart on the left. */
 .lx {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-height: 100dvh;
-  align-content: start;
-  background: var(--bg);
+  --lx-a: #b48cff; --lx-b: #7fb6ff; --lx-c: #ffb08a; --lx-d: #7fe0b5; --lx-glow: 34%; --lx-field: rgb(255 255 255 / 0.86);
+  position: relative; isolation: isolate; overflow: hidden;
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; min-height: 100dvh; background: var(--bg);
 }
+:root[data-theme="dark"] .lx { --lx-glow: 17%; --lx-field: rgb(255 255 255 / 0.06); }
+@media (prefers-color-scheme: dark) { :root[data-theme="system"] .lx { --lx-glow: 17%; --lx-field: rgb(255 255 255 / 0.06); } }
+.lx::before {
+  content: ""; position: absolute; inset: -12%; z-index: -1;
+  background:
+    radial-gradient(62% 36% at 14% 16%, color-mix(in srgb, var(--lx-b) var(--lx-glow), transparent), transparent),
+    radial-gradient(56% 34% at 90% 20%, color-mix(in srgb, var(--lx-c) var(--lx-glow), transparent), transparent),
+    radial-gradient(60% 34% at 88% 88%, color-mix(in srgb, var(--lx-a) var(--lx-glow), transparent), transparent),
+    radial-gradient(52% 30% at 8% 84%, color-mix(in srgb, var(--lx-d) var(--lx-glow), transparent), transparent);
+  animation: lx-drift 16s ease-in-out infinite alternate;
+}
+@keyframes lx-drift { to { transform: translate3d(2.5%, 2%, 0) scale(1.05); } }
 
-.lx-main { width: 100%; max-width: 408px; margin: 0 auto; padding: 24px 24px 28px; }
-.lx-main .wordmark { justify-self: auto; }
-.lx-main h1 { margin: 40px 0 6px; font-size: 28px; line-height: 1.15; letter-spacing: -0.025em; font-weight: 650; }
-.lx-sub { margin: 0 0 26px; font-size: 15px; line-height: 1.45; color: var(--ink-3); }
-.lx-main .notice { margin-bottom: 18px; }
-.lx-main .button { width: 100%; height: 46px; }
+.lx-main { align-self: center; width: 100%; max-width: 428px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top, 0px)) 24px 20px; text-align: center; }
+.lx-main:focus { outline: none; }
+.lx-main form, .lx-main .notice { text-align: left; }
+.lx-main .wordmark { display: none; }
+.lx-logo { position: relative; display: block; width: 72px; height: 72px; margin: 0 auto; }
+.lx-logo svg { position: relative; display: block; width: 100%; height: 100%; }
+.lx-logo .splash-glow { inset: -20px; animation-duration: 9s; }
+.lx-main h1 { margin: 30px 0 8px; font-size: clamp(29px, 8.4vw, 36px); line-height: 1.05; letter-spacing: -0.04em; font-weight: 700; }
+.lx-sub { margin: 0 0 28px; font-size: 16px; line-height: 1.4; color: var(--ink-2); }
+.lx-sub span { display: none; }
+.lx-main .notice { margin-bottom: 18px; border-radius: 16px; }
+.lx-main .field { gap: 7px; margin-bottom: 16px; }
+.lx-main .field label { padding-left: 4px; font-size: 14px; }
+.lx-main .field input { height: 54px; padding-left: 18px; border-color: color-mix(in srgb, var(--ink) 14%, transparent); border-radius: 17px; background: var(--lx-field); }
+.lx-main .field input:focus { border-color: var(--brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 20%, transparent); }
+.lx-main .password-input input { padding-right: 54px; }
+.lx-main .password-eye { right: 8px; }
+.lx-main .check { min-height: 44px; }
 .lx-main .check input { accent-color: var(--brand-solid); }
+.lx-main .button { width: 100%; height: 56px; margin-top: 4px; border-radius: 28px; font-size: 17px; }
+.lx-main .button.primary, .lx-main .button.primary:hover:not(:disabled) { border-color: transparent; background: var(--ink); color: var(--bg); box-shadow: none; }
+.lx-main .button.primary:hover:not(:disabled) { opacity: 0.9; }
+.lx-main .button.primary:disabled { opacity: 0.38; }
+.lx-main .login-terms { text-align: center; }
 .lx-main form + .text-link,
-.lx-main form > .text-link { display: block; margin: 16px auto 0; }
-
-.lx-tv {
-  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px;
-  margin-top: 26px; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 12px; background: var(--bg-sub);
-}
-.lx-tv h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--ink-2); }
-.lx-tv a { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--brand-ink); text-decoration: none; }
-.lx-tv a:hover { text-decoration: underline; text-underline-offset: 3px; }
-
+.lx-main form > .text-link { display: block; min-height: 44px; margin: 6px auto 0; }
+.lx-tv, .lx-aside { display: none; }
 .lx .footer.lx-foot {
-  max-width: 408px; margin: 0 auto; padding: 20px 24px 28px;
+  max-width: 428px; margin: 0 auto; padding: 12px 24px calc(20px + env(safe-area-inset-bottom, 0px)); border: 0;
   flex-direction: column; align-items: center; text-align: center; font-size: 11.5px;
 }
+/* Short phones: closer together, so the button shows without scrolling. */
+@media (max-width: 959px) and (max-height: 700px) {
+  .lx-main { padding-top: 22px; }
+  .lx-logo { width: 54px; height: 54px; }
+  .lx-main h1 { margin-top: 20px; }
+  .lx-sub { margin-bottom: 18px; }
+  .lx-main .field { margin-bottom: 12px; }
+  .lx-main .field input, .lx-main .button { height: 50px; }
+}
 
-/* The panel stays dark violet in both themes. */
+/* The panel stays deep violet in both themes. */
 .lx-aside {
-  position: relative; overflow: hidden; margin: 0 12px; padding: 26px 22px; border-radius: 20px; color: #fff;
+  position: relative; overflow: hidden; color: #fff;
   background:
-    radial-gradient(90% 70% at 100% 0%, rgba(158, 119, 237, 0.55), transparent 70%),
-    radial-gradient(70% 60% at 0% 100%, rgba(105, 65, 198, 0.6), transparent 70%),
-    #1c1033;
+    radial-gradient(60% 50% at 96% 2%, #a13fd0b8, transparent),
+    radial-gradient(56% 46% at 2% 100%, #3f5be0b0, transparent),
+    radial-gradient(46% 36% at 78% 78%, #b8327a80, transparent),
+    #1c1040;
 }
-.lx-copy h2 { margin: 0; font-size: 20px; line-height: 1.2; letter-spacing: -0.02em; font-weight: 600; text-wrap: balance; }
-.lx-points { display: grid; gap: 16px; margin: 20px 0 0; padding: 0; list-style: none; }
+.lx-copy h2 { margin: 0; text-wrap: balance; }
+.lx-points { display: grid; margin: 0; padding: 0; list-style: none; }
 .lx-points li { display: flex; gap: 12px; }
-.lx-points strong { display: block; font-size: 14.5px; font-weight: 600; line-height: 1.35; }
-.lx-text { display: block; margin-top: 2px; font-size: 13px; line-height: 1.45; color: #cfc3e8; text-wrap: pretty; }
-.lx-icon {
-  flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.08);
-}
+.lx-points strong { display: block; font-weight: 600; line-height: 1.35; }
+.lx-text { display: block; margin-top: 2px; line-height: 1.45; color: #dcd3f2; text-wrap: pretty; }
+/* Coins, as in the opening. */
+.lx-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(140deg, #a874ff, #6426d0); box-shadow: 0 10px 22px -8px rgb(0 0 0 / 0.55), inset 0 0 0 2px rgb(255 255 255 / 0.2); }
+.lx-points li:nth-child(2) .lx-icon { background: linear-gradient(140deg, #3fc4b4, #0a7568); }
+.lx-points li:nth-child(3) .lx-icon { background: linear-gradient(140deg, #ff9180, #c53e2b); }
+.lx-points li:nth-child(4) .lx-icon { background: linear-gradient(140deg, #6ba4ff, #2156c8); }
 .lx-shot { display: none; }
 
 .lx-shot-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 13px; }
@@ -65,24 +95,36 @@
   .lx {
     grid-template-columns: minmax(0, 1.1fr) minmax(440px, 0.9fr);
     grid-template-rows: 1fr auto;
-    align-content: stretch;
   }
+  .lx-main { text-align: left; }
+  .lx-main .wordmark { display: inline-flex; }
+  .lx-logo { display: none; }
+  .lx-main h1 { margin-top: 36px; font-size: 38px; }
+  .lx-sub { font-size: 16px; }
+  .lx-sub span { display: inline; }
+  .lx-tv {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px;
+    margin-top: 22px; padding: 15px 18px; border-radius: 17px; background: var(--lx-field); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent);
+  }
+  .lx-tv h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .lx-tv a { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--brand-ink); text-decoration: none; }
+  .lx-tv a:hover { text-decoration: underline; text-underline-offset: 3px; }
   .lx-aside {
     grid-column: 1; grid-row: 1 / 3; display: flex; flex-direction: column; justify-content: space-between; gap: 40px;
-    margin: 14px 0 14px 14px; padding: clamp(32px, 4.4vw, 64px) clamp(32px, 4.4vw, 64px) 0; border-radius: 24px;
+    margin: 14px 0 14px 14px; padding: clamp(32px, 4.4vw, 64px) clamp(32px, 4.4vw, 64px) 0; border-radius: 30px;
   }
   .lx-copy { max-width: 600px; }
-  .lx-copy h2 { font-size: clamp(30px, 3.1vw, 44px); line-height: 1.1; letter-spacing: -0.03em; }
+  .lx-copy h2 { font-size: clamp(32px, 3.6vw, 52px); line-height: 1.03; letter-spacing: -0.045em; font-weight: 700; }
   .lx-points { grid-template-columns: 1fr 1fr; gap: 26px 28px; margin-top: 36px; }
   .lx-points li { flex-direction: column; }
   .lx-points strong { font-size: 15px; }
   .lx-text { font-size: 13.5px; }
   .lx-shot {
     display: block; width: 100%; max-width: 600px; padding: 18px 20px 14px;
-    border: 1px solid rgba(255, 255, 255, 0.16); border-bottom: 0; border-radius: 16px 16px 0 0;
+    border: 1px solid rgba(255, 255, 255, 0.16); border-bottom: 0; border-radius: 24px 24px 0 0;
     background: rgba(18, 9, 36, 0.62); box-shadow: 0 -20px 60px -20px rgba(0, 0, 0, 0.5);
   }
-  .lx-main { grid-column: 2; grid-row: 1; align-self: center; padding-block: 40px 20px; }
+  .lx-main { grid-column: 2; grid-row: 1; padding-block: 40px 20px; }
   .lx .footer.lx-foot { grid-column: 2; grid-row: 2; }
 }
 /* Short windows: the pointers matter more than the picture. */
@@ -95,3 +137,4 @@
   .lx-tv { margin-top: 16px; padding-block: 10px; }
   .lx .footer.lx-foot { padding-block: 10px 16px; }
 }
+@media (prefers-reduced-motion: reduce) { .lx::before, .lx-logo .splash-glow { animation: none; } }
