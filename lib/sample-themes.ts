@@ -1,5 +1,5 @@
 import { addDays, todayIST } from "@/lib/dates";
-import { FIT_MIN, type PeriodValues, type SignalDay, type TrailPoint, type Theme, type ThemeFeed, type ThemeState, type ThemeStock } from "@/lib/themes";
+import { FIT_MIN, type MarketHealth, type PeriodValues, type SignalDay, type TrailPoint, type Theme, type ThemeFeed, type ThemeState, type ThemeStock } from "@/lib/themes";
 
 // Demo-mode theme readings: made-up but plausible, and the same on every load (seeded random),
 // so the screenshots and tests stay stable. Only the dates follow today.
@@ -285,6 +285,7 @@ export function sampleThemes(): ThemeFeed {
       above50: 58,
       above200: 64,
       stocks: 1840,
+      health: sampleHealth(asOf),
       mood: {
         score: 64,
         zone: "Greed",
@@ -298,5 +299,33 @@ export function sampleThemes(): ThemeFeed {
       },
     },
     themes: themes.sort((a, b) => a.rank - b.rank),
+  };
+}
+
+/** Sample market health: a market that dipped and is recovering, with falling stages still ahead of rising ones. */
+function sampleHealth(asOf: string): MarketHealth {
+  const days: string[] = [];
+  const at = new Date(`${asOf}T00:00:00Z`);
+  while (days.length < 60) {
+    if (at.getUTCDay() % 6 !== 0) days.unshift(at.toISOString().slice(0, 10));
+    at.setUTCDate(at.getUTCDate() - 1);
+  }
+  const wave = days.map((_, i) => Math.sin(i / 9 + 1.4) * 0.7 + Math.sin(i * 2.3) * 0.35);
+  const count = (base: number, spread: number, sign: number) => wave.map((w, i) => Math.max(2, Math.round(base + sign * w * spread + Math.cos(i * 1.7) * base * 0.1)));
+  const weeks = days.filter((_, i) => i % 5 === 4).slice(-13);
+  return {
+    days,
+    hi: count(46, 40, 1),
+    lo: count(38, 32, -1),
+    up: count(1240, 620, 1),
+    dn: count(1180, 600, -1),
+    up4: count(110, 80, 1),
+    dn4: count(88, 70, -1),
+    a50: wave.map((_, i) => Math.round(52 + 16 * Math.sin(i / 9 + 0.9))),
+    weeks,
+    stages: weeks.map((_, i) => [430 + i * 6, 560 + Math.round(90 * Math.sin(i / 3)), 390 - i * 5, 640 - i * 3]),
+    checks: { highs: true, moves: true, big: true, above50: true, stages: false },
+    good: 4,
+    verdict: "Healthy",
   };
 }

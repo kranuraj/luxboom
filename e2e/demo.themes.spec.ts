@@ -174,6 +174,22 @@ test("market mood, badges and the Setups drawer", async ({ page }) => {
   await expect(drawer).toBeHidden();
 });
 
+test("market health: five checks with their history; one line on a phone until it's opened", async ({ page }) => {
+  await page.getByRole("tab", { name: "Themes" }).click();
+  const card = page.locator("details.market-health");
+  await expect(card).toHaveAttribute("open", "");
+  await expect(card.locator(".mh-summary")).toContainText(/Healthy\s*4 of 5 good/);
+  await expect(card.locator(".mh-tile")).toHaveCount(5);
+  await expect(card.getByRole("img")).toHaveCount(5);
+  await expect(card.locator(".mh-mark.bad")).toHaveCount(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?tab=themes");
+  await expect(card).not.toHaveAttribute("open", "");
+  await card.locator(".mh-summary").click();
+  await expect(card.locator(".mh-tile").first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test("Strong themes chip filters the screener to strong-theme stocks", async ({ page }) => {
   const chip = page.getByRole("button", { name: "Strong themes" });
   if (!(await chip.isVisible().catch(() => false))) test.skip(true, "no demo symbols in themes");
