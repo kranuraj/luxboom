@@ -1174,12 +1174,15 @@ function drawDvrs({ ctx, indicator, visibleRange, bounding, xAxis, yAxis }: Indi
     }
   }
 
+  // The RS Ratings over 1 to 12 months; just the one rating until a scan has stored them.
   let room = 0;
-  if (d.rating !== null) {
-    const r = d.rating;
-    const cells: Cell[] = [{ label: "RS Rating", value: String(r), color: r >= 70 ? pal.bull : r < 30 ? pal.bear : pal.neutral }];
-    room = drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact), 0, compact);
-  }
+  const tone = (r: Num) => (r === null ? pal.neutral : r >= 70 ? pal.bull : r < 30 ? pal.bear : pal.neutral);
+  const cells: Cell[] = d.ratings
+    ? d.ratings.map((r, k) => ({ label: ["1M", "3M", "6M", "9M", "12M"][k], value: r === null ? "—" : String(r), color: tone(r) }))
+    : d.rating !== null
+      ? [{ label: "RS Rating", value: String(d.rating), color: tone(d.rating) }]
+      : [];
+  if (cells.length) room = drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact), 0, compact);
   needRoom("LUXDVRS", room + ring + 6);
   return true;
 }

@@ -37,6 +37,8 @@ test("DVRS: on real stocks the marks agree with a direct look-back, and the line
     const p = buildPayload({ ...meta, rsRating: 87 }, c, b, "D");
     expect(p.dvrs!.rs.at(-1)).toBeCloseTo(87, 3);
     expect(p.dvrs!.rating).toBe(87);
+    expect(p.dvrs!.ratings).toBeNull();
+    expect(buildPayload({ ...meta, rsRating: 87, rsRatings: [1, 2, null, 4, 87] }, c, b, "D").dvrs!.ratings).toEqual([1, 2, null, 4, 87]);
     expect(buildPayload(meta, c, b, "D").dvrs!.rating).toBeNull();
     expect(buildPayload(meta, c, null, "D").dvrs).toBeNull();
   }

@@ -29,14 +29,14 @@ const VOL_CODE: Record<string, string> = { up: "u", down: "d", low: "l", pocket:
 
 /** All indicator results for one stock, from its daily candles (and the benchmark's closes). */
 export function buildPayload(
-  meta: { exchange: Exchange; symbol: string; name: string | null; updatedAt: string | null; benchmark: string | null; /** Latest RS Rating (1–99) from the RS scan. */ rsRating?: number | null },
+  meta: { exchange: Exchange; symbol: string; name: string | null; updatedAt: string | null; benchmark: string | null; /** Latest RS Rating (1–99) from the RS scan. */ rsRating?: number | null; rsRatings?: (number | null)[] | null },
   daily: Candles,
   bench: { time: number[]; close: number[] } | null,
   tf: Timeframe,
   /** Daily candles for the info table and volume stats when `daily` holds intraday candles (Markets). */
   infoDaily: Candles = daily,
 ): ChartPayload {
-  const { rsRating, ...about } = meta;
+  const { rsRating, rsRatings, ...about } = meta;
   const chart = tf === "W" ? toWeekly(daily) : tf === "M" ? toMonthly(daily) : daily;
   const { high, low } = chart;
   const boom = luxboom(chart);
@@ -71,6 +71,7 @@ export function buildPayload(
       newHigh: at(d.newHigh),
       beforePrice: at(d.beforePrice),
       rating,
+      ratings: rsRatings?.length === 5 ? rsRatings : null,
     };
     rs = {
       rs: line(scaled(r.rs)),

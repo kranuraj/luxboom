@@ -130,7 +130,7 @@ function alignOlder(older: Row, stored: Row[]) {
  * scrolls back past the usual three years. The indicators are worked out over everything shown.
  */
 type ChartInputs = {
-  info: { exchange: Exchange; symbol: string; name: string | null; updatedAt: string | null; benchmark: string | null; rsRating?: number | null };
+  info: { exchange: Exchange; symbol: string; name: string | null; updatedAt: string | null; benchmark: string | null; rsRating?: number | null; rsRatings?: (number | null)[] | null };
   daily: Candles;
   bench: { time: number[]; close: number[] } | null;
   history: "more" | "all";
@@ -279,7 +279,7 @@ function replayPayload(i: ChartInputs, tf: Timeframe, until: number): ChartPaylo
   const cut = <T,>(a: T[]) => a.slice(0, end);
   const daily: Candles = { time: cut(d.time), open: cut(d.open), high: cut(d.high), low: cut(d.low), close: cut(d.close), volume: cut(d.volume) };
   // Today's rating is not that day's: left out while replaying.
-  return { ...buildPayload({ ...i.info, rsRating: null }, daily, i.bench, tf), history: i.history };
+  return { ...buildPayload({ ...i.info, rsRating: null, rsRatings: null }, daily, i.bench, tf), history: i.history };
 }
 
 async function chartInputs(exchange: Exchange, symbol: string, full = false, compareWith?: string, client?: SupabaseClient): Promise<ChartInputs | null> {
@@ -294,7 +294,7 @@ async function chartInputs(exchange: Exchange, symbol: string, full = false, com
     candleQuery,
     supabase.from("signals").select("name").eq("exchange", exchange).eq("symbol", symbol).limit(1).maybeSingle(),
     full ? olderYears(supabase, exchange, symbol) : Promise.resolve(null),
-    supabase.from("rs_daily").select("rs_rating").eq("exchange", exchange).eq("symbol", symbol).order("day", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("rs_daily").select("rs_rating, rs_ratings").eq("exchange", exchange).eq("symbol", symbol).order("day", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (error) throw new Error(error.message);
   if (!rows?.length) return null;
@@ -354,7 +354,8 @@ async function chartInputs(exchange: Exchange, symbol: string, full = false, com
   }
   // Older years exist when the stock's candles reach back to the window's first quarter.
   const reachesStart = first > 0 && (rows as { period: number }[])[0].period <= first;
-  return { info: { exchange, symbol, name, updatedAt: meta?.updated_at ?? null, benchmark, rsRating: (rated as { rs_rating?: number | null } | null)?.rs_rating ?? null }, daily, bench, history: full ? "all" : reachesStart ? "more" : "all" };
+  const rating = rated as { rs_rating?: number | null; rs_ratings?: (number | null)[] | null } | null;
+  return { info: { exchange, symbol, name, updatedAt: meta?.updated_at ?? null, benchmark, rsRating: rating?.rs_rating ?? null, rsRatings: rating?.rs_ratings ?? null }, daily, bench, history: full ? "all" : reachesStart ? "more" : "all" };
 }
 
 // ── Demo mode ────────────────────────────────────────────────────────────────
@@ -388,7 +389,7 @@ export function demoChart(exchange: Exchange, symbol: string, tf: Timeframe, ful
   }
   const last = new Date(daily.time[daily.time.length - 1]);
   const payload = buildPayload(
-    { exchange, symbol, name: `${symbol} (sample)`, updatedAt: new Date(last.getTime() + 14 * 3_600_000).toISOString(), benchmark, rsRating: until === undefined ? 93 : null },
+    { exchange, symbol, name: `${symbol} (sample)`, updatedAt: new Date(last.getTime() + 14 * 3_600_000).toISOString(), benchmark, ...(until === undefined ? { rsRating: 93, rsRatings: [88, 95, 96, 94, 93] } : {}) },
     daily,
     bench,
     tf,
