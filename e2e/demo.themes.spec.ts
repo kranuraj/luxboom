@@ -269,6 +269,19 @@ test("an opened theme's chart: three views, and the figure follows the pointer",
   await expect(chart.locator(".theme-chart-now")).toHaveText(/^#\d+$/);
 });
 
+test("Columns opened near the bottom of the screen still shows whole", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/?tab=themes");
+  await expect(page.locator(".state-days").first()).toBeVisible();
+  const button = page.getByRole("button", { name: /^Columns/ });
+  await button.evaluate((b) => window.scrollBy(0, b.getBoundingClientRect().bottom - window.innerHeight + 10));
+  await button.click();
+  const box = async () => (await page.getByRole("dialog", { name: "Columns" }).boundingBox())!;
+  await expect.poll(async () => (await box()).height).toBeGreaterThan(250);
+  const b = await box();
+  expect(b.y + b.height).toBeLessThanOrEqual(720);
+});
+
 test("Columns bring back rank, breadth, signals and the rest, and stay", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/?tab=themes");

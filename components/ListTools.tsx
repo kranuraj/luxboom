@@ -27,7 +27,11 @@ function Panel({ button, label, title, active, foot, children }: { button: React
 
   const place = useCallback(() => {
     const r = opener.current?.getBoundingClientRect();
-    if (r) setPos({ top: Math.max(8, r.bottom + 6), left: Math.max(8, Math.min(r.left, document.documentElement.clientWidth - width - 8)) });
+    if (!r) return;
+    // Under its button, or higher when the screen ends too soon: never cut to a sliver.
+    const body = panel.current?.querySelector(".lt-body");
+    const height = panel.current && body ? panel.current.offsetHeight + body.scrollHeight - body.clientHeight : 0;
+    setPos({ top: Math.max(8, Math.min(r.bottom + 6, window.innerHeight - height - 12)), left: Math.max(8, Math.min(r.left, document.documentElement.clientWidth - width - 8)) });
   }, []);
   const close = useCallback(() => {
     setOpen(false);
@@ -36,6 +40,7 @@ function Panel({ button, label, title, active, foot, children }: { button: React
 
   useEffect(() => {
     if (!open) return;
+    place();
     panel.current?.focus({ preventScroll: true });
     const away = (e: PointerEvent) => {
       const t = e.target as Node;
@@ -52,11 +57,15 @@ function Panel({ button, label, title, active, foot, children }: { button: React
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", onKey);
     window.addEventListener("resize", place);
+    // The page above still filling in moves the button too.
+    const grows = new ResizeObserver(() => place());
+    grows.observe(document.body);
     window.addEventListener("scroll", follow, true);
     return () => {
       document.removeEventListener("pointerdown", away);
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", place);
+      grows.disconnect();
       window.removeEventListener("scroll", follow, true);
     };
   }, [open, close, place]);
