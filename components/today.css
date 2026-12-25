@@ -75,7 +75,7 @@
 }
 @media (max-width: 759px) {
   /* The page's name is in the top bar, and so is the search. */
-  .today { gap: 12px; padding: 4px 0 20px; }
+  .today { gap: 12px; padding: 12px 0 20px; }
   .td-hello, .td-find { display: none; }
   .td-date { margin: 0 !important; }
   .td-health > summary { padding: 16px 18px; }
