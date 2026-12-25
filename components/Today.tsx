@@ -5,8 +5,7 @@ import { Check, ChevronDown, ChevronRight, Minus, Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { pickChart } from "@/components/ChartPicker";
-import { HealthDetails } from "@/components/MarketHealth";
-import { MarketMood } from "@/components/MarketMood";
+import { MarketDetails } from "@/components/MarketDetails";
 import { findStock } from "@/components/StockFinder";
 import { StockLogo } from "@/components/StockLogo";
 import { WatchFailed } from "@/components/WatchFailed";
@@ -142,8 +141,8 @@ function Ring({ good, of, score }: { good: number; of: number; score?: number })
 
 const VERDICT = { xgreed: "healthy", greed: "healthy", fear: "mixed", xfear: "weak" } as const;
 
-/** The market in a sentence; a tap shows everything behind it: the five checks, the mood, and four cards. */
-function Market({ feed, setups, demo }: { feed: ThemeFeed; setups: Setup[]; demo: boolean }) {
+/** The market in a sentence; a tap shows everything behind it: the five checks, the mood, and the themes. */
+function Market({ feed, setups, demo, onTheme }: { feed: ThemeFeed; setups: Setup[]; demo: boolean; onTheme: (id: number) => void }) {
   const [open, setOpen] = useState(() => todayOpensWith.market);
   useEffect(() => {
     todayOpensWith.market = false;
@@ -175,8 +174,7 @@ function Market({ feed, setups, demo }: { feed: ThemeFeed; setups: Setup[]; demo
           </span>
         </span>
       </summary>
-      {health && <HealthDetails health={health} asOf={feed.asOf} />}
-      {open && <MarketMood feed={feed} setups={setups} demo={demo} />}
+      {open && <MarketDetails feed={feed} setups={setups} demo={demo} onTheme={onTheme} />}
     </details>
   );
 }
@@ -268,14 +266,14 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
       </div>
 
       <div className="td-lead" data-solo={feed || waiting ? undefined : ""}>
-        {feed ? <Market feed={feed} setups={setups} demo={demo} /> : waiting ? <div className="td-health td-wait" aria-hidden="true" /> : null}
+        {feed ? <Market feed={feed} setups={setups} demo={demo} onTheme={onTheme} /> : waiting ? <div className="td-health td-wait" aria-hidden="true" /> : null}
 
         <Card title={!session || session === today ? "New today" : `New on ${shortDate(session)}`} className="td-new">
           <ul className="td-rows">
             {isNew.map(({ list: to, label, n }) => (
               <li key={to}>
                 <button type="button" className="td-row" onClick={() => onList(to)}>
-                  <svg className={`td-mark ${to}`} viewBox="0 0 24 24" aria-hidden="true">
+                  <svg className={`td-mark td-${to}`} viewBox="0 0 24 24" aria-hidden="true">
                     <path d={MARKS[to]} />
                   </svg>
                   <span className="td-name">{label}</span>

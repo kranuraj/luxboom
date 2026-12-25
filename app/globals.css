@@ -3342,7 +3342,13 @@ html.guarded svg { -webkit-user-drag: none; }
 
 @media (max-width: 759px) {
   /* Room kept clear under the page for the floating bar. */
-  :root { --nav-h: calc(82px + env(safe-area-inset-bottom, 0px)); }
+  :root { --nav-gap: calc(10px + env(safe-area-inset-bottom, 0px)); --nav-side: 12px; --nav-h: calc(66px + var(--nav-gap)); }
+  /* iPhones keep 34px clear for the home line, which itself is only the lowest 13 or so. The bar sits in the
+     rest, 20px from the edge, as Apple's own floating bar does; as far in from the sides, its round ends
+     follow the screen's corners. (Elsewhere that space can hold Android's buttons, so it stays clear.) */
+  @supports (-webkit-touch-callout: none) {
+    :root { --nav-gap: max(10px, calc(env(safe-area-inset-bottom, 0px) - 14px)); --nav-side: max(12px, min(20px, calc(env(safe-area-inset-bottom, 0px) - 14px))); }
+  }
 
   /* Installed app: keep the top bar clear of the notch / status bar. */
   .topbar { padding-top: env(safe-area-inset-top, 0px); }
@@ -3683,14 +3689,10 @@ html:has(.chart-page) { scrollbar-gutter: auto; }
 :root[data-theme="dark"] .wordmark,
 :root[data-theme="dark"] .topbar .wordmark span { color: var(--ink); }
 :root[data-theme="dark"] .guard-devtools { background: rgba(15, 17, 21, 0.8); }
-:root[data-theme="dark"] .mood-disc { background: radial-gradient(circle at 50% 35%, #2a2e36, #1b1e24); }
-:root[data-theme="dark"] .mood-disc * { color: var(--ink); }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] .wordmark,
   :root[data-theme="system"] .topbar .wordmark span { color: var(--ink); }
   :root[data-theme="system"] .guard-devtools { background: rgba(15, 17, 21, 0.8); }
-  :root[data-theme="system"] .mood-disc { background: radial-gradient(circle at 50% 35%, #2a2e36, #1b1e24); }
-  :root[data-theme="system"] .mood-disc * { color: var(--ink); }
 }
 
 /* Account menu: the light / dark switch, compact. */
@@ -3903,7 +3905,7 @@ html:has(.chart-page) { scrollbar-gutter: auto; }
 }
 @media (max-width: 720px) {
   .toasts {
-    bottom: calc(88px + env(safe-area-inset-bottom));
+    bottom: calc(var(--nav-h) + 6px);
   }
 }
 
@@ -4126,11 +4128,6 @@ html:has(.chart-page) { scrollbar-gutter: auto; }
 .mini-settings-pop { position: fixed; z-index: 30; display: grid; gap: 8px; min-width: 190px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 12px; background: var(--bg); box-shadow: 0 8px 24px rgb(0 0 0 / 0.14); font-size: 14px; white-space: nowrap; }
 .mini-settings-pop label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 
-/* Phone bottom bar: a rounded bar floating just above the bottom edge, each item an equal share of it. */
-@media (max-width: 759px) {
-  :root { --nav-h: calc(82px + env(safe-area-inset-bottom, 0px)); }
-}
-
 /* Phones: a slimmer top bar (smaller account picture and exchange switch), so the filters and the list
    start higher. */
 @media (max-width: 759px) {
@@ -4152,8 +4149,8 @@ html:has(.chart-page) { scrollbar-gutter: auto; }
 @media (max-width: 759px) {
   .tabs.signal-tabs { display: none !important; }
   .pnav {
-    display: flex; position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 60;
-    height: 62px; padding: 7px 8px 0; border-radius: 31px;
+    display: flex; position: fixed; left: var(--nav-side); right: var(--nav-side); bottom: var(--nav-gap); z-index: 60;
+    height: 56px; padding: 5px 6px 0; border-radius: 28px;
     background: color-mix(in srgb, var(--bg) 96%, transparent); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
     box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.28), inset 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent);
   }

@@ -735,3 +735,23 @@ test("the phone's Back closes the Menu and the filters, and steps back through t
   await page.goBack();
   await expect(page).toHaveURL(/help/);
 });
+
+test("Today: the four marks are one size, and a long theme name never pushes the bars out of their card", async ({ page }) => {
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/");
+    const marks = page.locator(".td-mark");
+    await expect(marks).toHaveCount(4);
+    // What is drawn, not the box it is in: a star squeezed by another style keeps its box.
+    const drawn = await marks.evaluateAll((all) => all.map((m) => m.querySelector("path")!.getBoundingClientRect().width));
+    expect(Math.max(...drawn) - Math.min(...drawn), drawn.join(" ")).toBeLessThan(4);
+    const card = page.locator(".td-themes");
+    await expect(card.locator(".td-bar").first()).toBeVisible();
+    const out = await card.evaluate((c) => {
+      c.querySelector(".td-bar .td-name")!.textContent = "Contract Research, Development and Manufacturing Services";
+      const edge = c.getBoundingClientRect().right - parseFloat(getComputedStyle(c).paddingRight);
+      return [...c.querySelectorAll(".td-bar, .td-bar .td-chg")].map((b) => b.getBoundingClientRect().right - edge);
+    });
+    expect(Math.max(...out)).toBeLessThanOrEqual(0.5);
+  }
+});

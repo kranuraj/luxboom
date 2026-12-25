@@ -3730,7 +3730,7 @@ label.sd-row.sd-check {
 
 /* Phones: the app's bottom bar sits under the chart's dock (no Back button: the bar takes you anywhere). */
 /* The same floating bar in the same spot as on every other page; here it has its own room, so it never covers the dock. */
-.chart-page .pnav { position: static; flex: none; margin: 0 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
+.chart-page .pnav { position: static; flex: none; margin: 0 var(--nav-side) var(--nav-gap); }
 @media (min-width: 721px) {
   .chart-page .pnav { display: none; }
 }
