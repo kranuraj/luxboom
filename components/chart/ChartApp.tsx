@@ -4638,6 +4638,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         section="chart"
         showThemes={(me ? seesThemes : themesHint) || demo}
         hrefs={{ today: todayHref, setups: setupHref, themes: themesHref, menu: menuHref }}
+        again={() => chartRef.current?.scrollToRealTime(250)}
       />
       {menu === "dockMore" && (
         // Phones: everything the desktop toolbar and sidebars offer, in one full-screen menu.

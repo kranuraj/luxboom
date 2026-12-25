@@ -5,6 +5,7 @@ import { ArrowLeft, ImageUp } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { previewScreener, saveScreener, type Preview } from "@/app/admin/screeners/actions";
 import { SiteFooter } from "@/components/SiteFooter";
+import { PagePhoneNav } from "@/components/PagePhoneNav";
 import { TopBar } from "@/components/TopBar";
 import { loadMe, readMeSnapshot, type Me } from "@/lib/client-data";
 import "./admin-screeners.css";
@@ -50,6 +51,7 @@ export function AdminScreeners({ demo }: { demo: boolean }) {
         </p>
         <SiteFooter />
       </main>
+      <PagePhoneNav all />
     </>
   );
 }

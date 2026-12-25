@@ -9,6 +9,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { StockLogo } from "@/components/StockLogo";
 import { MiniChartGrid, useViewMode, ViewToggle } from "@/components/MiniChartGrid";
 import { pickChart } from "@/components/ChartPicker";
+import { PagePhoneNav } from "@/components/PagePhoneNav";
 import { TopBar } from "@/components/TopBar";
 import { loadMe, readMeSnapshot, type Me } from "@/lib/client-data";
 import { createClient } from "@/lib/supabase/client";
@@ -160,6 +161,7 @@ export function AdminScreenerDetail({ demo, id, lines }: { demo: boolean; id: nu
         {hits && hits.length === 0 && !error && <p className="admin-hint">No stocks match right now.</p>}
         <SiteFooter />
       </main>
+      <PagePhoneNav all />
     </>
   );
 }

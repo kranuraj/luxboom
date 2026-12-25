@@ -648,3 +648,90 @@ test("bottom bar: a tap reacts before the next page arrives, loads the chart onc
   await expect(page.locator("tr.row").first()).toBeVisible();
   expect(asked.filter((a) => a === "/")).toEqual([]);
 });
+
+test("the bottom bar looks the same and sits in the same spot on every page", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const seen: Record<string, string> = {};
+  for (const path of ["/", "/?tab=breakout", "/?tab=themes", "/?tab=watch", "/chart/NSE/HAL", "/model-book", "/profile", "/help", "/admin"]) {
+    await page.goto(path);
+    const bar = page.getByRole("navigation", { name: "Sections" });
+    await expect(bar).toBeVisible();
+    await expect(bar.locator(".pnav-item")).toHaveCount(5);
+    seen[path] = await bar.evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      const s = getComputedStyle(e);
+      return [r.left, r.top, r.width, r.height, s.borderRadius, s.backgroundColor, s.boxShadow].join(" ");
+    });
+    // The disclaimer and links are in the Menu, not under every page.
+    await expect(page.locator("footer.footer:visible")).toHaveCount(0);
+  }
+  expect(new Set(Object.values(seen)).size, JSON.stringify(seen, null, 1)).toBe(1);
+});
+
+test("the bar on Model Book leads to the lists, the last chart and the Menu", async ({ page }) => {
+  for (const [name, url] of [["Stocks", /tab=/], ["Chart", /\/chart\//], ["Menu", /./]] as const) {
+    await page.goto("/model-book");
+    await page.getByRole("navigation", { name: "Sections" }).getByLabel(name, { exact: true }).tap();
+    await expect(page).not.toHaveURL(/model-book/);
+    await expect(page).toHaveURL(url);
+  }
+  await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
+});
+
+test("the open section's icon, tapped again, goes to the top of the page", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const bar = page.getByRole("navigation", { name: "Sections" });
+  for (const [path, name] of [["/", "Today"], ["/?tab=breakout", "Stocks"], ["/?tab=themes", "Themes"], ["/help", "Menu"], ["/model-book", "Menu"]]) {
+    await page.goto(path);
+    await expect(bar).toBeVisible();
+    await expect.poll(() => page.evaluate(() => { window.scrollTo(0, 5000); return window.scrollY; })).toBeGreaterThan(100);
+    await bar.getByLabel(name, { exact: true }).tap();
+    await expect.poll(() => page.evaluate(() => window.scrollY), { message: path }).toBe(0);
+    expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(path);
+  }
+  // Already at the top, Menu opens the Menu.
+  await bar.getByLabel("Menu", { exact: true }).tap();
+  const menu = page.getByRole("dialog", { name: "Menu" });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByText(/not investment advice/)).toBeAttached();
+  for (const name of ["Terms of use", "Privacy"]) await expect(menu.getByRole("link", { name })).toBeAttached();
+});
+
+test("the phone's Back closes the Menu and the filters, and steps back through the Menu's pages", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/help");
+  await page.goto("/?tab=breakout");
+  const bar = page.getByRole("navigation", { name: "Sections" });
+  const menu = page.getByRole("dialog", { name: "Menu" });
+  await bar.getByLabel("Menu", { exact: true }).tap();
+  await expect(menu).toBeVisible();
+  await page.goBack();
+  await expect(menu).toHaveCount(0);
+  await expect(page).toHaveURL(/tab=breakout/);
+  // Closed with its own button, it leaves no extra step behind.
+  await bar.getByLabel("Menu", { exact: true }).tap();
+  await menu.getByRole("button", { name: "Close menu" }).tap();
+  await expect(menu).toHaveCount(0);
+  await page.getByRole("button", { name: /^Filters/ }).tap();
+  const filters = page.getByRole("dialog", { name: "Filters" });
+  await expect(filters).toBeVisible();
+  await page.goBack();
+  await expect(filters).toHaveCount(0);
+  await expect(page).toHaveURL(/tab=breakout/);
+  // Menu → Watch list → Back: the list again. Menu → Model Book → Back: the Menu again.
+  await bar.getByLabel("Menu", { exact: true }).tap();
+  await menu.getByRole("button", { name: "Watch list" }).tap();
+  await expect(page).toHaveURL(/tab=watch/);
+  await page.goBack();
+  await expect(page).toHaveURL(/tab=breakout/);
+  await expect(bar.getByLabel("Stocks", { exact: true })).toHaveAttribute("aria-current", "page");
+  await bar.getByLabel("Menu", { exact: true }).tap();
+  await menu.getByRole("link", { name: "Model Book" }).tap();
+  await expect(page).toHaveURL(/model-book/);
+  await page.goBack();
+  await expect(menu).toBeVisible();
+  await page.goBack();
+  await expect(menu).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/help/);
+});

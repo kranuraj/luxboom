@@ -17,6 +17,7 @@ import { AdminSecurity } from "@/components/AdminSecurity";
 import { AdminTerms } from "@/components/AdminTerms";
 import { AdminThemes } from "@/components/AdminThemes";
 import { SiteFooter } from "@/components/SiteFooter";
+import { PagePhoneNav } from "@/components/PagePhoneNav";
 import { TopBar } from "@/components/TopBar";
 import { cache, readMeSnapshot, loadMe, loadPeople, type Me } from "@/lib/client-data";
 import { useSlide } from "@/lib/motion";
@@ -253,6 +254,7 @@ export function AdminApp({ demo }: { demo: boolean }) {
         </div>
         <SiteFooter />
       </main>
+      <PagePhoneNav all />
     </>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Columns3Cog, ListFilter, X } from "lucide-react";
+import { useBackCloses } from "@/lib/back";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import "./list-tools.css";
@@ -59,6 +60,8 @@ function Panel({ button, label, title, active, foot, children }: { button: React
       window.removeEventListener("scroll", follow, true);
     };
   }, [open, close, place]);
+
+  useBackCloses("filters", open, close);
 
   return (
     <>

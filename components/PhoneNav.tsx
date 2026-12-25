@@ -9,6 +9,7 @@ import { signOut } from "@/app/actions";
 import { playIcon } from "@/lib/motion";
 import { cacheClear } from "@/lib/local-cache";
 import { forgetMeSnapshot } from "@/lib/client-data";
+import { SiteFooter } from "@/components/SiteFooter";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { openRecorder } from "@/components/Recorder";
 import { Video } from "lucide-react";
@@ -85,6 +86,7 @@ export function PhoneNav({
   on,
   hrefs,
   leaving = NONE,
+  again,
 }: {
   section: PhoneSection | null;
   /** Members see Themes when the admin shows it to them. */
@@ -95,6 +97,8 @@ export function PhoneNav({
   hrefs?: Partial<Record<PhoneSection, string>>;
   /** `on` items that open another page: they act on the finished tap, with the wait shown. */
   leaving?: PhoneSection[];
+  /** The open section's item tapped again, where there is nothing to scroll (the chart goes to its latest candle). */
+  again?: () => void;
 }) {
   const router = useRouter();
   // Another page takes a moment to arrive: the tapped item lights up as the finger lands, and once the tap
@@ -115,6 +119,20 @@ export function PhoneNav({
     if (url) router.prefetch(url, FULL);
     clearTimeout(undo.current);
     undo.current = setTimeout(settle, 700); // the finger slid off: no tap followed
+  };
+  /** As in any app: the open section's item, tapped again, goes to the top. True when that was the tap's work. */
+  const toTop = (id: PhoneSection) => {
+    if (section !== id) return false;
+    const menu = document.querySelector<HTMLElement>(".pmenu");
+    const box = menu ?? document.scrollingElement;
+    if (!menu && again) again();
+    else if (box && box.scrollTop > 4) {
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      // From far down a long list: the last stretch only, so it is quick.
+      if (box.scrollTop > window.innerHeight * 3) box.scrollTop = window.innerHeight * 3;
+      box.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" });
+    } else return Boolean(menu);
+    return true;
   };
   const leave = (id: PhoneSection) => {
     setTapped(id);
@@ -166,6 +184,11 @@ export function PhoneNav({
             onClick={(e) => {
               if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
               if (going) return e.preventDefault();
+              if (toTop(id)) {
+                clearTimeout(undo.current);
+                setTapped(null);
+                return e.preventDefault();
+              }
               play(e);
               leave(id);
               backInstead(e, id);
@@ -181,14 +204,14 @@ export function PhoneNav({
             {...common}
             // Touch: switch the moment the finger lands, as app tab bars do; the click is then a no-op.
             onPointerDown={(e) => {
-              if (e.pointerType === "mouse") return;
+              if (e.pointerType === "mouse" || section === id) return;
               if (!going) play(e);
               if (leaving.includes(id)) press(id);
               else on?.[id]?.();
             }}
             onPointerCancel={leaving.includes(id) ? settle : undefined}
             onClick={(e) => {
-              if (going) return;
+              if (going || toTop(id)) return;
               play(e);
               if (leaving.includes(id)) leave(id);
               on?.[id]?.();
@@ -301,6 +324,7 @@ export function PhoneMenu({
           </form>
         </section>
       )}
+      <SiteFooter className="pmenu-foot" />
     </div>
   );
 }

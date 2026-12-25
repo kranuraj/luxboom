@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { BackToScreener } from "@/components/BackToScreener";
 import { DiamondMark, RetestMark, Wordmark } from "@/components/Marks";
+import { PagePhoneNav } from "@/components/PagePhoneNav";
 import { SiteFooter } from "@/components/SiteFooter";
+import { isDemo } from "@/lib/config";
 
 export const metadata = { title: "Help · LuxBoom" };
 
@@ -237,6 +239,7 @@ export default function HelpPage() {
         </div>
         <SiteFooter />
       </main>
+      <PagePhoneNav all={isDemo} member={false} />
     </div>
   );
 }

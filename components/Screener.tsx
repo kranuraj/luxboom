@@ -30,6 +30,7 @@ import { useLiveOver } from "@/lib/live-prices";
 import { quoteOf } from "@/lib/live-shared";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { PhoneMenu, PhoneNav, type PhoneSection } from "@/components/PhoneNav";
+import { useBackCloses, wasOpen } from "@/lib/back";
 import { lastChartUrl } from "@/lib/chart/last";
 import { saveScreenerRest, useKept, useKeptSearch } from "@/lib/kept";
 import { BACK_KEY } from "@/components/ChartPicker";
@@ -488,7 +489,21 @@ export function Screener({
 
   // Phones: the bottom bar's sections. Stocks holds the five lists (switched at the top).
   const [menuOpen, setMenuOpen] = useState(false);
+  useBackCloses("menu", menuOpen, () => setMenuOpen(false));
+  // Back to a place where another tab was open: that tab again.
   useEffect(() => {
+    const pop = () => {
+      if (window.location.pathname !== "/") return;
+      const t = tabFromUrl(showThemes, showRs);
+      setPick(t);
+      setTab(t);
+    };
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, [showThemes, showRs]);
+  useEffect(() => {
+    // Back from a page opened in the Menu (Model Book, Help…): the Menu, as it was left.
+    if (wasOpen("menu")) setMenuOpen(true);
     if (new URLSearchParams(window.location.search).get("menu") !== "1") return;
     setMenuOpen(true);
     // Once only: coming back from a chart later must not open the menu again.
@@ -525,6 +540,8 @@ export function Screener({
       } catch {
         // private mode: it opens the list afresh
       }
+      // Back from the chart shows the list, not the Menu.
+      if (menuOpen) window.history.replaceState(null, "", window.location.href);
       router.push(lastChartUrl(exchange ?? "NSE", rows[0]?.symbol ?? null));
     },
     menu: () => setMenuOpen(true),

@@ -159,6 +159,7 @@ body:has(.today) .topbar { background: color-mix(in srgb, var(--td-page) 88%, tr
 }
 @media (max-width: 759px) {
   /* The search is in the top bar. */
+  body:has(.today) .topbar { background: var(--td-page); }
   .today { gap: 12px; padding: 10px 0 20px; }
   .td-find { display: none; }
   .td-top { margin-bottom: 2px; }
