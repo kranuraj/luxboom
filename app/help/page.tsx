@@ -43,10 +43,10 @@ const RS: [string, string][] = [
 ];
 
 const THEMES: [string, string][] = [
-  ["Return", "The average move of the theme's stocks over the chosen period (Today, 3 days, 1 week, 1 month or 3 months), each stock counted equally. The bar shows it against the other themes."],
+  ["Return", "The average move of the theme's stocks over the chosen period (Today, 3 days, 1 week, 1 month or 3 months), each stock counted equally. Under Columns you can add a bar that shows it against the other themes."],
   ["vs Nifty", "The theme's return minus Nifty 50's over the same period. Positive means the theme did better than the market."],
-  ["Score", "Theme strength from 0 to 100, compared with the other themes. It combines 1-month and 1-week strength against Nifty 50, the share of stocks above their 50-day EMA, stacked EMAs (10 › 20 › 50 › 200), LuxBoom signals in the last 10 sessions and new 52-week highs. The small number under it is the change over the last week."],
-  ["Rank", "The theme's place by score, with the change since a week ago: ▲ moved up the table, ▼ moved down."],
+  ["Strength", "From 0 to 100, compared with the other themes. It combines 1-month and 1-week strength against Nifty 50, the share of stocks above their 50-day EMA, stacked EMAs (10 › 20 › 50 › 200), LuxBoom signals in the last 10 sessions and new 52-week highs. The small number beside it is the change over the last week."],
+  ["Rank", "The theme's place by strength, with the change since a week ago: ▲ moved up the table, ▼ moved down."],
   ["Breadth", "The share of the theme's stocks trading above their 50-day EMA. A move that many stocks join tends to be broader than one carried by a few."],
   ["Signals", "How many of the theme's stocks printed a GD (●) or a GD Breakout (◆) in the last 10 sessions."],
   ["States", "Leading: ahead of Nifty 50 over the last month and still gaining strength this week. Fading: ahead over the month but losing strength this week. Emerging: behind over the month but gaining strength this week, often the earliest sign of a turn. Lagging: behind and not gaining strength."],
@@ -54,12 +54,12 @@ const THEMES: [string, string][] = [
   ["Ignition", "A cluster of LuxBoom signals: 3 or more GDs, or 2 or more GD Breakouts, across the theme's stocks in the last 5 sessions. The opened theme shows a 20-session signal timeline. The Ignition chip shows only these themes."],
   ["Market", "The banner at the top: Uptrend when Nifty 50 is above its 50- and 200-day EMAs and at least half of NSE stocks are above their 50-day EMA; Downtrend when Nifty is below both and fewer than 40% are; Mixed otherwise."],
   ["State age", "The number after the state, e.g. Leading · 20d, is how many sessions the theme has been in that state."],
-  ["Rank line", "The small line beside the rank is the theme's rank over the last 12 weeks; higher is a better rank, green when it has improved."],
+  ["Rank line", "Add Rank under Columns, or open a theme and tap Rank: the line is the theme's rank over the last 12 weeks; higher is a better rank, green when it has improved."],
   ["Badges", "★ Leader: in the top 5 at each of the last three weekly readings. ⚡ Thrust: the share of stocks above their 20-day EMA went from under 30% to 60% or more within 10 sessions. ▲ Highs: more stocks at new 52-week highs than a week ago."],
   ["Early list", "Leaders in themes that are just turning, before the breakout. The theme is a rank jumper (⇧ Jumper: up 8 or more places in 4 weeks from the bottom half), accumulating (◔ Accumulating: 20 or more points more of its stocks above their 20-day EMA in 2 weeks while it still trails Nifty) or Emerging. The stock's RS line (its price ÷ Nifty 50) is at or within 5% of its 52-week high, its 10-day range is tight or its volume is drying up, and it has no GD Breakout yet."],
   ["Setups", "Stocks with a GD in the last 10 sessions and no GD Breakout yet, inside Emerging or Leading themes; strongest themes first."],
   ["In the screener", "On NSE, each stock shows its strongest theme as a small tag, coloured by the theme's state. The Strong themes filter keeps only stocks whose theme is Emerging or Leading."],
-  ["Sort", "Strongest orders by score; Rising puts the themes whose strength grew most over the last week first; Fit puts the themes with the largest share of stocks passing the checklist first; Move orders by the period's return. Tap a theme to see its stocks."],
+  ["Sort", "Strongest orders by strength; Rising puts the themes whose strength grew most over the last week first; Fit puts the themes with the largest share of stocks passing the checklist first; Move orders by the period's return. Tap a theme to see its stocks."],
 ];
 
 export default function HelpPage() {
@@ -168,21 +168,26 @@ export default function HelpPage() {
           </dl>
           <p>Theme readings update with each scan. They describe past price behaviour, for study, not a recommendation.</p>
           <p>
-            <strong>Market mood</strong> (top of the Themes page) is a 0–100 gauge of the whole market: under 30 extreme fear, 30–50
+            <strong>Market mood</strong> (Today, tap the market line) is a 0–100 gauge of the whole market: under 30 extreme fear, 30–50
             fear, 50–70 greed, 70+ extreme greed. It averages five readings, each scored 0–100: momentum (Nifty&apos;s 30-day vs 90-day
             average), breadth (stocks up vs down over the last 5 sessions, with their volume), price strength (stocks at 52-week highs vs lows),
             volatility (India VIX against its 50-day average) and gold demand (gold&apos;s 20-day return against Nifty&apos;s). Tap
             &quot;What&apos;s driving it&quot; to see each one.
           </p>
           <p>
-            <strong>Market health</strong> (under the mood) asks five yes / no questions about all NSE stocks: are more making 52-week highs
+            <strong>Market health</strong> (the market line on Today) asks five yes / no questions about all NSE stocks: are more making 52-week highs
             than lows, are more going up than down, are more up 4% or more in a day than down 4% or more (each over the last 5 sessions), are at least half
             above their 50-day average, and are more in the rising stage than the falling one (Weinstein&apos;s four stages, on weekly candles). Four or five ticks is
             Healthy, two or three Mixed, fewer Weak. The small charts show how each has moved.
           </p>
           <p>
-            <strong>Map</strong> (Themes page) shows every theme as a dot: to the right when it is ahead of Nifty over 1 month, higher when its strength rose over the last
-            week. Themes usually travel clockwise, from Emerging to Leading, Fading and Lagging. Tap a dot or a name to see its path, and press
+            <strong>The stage</strong> (top of the Themes page) shows all themes at once, in three views. Moves orders them from best to weakest over the
+            chosen period; a stronger colour is a bigger move. Map and Strength show the last 20 sessions. Point at a theme, or tap it on a
+            phone, to read its figures; press again to open it.
+          </p>
+          <p>
+            <strong>Map</strong> shows every theme as a dot: to the right when it is ahead of Nifty over 1 month, higher when its strength rose over the last
+            week. Themes usually travel clockwise, from Emerging to Leading, Fading and Lagging. Open the full map to see each path and a table, and press
             play to watch the last 20 sessions.
           </p>
 

@@ -1,7 +1,16 @@
 "use client";
 
 import { Check, ChevronDown } from "lucide-react";
-import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
+
+/** Under the chip, or above it when the screen (or a phone's bottom bar) ends before the menu would. */
+function placeAt(r: DOMRect, count: number): CSSProperties {
+  const left = Math.max(8, Math.min(r.left, window.innerWidth - 160 - 8));
+  const tall = count * 40 + 20;
+  const bar = window.innerWidth < 760 ? 72 : 0;
+  const under = window.innerHeight - bar - r.bottom;
+  return under < tall && r.top > under ? { bottom: window.innerHeight - r.top + 6, left, transformOrigin: "bottom left" } : { top: r.bottom + 6, left };
+}
 
 /**
  * A filter chip with a menu (as Channel and Daily / Weekly): shows "Label" when nothing is picked and
@@ -22,7 +31,7 @@ export function ChipMenu<T extends string | number>({
   title?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState({ top: 0, left: 0 });
+  const [pos, setPos] = useState<CSSProperties>({ top: 0, left: 0 });
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const any = options[0][0];
@@ -41,6 +50,7 @@ export function ChipMenu<T extends string | number>({
       if (!menu.current?.contains(t) && !button.current?.contains(t)) setOpen(false);
     };
     const shut = () => setOpen(false);
+    const from = button.current?.getBoundingClientRect().top ?? 0;
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", close);
     window.addEventListener("resize", shut);
@@ -49,9 +59,12 @@ export function ChipMenu<T extends string | number>({
       const t = e.target;
       if (t instanceof Element && t.contains(button.current)) {
         const r = button.current?.getBoundingClientRect();
-        if (r) setPos({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - 160 - 8)) });
+        if (r) setPos(placeAt(r, options.length));
         return;
       }
+      // The tail of a scroll from before the tap: the chip hasn't moved since.
+      const top = button.current?.getBoundingClientRect().top;
+      if (top !== undefined && Math.abs(top - from) < 4) return;
       shut();
     };
     window.addEventListener("scroll", scrolled, true);
@@ -61,7 +74,7 @@ export function ChipMenu<T extends string | number>({
       window.removeEventListener("resize", shut);
       window.removeEventListener("scroll", scrolled, true);
     };
-  }, [open]);
+  }, [open, options.length]);
 
   useEffect(() => {
     if (open) menu.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
@@ -96,7 +109,7 @@ export function ChipMenu<T extends string | number>({
         title={title}
         onClick={() => {
           const r = button.current?.getBoundingClientRect();
-          if (r) setPos({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - 160 - 8)) });
+          if (r) setPos(placeAt(r, options.length));
           setOpen((o) => !o);
         }}
       >
@@ -104,7 +117,7 @@ export function ChipMenu<T extends string | number>({
         <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />
       </button>
       {open && (
-        <div ref={menu} className="chip-popover" role="menu" aria-label={label} tabIndex={-1} style={{ top: pos.top, left: pos.left }} onKeyDown={onMenuKey}>
+        <div ref={menu} className="chip-popover" role="menu" aria-label={label} tabIndex={-1} style={pos} onKeyDown={onMenuKey}>
           {options.map(([v, text]) => (
             <button
               key={String(v)}

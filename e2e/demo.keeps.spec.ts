@@ -42,18 +42,14 @@ test.describe("computer", () => {
 
   test("Themes keeps its sort and period", async ({ page }) => {
     await page.goto("/?tab=themes");
-    const chips = page.locator("#results button[aria-pressed]");
-    await expect(chips.first()).toBeVisible();
-    const off = page.locator('#results button[aria-pressed="false"]').first();
-    const name = (await off.innerText()).trim();
-    await off.click();
-    const now = () => page.locator('#results button[aria-pressed="true"]').allInnerTexts();
-    const set = await now();
-    expect(set.map((t) => t.trim())).toContain(name);
+    await page.getByRole("group", { name: "Period" }).getByRole("button", { name: "1M" }).click();
+    await page.getByRole("button", { name: /^Sort: Strongest/ }).click();
+    await page.getByRole("menuitemradio", { name: "Rising" }).click();
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Stocks" }).click();
     await expect(symbols(page).first()).toBeVisible();
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Themes" }).click();
-    await expect.poll(now).toEqual(set);
+    await expect(page.getByRole("group", { name: "Period" }).getByRole("button", { name: "1M" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: /^Sort: Rising/ })).toBeVisible();
   });
 
   test("Back from a chart in a new tab shows the list with its filters, exchange and weekly candles", async ({ page, context }) => {
