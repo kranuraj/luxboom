@@ -2,6 +2,7 @@
 
 import { Check, Columns3Cog, ListFilter, X } from "lucide-react";
 import { useBackCloses } from "@/lib/back";
+import { shortDate } from "@/lib/dates";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import "./list-tools.css";
@@ -228,7 +229,7 @@ export type ListColumn<K extends string = string> = {
 const MARK = 34;
 const PHONE_MARK = 32;
 /** Stock: at least this wide; on a computer it takes some of what's left over. */
-const STOCK = { min: 160, max: 290, phone: 118, phoneScroll: 150 };
+const STOCK = { min: 150, max: 230, phone: 118, phoneScroll: 144 };
 
 const saved = (id: string): string[] | null => {
   try {
@@ -332,14 +333,13 @@ export function useListColumns<K extends string>(id: string, all: ListColumn<K>[
   return { on, setMany, cols, button, style, /** Wider than the page: scrolls sideways in its own box. */ wide: !fits || undefined, /** Cells in a full row, for the day headings. */ span: shown.length + 2 + (open && !phone ? 1 : 0) };
 }
 
-/** Under the symbol: the company, then its theme. */
-export function StockSub({ symbol, name, tag }: { symbol: string; name: string; tag?: ReactNode }) {
-  const company = useMemo(() => name.replace(/\s+(limited|ltd\.?)$/i, "").trim(), [name]);
+/** Under the ticker: its theme, and a mark for a recent IPO. Nothing when it has neither. */
+export function StockSub({ listed, tag }: { listed?: string | null; tag?: ReactNode }) {
   return (
     <span className="stock-sub">
-      {name !== symbol && (
-        <span className="company" title={name}>
-          {company}
+      {listed && (
+        <span className="ipo" title={`Listed ${shortDate(listed)}`}>
+          IPO
         </span>
       )}
       {tag}

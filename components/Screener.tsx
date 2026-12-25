@@ -30,7 +30,7 @@ import { useLiveOver } from "@/lib/live-prices";
 import { quoteOf } from "@/lib/live-shared";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { PhoneMenu, PhoneNav, type PhoneSection } from "@/components/PhoneNav";
-import { useBackCloses, wasOpen } from "@/lib/back";
+import { dropOver, replaceUrl, useBackCloses, wasOpen } from "@/lib/back";
 import { lastChartUrl } from "@/lib/chart/last";
 import { saveScreenerRest, useKept, useKeptSearch } from "@/lib/kept";
 import { BACK_KEY } from "@/components/ChartPicker";
@@ -468,7 +468,7 @@ export function Screener({
     const url = new URL(window.location.href);
     if (value === "today") url.searchParams.delete("tab");
     else url.searchParams.set("tab", value);
-    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+    replaceUrl(`${url.pathname}${url.search}`);
   };
 
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -515,6 +515,7 @@ export function Screener({
   const inLists = isStockList(pick);
   const section: PhoneSection = menuOpen || pick === "watch" ? "menu" : pick === "today" || pick === "themes" ? pick : "setups";
   const go = (t: Tab) => {
+    if (menuOpen) dropOver(); // Back from the tab chosen in the Menu: the one before
     setMenuOpen(false);
     selectTab(t);
   };
@@ -541,9 +542,10 @@ export function Screener({
       } catch {
         // private mode: it opens the list afresh
       }
-      // Back from the chart shows the list, not the Menu.
-      if (menuOpen) window.history.replaceState(null, "", window.location.href);
-      router.push(lastChartUrl(exchange ?? "NSE", rows[0]?.symbol ?? null));
+      // Back from the chart shows the list, not the Menu: the chart takes the Menu's step.
+      const to = lastChartUrl(exchange ?? "NSE", rows[0]?.symbol ?? null);
+      if (menuOpen && dropOver()) router.replace(to);
+      else router.push(to);
     },
     menu: () => setMenuOpen(true),
   };
@@ -898,17 +900,13 @@ export function Screener({
                               className="symbol"
                               href={chartUrl(row.exchange, row.symbol, isWeekly ? "W" : "D")}
                               prefetch={false}
+                              title={row.name}
                               onClick={(e) => pickChart(e, row.exchange, row.symbol, isWeekly ? "W" : "D")}
                             >
                               {row.symbol}
                             </Link>
                             <WatchStar demo={demo} exchange={row.exchange} symbol={row.symbol} />
-                            {row.listedOn && row.listedOn >= ipoSince && (
-                              <span className="ipo" title={`Listed ${shortDate(row.listedOn)}`}>
-                                IPO
-                              </span>
-                            )}
-                            <StockSub symbol={row.symbol} name={row.name} tag={themes.tag(row.symbol)} />
+                            <StockSub listed={row.listedOn && row.listedOn >= ipoSince ? row.listedOn : null} tag={themes.tag(row.symbol)} />
                           </td>
                           {has.has("gd") && (
                             <td role="cell" className="c-date">

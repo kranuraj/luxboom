@@ -2,6 +2,7 @@
 
 import { Search, X } from "lucide-react";
 import { findStock } from "@/components/StockFinder";
+import { useBackCloses, wasOpen } from "@/lib/back";
 import { useEffect, useState } from "react";
 
 /**
@@ -40,6 +41,14 @@ export function SearchToggle() {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     }
   };
+
+  useBackCloses("search", open, () => {
+    if (document.documentElement.classList.contains("search-open")) toggle();
+  });
+  // Back from a chart opened out of the search: the search, as it was left.
+  useEffect(() => {
+    if (wasOpen("search")) document.documentElement.classList.add("search-open");
+  }, []);
 
   return (
     <button type="button" className="nav-search" aria-label={open ? "Close search" : "Search stocks"} aria-expanded={open} onClick={toggle}>

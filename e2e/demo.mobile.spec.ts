@@ -96,7 +96,7 @@ test("phone app layout: tabs sit in a bottom bar, search opens from the top bar"
   await expect(search).toBeHidden();
   await page.getByRole("button", { name: "Search stocks" }).click();
   await expect(search).toBeFocused();
-  await search.fill("zzzz-no-such-stock");
+  await search.fill("-no-such-stock");
   await page.getByRole("button", { name: "Close search" }).click();
   await expect(search).toBeHidden();
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
@@ -754,4 +754,109 @@ test("Today: the four marks are one size, and a long theme name never pushes the
     });
     expect(Math.max(...out)).toBeLessThanOrEqual(0.5);
   }
+});
+
+test("the phone's Back closes a chart panel, then leaves the chart", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?tab=breakout");
+  await page.locator("tbody .symbol").first().tap();
+  await expect(page).toHaveURL(/\/chart\/NSE\//);
+  const more = page.getByRole("button", { name: "More", exact: true });
+  await expect(more).toBeVisible();
+  const first = page.url();
+  const sheet = page.locator(".mm-back");
+  await more.tap();
+  await expect(sheet).toBeVisible();
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  expect(page.url()).toBe(first);
+  // Closed by a tap outside, it leaves no step behind; opened again at once, Back still closes it.
+  await more.tap();
+  await expect(sheet).toBeVisible();
+  await page.mouse.click(195, 60);
+  await expect(sheet).toHaveCount(0);
+  await more.tap();
+  await expect(sheet).toBeVisible();
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  expect(page.url()).toBe(first);
+  // Another stock picked in the search: its address stays, and one Back goes to the list.
+  await page.locator(".ct-dock").getByRole("button", { name: /Search stocks$/ }).tap();
+  const search = page.getByRole("dialog", { name: "Search stocks" });
+  await expect(search).toBeVisible();
+  await page.goBack();
+  await expect(search).toHaveCount(0);
+  await page.locator(".ct-dock").getByRole("button", { name: /Search stocks$/ }).tap();
+  await search.locator("input").fill(first.includes("INFY") ? "LUPIN" : "INFY");
+  await search.getByRole("option").first().tap();
+  await expect(search).toHaveCount(0);
+  await expect(page).toHaveURL(first.includes("INFY") ? /LUPIN/ : /INFY/);
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(first.includes("INFY") ? /LUPIN/ : /INFY/);
+  await page.goBack();
+  await expect(page).toHaveURL(/tab=breakout/);
+});
+
+test("the phone's Back closes the stock search, on Today and in the lists", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/help");
+  await page.goto("/");
+  await expect(page.locator(".td-pick").first()).toBeVisible();
+  const open = page.locator(".nav-search:visible");
+  const search = page.getByRole("dialog", { name: "Search stocks" });
+  await open.tap();
+  await expect(search).toBeVisible();
+  await page.goBack();
+  await expect(search).toHaveCount(0);
+  expect(new URL(page.url()).pathname).toBe("/");
+  // A stock picked there: Back from its chart is Today, in one step.
+  await open.tap();
+  await search.locator("input").fill("INFY");
+  await search.getByRole("option").first().tap();
+  await expect(page).toHaveURL(/chart\/NSE\/INFY/);
+  await page.goBack();
+  await expect(page.locator(".td-pick").first()).toBeVisible();
+  await expect(search).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/help/);
+  // A list's own search box.
+  await page.goto("/?tab=breakout");
+  await expect(page.locator("tbody .symbol").first()).toBeVisible();
+  await open.tap();
+  const box = page.locator(".filters .search input");
+  await expect(box).toBeVisible();
+  await box.fill("zzz");
+  await page.goBack();
+  await expect(box).toBeHidden();
+  await expect(box).toHaveValue("");
+  await expect(page).toHaveURL(/tab=breakout/);
+});
+
+test("list rows: the ticker with its theme, no company name; the edge shadow stays beside the stocks", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const tab of ["dot", "breakout", "rt", "rs"]) {
+    await page.goto(`/?tab=${tab}`);
+    const rows = page.locator("tbody .row");
+    await expect(rows.first()).toBeVisible();
+    await expect(page.locator(".stock-sub .stock-theme-tag").first()).toBeVisible();
+    await expect(page.locator("tbody .company")).toHaveCount(0);
+    const tall = await rows.evaluateAll((all) => all.map((r) => r.getBoundingClientRect().height));
+    expect(Math.max(...tall), tab).toBeLessThanOrEqual(46);
+  }
+  await page.goto("/?tab=dot");
+  await page.getByRole("button", { name: /^Columns/ }).tap();
+  await page.getByRole("button", { name: "Show all" }).tap();
+  await page.getByRole("button", { name: "Done", exact: true }).tap();
+  await page.locator(".table-scroll").evaluate((e) => (e.scrollLeft = 130));
+  await expect(page.locator(".table-frame")).toHaveAttribute("data-scrolled", "true");
+  // The ticker is the point of the row: never cut short.
+  expect(await page.locator("tbody .symbol").evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))).toEqual([]);
+  // Nothing in the table draws a strip of its own down the whole list.
+  const strips = await page.locator(".table-scroll").evaluate((box) =>
+    [...box.querySelectorAll("*")].filter((e) => {
+      const s = getComputedStyle(e, "::after");
+      return s.content !== "none" && s.display !== "none" && s.position === "absolute" && parseFloat(s.height) > 100;
+    }).length,
+  );
+  expect(strips).toBe(0);
 });

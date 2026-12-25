@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ThemeFilter } from "@/components/ThemeFilter";
 import { ThemeTagButton } from "@/components/ThemeTagButton";
+import { replaceUrl } from "@/lib/back";
 import { useKept } from "@/lib/kept";
 import { goodPick, inPick, livePick, loadThemeIndex, NO_THEMES, type ThemeIndex, type ThemePick } from "@/lib/theme-tags";
 
@@ -46,7 +47,7 @@ export function useThemeTags({ demo, on, keep }: { demo: boolean; on: boolean; k
     const url = new URL(window.location.href);
     if (next) url.searchParams.set("theme", next.symbol ? `${next.id}:${next.symbol}` : String(next.id));
     else url.searchParams.delete("theme");
-    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+    replaceUrl(`${url.pathname}${url.search}`);
   }, []);
   const close = useCallback(() => show(null), [show]);
 
