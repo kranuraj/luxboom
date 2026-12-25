@@ -140,3 +140,14 @@ test("the five lists and the bottom bar fit small phones", async ({ page }) => {
     }
   }
 });
+
+test("a message at the top can be closed, and stays closed on every page", async ({ page }) => {
+  const message = page.locator(".notice", { hasText: "Sample data" });
+  await expect(message).toBeVisible();
+  await message.getByRole("button", { name: "Close this message" }).click();
+  await expect(message).toHaveCount(0);
+  await menu(page, "Stocks").click();
+  await page.reload();
+  await expect(page.locator("tbody .symbol").first()).toBeVisible();
+  await expect(message).toHaveCount(0);
+});
