@@ -575,6 +575,7 @@ input {
   font-size: 13px;
 }
 
+.notice > svg { flex: none; }
 .notice-close {
   display: grid;
   place-items: center;
