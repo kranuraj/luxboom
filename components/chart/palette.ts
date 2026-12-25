@@ -102,6 +102,9 @@ export function palette(theme: ChartTheme) {
     // DVRS
     dvrsLine: "#26a65b",
     dvrsWeak: "#e53935",
+    dvrsBgBull: dark ? "rgba(166,234,166,0.10)" : "rgba(166,234,166,0.20)",
+    dvrsBgBear: dark ? "rgba(244,151,151,0.10)" : "rgba(244,151,151,0.20)",
+    dvrsBgNeutral: dark ? "rgba(162,156,156,0.04)" : "rgba(162,156,156,0.05)",
     dvrsAvg: "#ff9800",
     dvrsAbove: dark ? "rgba(38,166,91,0.28)" : "rgba(38,166,91,0.20)",
     dvrsBelow: dark ? "rgba(229,57,53,0.28)" : "rgba(229,57,53,0.18)",

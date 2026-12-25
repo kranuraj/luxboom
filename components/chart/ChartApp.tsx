@@ -703,8 +703,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const ids = new Set(STYLE_FIELDS[p].map((f) => f.id));
     const keep = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => !ids.has(k)));
     // DVRS: its average and the shown parts go back too.
-    const { dvrsAvgOn, dvrsNewHigh, dvrsBefore, dvrsCross, dvrsType, dvrsLength } = DEFAULT_BOOM;
-    const boom = p === "dvrs" ? { ...prefs.boom, dvrsAvgOn, dvrsNewHigh, dvrsBefore, dvrsCross, dvrsType, dvrsLength } : prefs.boom;
+    const { dvrsBg, dvrsAvgOn, dvrsNewHigh, dvrsBefore, dvrsCross, dvrsType, dvrsLength } = DEFAULT_BOOM;
+    const boom = p === "dvrs" ? { ...prefs.boom, dvrsBg, dvrsAvgOn, dvrsNewHigh, dvrsBefore, dvrsCross, dvrsType, dvrsLength } : prefs.boom;
     changePrefs({ ...prefs, boom, styles: { colors: keep(prefs.styles.colors), widths: keep(prefs.styles.widths) } });
   };
 
@@ -4932,7 +4932,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                       </div>
                       <p className="sd-note">Nifty 500 by default, the same for LuxRS and DVRS. Only this chart changes; the RS tab keeps its own benchmark.</p>
                       {styleOf === "dvrs" && (
-                        <p className="sd-note">The line rises when the stock does better than the index: green above its average, red below. Green dot: RS new high. Pink dot: RS new high before the price. The latest value is the stock&apos;s RS Rating (1 to 99, against every stock); the box shows it over 1, 3, 6, 9 and 12 months.</p>
+                        <p className="sd-note">The line rises when the stock does better than the index: green above its average, red below. Green dot: RS new high. Pink dot: RS new high before the price. The latest value is the stock&apos;s RS Rating (1 to 99, against every stock); the box shows it over 1, 3, 6, 9 and 12 months. The background is LuxRS&apos;s: green in an uptrend, red in a downtrend.</p>
                       )}
                     </section>
                   )}
