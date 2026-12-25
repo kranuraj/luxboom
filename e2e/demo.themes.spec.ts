@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { filters } from "./lists";
 
 // Demo build: the Themes tab with its sample readings (the same on every load).
 
@@ -236,8 +237,8 @@ test("phone: the Map to Share buttons never run into each other, even on a narro
 });
 
 test("Strong themes chip filters the screener to strong-theme stocks", async ({ page }) => {
-  const chip = page.getByRole("button", { name: "Strong themes" });
-  if (!(await chip.isVisible().catch(() => false))) test.skip(true, "no demo symbols in themes");
+  await page.goto("/");
+  const chip = (await filters(page)).getByRole("button", { name: "Strong themes" });
   await chip.click();
   await expect(chip).toHaveAttribute("aria-pressed", "true");
   for (const tag of await page.locator(".stock-theme-tag").all()) await expect(tag).toHaveClass(/state-(leading|emerging)/);
