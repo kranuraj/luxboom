@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Screener } from "@/components/Screener";
 import { TableLoader } from "@/components/TableLoader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { Notice } from "@/components/Notice";
 import { CopyGuard } from "@/components/CopyGuard";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { PinnedHead } from "@/components/PinnedHead";
@@ -261,10 +262,7 @@ export function ScreenerApp(props: Props) {
       </TopBar>
       <main className="wrap screener-main">
         {demo && (
-          <p className="notice">
-            <Info size={15} strokeWidth={1.75} aria-hidden="true" />
-            Sample data, not real signals. Connect Supabase to show live results.
-          </p>
+          <Notice id="sample">Sample data, not real signals. Connect Supabase to show live results.</Notice>
         )}
         {signedOut && (
           <div className="notice" role="alert">
@@ -283,17 +281,15 @@ export function ScreenerApp(props: Props) {
           </p>
         )}
         {weeklyError && timeframe === "W" && (
-          <p className="notice" role="alert">
-            <Info size={15} strokeWidth={1.75} aria-hidden="true" />
+          <Notice id={`weekly:${today}`} role="alert">
             Couldn&apos;t load the weekly signals. They appear after the next scan; ask the admin if this keeps happening.
-          </p>
+          </Notice>
         )}
         {holidayToday && (
-          <p className="notice" role="status">
-            <Info size={15} strokeWidth={1.75} aria-hidden="true" />
+          <Notice id={`holiday:${holidayToday.day}`} role="status">
             Market closed today{holidayToday.name ? ` for ${holidayToday.name}` : ""}. Showing the latest data
             {session ? `, from ${shortDate(session)}` : ""}.
-          </p>
+          </Notice>
         )}
         {!demo && !error && <StaleNotice meta={daily?.meta ?? null} holidays={holidayDays} />}
         {me || daily ? (
@@ -302,6 +298,7 @@ export function ScreenerApp(props: Props) {
             timeframe={timeframe}
             onTimeframe={changeTimeframe}
             rows={feed?.rows ?? []}
+            daily={{ rows: daily?.rows ?? [], scannedAt: daily?.meta?.updatedAt ?? null, loading: !daily }}
             scannedAt={feed?.meta?.updatedAt}
             today={today}
             session={session}

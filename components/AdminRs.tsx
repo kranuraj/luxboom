@@ -47,7 +47,7 @@ export function AdminRs({ demo, visible, benchmark, onSettingsSaved }: Props) {
           <div>
             <h2 id="rs-admin-title">RS</h2>
             <p className="admin-hint">
-              The RS tab measures every stock against a benchmark index, as in the LuxRS indicator. Currently{" "}
+              The Strength list (RS) measures every stock against a benchmark index, as in the LuxRS indicator. Currently{" "}
               <strong>
                 {benchmark.name} ({benchmark.symbol})
               </strong>
@@ -57,7 +57,7 @@ export function AdminRs({ demo, visible, benchmark, onSettingsSaved }: Props) {
           <label className="themes-visible">
             <input type="checkbox" checked={shown} onChange={(e) => void toggleVisible(e.target.checked)} disabled={demo || savingVisible} />
             <span>
-              Show the RS tab to members
+              Show the Strength list to members
               <span className="themes-visible-sub">Admins always see it.</span>
             </span>
           </label>

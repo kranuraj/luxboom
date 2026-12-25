@@ -1,6 +1,7 @@
 "use client";
 
-import { Clock3, Info } from "lucide-react";
+import { Notice } from "@/components/Notice";
+import { Clock3 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { timeIST, todayIST, weekdayDateIST } from "@/lib/dates";
 import { nextUpdate } from "@/lib/schedule";
@@ -65,10 +66,9 @@ export function StaleNotice({ meta, holidays = [] }: { meta: FeedMeta | null; ho
   }, [meta, key]);
   if (!meta || !stale) return null;
   return (
-    <p className="notice" role="status">
-      <Info size={15} strokeWidth={1.75} aria-hidden="true" />
+    <Notice id={`stale:${meta.updatedAt}`} role="status">
       Data may be out of date. Last update {stampIST(meta.updatedAt)}.
-    </p>
+    </Notice>
   );
 }
 

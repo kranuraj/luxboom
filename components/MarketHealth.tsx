@@ -1,5 +1,6 @@
 "use client";
 
+import "./market-health.css";
 import { Check, ChevronDown, X } from "lucide-react";
 import { useState } from "react";
 import { shortDate } from "@/lib/dates";
@@ -14,11 +15,7 @@ const n = (v: number) => v.toLocaleString("en-IN");
 export function MarketHealth({ health: h, asOf }: { health: Health; asOf: string }) {
   // Open on computers; on phones one line, so the themes stay near the top.
   const [open, setOpen] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 760px)").matches);
-  const last = h.days.length - 1;
   const total = Object.keys(h.checks).length;
-  const stages = h.stages.at(-1);
-  const all = stages?.reduce((a, b) => a + b, 0) ?? 0;
-  const share = (v: number) => Math.round((v / all) * 100);
   return (
     <details className={`market-health ${h.verdict.toLowerCase()}`} open={open} onToggle={(e) => setOpen(e.currentTarget.open)} aria-label="Market health">
       <summary className="mh-summary">
@@ -29,6 +26,19 @@ export function MarketHealth({ health: h, asOf }: { health: Health; asOf: string
         </span>
         <ChevronDown className="mh-chevron" size={16} strokeWidth={2} aria-hidden="true" />
       </summary>
+      <HealthDetails health={h} asOf={asOf} />
+    </details>
+  );
+}
+
+/** The five checks with their history. */
+export function HealthDetails({ health: h, asOf }: { health: Health; asOf: string }) {
+  const last = h.days.length - 1;
+  const stages = h.stages.at(-1);
+  const all = stages?.reduce((a, b) => a + b, 0) ?? 0;
+  const share = (v: number) => Math.round((v / all) * 100);
+  return (
+    <>
       <div className="mh-grid">
         <Tile good={h.checks.highs} title="52W highs vs lows">
           <Pair a={h.hi[last]} b={h.lo[last]} words={["highs", "lows"]} />
@@ -68,7 +78,7 @@ export function MarketHealth({ health: h, asOf }: { health: Health; asOf: string
         {shortDate(h.days[last] ?? asOf)}, all NSE stocks. A tick means the good side is ahead: over the last 5 sessions for the first three, now for the last two.
         Charts show {h.days.length} sessions, stages {h.stages.length} weeks.
       </p>
-    </details>
+    </>
   );
 }
 

@@ -156,7 +156,7 @@ export function AdminLab({ demo }: { demo: boolean }) {
         <div>
           <h2 id="lab-title">Lab</h2>
           <p className="admin-hint">
-            A forward test of the Themes tab. After every close the scan records what each lens picked, then tracks what
+            A forward test of the Themes page. After every close the scan records what each lens picked, then tracks what
             happened over the next 1–20 sessions. <strong>Edge</strong> is the return over the average theme stock that
             same day; a lens worth trusting keeps a positive edge and beats the average more than half the time. Faded rows
             have fewer than {MIN_N} measured picks: too early to read.

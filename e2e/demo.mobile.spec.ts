@@ -5,7 +5,7 @@ import { allColumns, done, filters } from "./lists";
 
 test("with more columns, the table scrolls inside its frame with the stock pinned", async ({ page }) => {
   await allColumns(page);
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   const firstSymbol = page.locator("tbody .symbol").first();
   await expect(firstSymbol).toBeVisible();
 
@@ -20,7 +20,7 @@ test("with more columns, the table scrolls inside its frame with the stock pinne
 });
 
 test("top bar fits: logo with the tab title, exchange switch and account", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
   const bar = page.getByRole("banner");
   const logo = (await bar.getByRole("link", { name: "LuxBoom home" }).boundingBox())!;
@@ -35,11 +35,11 @@ test("top bar fits: logo with the tab title, exchange switch and account", async
   expect(ex.x + ex.width).toBeLessThanOrEqual(account.x);
   // The tab's name shows beside the logo.
   const title = await page.evaluate(() => getComputedStyle(document.querySelector(".topbar .wordmark")!, "::after").content);
-  expect(title).toContain("Setups");
+  expect(title).toContain("Stocks");
 });
 
 test("columns stay put when filters change the rows", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
   const widths = () => page.getByRole("columnheader").evaluateAll((ths) => ths.map((th) => Math.round(th.getBoundingClientRect().width)));
   const before = await widths();
@@ -56,7 +56,7 @@ test("columns stay put when filters change the rows", async ({ page }) => {
 });
 
 test("phone: the page scrolls and the column labels stay pinned under the filters", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   await page.locator(".row").first().waitFor();
   await expect(page.locator(".pinned-head")).toHaveCount(1);
   const gap = async () =>
@@ -84,13 +84,13 @@ test("phone: the page scrolls and the column labels stay pinned under the filter
 });
 
 test("phone app layout: tabs sit in a bottom bar, search opens from the top bar", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
   const bar = page.getByRole("navigation", { name: "Sections" });
   const box = (await bar.boundingBox())!;
   expect(box.y + box.height).toBeGreaterThan(page.viewportSize()!.height - 40);
-  for (const name of ["Setups", "Chart", "Themes", "Scan", "Menu"]) await expect(bar.getByRole("button", { name, exact: true })).toBeVisible();
-  const seg = page.getByRole("group", { name: "Setups" });
+  for (const name of ["Today", "Stocks", "Chart", "Themes", "Menu"]) await expect(bar.getByRole("button", { name, exact: true })).toBeVisible();
+  const seg = page.getByRole("group", { name: "Stock lists" });
   // The search box is hidden until the icon opens it; closing clears it.
   const search = page.getByRole("searchbox", { name: "Search stocks" });
   await expect(search).toBeHidden();
@@ -101,8 +101,8 @@ test("phone app layout: tabs sit in a bottom bar, search opens from the top bar"
   await expect(search).toBeHidden();
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
   // Switching setups at the top, and sections from the bottom bar.
-  await seg.getByRole("button", { name: "RT", exact: true }).click();
-  await expect(seg.getByRole("button", { name: "RT", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await seg.getByRole("button", { name: "Retest", exact: true }).click();
+  await expect(seg.getByRole("button", { name: "Retest", exact: true })).toHaveAttribute("aria-pressed", "true");
   await bar.getByRole("button", { name: "Menu" }).click();
   await page.getByRole("dialog", { name: "Menu" }).getByRole("button", { name: "Watch list" }).click();
   await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
@@ -110,8 +110,8 @@ test("phone app layout: tabs sit in a bottom bar, search opens from the top bar"
   await bar.getByRole("button", { name: "Themes" }).click();
   await expect(bar.getByRole("button", { name: "Themes" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("list", { name: /^Themes/ })).toBeVisible();
-  await bar.getByRole("button", { name: "Setups" }).click();
-  await expect(seg.getByRole("button", { name: "RT", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await bar.getByRole("button", { name: "Stocks" }).click();
+  await expect(seg.getByRole("button", { name: "Retest", exact: true })).toHaveAttribute("aria-pressed", "true");
   await bar.getByRole("button", { name: "Menu" }).click();
   await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
   await page.getByRole("button", { name: "Close menu" }).click();
@@ -139,7 +139,7 @@ test("install card: shows on a phone, closes, and stays away on the next visit",
 });
 
 test("the update countdown sits in the Menu page on phones; no account icon up top", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
   await expect(page.locator(".topbar-end > .clock")).toBeHidden();
   await expect(page.getByLabel("Account menu")).toBeHidden();
@@ -148,7 +148,7 @@ test("the update countdown sits in the Menu page on phones; no account icon up t
 });
 
 test("installable as an app: service worker runs and the app is named LuxBoom", async ({ page, request }) => {
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   await expect(page).toHaveTitle("LuxBoom");
   await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute("content", "LuxBoom");
   const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
@@ -172,7 +172,7 @@ test("chart page fits the phone, with a footer of controls along the bottom", as
 });
 
 test("chart footer steps through the list it was opened from, and draws with undo (no redo button)", async ({ page, context }) => {
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   const first = page.locator("tbody .symbol").first();
   const symbol = (await first.innerText()).trim();
   // Phones open the chart in the same page (no new tab).
@@ -242,19 +242,19 @@ test("two-finger pinch zooms with the fingers and doesn't jump when they lift", 
 });
 
 test("phone: search sits in the top bar; the bottom bar's chart button opens a chart, and back returns", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   await expect(page.locator(".topbar").getByRole("button", { name: "Search stocks" })).toBeVisible();
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Chart" }).tap();
   await expect(page).toHaveURL(/\/chart\/NSE\//);
   await expect(page.getByRole("link", { name: "Back to the screener" })).toBeHidden();
-  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Setups" }).tap();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Stocks" }).tap();
   // Back to the very list it was opened from (GD Breakout here).
-  await expect(page).toHaveURL(/localhost:\d+\/$/);
-  await expect(page.getByRole("group", { name: "Setups" }).getByRole("button", { name: "Breakout" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/\/\?tab=breakout$/);
+  await expect(page.getByRole("group", { name: "Stock lists" }).getByRole("button", { name: "Breakout" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("footer wheels keep working after a switch: timeframe 1D → 1W → 1D, stock next → previous", async ({ page, context }) => {
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   const first = page.locator("tbody .symbol").first();
   const symbol = (await first.innerText()).trim();
   // Phones open the chart in the same page (no new tab).
@@ -643,7 +643,7 @@ test("bottom bar: a tap reacts before the next page arrives, loads the chart onc
   expect(await page.evaluate(() => history.length)).toBe(depth + 1);
 
   asked.length = 0;
-  await nav.getByRole("link", { name: "Setups" }).tap();
+  await nav.getByRole("link", { name: "Stocks" }).tap();
   await expect(page).toHaveURL(/tab=dot/);
   await expect(page.locator("tr.row").first()).toBeVisible();
   expect(asked.filter((a) => a === "/")).toEqual([]);

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { BACK_KEY } from "@/components/ChartPicker";
-import { Bookmark, CircleHelp, LayoutGrid, LogOut, Menu, Radar, Settings2, UserRound, X } from "lucide-react";
+import { Bookmark, CircleHelp, LayoutGrid, LogOut, Menu, Settings2, UserRound, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/actions";
@@ -13,10 +13,19 @@ import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { openRecorder } from "@/components/Recorder";
 import { Video } from "lucide-react";
 
-/** The phone's sections (bottom bar). Setups = GD, GD Breakout, Retest and RS, switched at the top. */
-export type PhoneSection = "setups" | "watch" | "chart" | "themes" | "scan" | "menu";
+/** The phone's sections (bottom bar). "setups" is Stocks: the five lists, switched at the top. */
+export type PhoneSection = "today" | "setups" | "chart" | "themes" | "menu";
 
-/** Setups: a stack of trays (the four lists). */
+/** Today: a pulse line. */
+export function TodayIcon({ size = 24, strokeWidth = 1.8 }: { size?: number; strokeWidth?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2.5 12.5h4l3-8.5 5 16 3-7.5h4" pathLength={1} />
+    </svg>
+  );
+}
+
+/** Stocks: a stack of trays (the lists). */
 export function SetupsIcon({ size = 24, strokeWidth = 1.8 }: { size?: number; strokeWidth?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -44,10 +53,9 @@ const FULL = { kind: "full" } as Parameters<ReturnType<typeof useRouter>["prefet
 /** The section a list address belongs to. */
 function sectionOf(url: string): PhoneSection {
   const q = new URLSearchParams(url.split("?")[1] ?? "");
-  if (q.get("tab") === "scan") return "scan";
-  if (q.get("tab") === "themes" && !q.get("menu")) return "themes";
-  if (q.get("menu") || q.get("tab") === "watch") return "menu";
-  return "setups";
+  const tab = q.get("tab");
+  if (q.get("menu") || tab === "watch") return "menu";
+  return !tab ? "today" : tab === "themes" ? "themes" : "setups";
 }
 
 /**
@@ -68,7 +76,7 @@ function backInstead(e: React.MouseEvent, id: PhoneSection) {
 }
 
 /**
- * Phones: the app's bottom bar, icons only, the open section in a soft pill (like Claude's app). Each item
+ * Phones: the app's bottom bar, the open section's icon in a soft pill. Each item
  * is a button (`on`) or a link (`href`, from pages that aren't the screener, such as the chart).
  */
 export function PhoneNav({
@@ -122,10 +130,10 @@ export function PhoneNav({
     return () => clearTimeout(t);
   }, [ahead, router]);
   const items: { id: PhoneSection; label: string; icon: (active: boolean) => React.ReactNode }[] = [
-    { id: "setups", label: "Setups", icon: (a) => <SetupsIcon strokeWidth={a ? 2.2 : 1.8} /> },
+    { id: "today", label: "Today", icon: (a) => <TodayIcon strokeWidth={a ? 2.2 : 1.8} /> },
+    { id: "setups", label: "Stocks", icon: (a) => <SetupsIcon strokeWidth={a ? 2.2 : 1.8} /> },
     { id: "chart", label: "Chart", icon: (a) => <ChartIcon strokeWidth={a ? 2.2 : 1.8} /> },
     ...(showThemes ? [{ id: "themes" as const, label: "Themes", icon: (a: boolean) => <LayoutGrid size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> }] : []),
-    { id: "scan" as const, label: "Scan", icon: (a: boolean) => <Radar size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> },
     { id: "menu", label: "Menu", icon: (a) => <Menu size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> },
   ];
   return (
@@ -164,6 +172,7 @@ export function PhoneNav({
             }}
           >
             {icon(active)}
+            <span className="pnav-label">{label}</span>
           </Link>
         ) : (
           <button
@@ -186,6 +195,7 @@ export function PhoneNav({
             }}
           >
             {icon(active)}
+            <span className="pnav-label">{label}</span>
           </button>
         );
       })}

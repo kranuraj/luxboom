@@ -575,6 +575,25 @@ input {
   font-size: 13px;
 }
 
+.notice > svg { flex: none; }
+.notice-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin: -6px -6px -6px auto;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.notice-close:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+@media (pointer: coarse) {
+  .notice-close { width: 44px; height: 44px; margin-block: -10px; }
+}
+
 /* ───────── Tabs ───────── */
 
 .tabs {
@@ -591,65 +610,6 @@ input {
 .signal-tabs .tablist {
   display: flex;
   gap: inherit;
-}
-
-.help-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-left: auto;
-  min-height: 44px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink-3);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-/* Phones: just the icon, still a full-size tap target. */
-@media (max-width: 559px) {
-  .help-link {
-    justify-content: center;
-    min-width: 44px;
-  }
-
-  .help-link .help-text {
-    display: none;
-  }
-}
-
-/* Larger screens: "LuxChart" before Help, pushed to the right end of the tab row. */
-.chart-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  /* Right after the tabs, in the brand green so it stands out. */
-  margin-left: 0;
-  min-height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--green);
-  border-radius: 999px;
-  background: var(--green-tint);
-  color: var(--green-ink);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  text-decoration: none;
-  cursor: pointer;
-}
-.chart-link:hover { background: var(--green); color: var(--bg); }
-.chart-link-out { opacity: 0.75; margin-left: -1px; }
-.chart-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.chart-link + .nav-search + .help-link { margin-left: auto; }
-@media (max-width: 759px) {
-  .chart-link { display: none; }
-}
-
-.help-link:hover {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 .tab {
@@ -3295,13 +3255,6 @@ input {
   .rt-risk { display: block; }
 }
 
-/* Five tabs on a phone (RT added): a little tighter; the row scrolls sideways on the smallest screens. */
-@media (max-width: 559px) {
-  .tabs.signal-tabs:has(#tab-rt):has(#tab-rs) { gap: 16px; }
-}
-@media (max-width: 400px) {
-  .tabs.signal-tabs:has(#tab-rt):has(#tab-rs) { gap: 13px; }
-}
 /* Tablets and small laptops: the filter chips wrap onto a second line instead of running off the page. */
 @media (min-width: 760px) and (max-width: 1099px) {
   .filters .chips,
@@ -3383,98 +3336,18 @@ html.guarded svg { -webkit-user-drag: none; }
   }
 }
 
-/* ───────── App-style phone layout: floating tab bar, search behind an icon ───────── */
-.nav-search,
-.tab-short { display: none; }
-/* Tab icons: line icons on every screen size. */
-.tab-icon-app { display: block; flex: none; width: 16px; height: 16px; }
+/* ───────── App-style phone layout: search behind an icon ───────── */
+.nav-search { display: none; }
 .retest-icon { transform: rotate(90deg); }
 
 @media (max-width: 759px) {
   /* Room kept clear under the page for the floating bar. */
-  :root { --nav-h: calc(88px + env(safe-area-inset-bottom, 0px)); }
+  :root { --nav-h: calc(64px + env(safe-area-inset-bottom, 0px)); }
 
   /* Installed app: keep the top bar clear of the notch / status bar. */
   .topbar { padding-top: env(safe-area-inset-top, 0px); }
 
   html:not(.search-open) .filters .search { display: none; }
-
-  /* The tabs become a dark pill floating above the bottom edge: icons only. */
-  .tabs.signal-tabs {
-    position: fixed;
-    left: 50%;
-    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-    z-index: 40;
-    transform: translateX(-50%);
-    width: min(calc(100vw - 32px), 440px);
-    margin: 0;
-    padding: 6px 10px;
-    border: 0;
-    border-radius: 999px;
-    background: #0d0f12;
-    box-shadow: 0 10px 30px rgba(14, 17, 22, 0.28), 0 2px 6px rgba(14, 17, 22, 0.18);
-  }
-  .tabs.signal-tabs .tablist,
-  .tabs.signal-tabs:has(#tab-rt):has(#tab-rs) .tablist {
-    display: flex;
-    justify-content: space-between;
-    gap: 10px;
-    width: 100%;
-    height: auto;
-    overflow: visible;
-  }
-  .tabs.signal-tabs .tab {
-    display: grid;
-    place-items: center;
-    flex: 1 1 0;
-    width: auto;
-    height: 46px;
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 999px;
-    color: #7d838d;
-    -webkit-tap-highlight-color: transparent;
-    transition: background-color 160ms ease, color 160ms ease;
-  }
-  .tabs.signal-tabs .tab::after { display: none; }
-  .tabs.signal-tabs .tab[aria-selected="true"] { color: #fff; }
-  .tabs.signal-tabs .tab-label,
-  .tabs.signal-tabs .tab-short,
-  .tabs.signal-tabs .tab-icon-wide,
-  .tabs.signal-tabs .help-link { display: none; }
-  .tabs.signal-tabs .tab-icon-app { display: block; }
-
-  .tabs.signal-tabs .tablist .tab > svg,
-  .tabs.signal-tabs .tablist .tab > .mark-dot { display: block !important; flex: none; }
-  /* One colour for every icon: grey, and white when selected (the dot and diamond too). */
-  .tabs.signal-tabs .tab .mark-dot { width: 14px; height: 14px; background: currentColor; }
-  .tabs.signal-tabs .tab > svg:not(.tab-icon-app) { width: 18px; height: 18px; }
-  .tabs.signal-tabs .tab > svg:not(.tab-icon-app) * { fill: currentColor; }
-  .tabs.signal-tabs .tab-icon-app { width: 20px; height: 20px; }
-  /* Retest: the return arrow turned so its head points up (back up off the EMA). */
-  .tabs.signal-tabs .retest-icon { width: 24px; height: 24px; transform: rotate(90deg); }
-
-  /* Search sits at the end of the bar, after a thin divider. */
-  .tabs.signal-tabs { display: flex; align-items: center; gap: 6px; }
-  .tabs.signal-tabs .tablist { flex: 1 1 auto; min-width: 0; }
-  .tabs.signal-tabs .nav-search {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 46px;
-    height: 46px;
-    margin-left: 4px;
-    padding: 0;
-    border: 0;
-    border-left: 0;
-    border-radius: 0;
-    background: none;
-    color: #7d838d;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .tabs.signal-tabs .nav-search[aria-expanded="true"] { color: #fff; }
 
   /* The selected tab's name sits beside the logo in the top bar, in place of "LuxBoom". */
   html[data-app-title] .topbar .wordmark span { display: none; }
@@ -3493,7 +3366,7 @@ html.guarded svg { -webkit-user-drag: none; }
 
   /* The whole page scrolls (so the browser can hide its toolbar), with space at the end so the last
      row clears the floating bar. The table box only scrolls sideways; PinnedHead pins its labels. */
-  body:has(.signal-tabs) { padding-bottom: var(--nav-h); }
+  body:has(.screener-main) { padding-bottom: var(--nav-h); }
   .table-scroll { max-height: none !important; overflow-x: auto; overflow-y: hidden; }
   .topbar { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .pinned-head {
@@ -3763,7 +3636,7 @@ html { scrollbar-gutter: stable; }
 /* The chart fills the window and never scrolls: no empty strip at its right edge. */
 html:has(.chart-page) { scrollbar-gutter: auto; }
 @media (min-width: 1120px) {
-  body:has(.signal-tabs) .wrap, body:has(.screener-main) .wrap { max-width: 1200px; }
+  body:has(.screener-main) .wrap { max-width: 1200px; }
 }
 /* Between tablet and wide: if the table still doesn't fit, it scrolls sideways (as on tablets). */
 .table-scroll[data-wide] { position: relative; overflow-x: auto; overscroll-behavior-x: contain; }
@@ -3818,13 +3691,6 @@ html:has(.chart-page) { scrollbar-gutter: auto; }
   :root[data-theme="system"] .guard-devtools { background: rgba(15, 17, 21, 0.8); }
   :root[data-theme="system"] .mood-disc { background: radial-gradient(circle at 50% 35%, #2a2e36, #1b1e24); }
   :root[data-theme="system"] .mood-disc * { color: var(--ink); }
-}
-/* Dark theme: the phone tab bar is lifted off the page so it still reads as a floating bar. */
-@media (max-width: 759px) {
-  :root[data-theme="dark"] .tabs.signal-tabs { background: #23272f; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
-}
-@media (max-width: 759px) and (prefers-color-scheme: dark) {
-  :root[data-theme="system"] .tabs.signal-tabs { background: #23272f; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
 }
 
 /* Account menu: the light / dark switch, compact. */
@@ -4228,7 +4094,7 @@ html:has(.chart-page) { scrollbar-gutter: auto; }
   .filters .view-toggle button { width: 38px; }
 }
 @media (min-width: 1360px) {
-  body:has(.signal-tabs) .wrap, body:has(.screener-main) .wrap { max-width: 1320px; }
+  body:has(.screener-main) .wrap { max-width: 1320px; }
 }
 
 /* The app's start screen (/open): white like the Android splash, so one flows into the other. */
@@ -4252,49 +4118,9 @@ html:has(.chart-page) { scrollbar-gutter: auto; }
 .mini-settings-pop { position: fixed; z-index: 30; display: grid; gap: 8px; min-width: 190px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 12px; background: var(--bg); box-shadow: 0 8px 24px rgb(0 0 0 / 0.14); font-size: 14px; white-space: nowrap; }
 .mini-settings-pop label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 
-/* Phone bottom bar: a full-width bar fixed to the bottom edge, each item an equal share of the width,
-   icons only (bigger, clearer tap targets than the floating pill). */
+/* Phone bottom bar: a full-width bar fixed to the bottom edge, each item an equal share of the width. */
 @media (max-width: 759px) {
   :root { --nav-h: calc(64px + env(safe-area-inset-bottom, 0px)); }
-  .tabs.signal-tabs {
-    left: 0;
-    right: 0;
-    bottom: 0;
-    transform: none;
-    width: 100%;
-    gap: 0;
-    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
-    border-radius: 0;
-    border-top: 1px solid #22262d;
-    box-shadow: 0 -4px 16px rgba(14, 17, 22, 0.16);
-  }
-  .tabs.signal-tabs .tablist,
-  .tabs.signal-tabs:has(#tab-rt):has(#tab-rs) .tablist { gap: 0; }
-  .tabs.signal-tabs .tab,
-  .tabs.signal-tabs .nav-search {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    gap: 3px;
-    flex: 1 1 0;
-    width: auto;
-    height: 54px;
-    margin: 0;
-    border-radius: 12px;
-  }
-  .tabs.signal-tabs .tab .tab-short { display: none; }
-  .tabs.signal-tabs .tab[aria-selected="true"] { background: rgba(255, 255, 255, 0.08); }
-  .tabs.signal-tabs .retest-icon { width: 21px; height: 21px; }
-}
-@media (max-width: 759px) {
-  /* Equal slots for every tab and the chart button (which had shrunk against the right edge): the tab
-     list's buttons sit straight in the bar. */
-  .tabs.signal-tabs,
-  .tabs.signal-tabs:has(#tab-rt):has(#tab-rs) { gap: 0; width: 100vw; max-width: none; padding-left: 8px; padding-right: 8px; }
-  .tabs.signal-tabs .tablist,
-  .tabs.signal-tabs:has(#tab-rt):has(#tab-rs) .tablist { display: contents; }
-  .tabs.signal-tabs .nav-chart { flex: 1 1 0; min-width: 0; margin: 0; }
 }
 
 /* Phones: a slimmer top bar (smaller account picture and exchange switch), so the filters and the list
@@ -4584,4 +4410,35 @@ html.ct-going body::after {
 }
 @media (max-width: 760px) {
   .results-head .ltp-at { display: none; }
+}
+
+/* ───────── Main menu (computers): Today, Stocks, Themes, Chart in the top bar ───────── */
+.mainnav { display: none; }
+.watch-title { margin: 28px 0 4px; font-size: 22px; letter-spacing: -0.02em; }
+.tabs[hidden] { display: none; }
+@media (max-width: 759px) {
+  .watch-title { display: none; }
+  .pnav-item { flex-direction: column; align-items: center; gap: 1px; min-width: 0; text-decoration: none; }
+  .pnav-item > svg { width: 22px; height: 22px; padding: 4px 16px; }
+  .pnav-label { font-size: 11px; font-weight: 500; line-height: 1.3; }
+  .pnav-item[aria-current="page"] .pnav-label { font-weight: 650; }
+  .pnav { padding-top: 6px; }
+}
+@media (min-width: 760px) {
+  .topbar-inner { grid-template-columns: auto auto 1fr auto; gap: 16px; }
+  .topbar-center { justify-content: flex-end; }
+  .topbar-slot { display: none; }
+  .mainnav { display: flex; align-items: center; gap: 4px; margin-left: 12px; }
+  .mainnav-item {
+    display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 12px; border-radius: 8px;
+    color: var(--ink-2); font-size: 14.5px; font-weight: 600; text-decoration: none; white-space: nowrap;
+  }
+  .mainnav-item svg { opacity: 0.6; }
+  .mainnav-item:hover { background: var(--bg-sub); color: var(--ink); }
+  .mainnav-item[aria-current="page"] { background: var(--brand-tint); color: var(--brand-ink); }
+}
+@media (min-width: 760px) and (max-width: 899px) {
+  .topbar .wordmark span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+  .mainnav { gap: 0; margin-left: 0; }
+  .mainnav-item { padding: 0 10px; }
 }

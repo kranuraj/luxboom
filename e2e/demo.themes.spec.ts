@@ -8,13 +8,13 @@ const themeNames = async (page: Page) =>
   (await page.locator(".theme-list .theme-name").allInnerTexts()).map((t) => t.split("\n")[0].trim());
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByRole("tab", { name: "GD Breakout" })).toBeVisible();
+  await page.goto("/?tab=breakout");
+  await expect(page.getByRole("tab", { name: "Breakout" })).toBeVisible();
 });
 
 test("Themes tab opens and lists themes with their readings", async ({ page }) => {
-  await page.getByRole("tab", { name: "Themes" }).click();
-  await expect(page.getByRole("tab", { name: "Themes" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Themes" }).click();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Themes" })).toHaveAttribute("aria-current", "page");
   await expect(themeRows(page).first()).toBeVisible();
   expect(await themeRows(page).count()).toBeGreaterThanOrEqual(15);
   await expect(page.getByRole("group", { name: "Period" }).getByRole("button", { name: "Today" })).toHaveAttribute("aria-pressed", "true");
@@ -25,7 +25,7 @@ test("Themes tab opens and lists themes with their readings", async ({ page }) =
 });
 
 test("period chips change the returns shown", async ({ page }) => {
-  await page.getByRole("tab", { name: "Themes" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Themes" }).click();
   const firstReturn = page.locator(".theme-list .theme-ret").first();
   const week = await firstReturn.innerText();
   await page.getByRole("group", { name: "Period" }).getByRole("button", { name: "3M" }).click();
@@ -34,7 +34,7 @@ test("period chips change the returns shown", async ({ page }) => {
 });
 
 test("Rising and Move sorts reorder the themes", async ({ page }) => {
-  await page.getByRole("tab", { name: "Themes" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Themes" }).click();
   await expect(themeRows(page).first()).toBeVisible();
   const strongest = await themeNames(page);
   await page.getByRole("button", { name: "Rising", exact: true }).click();
@@ -46,7 +46,7 @@ test("Rising and Move sorts reorder the themes", async ({ page }) => {
 });
 
 test("a theme opens to show its stocks with chart links", async ({ page }) => {
-  await page.getByRole("tab", { name: "Themes" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Themes" }).click();
   const row = page.locator(".theme-row").first();
   await row.click();
   await expect(row).toHaveAttribute("aria-expanded", "true");
@@ -59,16 +59,18 @@ test("a theme opens to show its stocks with chart links", async ({ page }) => {
 
 test("?tab=themes opens the Themes tab directly", async ({ page }) => {
   await page.goto("/?tab=themes");
-  await expect(page.getByRole("tab", { name: "Themes" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Themes" })).toHaveAttribute("aria-current", "page");
   await expect(themeRows(page).first()).toBeVisible();
 });
 
-test("arrow keys reach the Themes tab", async ({ page }) => {
+test("arrow keys move through the stock lists and wrap round", async ({ page }) => {
   await page.goto("/?tab=rs");
-  await page.getByRole("tab", { name: "RS" }).focus();
+  await page.getByRole("tab", { name: "Strength" }).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tab", { name: "Themes" })).toBeFocused();
-  await expect(page.getByRole("tab", { name: "Themes" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Scans" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Green Dot" })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "Green Dot" })).toHaveAttribute("aria-selected", "true");
 });
 
 test("states, Fit and Ignition are explained behind a Guide button", async ({ page }) => {
@@ -156,7 +158,7 @@ test("3D period sits between Today and 1W", async ({ page }) => {
 });
 
 test("market mood, badges and the Setups drawer", async ({ page }) => {
-  await page.getByRole("tab", { name: "Themes" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Themes" }).click();
   // Open on every visit; the header folds it to one line and back.
   const mood = page.locator("details.market-mood");
   await expect(mood).toHaveAttribute("open", "");
@@ -176,7 +178,7 @@ test("market mood, badges and the Setups drawer", async ({ page }) => {
 });
 
 test("market health: five checks with their history; one line on a phone until it's opened", async ({ page }) => {
-  await page.getByRole("tab", { name: "Themes" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Themes" }).click();
   const card = page.locator("details.market-health");
   await expect(card).toHaveAttribute("open", "");
   await expect(card.locator(".mh-summary")).toContainText(/Healthy\s*4 of 5 good/);
@@ -237,7 +239,7 @@ test("phone: the Map to Share buttons never run into each other, even on a narro
 });
 
 test("Strong themes chip filters the screener to strong-theme stocks", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   const chip = (await filters(page)).getByRole("button", { name: "Strong themes" });
   await chip.click();
   await expect(chip).toHaveAttribute("aria-pressed", "true");
@@ -286,7 +288,7 @@ test("the Timeline has the same Sort button", async ({ page }) => {
 
 test("Themes search finds a theme and a stock; a stock opens its card", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.getByRole("tab", { name: "Themes" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Themes" }).click();
   const box = page.getByRole("combobox", { name: "Search themes and stocks" });
   await box.fill("defence");
   await expect(page.getByRole("option", { name: /Defence/ }).first()).toBeVisible();

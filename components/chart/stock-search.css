@@ -1,0 +1,341 @@
+/* Stock search (TradingView-style symbol search) */
+.ss-back {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 24px 16px;
+  background: rgba(15, 17, 21, 0.45);
+  animation: ss-fade 120ms ease-out;
+}
+@keyframes ss-fade {
+  from {
+    opacity: 0;
+  }
+}
+.ss {
+  display: flex;
+  flex-direction: column;
+  width: min(820px, 100%);
+  max-height: calc(100vh - 48px);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+.ss-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 16px 0;
+  padding: 0 8px 0 16px;
+  height: 52px;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--ink-3);
+}
+.ss-bar input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  outline: none;
+}
+.ss-bar input::placeholder {
+  color: var(--ink-3);
+}
+.ss-clear {
+  padding: 6px 12px;
+  border: 0;
+  border-right: 1px solid var(--rule-strong);
+  background: transparent;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.ss-close {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.ss-close:hover,
+.ss-clear:hover {
+  color: var(--ink);
+}
+.ss-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 16px 16px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ss-tabs::-webkit-scrollbar {
+  display: none;
+}
+.ss-tabs button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.ss-tabs button[aria-selected="true"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.ss-count {
+  font-size: 12px;
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+.ss-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 8px 12px;
+}
+.ss-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 12px 4px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.ss-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ss-row[aria-selected="true"] {
+  background: var(--chip);
+}
+.ss-row[aria-current="true"] strong::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 8px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: #2962ff;
+}
+.ss-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 17px;
+  font-weight: 700;
+}
+.ss-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.ss-main strong {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.ss-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* The company name gives way (…) before the signal chip, which stays whole beside it. */
+.ss-co {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ss-tag {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--chip);
+  color: var(--ink-2);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.ss-ex {
+  flex: none;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.ss-empty {
+  margin: 24px 12px;
+  color: var(--ink-3);
+  font-size: 14px;
+}
+.ss-skel {
+  height: 56px;
+  margin: 6px 4px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, var(--chip) 25%, var(--bg-sub) 50%, var(--chip) 75%);
+  background-size: 200% 100%;
+  animation: ss-shimmer 1.2s linear infinite;
+}
+@keyframes ss-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ss-back,
+  .ss-skel {
+    animation: none;
+  }
+}
+/* Phones: the whole screen */
+@media (max-width: 720px) {
+  .ss-back {
+    padding: 0;
+  }
+  .ss {
+    width: 100%;
+    max-height: none;
+    height: 100%;
+    border-radius: 0;
+  }
+  .ss-bar {
+    margin: calc(10px + env(safe-area-inset-top)) 12px 0;
+    height: 46px;
+  }
+  .ss-tabs {
+    padding: 12px 12px 6px;
+  }
+  .ss-tabs button {
+    height: 34px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+  .ss-row {
+    min-height: 58px;
+  }
+}
+/* Only the list scrolls and shrinks; the search bar and tabs keep their size. */
+.ss-bar,
+.ss-tabs {
+  flex: none;
+}
+
+/* Stock search, as in TradingView's app: search field and a round close button side by side, chips
+   with icons, and each row's latest price with the day's change on the right. */
+.ss-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 16px 0;
+}
+.ss-top .ss-bar {
+  flex: 1;
+  margin: 0;
+}
+.ss-top .ss-close {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+}
+.ss-tabs button svg {
+  flex: none;
+  margin-right: 2px;
+}
+.ss-quote {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.ss-price {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.ss-chg {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+.ss-chg.up {
+  color: #089981;
+}
+.ss-chg.down {
+  color: #f23645;
+}
+@media (max-width: 720px) {
+  /* A sheet up from the bottom, the page dimmed above it. */
+  .ss-back {
+    align-items: flex-end;
+  }
+  .ss {
+    height: calc(100% - 28px - env(safe-area-inset-top));
+    border-radius: 20px 20px 0 0;
+    animation: ss-up 200ms var(--ease-out, ease-out);
+  }
+  .ss-top {
+    margin: 14px 12px 0;
+  }
+  .ss-top .ss-bar {
+    margin: 0;
+  }
+}
+@keyframes ss-up {
+  from { transform: translateY(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ss { animation: none; }
+}
+
+/* On phones "Clear" never pushes the ✕ off the screen. */
+.ss-top .ss-bar { min-width: 0; }
+.ss-bar input { width: 100%; }
+.ss-opening { flex: none; width: 20px; height: 20px; border: 3px solid var(--rule); border-top-color: #2962ff; border-radius: 50%; animation: ss-spin 0.8s linear infinite; }
+@keyframes ss-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ss-opening { animation-duration: 2.4s; } }

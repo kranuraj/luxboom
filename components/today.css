@@ -1,0 +1,97 @@
+/* Today: a few calm cards, each opening its full list. */
+.today { display: grid; gap: 16px; max-width: 1080px; margin: 0 auto; padding: 32px 0 24px; }
+.today p, .today h2, .today ul { margin: 0; }
+.today ul { padding: 0; list-style: none; }
+
+.td-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 4px; }
+.td-hello { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+.td-date { margin-top: 4px !important; font-size: 14px; color: var(--ink-3); }
+.td-find {
+  display: inline-flex; align-items: center; gap: 10px; width: 260px; height: 42px; padding: 0 14px;
+  border: 1px solid var(--rule-strong); border-radius: 8px; background: var(--bg); box-shadow: var(--lift);
+  color: var(--ink-3); font-size: 14px; text-align: left;
+}
+.td-find:hover { color: var(--ink); }
+
+/* The market in one sentence. */
+.td-health { border-radius: 16px; background: var(--bg-sub); }
+.td-health.healthy { background: var(--green-tint); }
+.td-health.mixed { background: var(--sample-tint); }
+.td-health.weak { background: color-mix(in srgb, var(--danger) 9%, var(--bg)); }
+.td-health > summary { display: flex; align-items: center; gap: 28px; padding: 20px 24px; list-style: none; cursor: pointer; }
+.td-health > summary::-webkit-details-marker { display: none; }
+.td-verdict { flex: none; font-size: 14px; color: var(--ink-2); }
+.td-verdict strong { display: block; font-size: 22px; line-height: 1.2; letter-spacing: -0.02em; }
+.healthy .td-verdict strong { color: var(--green-ink); }
+.mixed .td-verdict strong { color: var(--sample-ink); }
+.weak .td-verdict strong { color: var(--danger); }
+.td-say { flex: 1; font-size: 15px; color: var(--ink); text-wrap: pretty; }
+.td-checks { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+.td-checks > svg { transition: transform 200ms ease; }
+.td-health[open] .td-checks > svg { transform: rotate(180deg); }
+.td-dashes { display: inline-flex; gap: 4px; margin-right: 6px; }
+.td-dashes i { width: 20px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.healthy .td-dashes .on { background: var(--green-ink); }
+.mixed .td-dashes .on { background: var(--sample-ink); }
+.weak .td-dashes .on { background: var(--danger); }
+.td-health .mh-grid { padding: 6px 24px 14px; }
+.td-health .mh-foot { padding: 0 24px 18px; color: var(--ink-2); }
+.td-health .mh-value, .td-health .mh-key { color: var(--ink-2); }
+@media (min-width: 1024px) { .td-health .mh-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.td-wait { min-height: 88px; }
+
+.td-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.td-grid[data-cards="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.td-card { min-width: 0; padding: 18px 20px 10px; border: 1px solid var(--rule); border-radius: 16px; background: var(--bg); }
+.td-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
+.td-head h2 { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
+.td-more { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0; border: 0; background: none; color: var(--ink-3); font-size: 13px; white-space: nowrap; }
+.td-more:hover { color: var(--ink); }
+.td-rows li + li { border-top: 1px solid var(--rule); }
+.td-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; text-align: left; text-decoration: none; }
+.td-row > :last-child:not(.td-name) { margin-left: auto; }
+.td-name { min-width: 0; overflow: hidden; font-size: 14.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.td-row:hover .td-name, .td-pick:hover .td-name { text-decoration: underline; text-underline-offset: 3px; }
+.td-note { flex: none; font-size: 12.5px; color: var(--ink-3); }
+.td-n { font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.td-none { color: var(--ink-3); font-weight: 400; }
+.td-chg { flex: none; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.td-chg.up { color: var(--green-ink); }
+.td-chg.down { color: var(--danger); }
+.today .td-empty { padding: 10px 0 14px; font-size: 14px; color: var(--ink-3); }
+
+.td-picks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; padding: 8px 0 !important; }
+.td-pick { display: grid; gap: 2px; text-decoration: none; }
+.td-pick .td-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.td-price { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1023px) {
+  .td-grid, .td-grid[data-cards="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .td-grid[data-cards="3"] .td-new { grid-column: 1 / -1; }
+  .td-picks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .td-health > summary { flex-wrap: wrap; gap: 6px 20px; }
+  .td-say { order: 3; flex: 0 0 100%; }
+  .td-checks { margin-left: auto; }
+}
+@media (max-width: 759px) {
+  /* The page's name is in the top bar, and so is the search. */
+  .today { gap: 12px; padding: 12px 0 20px; }
+  .td-hello, .td-find { display: none; }
+  .td-date { margin: 0 !important; }
+  .td-health > summary { padding: 16px 18px; }
+  .td-health .mh-grid, .td-health .mh-foot { padding-left: 18px; padding-right: 18px; }
+  .td-dashes i { width: 14px; }
+  .td-long { display: none; }
+  .td-grid, .td-grid[data-cards="2"] { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .td-card { padding: 14px 18px 8px; }
+  /* What is new: four tiles, the numbers first. */
+  .td-new { padding: 0; border: 0; }
+  .td-new .td-head { min-height: 0; padding: 4px 2px 8px; }
+  .td-new .td-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .td-new .td-rows li { border: 0; }
+  .td-new .td-row { flex-direction: column-reverse; align-items: flex-start; gap: 0; padding: 12px 16px; border: 1px solid var(--rule); border-radius: 14px; }
+  .td-new .td-row > .td-n { margin: 0; font-size: 21px; line-height: 1.3; }
+  .td-new .td-name { font-size: 13.5px; font-weight: 500; color: var(--ink-3); }
+  .td-picks { gap: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .td-checks > svg { transition: none; } }

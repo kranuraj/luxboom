@@ -199,7 +199,7 @@ export function AdminBacktest({ demo }: { demo: boolean }) {
               </div>
               <p className="admin-hint">
                 Costs: {vsRows[0].vs.cost}% per trade for buying and selling (taxes and charges, plus a slightly worse price). Market:
-                the RS tab&apos;s index over the same days. Edge: what is left after both. Trust an entry only if it beats the market in
+                the Strength list&apos;s index over the same days. Edge: what is left after both. Trust an entry only if it beats the market in
                 well over half the months and its edge holds in the latest year ({vsRows[0].vs.recent.from} to {vsRows[0].vs.recent.to}; newer
                 signals are left out while their trades finish). Only stocks listed today are tested, so real results would be a little lower.
               </p>

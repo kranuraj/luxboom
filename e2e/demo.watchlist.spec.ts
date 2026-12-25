@@ -6,7 +6,7 @@ const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getIte
 
 
 test("star a stock on the screener; it's on the chart's watch list", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   const star = page.getByRole("button", { name: /^Add .* to watch list$/ }).first();
   const label = (await star.getAttribute("aria-label"))!;
   const symbol = label.replace(/^Add (.*) to watch list$/, "$1");

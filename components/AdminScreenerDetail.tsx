@@ -105,7 +105,7 @@ export function AdminScreenerDetail({ demo, id, lines }: { demo: boolean; id: nu
                 });
               }}
             />{" "}
-            Members see this scan on their Scan tab (its name and stocks only)
+            Members see this scan in their Scans list (its name and stocks only)
           </label>
         )}
         {hits && hits.length > 0 && <ViewToggle view={view} onChange={setView} />}
