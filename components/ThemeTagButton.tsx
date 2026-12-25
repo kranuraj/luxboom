@@ -17,7 +17,7 @@ export function ThemeTagButton({ tags, onOpen, all = false }: { tags: ThemeTag[]
           type="button"
           className={`stock-theme-tag state-${t.state}`}
           title={`${t.name} · ${STATE_LABEL[t.state]}: ${STATE_HINT[t.state]}${more ? `\nAlso in ${tags.slice(1).map((x) => x.name).join(", ")}` : ""}`}
-          aria-label={`${t.name} theme: see its stocks`}
+          aria-label={`${t.name}${more ? ` +${more}` : ""} theme: see its stocks`}
           onClick={(e) => {
             // The row behind opens the chart.
             e.stopPropagation();

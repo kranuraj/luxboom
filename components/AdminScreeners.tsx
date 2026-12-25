@@ -46,7 +46,7 @@ export function AdminScreeners({ demo }: { demo: boolean }) {
         {demo && <p className="notice">Demo mode: screeners need the database.</p>}
         <AddScreener demo={demo} onSaved={() => undefined} />
         <p className="admin-hint">
-          Saved screeners show on the <Link href="/?tab=scan">Scan tab</Link>, one chip each, after the next scan.
+          Saved screeners show on the <Link href="/?tab=scan">Scans list</Link>, one chip each, after the next scan.
         </p>
         <SiteFooter />
       </main>

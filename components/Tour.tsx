@@ -7,14 +7,15 @@ import { useEffect, useRef, useState } from "react";
 const SEEN_KEY = "lb-tour-seen";
 
 const STEPS: { title: string; text: string }[] = [
-  { title: "Welcome to LuxBoom", text: "A quick look around: 8 short steps. You can close it any time and run it again from Your profile." },
-  { title: "The signal tabs", text: "GD and GD Breakout list the day's signals. RS ranks stocks by relative strength, RT shows retests, and Scan holds the ready-made scans." },
+  { title: "Welcome to LuxBoom", text: "A quick look around: 9 short steps. You can close it any time and run it again from Your profile." },
+  { title: "Today", text: "The page you start on: how healthy the market is, what is new, the strongest themes, your watch list and the best setups. Tap anything to open it in full." },
+  { title: "Stocks", text: "Five lists on one page. Green Dot and Breakout hold the day's signals, Retest the pullbacks, Strength the stocks beating the market, and Scans the ready-made scans." },
   { title: "Exchange and timeframe", text: "Switch between NSE and BSE at the top, and between daily and weekly signals above the list." },
-  { title: "Filters and sorting", text: "Use the chips to narrow the list, and tap a column heading to sort by it. The grid view shows a small chart for each stock." },
+  { title: "Filters and sorting", text: "Filters narrows the list, Columns chooses what it shows; tap a column heading to sort by it. The grid view shows a small chart for each stock." },
   { title: "Charts", text: "Tap any stock name to open its chart. Your drawings and chart settings are private to you; press Save view to keep them." },
-  { title: "Watch list", text: "Add stocks to your watch list to keep an eye on them. It lives in its own tab (on phones, in the menu)." },
+  { title: "Watch list", text: "Add stocks to your watch list to keep an eye on them. It is on Today (on phones, also in the menu)." },
   { title: "Alerts", text: "On a chart, use the bell to set price alerts. You get a pop-up, and a notification if you allow them." },
-  { title: "Help and settings", text: "Help explains every column. Your profile holds light or dark mode, chart choice, password and this tour." },
+  { title: "Help and settings", text: "Help, in the account menu, explains every column. Your profile holds light or dark mode, chart choice, password and this tour." },
 ];
 
 /** True when the address asks for the tour (Your profile → Take the tour); the flag is then removed. */
