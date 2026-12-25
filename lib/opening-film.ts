@@ -1,6 +1,6 @@
 // The first opening, drawn live on a canvas: our logo lets the market out, everything circles around it, then
-// three coins roll up and open into cards (breakouts, themes, charts), again and again until the member goes on.
-// The words and the button are ordinary page text over it (components/Opening.tsx).
+// three coins roll up and open into cards (breakouts, themes, charts), and the sign-in page takes over.
+// The words are ordinary page text over it (components/Opening.tsx).
 
 type C = CanvasRenderingContext2D;
 /** The picture is drawn in its own units, 390 wide and 560 high, then fitted above the words. */
@@ -10,20 +10,19 @@ const CX = 195;
 const CY = 290;
 const BURST = 1.15;
 
-/** When each headline shows (seconds): the first one also returns at the end of each round. */
+/** When each headline shows, in the film's own seconds. */
 export const SCENES = [
   { from: 1.7, to: 3.9 },
   { from: 4.3, to: 6.65 },
   { from: 7.05, to: 9.3 },
-  { from: 9.7, to: 12.1 },
-  { from: 12.6, to: 14.6 },
+  { from: 9.7, to: 12.3 },
 ] as const;
+/** The film is over: the sign-in page takes its place. */
+export const END = 12.1;
+/** How much faster than its own seconds it plays: about ten seconds in all. */
+export const PACE = 1.25;
 /** The still picture, for people who ask for less motion. */
 export const STILL = 3.4;
-const ROUND_END = 14.6;
-const ROUND = 10.7;
-/** The story's own clock: after the first round it goes back to the circling, never to the start. */
-export const storyTime = (t: number) => (t < ROUND_END ? t : 3.9 + ((t - ROUND_END) % ROUND));
 
 const TAU = Math.PI * 2;
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -456,7 +455,6 @@ const CARDS: ((c: C, t: number) => void)[] = [
   },
 ];
 const FEATURES: [number, number, Kind][] = [[4, 6.75, "gem"], [6.75, 9.4, "bars"], [9.4, 12.2, "candle"]];
-const BACK = 12.2;
 
 function feature(c: C, p: number, t: number, i: number) {
   const [from, to, kind] = FEATURES[i];
@@ -496,9 +494,9 @@ const TINTS = [
 ];
 const THROWN: [Kind, number, number][] = [["rupee", -0.6, -0.9], ["gem", 0.95, -0.35], ["dot", -0.85, 0.65], ["star", 0.55, 1], ["flame", 0.1, 0.85]];
 
-/** One frame, `t` seconds in. `scale` and `top` place the picture on a screen of `w` × `h` (CSS pixels). */
-export function drawFilm(c: C, t: number, w: number, h: number, scale: number, top: number) {
-  const p = storyTime(t);
+/** One frame, `p` seconds in. `scale` and `top` place the picture on a screen of `w` × `h` (CSS pixels). */
+export function drawFilm(c: C, p: number, w: number, h: number, scale: number, top: number) {
+  const t = p;
   c.fillStyle = "#fff";
   c.fillRect(0, 0, w, h);
   const left = (w - W * scale) / 2;
@@ -531,7 +529,7 @@ export function drawFilm(c: C, t: number, w: number, h: number, scale: number, t
   c.save();
   c.translate(left, top);
   c.scale(scale, scale);
-  const away = ease(seg(p, FEATURES[0][0] - 0.15, FEATURES[0][0] + 0.6)) * (1 - ease(seg(p, BACK - 0.1, BACK + 0.75)));
+  const away = ease(seg(p, FEATURES[0][0] - 0.15, FEATURES[0][0] + 0.6));
   if (away > 0) {
     c.strokeStyle = alpha("#ffffff", 0.8 * away);
     c.lineWidth = 2;
