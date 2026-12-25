@@ -867,11 +867,12 @@ def write_rs(
             sb("POST", table, json=rows[start : start + 1000], headers=upsert)
     except RuntimeError as e:
         # A column whose SQL hasn't been run yet: save the rest.
-        lacks = next((c for c in ("rs_days", "adr_pct") if c in str(e)), None)
+        files = {"dv_": "dvrs-screener", "rs_days": "rs-days", "adr_pct": "adr-columns"}
+        lacks = next((c for c in files if c in str(e)), None)
         if not lacks:
             raise
-        annotate("warning", f"Run supabase/{'rs-days' if lacks == 'rs_days' else 'adr-columns'}.sql: {table} lacks {lacks}; saved without it.")
-        rows = [{k: v for k, v in r.items() if k != lacks} for r in rows]
+        annotate("warning", f"Run supabase/{files[lacks]}.sql: {table} lacks {lacks}; saved without it.")
+        rows = [{k: v for k, v in r.items() if not k.startswith(lacks)} for r in rows]
         for start in range(0, len(rows), 1000):
             sb("POST", table, json=rows[start : start + 1000], headers=upsert)
     days = sorted({r["day"] for r in rows})
@@ -913,7 +914,8 @@ def write_rs(
         "notice",
         f"RS ({bench['name']}): {len(scanned)} stocks, {len(rows)} rows. Today: "
         f"{sum(r['rs_nh'] for r in today)} RS new highs, {sum(r['rs_before'] for r in today)} before price, "
-        f"{sum(r['bg_started'] for r in today)} backgrounds started, {sum(r['strong_bull'] for r in today)} strong bullish.",
+        f"{sum(r['bg_started'] for r in today)} backgrounds started, {sum(r['strong_bull'] for r in today)} strong bullish. "
+        f"DVRS: {sum(bool(r.get('dv_green')) for r in today)} green, {sum(bool(r.get('dv_started')) for r in today)} just turned green.",
     )
 
 

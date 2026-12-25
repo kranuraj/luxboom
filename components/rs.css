@@ -8,6 +8,14 @@
   align-items: center;
 }
 
+/* LuxRS | DVRS: whose line the tab reads, above the filters. */
+.segmented.rs-line { margin: 12px 0 0; }
+.segmented.rs-line button { min-width: 72px; height: 30px; }
+@media (max-width: 759px) {
+  .segmented.rs-line { display: flex; margin: 10px 0 8px; }
+  .segmented.rs-line button { flex: 1; height: 36px; }
+}
+
 /* One line: a compact search, then the chips (scrolling sideways if the screen is narrow). */
 @media (min-width: 760px) {
   .rs-filters {

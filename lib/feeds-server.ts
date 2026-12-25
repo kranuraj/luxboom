@@ -1,7 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { cleanRatings, RS_FLAGS, type RsFilters, type RsMeta, type RsRow, type ScoreFilter } from "@/lib/rs";
+import { cleanRatings, flagsOf, type RsFilters, type RsMeta, type RsRow, type ScoreFilter } from "@/lib/rs";
 import { extraColumns, missingColumn, RS_LIMIT, rsPage, toRow as rsRow, type DbRow as RsDb } from "@/lib/rs-shared";
 import { toRow as rtRow, type DbRow as RtDb, type RtRow } from "@/lib/retest";
 import type { Exchange, Timeframe } from "@/lib/types";
@@ -24,7 +24,6 @@ async function serverClient(): Promise<SupabaseClient> {
 // ── Input checks (these arrive from the browser) ──
 
 const SYMBOL = /^[A-Z0-9&._-]{1,40}$/;
-const FLAGS = new Set(RS_FLAGS.map(([f]) => f));
 export const okExchange = (e: unknown): e is Exchange => e === "NSE" || e === "BSE";
 export const okTf = (t: unknown): Timeframe => (t === "W" ? "W" : "D");
 
@@ -39,13 +38,15 @@ function okScore(f: unknown): ScoreFilter | null {
 }
 
 export function okFilters(f: unknown): RsFilters | null {
-  const v = f as { ts?: unknown; ms?: unknown; flags?: unknown; ratings?: unknown } | null;
-  if (!v || typeof v !== "object" || !Array.isArray(v.flags) || v.flags.length > FLAGS.size) return null;
+  const v = f as { ts?: unknown; ms?: unknown; flags?: unknown; ratings?: unknown; line?: unknown } | null;
+  if (!v || typeof v !== "object" || !Array.isArray(v.flags) || (v.line !== undefined && v.line !== "dvrs")) return null;
+  const known = new Set(flagsOf(v.line).map(([x]) => x));
+  if (v.flags.length > known.size) return null;
   const ts = okScore(v.ts);
   const ms = okScore(v.ms);
-  const flags = [...new Set(v.flags)].filter((x): x is RsFilters["flags"][number] => FLAGS.has(x as RsFilters["flags"][number])).sort();
+  const flags = [...new Set(v.flags)].filter((x): x is RsFilters["flags"][number] => known.has(x as RsFilters["flags"][number])).sort();
   const ratings = cleanRatings(v.ratings);
-  return ts && ms && flags.length === v.flags.length ? { ts, ms, flags, ...(ratings ? { ratings } : {}) } : null;
+  return ts && ms && flags.length === v.flags.length ? { ts, ms, flags, ...(ratings ? { ratings } : {}), ...(v.line ? { line: v.line } : {}) } : null;
 }
 
 export function okFno(f: unknown): string[] | null | undefined {
@@ -74,7 +75,7 @@ export const cachedRs = unstable_cache(
   async (exchange: Exchange, tf: Timeframe, filters: RsFilters, fno: string[] | null, _scan: string): Promise<RsRow[]> => {
     const supabase = await serverClient();
     const read = (columns: string) => Promise.all(Array.from({ length: Math.ceil(RS_LIMIT / 1000) }, (_, i) => rsPage(supabase, exchange, filters, fno, tf, i, columns)));
-    const [columns, ...fewer] = extraColumns(tf);
+    const [columns, ...fewer] = extraColumns(tf, filters.line);
     let pages = await read(columns);
     for (const cols of fewer) if (pages.some((p) => missingColumn(p.error))) pages = await read(cols);
     const failed = pages.find((p) => p.error);

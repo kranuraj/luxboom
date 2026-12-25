@@ -132,7 +132,20 @@ function sessions(n: number) {
 const round = (n: number, places = 2) => Math.round(n * 10 ** places) / 10 ** places;
 const ORDERS = ["10,20,50,200", "10,20,200,50", "20,10,50,200", "50,20,10,200", "200,50,20,10"];
 
-export function sampleRs(exchange: Exchange): { rows: RsRow[]; meta: RsMeta } {
+/** The same stocks as DVRS would read them: its own scores, zones and crosses. */
+function asDvrs(rows: RsRow[]): RsRow[] {
+  const before = new Map<string, number>();
+  const read = new Map<RsRow, RsRow>();
+  for (const r of [...rows].sort((a, b) => a.day.localeCompare(b.day))) {
+    const ts = Math.max(-100, Math.min(100, round((r.ts ?? 0) * 1.4 - 12 + (r.dayChange ?? 0) * 4, 1)));
+    const was = before.get(r.symbol) ?? ts;
+    before.set(r.symbol, ts);
+    read.set(r, { ...r, ts, ms: round((r.ms ?? 0) * 0.8, 1), bg: ts > 15, bgStarted: ts > 15 && was <= 15, lineUp: ts > 5 && was <= 5, trendUp: ts > 0 && was <= 0, strongBull: ts > 60 && was <= 60 });
+  }
+  return rows.map((r) => read.get(r)!);
+}
+
+export function sampleRs(exchange: Exchange, line?: "dvrs"): { rows: RsRow[]; meta: RsMeta } {
   const rand = seeded(exchange === "NSE" ? 20261028 : 20261029);
   const days = sessions(10);
   const market = days.map(() => round((rand() - 0.45) * 1.6));
@@ -197,6 +210,7 @@ export function sampleRs(exchange: Exchange): { rows: RsRow[]; meta: RsMeta } {
     for (const r of series) rows.push({ ...r, ltp });
   }
 
+  if (line === "dvrs") rows.splice(0, rows.length, ...asDvrs(rows));
   // Newest session first, strongest Trend Score first within a session, as the database returns them.
   rows.sort((a, b) => (a.day === b.day ? (b.ts ?? -999) - (a.ts ?? -999) : a.day < b.day ? 1 : -1));
   return {

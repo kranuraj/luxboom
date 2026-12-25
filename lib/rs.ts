@@ -20,6 +20,8 @@ export type RsRow = {
   /** Trend Score crossed above 0 / above 60 that day (upward crosses only). */
   trendUp: boolean;
   strongBull: boolean;
+  /** DVRS only: its line crossed above its average that day. */
+  lineUp?: boolean;
   close: number | null;
   /** Stock and benchmark % change that day. */
   dayChange: number | null;
@@ -80,7 +82,10 @@ export const MS_OPTIONS: [string, ScoreFilter][] = [
 ];
 
 /** The yes/no conditions, each a checkbox. */
-export type RsFlag = "rsNh" | "rsBefore" | "bgStarted" | "bg" | "trendUp" | "strongBull";
+export type RsFlag = "rsNh" | "rsBefore" | "bgStarted" | "bg" | "trendUp" | "strongBull" | "lineUp";
+
+/** Whose line the RS tab reads: LuxRS (adjusted for the 52-week high) or DVRS (the plain line and its average). */
+export type RsLine = "luxrs" | "dvrs";
 
 /** [flag, chip label, full name (tooltip and screen readers)] */
 export const RS_FLAGS: [RsFlag, string, string][] = [
@@ -92,8 +97,29 @@ export const RS_FLAGS: [RsFlag, string, string][] = [
   ["strongBull", "TS ↑60", "Strong bullish: the Trend Score crossed above 60"],
 ];
 
-/** Database column for each flag. */
-export const FLAG_COLUMN: Record<RsFlag, string> = {
+/** The same conditions read off the DVRS line. The first two come first: who has just turned. */
+export const DVRS_FLAGS: [RsFlag, string, string][] = [
+  ["bgStarted", "Just green", "Just turned green: the first day the line is above a rising average"],
+  ["bg", "Green", "In the green zone: the line is above its average and the average is rising"],
+  ["lineUp", "Avg ↑", "Crossed above its average: the line turned from red to green that day"],
+  ["rsNh", "RS NH", "RS line new high: the DVRS line made a new 52-week high"],
+  ["rsBefore", "RS > P", "RS new high before price: the DVRS line made a new 52-week high while price did not"],
+  ["trendUp", "TS ↑0", "Trend turned up: the Trend Score crossed above 0"],
+  ["strongBull", "TS ↑60", "Strong bullish: the Trend Score crossed above 60"],
+];
+export const flagsOf = (line: RsLine | undefined) => (line === "dvrs" ? DVRS_FLAGS : RS_FLAGS);
+
+/** Database column for each flag of LuxRS, and of DVRS. */
+export const DVRS_COLUMN: Record<RsFlag, string> = {
+  rsNh: "dv_nh",
+  rsBefore: "dv_before",
+  bgStarted: "dv_started",
+  bg: "dv_green",
+  trendUp: "dv_trend_up",
+  strongBull: "dv_strong",
+  lineUp: "dv_line_up",
+};
+export const FLAG_COLUMN: Record<Exclude<RsFlag, "lineUp">, string> = {
   rsNh: "rs_nh",
   rsBefore: "rs_before",
   bgStarted: "bg_started",
@@ -134,10 +160,14 @@ export type RsFilters = {
   flags: RsFlag[];
   /** Lowest RS Rating per period, and RS days. Daily readings only. */
   ratings?: RatingFilter;
+  /** Read off the DVRS line instead of LuxRS. */
+  line?: "dvrs";
 };
 
 /** Default view: RS line new high. */
 export const DEFAULT_RS_FILTERS: RsFilters = { ts: { mode: "any" }, ms: { mode: "any" }, flags: ["rsNh"] };
+/** DVRS opens on the stocks that have just turned green. */
+export const DEFAULT_DVRS_FILTERS: RsFilters = { ts: { mode: "any" }, ms: { mode: "any" }, flags: ["bgStarted"], line: "dvrs" };
 
 /** Benchmarks offered in Admin; any Yahoo Finance index symbol can also be typed in. */
 export const RS_BENCHMARKS: { symbol: string; name: string }[] = [

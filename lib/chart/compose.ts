@@ -147,12 +147,15 @@ export function miniFrom(exchange: Exchange, symbol: string, daily: Candles, tf:
   const boom = luxboom(chart);
   const gap = (k: number) => Math.max(Math.max(high[k] - low[k], TICK) * DOT_GAP, TICK * 5);
   // LuxRS's green background (RS tab grid): only whether it is on, per bar.
-  const rsBg = bench && bench.time.length ? luxrs(chart, alignBenchmark(chart.time, bench.time, bench.close), tf === "W" ? 52 : tf === "M" ? 12 : 252).bullBackground : undefined;
+  const against = bench && bench.time.length ? alignBenchmark(chart.time, bench.time, bench.close) : null;
+  const year = tf === "W" ? 52 : tf === "M" ? 12 : 252;
+  const rsBg = against ? luxrs(chart, against, year).bullBackground : undefined;
   return {
     exchange,
     symbol,
     candles: chart,
     rsBg,
+    dvrsBg: against ? dvrs(chart.close, against, year).bg : undefined,
     aura: (() => { const a = aura(chart); return { hi: line(a.hi), lo: line(a.lo) }; })(),
     boom: {
       ema: [line(boom.ema10), line(boom.ema20), line(boom.ema50), line(boom.ema200)],
