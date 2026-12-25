@@ -39,8 +39,8 @@ const SETTING_SECTIONS: { id: Section; label: string; hint: string; Icon: typeof
   { id: "history", label: "History", hint: "How many days of signals the screener keeps", Icon: History },
   { id: "exchanges", label: "Exchanges", hint: "NSE and BSE: shown to members and scanned", Icon: Globe },
   { id: "charts", label: "Charts", hint: "What a stock name opens: LuxChart, TradingView or both", Icon: ChartCandlestick },
-  { id: "rs", label: "RS", hint: "RS tab visibility and benchmark index", Icon: TrendingUp },
-  { id: "themes", label: "Themes", hint: "Themes tab visibility and theme baskets", Icon: Layers },
+  { id: "rs", label: "RS", hint: "Strength list visibility and benchmark index", Icon: TrendingUp },
+  { id: "themes", label: "Themes", hint: "Themes page visibility and theme baskets", Icon: Layers },
 ];
 
 // Loads in the browser, straight from the database, like the screener: no wait on the server.

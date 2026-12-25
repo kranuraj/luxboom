@@ -7,7 +7,7 @@ export const metadata = { title: "Help · LuxBoom" };
 
 const COLUMNS: [string, string][] = [
   ["Stock", "The NSE or BSE symbol and company name. Tap a row to open its chart on TradingView."],
-  ["GD", "The day the GD printed. On the GD Breakout tab, the day of the dot the breakout came from."],
+  ["GD", "The day the GD printed. In the Breakout list, the day of the dot the breakout came from."],
   ["Breakout", "The day price broke out after the GD. A breakout today shows Today in purple."],
   ["LTP", "The last traded price at the latest update, in ₹. It is not live: prices come from scheduled scans."],
   [
@@ -76,6 +76,17 @@ export default function HelpPage() {
         <p className="terms-meta">A quick guide to the signals, columns and filters.</p>
 
         <div className="terms-sections">
+          <h2 id="around">Finding your way</h2>
+          <p>
+            <strong>Today</strong> is the page you start on: how healthy the market is, what is new, the strongest themes, your watch list and the best
+            setups. Tap anything to open it in full. <strong>Stocks</strong> holds the five lists: Green Dot (GD), Breakout (GD Breakout), Retest (RT),
+            Strength (RS) and Scans. <strong>Themes</strong> shows which groups of stocks lead, and <strong>Chart</strong> opens the chart you looked at last.
+          </p>
+          <p>
+            <strong>The market is Healthy, Mixed or Weak</strong> comes from five yes or no checks on all NSE stocks: new highs against lows, stocks up
+            against down, big moves up against down, how many are above their 50 EMA, and how many are in a rising stage. Tap it to see each one&apos;s history.
+          </p>
+
           <h2 id="signals">The two signals</h2>
           <p>
             <span className="mark-dot dark" aria-hidden="true" /> <strong>GD.</strong> LuxBoom&apos;s momentum signal printed on the
@@ -95,7 +106,7 @@ export default function HelpPage() {
             candle&apos;s low, with its distance from the latest close.
           </p>
           <p>
-            <strong>Tight (0–100)</strong> on the RT tab sorts the list, tightest first: ranges shrinking (the last 5 candles&apos;
+            <strong>Tight (0–100)</strong> in the Retest list sorts the list, tightest first: ranges shrinking (the last 5 candles&apos;
             range against the 20 before), the last 3 closes close together (within 1.5%; 2% on Weekly, as in IBD&apos;s
             3-weeks-tight), a squeeze, inside candles and quiet volume. 60 or more passes the <em>Tight</em> filter. Setup tags:{" "}
             <em>NR7</em> the narrowest range of the last 7 candles; <em>SQZ</em> squeeze, Bollinger Bands inside the Keltner Channel;{" "}
@@ -144,7 +155,7 @@ export default function HelpPage() {
 
           <h2 id="themes">Themes</h2>
           <p>
-            A theme is a basket of related NSE stocks, such as Defence, Railways or IT Services. The Themes tab shows how each basket
+            A theme is a basket of related NSE stocks, such as Defence, Railways or IT Services. The Themes page shows how each basket
             is moving and, more usefully, whether its strength is building or fading.
           </p>
           <dl className="help-list">
@@ -157,7 +168,7 @@ export default function HelpPage() {
           </dl>
           <p>Theme readings update with each scan. They describe past price behaviour, for study, not a recommendation.</p>
           <p>
-            <strong>Market mood</strong> (top of the Themes tab) is a 0–100 gauge of the whole market: under 30 extreme fear, 30–50
+            <strong>Market mood</strong> (top of the Themes page) is a 0–100 gauge of the whole market: under 30 extreme fear, 30–50
             fear, 50–70 greed, 70+ extreme greed. It averages five readings, each scored 0–100: momentum (Nifty&apos;s 30-day vs 90-day
             average), breadth (stocks up vs down over the last 5 sessions, with their volume), price strength (stocks at 52-week highs vs lows),
             volatility (India VIX against its 50-day average) and gold demand (gold&apos;s 20-day return against Nifty&apos;s). Tap
@@ -170,14 +181,14 @@ export default function HelpPage() {
             Healthy, two or three Mixed, fewer Weak. The small charts show how each has moved.
           </p>
           <p>
-            <strong>Map</strong> (Themes tab) shows every theme as a dot: to the right when it is ahead of Nifty over 1 month, higher when its strength rose over the last
+            <strong>Map</strong> (Themes page) shows every theme as a dot: to the right when it is ahead of Nifty over 1 month, higher when its strength rose over the last
             week. Themes usually travel clockwise, from Emerging to Leading, Fading and Lagging. Tap a dot or a name to see its path, and press
             play to watch the last 20 sessions.
           </p>
 
           <h2 id="rs">RS</h2>
           <p>
-            The RS tab applies the LuxRS indicator to every stock on the exchange, not only those with a GD, to find stocks
+            The Strength list applies the LuxRS indicator to every stock on the exchange, not only those with a GD, to find stocks
             gaining strength against the market. By default it shows stocks whose RS line made a new 52-week high.
           </p>
           <dl className="help-list">

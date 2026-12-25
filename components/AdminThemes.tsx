@@ -116,14 +116,14 @@ export function AdminThemes({ demo, visible, onSettingsSaved }: { demo: boolean;
           <div>
             <h2 id="themes-admin-title">Themes</h2>
             <p className="admin-hint">
-              Baskets of NSE stocks for the Themes tab. Changes show after the next scan.
+              Baskets of NSE stocks for the Themes page. Changes show after the next scan.
               {readAt ? ` Last readings: ${stamp.format(new Date(readAt))} IST.` : " No readings yet; they appear after the next scan."}
             </p>
           </div>
           <label className="themes-visible">
             <input type="checkbox" checked={shown} onChange={(e) => void toggleVisible(e.target.checked)} disabled={demo || savingVisible} />
             <span>
-              Show the Themes tab to members
+              Show the Themes page to members
               <span className="themes-visible-sub">Admins always see it.</span>
             </span>
           </label>
