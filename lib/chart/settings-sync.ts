@@ -12,6 +12,7 @@ export const SETTING_KEYS = [
   "lb_chart_side",
   "lb_recent_colors",
   "lb_tool_order",
+  "lb_tool_pins",
   "lb_fav_tools",
   "lb_fav_pos",
   "lb_db_pos",

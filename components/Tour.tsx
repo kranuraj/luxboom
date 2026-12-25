@@ -12,7 +12,7 @@ const STEPS: { title: string; text: string }[] = [
   { title: "Stocks", text: "Five lists on one page. Green Dot and Breakout hold the day's signals, Retest the pullbacks, Strength the stocks beating the market, and Scans the ready-made scans." },
   { title: "Exchange and timeframe", text: "Switch between NSE and BSE at the top, and between daily and weekly signals above the list." },
   { title: "Filters and sorting", text: "Filters narrows the list, Columns chooses what it shows; tap a column heading to sort by it. The grid view shows a small chart for each stock." },
-  { title: "Charts", text: "Tap any stock name to open its chart. Your drawings and chart settings are private to you; press Save view to keep them." },
+  { title: "Charts", text: "Tap any stock name to open its chart. Your drawings and chart settings are private to you; press ••• and then Save to keep a new setup." },
   { title: "Watch list", text: "Add stocks to your watch list to keep an eye on them. It is on Today (on phones, also in the menu)." },
   { title: "Alerts", text: "On a chart, use the bell to set price alerts. You get a pop-up, and a notification if you allow them." },
   { title: "Help and settings", text: "Help, in the account menu, explains every column. Your profile holds light or dark mode, chart choice, password and this tour." },

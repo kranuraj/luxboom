@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { loadFeed, loadMe } from "@/lib/client-data";
 import { saveList } from "@/lib/chart/list";
 import { chartUrl } from "@/lib/chart/url";
@@ -11,33 +11,9 @@ import { DEFAULT_LOOKBACK_DAYS } from "@/lib/config";
 // the latest session's GD Breakout list on the chart. Back from the chart goes to the screener.
 export function OpenChart({ demo }: { demo: boolean }) {
   const router = useRouter();
-  const logo = useRef<HTMLDivElement>(null);
-  // The logo builds itself (circle, frame, diamond), then the diamond turns and a ripple goes out, on a
-  // loop until the chart is ready. A free, open-source Lottie player; the still logo shows until it loads.
   useEffect(() => {
-    let anim: { destroy(): void } | null = null;
-    let gone = false;
-    (async () => {
-      const [{ default: lottie }, data] = await Promise.all([
-        import("lottie-web/build/player/lottie_light"),
-        fetch("/lottie/splash.json").then((r) => r.json()),
-      ]);
-      const box = logo.current;
-      if (gone || !box) return;
-      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const a = lottie.loadAnimation({ container: box, renderer: "svg", loop: false, autoplay: !still, animationData: data });
-      anim = a;
-      a.addEventListener("DOMLoaded", () => box.classList.add("splash-live"));
-      if (still) a.goToAndStop(40, true);
-      else a.addEventListener("complete", () => a.playSegments([40, 120], true));
-      a.loop = !still;
-    })().catch(() => {});
-    return () => {
-      gone = true;
-      anim?.destroy();
-    };
-  }, []);
-  useEffect(() => {
+    // The logo's turn takes this long; a quick list waits for it (the list loads meanwhile).
+    const turned = new Promise((r) => setTimeout(r, 900));
     let done = false;
     const go = (to: string) => {
       if (done) return;
@@ -54,6 +30,8 @@ export function OpenChart({ demo }: { demo: boolean }) {
         const items = breakouts.filter((r) => r.date === latest).map((r) => ({ exchange: r.exchange, symbol: r.symbol }));
         if (!items.length) return go("/");
         saveList("GD Breakout", items);
+        await turned;
+        if (done) return;
         // The screener takes this page's place in the history, so Back from the chart leads there.
         // A full load of the chart (the splash stays up until it arrives), so Back loads the screener afresh.
         done = true;
@@ -70,9 +48,18 @@ export function OpenChart({ demo }: { demo: boolean }) {
 
   return (
     <main className="splash" aria-label="Opening LuxBoom">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <div ref={logo} className="splash-logo" aria-hidden="true">
-        <img src="/app-icons/icon-512-bw.png" alt="" width={128} height={128} />
+      {/* The logo pops in, its diamond turns once, and soft colours swirl behind it until the chart is ready. */}
+      <div className="splash-logo" aria-hidden="true">
+        <span className="splash-glow">
+          <i />
+          <i />
+          <i />
+          <i />
+        </span>
+        <svg viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="50" fill="#0e1116" />
+          <path d="M50 22.5 77.5 50 50 77.5 22.5 50Z" fill="#fff" />
+        </svg>
       </div>
       <p className="splash-name">LuxBoom</p>
     </main>

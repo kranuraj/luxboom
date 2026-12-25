@@ -3718,21 +3718,22 @@ label.sd-row.sd-check {
 /* Split view: the side the top timeframe buttons change (the one last clicked). */
 .ct-split[data-on] > [data-active] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #3b82f6) 55%, transparent); }
 
-/* Save view: a secondary button; disabled with a small tick once nothing changed since the last save. */
-.tb-save:not([data-saved]) { border: 1px solid var(--rule); }
-.tb-save[data-saved], .mm-save:disabled { color: var(--ink-3); opacity: 1; cursor: default; }
-.tb-save[data-saved] svg, .mm-save:disabled svg { color: #22ab94; }
+/* Phones, Save view: a secondary button; disabled with a small tick once nothing changed since the last save. */
+.mm-save:disabled { color: var(--ink-3); opacity: 1; cursor: default; }
+.mm-save:disabled svg { color: #22ab94; }
 .mm-save {
   display: inline-flex; align-items: center; gap: 6px; margin-left: auto; margin-right: 8px;
   height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--rule);
   background: transparent; color: var(--ink); font: inherit; font-size: 13px; font-weight: 500;
 }
-/* Narrower screens: Alert and Replay fold to their icons (their tips still name them), so the toolbar fits. */
-@media (max-width: 1599px) { .tb-fold > span { display: none; } }
 @media (max-width: 1599px) { .tb-soon { display: none; } }
 
 /* Phones: the app's bottom bar sits under the chart's dock (no Back button: the bar takes you anywhere). */
-.chart-page .pnav { position: static; flex: none; }
+/* On the chart the bar stays docked along the bottom edge: a floating one would take height from the chart. */
+.chart-page .pnav {
+  position: static; flex: none; height: calc(64px + env(safe-area-inset-bottom, 0px)); padding: 7px 8px env(safe-area-inset-bottom, 0px);
+  border-top: 1px solid var(--rule); border-radius: 0; background: var(--bg); box-shadow: none;
+}
 @media (min-width: 721px) {
   .chart-page .pnav { display: none; }
 }
@@ -3793,3 +3794,77 @@ label.sd-row.sd-check {
 .ct-book-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ct-book-head button { display: grid; place-items: center; width: 26px; height: 26px; margin: -4px -6px -4px 0; border: 0; border-radius: 6px; background: none; color: var(--ink-3); cursor: pointer; }
 .ct-book p { margin: 0; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ── The calmer chart (computers and tablets): one button per group, the rest in menus ── */
+.tb-kind { gap: 3px; }
+.tb-kind > svg:last-child { color: var(--ink-3); }
+/* The dot on ••• says there is something to save. */
+.tb-more[data-dirty]::before {
+  content: ""; position: absolute; top: 5px; right: 4px; width: 8px; height: 8px;
+  border: 2px solid var(--bg); border-radius: 50%; background: #2962ff; box-sizing: content-box;
+}
+[data-chart-theme="dark"] .tb-more[data-dirty]::before { background: #7ea0ff; }
+.ct-drop { min-width: 210px; padding: 6px; border-color: var(--rule); border-radius: 14px; box-shadow: 0 18px 44px -14px rgba(14, 17, 22, 0.35); animation: ct-drop-in 140ms ease-out; }
+.ct-drop-l { top: calc(100% + 8px); left: 0; }
+.ct-drop-r { top: calc(100% + 8px); right: 0; min-width: 272px; max-height: calc(100vh - 70px); overflow-y: auto; }
+.ct-drop > button, .ct-drop-tight > button {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 12px;
+  border: 0; border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500;
+  text-align: left; white-space: nowrap; cursor: pointer;
+}
+.ct-drop button:hover:not(:disabled) { background: var(--chip); }
+.ct-drop button:disabled { opacity: 0.45; cursor: default; }
+.ct-drop button > svg { flex: none; }
+.ct-drop button > small, .ct-drop-end { margin-left: auto; padding-left: 16px; color: var(--ink-3); font-size: 12.5px; font-weight: 400; }
+.ct-drop-end { padding-left: 0; color: #2962ff; }
+[data-chart-theme="dark"] .ct-drop-end { color: #7ea0ff; }
+.ct-drop-save[data-saved] { opacity: 1 !important; color: var(--ink-3) !important; }
+.ct-drop-save[data-saved] svg { color: #22ab94; }
+.ct-drop-line { display: block; height: 1px; margin: 6px 4px; background: var(--rule); }
+.ct-drop-tight { display: none; }
+@keyframes ct-drop-in { from { opacity: 0; transform: translateY(-4px); } }
+
+/* The left bar: magnet, hide and clear sit at its foot. */
+.ct-tools-gap { flex: 1 0 8px !important; }
+.ct-tool-menu { position: relative; }
+.ct-tool-menu::after {
+  content: ""; position: absolute; right: 4px; bottom: 4px;
+  border: 2.5px solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; opacity: 0.6;
+}
+/* Its menus open beside it (outside the bar, which scrolls and would cut them off). */
+.ct-rail-pop { position: fixed; top: 66px; left: 56px; z-index: 40; }
+.ct-all { width: 560px; max-width: calc(100vw - 72px); max-height: calc(100vh - 78px); padding: 12px; overflow-y: auto; border-color: var(--rule); border-radius: 14px; box-shadow: 0 18px 44px -14px rgba(14, 17, 22, 0.35); animation: ct-drop-in 140ms ease-out; }
+.ct-all-search {
+  width: 100%; height: 40px; padding: 0 14px; border: 1px solid var(--rule-strong); border-radius: 10px;
+  background: var(--bg); color: var(--ink); font: inherit; font-size: 14px;
+}
+.ct-all h3 { margin: 12px 8px 4px; color: var(--ink-3); font-size: 12.5px; font-weight: 500; }
+.ct-all-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 0 4px; }
+.ct-all-row { display: flex; align-items: center; min-width: 0; border-radius: 9px; }
+.ct-all-row:hover { background: var(--chip); }
+.ct-all-row[data-on] { background: rgba(41, 98, 255, 0.12); }
+.ct-all-pick {
+  display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; height: 40px; padding: 0 0 0 8px;
+  border: 0; border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer;
+}
+.ct-all-pick > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-all-pick:disabled { opacity: 0.4; cursor: default; }
+.ct-all-star { display: grid; flex: none; place-items: center; width: 36px; height: 40px; border: 0; border-radius: 9px; background: none; color: var(--ink-3); cursor: pointer; }
+.ct-all-star[aria-pressed="true"] { color: #e2a62c; }
+.ct-all-none { margin: 14px 8px 6px; color: var(--ink-3); font-size: 14px; }
+@media (max-width: 1000px) and (min-width: 721px) {
+  /* Tablets: Alert, Replay and Snapshot move into •••, so the bar always fits. */
+  .tb-roomy { display: none; }
+  .ct-drop-tight { display: block; }
+  .ct-head > .ct-title, .ct-head > .ct-title[data-market] { width: 380px; }
+  .tb > .tb-group { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .tb-btn[data-tip]::after { display: none; }
+}
+@media (pointer: coarse) {
+  .ct-drop > button, .ct-drop-tight > button, .ct-all-pick, .ct-all-star { min-height: 44px; }
+  .ct-all-star { width: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .ct-drop, .ct-all { animation: none; } }
+/* Computers: the Indicators menu opens to the right of its button, clear of the stock's name. */
+@media (min-width: 1001px) { .ct-pop.ct-ind { left: 0; right: auto; } }
+.ct-all-search:focus-visible { outline: 2px solid #2962ff; outline-offset: -1px; border-color: transparent; }

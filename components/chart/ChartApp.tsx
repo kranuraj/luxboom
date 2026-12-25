@@ -1,8 +1,9 @@
 "use client";
 
-import { Bookmark, Copy, Download, Pause, Play, Scissors, StepForward, RotateCcw, Settings, ChartColumnBig, ChartColumnStacked, ChartLine, AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, Pencil, RefreshCw, Settings2, Star, Undo2, Sun, Trash2, X } from "lucide-react";
+import { Bookmark, Copy, Download, Pause, Play, Scissors, StepForward, RotateCcw, Settings, ChartColumnBig, ChartColumnStacked, ChartLine, AlarmClockPlus, ArrowLeft, Camera, Maximize, Minimize, Redo2, Rewind, Check as CheckIcon, ChartCandlestick, ChevronDown, ChevronLeft, ChevronsRight, ChevronRight, Eye, EyeOff, Layers, Magnet, Moon, MoreHorizontal, PanelLeft, Pencil, RefreshCw, Settings2, Star, Undo2, Sun, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { PhoneNav } from "@/components/PhoneNav";
+import { AllTools } from "./AllTools";
 import { openRecorder } from "@/components/Recorder";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -77,7 +78,7 @@ const AlertDialog = dynamic(() => import("./Alerts").then((m) => m.AlertDialog),
 const AlertsPanel = dynamic(() => import("./Alerts").then((m) => m.AlertsPanel), { ssr: false });
 const DrawingBar = dynamic(() => import("./DrawingBar").then((m) => m.DrawingBar), { ssr: false });
 
-type Props = { payload: ChartPayload; demo: boolean; savedSettings?: Record<string, string> | null; /** The admin's default colours. */ defaultStyles?: unknown; /** Split view: this page is the bare side (?pane=). */ pane?: string };
+type Props = { payload: ChartPayload; demo: boolean; /** Joined after the calmer chart: fewer indicators to start with. */ newMember?: boolean; savedSettings?: Record<string, string> | null; /** The admin's default colours. */ defaultStyles?: unknown; /** Split view: this page is the bare side (?pane=). */ pane?: string };
 
 const GROUP = "drawings";
 /** Drawings show only on the chart: no price boxes on the right scale, no time boxes on the timeline. */
@@ -100,10 +101,21 @@ const TOOL_ORDER_KEY = "lb_tool_order";
 const FAV_KEY = "lb_fav_tools";
 const FAV_POS_KEY = "lb_fav_pos";
 const FAV_MAX = 8;
+/** The tools kept in view in the left bar; the rest are one tap away under ••• there. */
+const PIN_KEY = "lb_tool_pins";
+const DEFAULT_PINS: ToolId[] = ["segment", "horizontalStraightLine", "rect", "lbText", "lbDateRange", "fibonacciLine"];
+/** The ••• panel's groups. */
+const TOOL_GROUPS: { name: string; ids: ToolId[] }[] = [
+  { name: "Lines", ids: ["segment", "horizontalStraightLine", "horizontalRayLine", "parallelStraightLine", "lbPath", "lbCurve"] },
+  { name: "Shapes and notes", ids: ["rect", "circle", "arrow", "lbBrush", "lbText", "lbEmoji"] },
+  { name: "Measure and levels", ids: ["lbRange", "lbDateRange", "lbMove", "fibonacciLine", "lbAvwap", "lbFrvp", "lbAvp"] },
+];
 const CURSOR_KEY = "lb_cursor";
 /** Drawings that show a box with resize handles while selected. */
 const BOXED = new Set(["rect", "lbText", "lbEmoji", "lbBrush", "circle"]);
 const TOOL_STYLES_KEY = "lb_tool_styles";
+/** Computers and tablets: the menus that drop down over the chart (a click elsewhere closes them). */
+const DROPDOWNS = new Set<string>(["indicators", "snap", "more", "kind", "tools", "cursor"]);
 const CURSORS: [CursorMode, string][] = [
   ["cross", "Cross"],
   ["pointer", "Arrow"],
@@ -134,6 +146,18 @@ function readToolOrder(): ToolId[] {
   } catch {
     return all;
   }
+}
+/** The tools in the left bar. A member who had put the tools in their own order starts with their first six. */
+function readToolPins(): ToolId[] {
+  const all = MAIN_TOOLS.map((t) => t.id);
+  try {
+    const saved = JSON.parse(readLocal(PIN_KEY) ?? "null") as unknown;
+    if (Array.isArray(saved)) return all.filter((id) => saved.includes(id));
+  } catch {
+    // unreadable: the usual six
+  }
+  const order = readToolOrder();
+  return order.join() === all.join() ? DEFAULT_PINS : order.slice(0, DEFAULT_PINS.length);
 }
 /** The footer's timeframe wheel. */
 /** Stocks: daily, weekly, monthly. Markets (live): minutes and hours too. */
@@ -178,6 +202,10 @@ type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?:
 type SqzInputs = { length: number; bb: number; kc1: number; kc2: number; kc3: number; alertStart: boolean; alertFire: boolean };
 const SQZ_DEFAULTS: SqzInputs = { length: 20, bb: 2, kc1: 1, kc2: 1.5, kc3: 2, alertStart: true, alertFire: true };
 const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, cp: false, avwap: false, rs: true, dvrs: false, rsi: false, vol: true, sqz: false, chan: true, aura: false, stage: false }, styles: EMPTY_STYLES };
+/** Members who joined from 26 Dec 2026 start with a calmer chart; everyone before keeps DEFAULT_PREFS. */
+const NEW_MEMBER_PREFS: Prefs = { ...DEFAULT_PREFS, panels: { ...DEFAULT_PREFS.panels, chan: false } };
+/** What a member who never changed the chart sees (set as the chart opens, from the server's answer). */
+const startWith = { prefs: DEFAULT_PREFS };
 const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS", dvrs: "DVRS", rsi: "RSI", vol: "LuxVol", sqz: "TTM Squeeze", chan: "Deviation channel", aura: "LuxSuper", stage: "Stage analysis" };
 const IND_NOTES: Record<Panel, string> = {
   boom: "Trend, signals and breakouts",
@@ -247,10 +275,10 @@ function heikinAshi(o: number[], h: number[], l: number[], c: number[]) {
 function readPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
-    if (!raw) return DEFAULT_PREFS;
+    if (!raw) return startWith.prefs;
     return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...(raw.panels && raw.panels.chan === undefined ? { chan: raw.boom?.channel !== false && raw.panels.boom !== false } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logDvrs: raw.logDvrs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], paneOrder: Array.isArray(raw.paneOrder) ? raw.paneOrder.filter((k): k is string => typeof k === "string").slice(0, 8) : undefined, layers: Array.isArray(raw.layers) ? raw.layers.filter((k): k is string => typeof k === "string").slice(0, 12) : undefined, sqzIn: cleanSqzIn(raw.sqzIn), candles: cleanCandles(raw.candles), earnings: raw.earnings === false ? false : undefined, splits: raw.splits === false ? false : undefined, rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
   } catch {
-    return DEFAULT_PREFS;
+    return startWith.prefs;
   }
 }
 
@@ -332,10 +360,11 @@ function overlayLive(p: ChartPayload, live: Map<number, [number, number, number,
   return { ...(pad(rest) as Omit<ChartPayload, "candles">), candles: c };
 }
 
-export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles, pane }: Props) {
+export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles, pane, newMember = false }: Props) {
   // The member's settings from their account go into this browser before anything reads them.
   useState(() => {
     if (typeof window === "undefined") return null;
+    startWith.prefs = newMember ? NEW_MEMBER_PREFS : DEFAULT_PREFS;
     initSettingsSync(demo);
     // The second chart of a split view uses this browser's settings as they are now (the page's own,
     // saved or not): re-applying the saved view would undo the member's unsaved changes on both sides.
@@ -475,7 +504,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const themeRef = useRef(theme);
   themeRef.current = theme;
   const [compact, setCompact] = useState(false);
-  const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
+  const [prefs, setPrefs] = useState<Prefs>(newMember ? NEW_MEMBER_PREFS : DEFAULT_PREFS);
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
   const [kind, setKind] = useState<Kind>("candles");
@@ -559,7 +588,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, []);
-  const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | "watch" | "snap" | "tab" | "tree" | "alerts" | null>(null);
+  const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | "watch" | "snap" | "tab" | "tree" | "alerts" | "tools" | "cursor" | null>(null);
   /** Sheets opened from the phone ⋯ menu look like the menu itself (a full-width bottom sheet). */
   const mmSheet = menu === "watch" || menu === "tab" || menu === "tree" || menu === "alerts" || (menu === "indicators" && compact);
   /** Phones: which of the screener's lists the list sheet shows. */
@@ -577,6 +606,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [moreAt, setMoreAt] = useState<{ left: number; top: number } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [toolOrder, setToolOrder] = useState<ToolId[]>(MAIN_TOOLS.map((t) => t.id));
+  const [pins, setPins] = useState<ToolId[]>(DEFAULT_PINS);
   // Favourites bar: up to eight tools in a small bar that can be dragged anywhere over the chart.
   const [favs, setFavs] = useState<ToolId[]>([]);
   /** Phones: the drawing sheet search. */
@@ -587,6 +617,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [cursorMode, setCursorMode] = useState<CursorMode>("cross");
   useEffect(() => {
     setToolOrder(readToolOrder());
+    setPins(readToolPins());
     try {
       const f = JSON.parse(readLocal(FAV_KEY) ?? "[]");
       if (Array.isArray(f)) setFavs(f.filter((id): id is ToolId => ALL_TOOLS.some((t) => t.id === id)).slice(0, FAV_MAX));
@@ -2496,11 +2527,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
   // Drop-down menus (Indicators, Snapshot…) close on a click anywhere else, as on TradingView.
   useEffect(() => {
-    if (menu !== "indicators" && menu !== "snap" && menu !== "more") return;
+    if (!menu || !DROPDOWNS.has(menu)) return;
     const onDown = (e: PointerEvent) => {
       const t = e.target as HTMLElement | null;
       // Inside the menu or its button, or a panel it opened (settings drawer, colour picker): stays.
-      if (t?.closest(".ct-menu-wrap, .ct-sheet, .sd-back, .cp-pop")) return;
+      if (t?.closest(".ct-menu-wrap, .ct-sheet, .sd-back, .cp-pop, .ct-toolmenu")) return;
       setMenu(null);
     };
     window.addEventListener("pointerdown", onDown, true);
@@ -3195,8 +3226,18 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const next = toolOrder.filter((id) => id !== from);
     next.splice(next.indexOf(to), 0, from);
     setToolOrder(next);
+    // The left bar keeps the tools it shows: without its own saved list it would now follow the new order.
+    writeLocal(PIN_KEY, JSON.stringify(pins));
     writeLocal(TOOL_ORDER_KEY, JSON.stringify(next));
   };
+  const railTools = orderedTools.filter((t) => pins.includes(t.id));
+  const togglePin = (id: ToolId) => {
+    const next = pins.includes(id) ? pins.filter((p) => p !== id) : [...pins, id];
+    setPins(next);
+    writeLocal(PIN_KEY, JSON.stringify(next));
+  };
+  /** A tool in use that isn't in the left bar: its ••• button shows it. */
+  const restTool = emojiOpen && !pins.includes("lbEmoji") ? "lbEmoji" : tool && !pins.includes(tool) ? tool : null;
   /** The sidebar's hover labels (placed against the screen: the sidebar scrolls and would cut them off). */
   const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
   const showTip = (el: HTMLElement) => {
@@ -3912,12 +3953,22 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             ))}
           </div>
           <span className="tb-sep" aria-hidden="true" />
-          <div className="tb-group" role="radiogroup" aria-label="Chart type">
-            {KINDS.map(([k, label]) => (
-              <button key={k} type="button" role="radio" className="tb-btn tb-icon" aria-checked={kind === k} aria-label={label} data-tip={label} onClick={() => pickKind(k)}>
-                <KindIcon kind={k} />
-              </button>
-            ))}
+          <div className="ct-menu-wrap">
+            <button type="button" className="tb-btn tb-kind" aria-label={`Chart type: ${KINDS.find(([k]) => k === kind)?.[1]}`} data-tip="Chart type" aria-haspopup="menu" aria-expanded={menu === "kind"} onClick={() => setMenu(menu === "kind" ? null : "kind")}>
+              <KindIcon kind={kind} />
+              <ChevronDown size={13} strokeWidth={2.2} aria-hidden="true" />
+            </button>
+            {menu === "kind" && (
+              <div className="ct-pop ct-drop ct-drop-l" role="menu" aria-label="Chart type">
+                {KINDS.map(([k, label]) => (
+                  <button key={k} type="button" role="menuitemradio" aria-checked={kind === k} onClick={() => { setMenu(null); pickKind(k); }}>
+                    <KindIcon kind={k} />
+                    {label}
+                    {kind === k && <CheckIcon size={16} strokeWidth={2} aria-hidden="true" className="ct-drop-end" />}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <span className="tb-sep" aria-hidden="true" />
           <div className="ct-menu-wrap">
@@ -3931,79 +3982,23 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               </div>
             )}
           </div>
-          <span className="tb-sep" aria-hidden="true" />
-          <button
-            type="button"
-            className="tb-btn tb-wide tb-save"
-            data-saved={viewDirty ? undefined : ""}
-            disabled={!viewDirty || viewSaving}
-            data-tip={viewDirty ? "Save: keep these indicators and settings on every chart" : "Saved"}
-            aria-label={viewDirty ? "Save" : "Saved"}
-            onClick={doSaveView}
-          >
-            {viewDirty ? <Save size={16} strokeWidth={1.8} aria-hidden="true" /> : <CheckIcon size={16} strokeWidth={2} aria-hidden="true" />}
-            <span>{viewSaving ? "Saving…" : viewDirty ? "Save" : "Saved"}</span>
-          </button>
           {!market && (
-            <button type="button" className="tb-btn tb-wide tb-fold" data-tip="Create alert" aria-label="Create alert" onClick={() => newAlert()}>
+            <button type="button" className="tb-btn tb-wide tb-roomy" data-tip="Create alert" aria-label="Create alert" onClick={() => newAlert()}>
               <AlarmClockPlus size={18} strokeWidth={1.8} aria-hidden="true" />
               <span>Alert</span>
             </button>
           )}
-          <button type="button" className="tb-btn tb-wide tb-fold" aria-pressed={replay !== null} data-tip="Bar replay" aria-label="Replay" onClick={() => (replay ? endReplay() : startReplay())}>
+          <button type="button" className="tb-btn tb-wide tb-roomy" aria-pressed={replay !== null} data-tip="Bar replay" aria-label="Replay" onClick={() => (replay ? endReplay() : startReplay())}>
             <Rewind size={18} strokeWidth={1.8} aria-hidden="true" />
             <span>Replay</span>
           </button>
-          {!market && !paneId && (
-            <button type="button" className="tb-btn tb-icon" aria-label="Save to Model Book" data-tip="Save to Model Book: this chart, with a note" onClick={openBookForm}>
-              <BookMarked size={18} strokeWidth={1.8} aria-hidden="true" />
+          <span className="tb-fill" aria-hidden="true" />
+          {fullscreen && (
+            <button type="button" className="tb-btn tb-icon" aria-label="Exit full screen" data-tip="Exit full screen" onClick={toggleFullscreen}>
+              <Minimize size={18} strokeWidth={1.8} aria-hidden="true" />
             </button>
           )}
-          <span className="tb-sep" aria-hidden="true" />
-          <button type="button" className="tb-btn tb-icon" aria-label="Undo" data-tip="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>
-            <Undo2 size={18} strokeWidth={1.8} aria-hidden="true" />
-          </button>
-          <button type="button" className="tb-btn tb-icon" aria-label="Redo" data-tip="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}>
-            <Redo2 size={18} strokeWidth={1.8} aria-hidden="true" />
-          </button>
-          <span className="tb-fill" aria-hidden="true" />
-          {!paneId && (
-            <>
-              <button
-                type="button"
-                className="tb-btn tb-icon tb-split"
-                aria-pressed={split}
-                aria-label={split ? "One chart" : "Split view: two timeframes"}
-                onPointerEnter={() => setSplitWarm(true)}
-                onFocus={() => setSplitWarm(true)}
-                data-tip={split ? "One chart" : "Split view: two timeframes. Click a chart, then pick its timeframe at the top"}
-                onClick={() => {
-                  setSplit(!split);
-                  writeLocal("lb_chart_split", split ? "off" : "on");
-                }}
-              >
-                <Columns2 size={18} strokeWidth={1.8} aria-hidden="true" />
-              </button>
-              {split && (
-                <button
-                  type="button"
-                  className="tb-btn tb-icon tb-split"
-                  aria-label="Swap sides"
-                  data-tip="Swap sides"
-                  onClick={() => {
-                    setOtherLeft(!otherLeft);
-                    writeLocal("lb_chart_split_side", otherLeft ? "right" : "left");
-                  }}
-                >
-                  <ArrowLeftRight size={18} strokeWidth={1.8} aria-hidden="true" />
-                </button>
-              )}
-            </>
-          )}
-          <button type="button" className="tb-btn tb-icon" aria-label={fullscreen ? "Exit full screen" : "Full screen"} data-tip={fullscreen ? "Exit full screen" : "Full screen"} onClick={toggleFullscreen}>
-            {fullscreen ? <Minimize size={18} strokeWidth={1.8} aria-hidden="true" /> : <Maximize size={18} strokeWidth={1.8} aria-hidden="true" />}
-          </button>
-          <div className="ct-menu-wrap">
+          <div className="ct-menu-wrap tb-roomy">
             <button type="button" className="tb-btn tb-icon" aria-label="Snapshot" data-tip="Snapshot" aria-haspopup="menu" aria-expanded={menu === "snap"} onClick={() => setMenu(menu === "snap" ? null : "snap")}>
               <Camera size={18} strokeWidth={1.8} aria-hidden="true" />
             </button>
@@ -4020,9 +4015,111 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               </div>
             )}
           </div>
-          <button type="button" className="tb-btn tb-icon" aria-label="Chart settings" data-tip="Chart settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(true)}>
-            <Settings size={18} strokeWidth={1.8} aria-hidden="true" />
-          </button>
+          <div className="ct-menu-wrap">
+            <button
+              type="button"
+              className="tb-btn tb-icon tb-more"
+              aria-label={viewDirty ? "More: changes not saved" : "More"}
+              data-dirty={viewDirty ? "" : undefined}
+              aria-haspopup="menu"
+              aria-expanded={menu === "more"}
+              onClick={() => setMenu(menu === "more" ? null : "more")}
+            >
+              <MoreHorizontal size={19} strokeWidth={2} aria-hidden="true" />
+            </button>
+            {menu === "more" && (
+              <div className="ct-pop ct-drop ct-drop-r" role="menu" aria-label="More">
+                <button type="button" role="menuitem" className="ct-drop-save" data-saved={viewDirty ? undefined : ""} disabled={!viewDirty || viewSaving} onClick={doSaveView}>
+                  {viewDirty ? <Save size={18} strokeWidth={1.8} aria-hidden="true" /> : <CheckIcon size={18} strokeWidth={2} aria-hidden="true" />}
+                  {viewSaving ? "Saving…" : viewDirty ? "Save" : "Saved"}
+                  {viewDirty && <small aria-hidden="true">Keep this setup</small>}
+                </button>
+                {!market && !paneId && (
+                  <button type="button" role="menuitem" onClick={openBookForm}>
+                    <BookMarked size={18} strokeWidth={1.8} aria-hidden="true" />
+                    Save to Model Book
+                  </button>
+                )}
+                <span className="ct-drop-line" aria-hidden="true" />
+                {/* Tablets: the buttons that don't fit in the bar. */}
+                <div className="ct-drop-tight">
+                  {!market && (
+                    <button type="button" role="menuitem" onClick={() => { setMenu(null); newAlert(); }}>
+                      <AlarmClockPlus size={18} strokeWidth={1.8} aria-hidden="true" />
+                      Create alert
+                    </button>
+                  )}
+                  <button type="button" role="menuitem" onClick={() => { setMenu(null); if (replay) endReplay(); else startReplay(); }}>
+                    <Rewind size={18} strokeWidth={1.8} aria-hidden="true" />
+                    {replay ? "Exit replay" : "Replay"}
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => { setMenu(null); snapshot("copy"); }}>
+                    <Copy size={18} strokeWidth={1.8} aria-hidden="true" />
+                    Copy image
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => { setMenu(null); snapshot("download"); }}>
+                    <Download size={18} strokeWidth={1.8} aria-hidden="true" />
+                    Download image
+                  </button>
+                  <span className="ct-drop-line" aria-hidden="true" />
+                </div>
+                {!paneId && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="tb-split"
+                    onPointerEnter={() => setSplitWarm(true)}
+                    onFocus={() => setSplitWarm(true)}
+                    onClick={() => {
+                      setMenu(null);
+                      setSplit(!split);
+                      writeLocal("lb_chart_split", split ? "off" : "on");
+                    }}
+                  >
+                    <Columns2 size={18} strokeWidth={1.8} aria-hidden="true" />
+                    {split ? "One chart" : "Split view"}
+                    {!split && <small aria-hidden="true">Two timeframes</small>}
+                  </button>
+                )}
+                {!paneId && split && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="tb-split"
+                    onClick={() => {
+                      setMenu(null);
+                      setOtherLeft(!otherLeft);
+                      writeLocal("lb_chart_split_side", otherLeft ? "right" : "left");
+                    }}
+                  >
+                    <ArrowLeftRight size={18} strokeWidth={1.8} aria-hidden="true" />
+                    Swap sides
+                  </button>
+                )}
+                <button type="button" role="menuitem" onClick={() => { setMenu(null); toggleFullscreen(); }}>
+                  {fullscreen ? <Minimize size={18} strokeWidth={1.8} aria-hidden="true" /> : <Maximize size={18} strokeWidth={1.8} aria-hidden="true" />}
+                  {fullscreen ? "Exit full screen" : "Full screen"}
+                </button>
+                <span className="ct-drop-line" aria-hidden="true" />
+                {/* These two leave the menu open, to step back several times. */}
+                <button type="button" role="menuitem" disabled={!canUndo} onClick={undo}>
+                  <Undo2 size={18} strokeWidth={1.8} aria-hidden="true" />
+                  Undo
+                  <small aria-hidden="true">Ctrl Z</small>
+                </button>
+                <button type="button" role="menuitem" disabled={!canRedo} onClick={redo}>
+                  <Redo2 size={18} strokeWidth={1.8} aria-hidden="true" />
+                  Redo
+                  <small aria-hidden="true">Ctrl Shift Z</small>
+                </button>
+                <span className="ct-drop-line" aria-hidden="true" />
+                <button type="button" role="menuitem" onClick={() => { setMenu(null); setSettingsOpen(true); }}>
+                  <Settings size={18} strokeWidth={1.8} aria-hidden="true" />
+                  Chart settings
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -4038,25 +4135,42 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           onMouseDown={() => setTip(null)}
           onScroll={() => setTip(null)}
         >
-          {CURSORS.map(([m, label]) => (
-            <button
-              key={m}
-              type="button"
-              className="ct-tool"
-              aria-pressed={tool === null && cursorMode === m}
-              aria-label={label}
-              data-tip={label}
-              onClick={() => {
-                pickTool(null);
-                setCursor(m);
-              }}
-            >
-              <ToolIcon id={m} />
-            </button>
-          ))}
+          {/* One button for the three cursors: back to the cursor while a tool is on, else their menu. */}
+          <button
+            type="button"
+            className="ct-tool ct-tool-menu ct-menu-wrap"
+            aria-pressed={tool === null}
+            aria-label={`Cursor: ${CURSORS.find(([m]) => m === cursorMode)?.[1]}`}
+            data-tip="Cursor: Cross, Arrow or Demonstration"
+            aria-haspopup="menu"
+            aria-expanded={menu === "cursor"}
+            onClick={() => {
+              if (tool !== null) pickTool(null);
+              else setMenu(menu === "cursor" ? null : "cursor");
+            }}
+          >
+            <ToolIcon id={cursorMode} />
+          </button>
           <span className="ct-sep" aria-hidden="true" />
-          {orderedTools.map(toolButton)}
-          <span className="ct-sep" aria-hidden="true" />
+          {railTools.map(toolButton)}
+          <button
+            type="button"
+            className="ct-tool ct-menu-wrap"
+            aria-pressed={restTool !== null || menu === "tools"}
+            aria-label="All drawing tools"
+            data-tip={restTool ? ALL_TOOLS.find((t) => t.id === restTool)?.label : "All drawing tools"}
+            data-emoji-tool=""
+            aria-haspopup="dialog"
+            aria-expanded={menu === "tools"}
+            onClick={() => {
+              setEmojiOpen(false);
+              setToolQuery("");
+              setMenu(menu === "tools" ? null : "tools");
+            }}
+          >
+            {restTool ? <ToolIcon id={restTool} /> : <MoreHorizontal size={19} strokeWidth={2} aria-hidden="true" />}
+          </button>
+          <span className="ct-tools-gap" aria-hidden="true" />
           <button type="button" className="ct-tool" aria-pressed={magnet} aria-label="Magnet: snap to prices" data-tip="Magnet: snap to open, high, low or close" onClick={toggleMagnet}>
             <Magnet size={17} strokeWidth={1.8} aria-hidden="true" />
           </button>
@@ -4068,7 +4182,46 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           </button>
         </nav>
 
-        {tip && (
+        {menu === "cursor" && !compact && (
+          <div className="ct-pop ct-drop ct-rail-pop ct-menu-wrap" role="menu" aria-label="Cursor">
+            {CURSORS.map(([m, label]) => (
+              <button
+                key={m}
+                type="button"
+                role="menuitemradio"
+                aria-checked={cursorMode === m}
+                onClick={() => {
+                  pickTool(null);
+                  setCursor(m);
+                }}
+              >
+                <ToolIcon id={m} />
+                {label}
+                {cursorMode === m && <CheckIcon size={16} strokeWidth={2} aria-hidden="true" className="ct-drop-end" />}
+              </button>
+            ))}
+          </div>
+        )}
+        {menu === "tools" && !compact && (
+          <AllTools
+            groups={TOOL_GROUPS}
+            tools={MAIN_TOOLS}
+            query={toolQuery}
+            onQuery={setToolQuery}
+            pins={pins}
+            onPin={togglePin}
+            active={tool}
+            ready={proReady}
+            onPick={(id) => {
+              setMenu(null);
+              chooseTool(id);
+            }}
+            onMenu={openToolMenu}
+            press={longPress}
+            onClose={() => setMenu(null)}
+          />
+        )}
+        {tip && !menu && (
           <div className="ct-tip" role="tooltip" style={{ left: tip.x, top: tip.y }}>
             {tip.text}
           </div>
@@ -4106,7 +4259,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             data-cursor={tool ? "draw" : cursorMode}
             // While a menu or the Indicators list is open the chart behind it doesn't react to the mouse
             // (no panel-border highlight); a click outside still closes the menu.
-            data-blocked={(menu === "indicators" || menu === "snap" || menu === "more") && !compact ? "" : undefined}
+            data-blocked={menu && DROPDOWNS.has(menu) && !compact ? "" : undefined}
 
             role="img"
             aria-label={`${symbol} ${TF_NAME[tf].toLowerCase()} chart${shownIndicators.length ? ` with ${shownIndicators.join(", ")}` : ""}`}
@@ -4251,6 +4404,17 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               >
                 <Star size={15} strokeWidth={1.9} fill={favs.includes(toolMenu.id) ? "currentColor" : "none"} aria-hidden="true" />
                 {favs.includes(toolMenu.id) ? "Remove from favourites bar" : favs.length >= FAV_MAX ? `Favourites bar is full (${FAV_MAX})` : "Add to favourites bar"}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  togglePin(toolMenu.id);
+                  setToolMenu(null);
+                }}
+              >
+                <PanelLeft size={15} strokeWidth={1.9} aria-hidden="true" />
+                {pins.includes(toolMenu.id) ? "Remove from the left bar" : "Keep in the left bar"}
               </button>
             </div>
           )}

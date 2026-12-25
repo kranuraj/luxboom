@@ -1,0 +1,35 @@
+/* The first opening on a device (Opening.tsx): always light, as the app's own splash is. */
+html.op-on { overflow: hidden; }
+.op { position: fixed; inset: 0; z-index: 120; background: #fff; color: #0e1116; color-scheme: light; transition: opacity 360ms ease, transform 360ms var(--ease-out); }
+.op:focus { outline: none; }
+.op[data-leaving] { opacity: 0; transform: scale(1.04); pointer-events: none; }
+.op canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.op-words {
+  position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: clamp(20px, 4.2vh, 36px);
+  padding: 0 24px calc(clamp(18px, 4vh, 40px) + env(safe-area-inset-bottom, 0px));
+}
+.op-lines { display: grid; justify-items: center; width: 100%; }
+.op-lines p {
+  grid-area: 1 / 1; display: grid; justify-items: center; margin: 0; text-align: center; white-space: nowrap;
+  font-size: clamp(22px, min(7.9vw, 5.2vh), 44px); font-weight: 750; line-height: 1.02; letter-spacing: -0.045em;
+}
+.op-lines span { opacity: 0; transform: translateY(16px); filter: blur(5px); transition: opacity 220ms ease, transform 220ms ease, filter 220ms ease; }
+.op-lines [data-on] span { opacity: 1; transform: none; filter: none; transition: opacity 420ms ease, transform 560ms var(--ease-out), filter 420ms ease; }
+.op-lines [data-on] span + span { transition-delay: 110ms; }
+/* The second line in the scene's colours (4.5:1 or better on the pale screen). Room below for the letters' tails. */
+.op-lines span + span { padding: 0 0.06em 0.16em; background: linear-gradient(90deg, #6d28d9, #be185d 60%, #c2410c); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.op-lines [data-tint="1"] span + span { background-image: linear-gradient(90deg, #6d28d9, #be185d); }
+.op-lines [data-tint="2"] span + span { background-image: linear-gradient(90deg, #0a6b40, #0b7268); }
+.op-lines [data-tint="3"] span + span { background-image: linear-gradient(90deg, #c03a17, #a8500a); }
+.op-go {
+  position: relative; overflow: hidden; display: grid; place-items: center; width: 100%; max-width: 400px; height: 56px; border-radius: 28px;
+  background: #0e1116; color: #fff; font-size: 17px; font-weight: 600; text-decoration: none; animation: op-up 620ms 1.9s var(--ease-out) backwards;
+}
+.op-go::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgb(255 255 255 / 0.2) 50%, transparent 65%); transform: translateX(-100%); animation: op-shine 4s 2.8s ease-in-out infinite; }
+.op-go:focus-visible { outline: 3px solid #7c3aed; outline-offset: 3px; border-radius: 28px; }
+@keyframes op-up { from { opacity: 0; transform: translateY(60px); } }
+@keyframes op-shine { 30%, 100% { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .op, .op-lines span, .op-lines [data-on] span { transition: none; }
+  .op-go, .op-go::after { animation: none; }
+}

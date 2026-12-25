@@ -1,6 +1,8 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { LoginAside } from "@/components/LoginAside";
+import { Opening } from "@/components/Opening";
 import { Wordmark } from "@/components/Marks";
 import { SiteFooter } from "@/components/SiteFooter";
 import { isDemo } from "@/lib/config";
@@ -13,9 +15,14 @@ export const metadata = { title: "Sign in · LuxBoom" };
 const INDICATORS_URL = "https://www.tradingview.com/u/luxbro/#published-scripts";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; password?: string; ended?: string }> }) {
-  const { error, password, ended } = await searchParams;
+  const query = await searchParams;
+  const { error, password, ended } = query;
+  // The opening film: once per device, and never over something the member has come here to read or do.
+  const opening = !Object.keys(query).length && !(await cookies()).has("lb_opening");
   const endedOn = typeof ended === "string" && /^\d{4}-\d{2}-\d{2}$/.test(ended) ? ended : null;
   return (
+    <>
+    {opening && <Opening />}
     <div className="lx">
       {endedOn && !isDemo && <EndedNotice date={endedOn} />}
       <main className="lx-main">
@@ -64,5 +71,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <LoginAside />
       <SiteFooter className="lx-foot" />
     </div>
+    </>
   );
 }

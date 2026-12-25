@@ -101,3 +101,47 @@ test("phone: each bottom bar icon moves once when its section is picked", async 
     expect(await runs()).toEqual(times);
   }
 });
+
+test.describe("the first opening, before signing in", () => {
+  const welcome = "Welcome to LuxBoom";
+
+  test("plays over the sign-in page once per device; Get started opens the page under it", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/login");
+    const film = page.getByRole("dialog", { name: welcome });
+    await expect(film).toBeVisible();
+    await expect(page.locator(".op-lines [data-on]")).toHaveText(/Less searching/);
+    await expect(page.locator(".op-lines [data-on]")).toHaveText(/Fresh breakouts/, { timeout: 10_000 });
+    await film.getByRole("link", { name: "Get started" }).click();
+    await expect(film).toHaveCount(0);
+    expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe("/login");
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Sign in to LuxBoom" })).toBeVisible();
+    await expect(film).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("never covers a message, and its words and button fit every phone", async ({ page }) => {
+    await page.goto("/login?ended=1");
+    await expect(page.getByRole("heading", { name: "Sign in to LuxBoom" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: welcome })).toHaveCount(0);
+    for (const [width, height] of [[320, 568], [360, 740], [390, 844], [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto("/login");
+      await expect(page.locator(".op-lines [data-on]")).toBeVisible();
+      const out = await page.locator(".op-lines span, .op-go").evaluateAll((els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth; }).length);
+      expect(out, `${width} wide`).toBe(0);
+    }
+  });
+
+  test("with less motion asked for, it is a still picture", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/login");
+    const shot = () => page.locator(".op canvas").evaluate((c: HTMLCanvasElement) => c.toDataURL().length + c.toDataURL().slice(-400));
+    await expect(page.locator(".op-lines [data-on]")).toHaveText(/Less searching/);
+    const first = await shot();
+    await page.waitForTimeout(600);
+    expect(await shot()).toBe(first);
+  });
+});

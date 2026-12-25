@@ -6,7 +6,7 @@ they confirm them.
 
 ## Needed now
 
-- [x] (SQL ran 25 Dec; waits for "merge model book") **Model Book (built 25 Dec, on `next`):** run `supabase/model-book.sql` in Supabase → SQL Editor (it ends with 4), then tell Claude ("model book sql done"). It waits on `next` until then.
+- [x] (live 25 Dec) **Model Book (built 25 Dec, on `next`):** run `supabase/model-book.sql` in Supabase → SQL Editor (it ends with 4), then tell Claude ("model book sql done"). It waits on `next` until then.
 - [x] (SQL ran and merged 25 Dec) **DVRS on the RS tab:** run `supabase/dvrs-screener.sql` in Supabase → SQL Editor (it ends with 18), then tell Claude ("dvrs sql done"). Then it can be merged, and a scan by hand fills in the numbers.
 - [x] (ran 25 Dec) **RS days on the RS tab:** run `supabase/rs-days.sql` in Supabase → SQL Editor, then tell Claude ("rs days done"). The column stays hidden until it has numbers (the next scan after that); the rest of the RS tab works without it.
 - [x] (ran 25 Dec) **DVRS ratings box, 1M to 12M:** `supabase/rs-ratings-periods.sql`. The numbers fill in with the next scan that writes data.
@@ -212,6 +212,12 @@ they confirm them.
   7. [ ] Over time: split `ChartApp.tsx` (3,400 lines) into hooks; one shared hook for the three screeners.
   8. [ ] Product ideas (first-visit tour done 12 Dec): "add top 5 breakouts" for an empty watch list, data-freshness line
      on the screener, alerts via web push, focus ring on grid cards.
+
+## Look and openings (25 Dec)
+
+- [ ] **Owner, after the merge:** open the site signed out (or in a private window) and see the first opening play over the
+  sign-in page, then "Get started"; open the app signed in and see the short logo opening; look at the new Today page and the
+  calmer chart on your phone. The first opening plays once per device.
 
 ## Future ideas (from the indicator research, not started)
 

@@ -463,3 +463,26 @@ export async function loadChartSettings(): Promise<Record<string, string> | null
   const v = (data as { settings?: unknown }).settings;
   return v && typeof v === "object" ? (v as Record<string, string>) : null;
 }
+
+/** From this day (IST) members start with the calmer chart; anyone who joined before keeps the one they know. */
+const CALMER_SINCE = Date.parse("2026-12-26T00:00:00+05:30");
+
+/**
+ * Whether to start this member with the calmer chart. Only asked when no indicators are saved on the
+ * account; if the answer can't be had, they get the chart as it always was.
+ */
+export async function startsCalmer(saved: Record<string, string> | null): Promise<boolean> {
+  if (saved?.lb_chart_prefs) return false;
+  try {
+    const { createClient } = await import("@/lib/supabase/server");
+    const supabase = await createClient();
+    const { data: claims } = await supabase.auth.getClaims();
+    const id = claims?.claims?.sub;
+    if (!id) return false;
+    const { data } = await supabase.from("profiles").select("created_at").eq("id", id).maybeSingle();
+    const joined = Date.parse((data as { created_at?: string } | null)?.created_at ?? "");
+    return joined >= CALMER_SINCE;
+  } catch {
+    return false;
+  }
+}
