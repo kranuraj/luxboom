@@ -21,10 +21,11 @@ import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { dayLabel, shortDate } from "@/lib/dates";
 import {
   cleanRatings,
+  DEFAULT_DVRS_FILTERS,
   DEFAULT_RS_FILTERS,
+  flagsOf,
   MS_OPTIONS,
   ratingOf,
-  RS_FLAGS,
   RS_RATINGS,
   TS_OPTIONS,
   trendSymbol,
@@ -32,6 +33,7 @@ import {
   type RatingKey,
   type RsFilters,
   type RsFlag,
+  type RsLine,
   type RsRow,
   type ScoreFilter,
 } from "@/lib/rs";
@@ -59,7 +61,7 @@ function rsValue(r: RsRow, key: RsSortKey): number | null {
       return Number(r.rsBefore);
     case "bg":
       // Started today ranks above an ongoing background, then a crossing, then none.
-      return (r.bgStarted ? 4 : r.bg ? 2 : 0) + (r.strongBull ? 1 : r.trendUp ? 0.5 : 0);
+      return (r.bgStarted ? 4 : r.bg ? 2 : 0) + (r.strongBull ? 1 : r.trendUp || r.lineUp ? 0.5 : 0);
     case "high":
       return r.fromHigh52;
     case "ema":
@@ -116,7 +118,7 @@ function scoreLabel(prefix: string, f: ScoreFilter) {
   return f.mode === "min" ? `${prefix} ≥ ${f.min}` : `${prefix} ${f.min}–${f.max}`;
 }
 
-const goodFilters = (f: RsFilters) => Boolean(f?.ts?.mode && f.ms?.mode && Array.isArray(f.flags)) && f.flags.every((x) => RS_FLAGS.some(([k]) => k === x));
+const goodFilters = (f: RsFilters) => Boolean(f?.ts?.mode && f.ms?.mode && Array.isArray(f.flags)) && f.flags.every((x) => flagsOf(f.line).some(([k]) => k === x));
 
 const sameFilter = (a: ScoreFilter, b: ScoreFilter) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -138,7 +140,12 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
   const [sharing, setSharing] = useState<ShareRequest | null>(null);
   const [view, setView] = useViewMode();
   const closeShare = useCallback(() => setSharing(null), []);
-  const [filters, setFilters] = useKept<RsFilters>("rs.filters", DEFAULT_RS_FILTERS, { ok: goodFilters });
+  // LuxRS or DVRS: the same screen and shared chips; each line keeps its own conditions.
+  const [line, setLine] = useKept<RsLine>("rs.line", "luxrs", { ok: (v) => v === "luxrs" || v === "dvrs" });
+  const dv = line === "dvrs";
+  const [luxFilters, setLuxFilters] = useKept<RsFilters>("rs.filters", DEFAULT_RS_FILTERS, { ok: (f) => goodFilters(f) && !f.line });
+  const [dvFilters, setDvFilters] = useKept<RsFilters>("rs.dvrsFilters", DEFAULT_DVRS_FILTERS, { ok: (f) => goodFilters(f) && f.line === "dvrs" });
+  const [filters, setFilters, defaults] = dv ? [dvFilters, setDvFilters, DEFAULT_DVRS_FILTERS] : [luxFilters, setLuxFilters, DEFAULT_RS_FILTERS];
   const [query, setQuery] = useKeptSearch("rs.query");
   const [limit, setLimit] = useKept("rs.limit", PAGE, { share: false });
   // FnO: only stocks with futures & options (NSE).
@@ -188,6 +195,13 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
 
   // Weekly candles have the one RS Rating only.
   const weekly = timeframe === "W";
+  const pickLine = (next: RsLine) => {
+    if (next === line) return;
+    setLine(next);
+    // Never one line's stocks under the other's name while the new list loads.
+    setResult(undefined);
+    setLimit(PAGE);
+  };
   const update = (next: Partial<RsFilters>) => {
     setFilters((f) => ({ ...f, ...next }));
     setLimit(PAGE);
@@ -196,17 +210,17 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
     update({ flags: filters.flags.includes(flag) ? filters.flags.filter((f) => f !== flag) : [...filters.flags, flag] });
 
   const isDefault =
-    sameFilter(filters.ts, DEFAULT_RS_FILTERS.ts) &&
-    sameFilter(filters.ms, DEFAULT_RS_FILTERS.ms) &&
-    filters.flags.length === DEFAULT_RS_FILTERS.flags.length &&
-    DEFAULT_RS_FILTERS.flags.every((f) => filters.flags.includes(f)) &&
+    sameFilter(filters.ts, defaults.ts) &&
+    sameFilter(filters.ms, defaults.ms) &&
+    filters.flags.length === defaults.flags.length &&
+    defaults.flags.every((f) => filters.flags.includes(f)) &&
     (weekly || !cleanRatings(filters.ratings)) &&
     !fnoOnly &&
     !stackedOnly &&
     !rsi70Only &&
     !themes.picked;
   const reset = () => {
-    setFilters(DEFAULT_RS_FILTERS);
+    setFilters(defaults);
     setFnoOnly(false);
     setStackedOnly(false);
     setRsi70Only(false);
@@ -239,8 +253,8 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
 
   // Share a day's list as an image, titled after the conditions in use.
   const shareDay = (day: string) => {
-    const names = RS_FLAGS.filter(([f]) => filters.flags.includes(f)).map(([, , hint]) => hint.split(":")[0]);
-    const title = names.length === 1 ? names[0] : "RS screener";
+    const names = flagsOf(line).filter(([f]) => filters.flags.includes(f)).map(([, , hint]) => hint.split(":")[0]);
+    const title = names.length === 1 ? (dv ? `DVRS: ${names[0].toLowerCase()}` : names[0]) : dv ? "DVRS screener" : "RS screener";
     setSharing({
       type: "rs",
       date: day,
@@ -342,8 +356,8 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
         <th scope="col" role="columnheader" className="right">
           <LtpHead live={live} />
         </th>
-        <SortHead label="Trend" sortKey="ts" sort={sort} onSort={onSort} className="right" title="Trend Score, −100 to +100" />
-        <SortHead label="Mom." sortKey="ms" sort={sort} onSort={onSort} className="right" title="Momentum Score, (RSI − 50) × 2" />
+        <SortHead label="Trend" sortKey="ts" sort={sort} onSort={onSort} className="right" title={dv ? "Trend Score of the DVRS line, −100 to +100" : "Trend Score, −100 to +100"} />
+        <SortHead label="Mom." sortKey="ms" sort={sort} onSort={onSort} className="right" title={dv ? "Momentum Score of the DVRS line, −100 to +100" : "Momentum Score, (RSI − 50) × 2"} />
         <SortHead label="RS" sortKey="m12" sort={sort} onSort={onSort} className="right" title="RS Rating 1–99: price change vs the RS benchmark over 3, 6, 9 and 12 months (latest quarter counted twice), ranked against all stocks" />
         {ratings.map((r) => (
           <SortHead key={r.key} label={r.label} sortKey={r.key} sort={sort} onSort={onSort} className="right" title={r.name} />
@@ -351,7 +365,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
         <SortHead label="TT" sortKey="tt" sort={sort} onSort={onSort} className="center" title="Minervini Trend Template: above the 50, 150 and 200-day averages in that order, 200-day rising, 30%+ above the 52W low, within 25% of the 52W high, RS Rating 70+" />
         <SortHead label="RS NH" sortKey="rsNh" sort={sort} onSort={onSort} className="center" title="RS line at a new 52-week high" />
         <SortHead label={<>RS &gt; P</>} sortKey="rsBefore" sort={sort} onSort={onSort} className="center" title="RS line new high before price" />
-        <SortHead label="Background" sortKey="bg" sort={sort} onSort={onSort} title="Trend background" />
+        <SortHead label={dv ? "Zone" : "Background"} sortKey="bg" sort={sort} onSort={onSort} title={dv ? "Green: the line is above a rising average" : "Trend background"} />
         <th
           scope="col"
           role="columnheader"
@@ -373,9 +387,18 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
   );
   const rsFoot = (
     <p className="rs-foot">
+      {dv ? (
+        <>
+          DVRS: the line is the stock against {meta?.benchmarkName ?? benchmarkName}, with its 21-{weekly ? "week" : "day"} average. Green means the line is above a rising
+          average. The Trend and Momentum Scores are worked out from the line itself. Each condition shows on the session it happened. For study, not a recommendation.
+        </>
+      ) : (
+        <>
       LuxRS: the RS line is the stock against {meta?.benchmarkName ?? benchmarkName}, adjusted by its distance from the 52-week high.
       Trend Score blends RSI, EMA trends, Bollinger position and the day&apos;s move against the benchmark. Each condition shows on the
       session it happened. For study, not a recommendation.
+        </>
+      )}
     </p>
   );
   const showTable = result !== undefined && !(!meta && result.rows.length === 0) && filtered.length > 0;
@@ -384,6 +407,13 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
     <div className="rs">
       {themes.panel}
       {canShare && <ShareDialog request={sharing} onClose={closeShare} />}
+      <div className="segmented rs-line" role="group" aria-label="RS indicator">
+        {(["luxrs", "dvrs"] as const).map((l) => (
+          <button key={l} type="button" aria-pressed={line === l} onClick={() => pickLine(l)}>
+            {l === "dvrs" ? "DVRS" : "LuxRS"}
+          </button>
+        ))}
+      </div>
       <div className="filters rs-filters" ref={filtersRef}>
         <label className="search">
           <span className="sr-only">Search stocks</span>
@@ -458,7 +488,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
           <ScoreMenu label="Momentum Score" short="MS" options={MS_OPTIONS} value={filters.ms} onChange={(ms) => update({ ms })} />
           {!weekly && <RatingMenu value={filters.ratings} days={hasDays} columns={periods} onColumns={setPeriods} onChange={(r) => update({ ratings: r })} />}
           <span className="chip-sep" aria-hidden="true" />
-          {RS_FLAGS.filter(([flag]) => !TS_CROSSES.some(([c]) => c === flag)).map(([flag, label, hint]) => {
+          {flagsOf(line).filter(([flag]) => !TS_CROSSES.some(([c]) => c === flag)).map(([flag, label, hint]) => {
             const on = filters.flags.includes(flag);
             return (
               <button key={flag} type="button" className="chip" aria-pressed={on} title={hint} aria-label={`${label} – ${hint.split(":")[0]}`} onClick={() => toggleFlag(flag)}>
@@ -502,7 +532,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
           </div>
         ) : view === "grid" ? (
           <>
-            <MiniChartGrid rsBg tf={timeframe === "W" ? "W" : "D"} label="RS charts" items={filtered.map((r) => ({ exchange: r.exchange, symbol: r.symbol, name: r.name }))} />
+            <MiniChartGrid rsBg={line} tf={timeframe === "W" ? "W" : "D"} label="RS charts" items={filtered.map((r) => ({ exchange: r.exchange, symbol: r.symbol, name: r.name }))} />
             <SiteFooter className="box-footer" />
           </>
         ) : (
@@ -540,7 +570,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
                             </th>
                           </tr>
                         )}
-                        <RsRowView row={row} ltp={quoteOf(live, row.symbol)?.[0] ?? row.ltp} demo={demo} tag={themes.tag(row.symbol)} ratings={ratings} />
+                        <RsRowView row={row} ltp={quoteOf(live, row.symbol)?.[0] ?? row.ltp} demo={demo} tag={themes.tag(row.symbol)} ratings={ratings} dv={dv} />
                       </Fragment>
                     );
                   })}
@@ -575,7 +605,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
   );
 }
 
-function RsRowView({ row, ltp, demo, tag, ratings }: { row: RsRow; ltp: number | null; demo: boolean; tag: ReactNode; ratings: typeof RS_RATINGS }) {
+function RsRowView({ row, ltp, demo, tag, ratings, dv }: { dv: boolean; row: RsRow; ltp: number | null; demo: boolean; tag: ReactNode; ratings: typeof RS_RATINGS }) {
   const rel = row.dayChange != null && row.marketChange != null ? row.dayChange - row.marketChange : null;
   return (
     <tr className="row" role="row" onClick={(e) => pickChart(e, row.exchange, row.symbol)}>
@@ -641,12 +671,12 @@ function RsRowView({ row, ltp, demo, tag, ratings }: { row: RsRow; ltp: number |
       </td>
       <td role="cell">
         {row.bgStarted ? (
-          <span className="rs-bg started" title="Bullish background started this session">
-            Started
+          <span className="rs-bg started" title={dv ? "Turned green this session" : "Bullish background started this session"}>
+            {dv ? "Just green" : "Started"}
           </span>
         ) : row.bg ? (
-          <span className="rs-bg" title="Bullish background (Trend Score above 20)">
-            Bullish
+          <span className="rs-bg" title={dv ? "The line is above a rising average" : "Bullish background (Trend Score above 20)"}>
+            {dv ? "Green" : "Bullish"}
           </span>
         ) : (
           <span className="rs-dash">—</span>
@@ -654,6 +684,11 @@ function RsRowView({ row, ltp, demo, tag, ratings }: { row: RsRow; ltp: number |
         {row.strongBull && (
           <span className="rs-event strong" title="Trend Score crossed above 60">
             60↑
+          </span>
+        )}
+        {row.lineUp && !row.strongBull && !row.trendUp && (
+          <span className="rs-event" title="The line crossed above its average">
+            Avg↑
           </span>
         )}
         {row.trendUp && !row.strongBull && (

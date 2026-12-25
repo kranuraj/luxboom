@@ -17,6 +17,7 @@ import { isDemo } from "@/lib/config";
 import { rememberListFrom } from "@/lib/chart/list";
 import { chartUrl } from "@/lib/chart/url";
 import { MINI_BATCH, type MiniChart } from "@/lib/chart/mini";
+import type { RsLine } from "@/lib/rs";
 
 export type MiniItem = {
   exchange: string;
@@ -337,7 +338,7 @@ const EMA = ["#808080", "#5C9DF6", "#66BB6B", "#F77C80"];
 function draw(
   cv: HTMLCanvasElement,
   m: MiniChart,
-  rsBg = false,
+  rsBg?: RsLine,
   prefs: MiniPrefs = DEFAULT_PREFS,
 ) {
   const w = cv.clientWidth;
@@ -379,13 +380,14 @@ function draw(
   const x = (i: number) => i * step + step / 2;
   const y = (v: number) => h - ((v - lo) / (hi - lo)) * h;
   const body = Math.max(1, step * 0.7);
-  // RS tab: LuxRS's green background behind the candles on the same days, in the chart's colour.
-  if (rsBg && m.bg) {
+  // RS tab: LuxRS's green background (or DVRS's) behind the candles on the same days, in the chart's colour.
+  const bg = rsBg === "dvrs" ? m.dv : rsBg ? m.bg : undefined;
+  if (bg) {
     g.fillStyle = dark ? "rgba(166,234,166,0.10)" : "rgba(166,234,166,0.20)";
     for (let i = 0; i < n; i++) {
-      if (m.bg[i] !== "1") continue;
+      if (bg[i] !== "1") continue;
       let j = i;
-      while (j + 1 < n && m.bg[j + 1] === "1") j++;
+      while (j + 1 < n && bg[j + 1] === "1") j++;
       g.fillRect(i * step, 0, (j - i + 1) * step, h);
       i = j;
     }
@@ -518,7 +520,7 @@ function MiniCard({
 }: {
   item: MiniItem;
   tf: "D" | "W";
-  rsBg?: boolean;
+  rsBg?: RsLine;
 }) {
   const [prefs] = useMiniPrefs();
   const box = useRef<HTMLLIElement>(null);
@@ -642,7 +644,7 @@ export function MiniChartGrid({
   items: MiniItem[];
   tf: "D" | "W";
   label: string;
-  /** Shade LuxRS's green background days (RS tab). */ rsBg?: boolean;
+  /** Shade this line's green days (RS tab). */ rsBg?: RsLine;
 }) {
   // One card per stock (a stock can appear on several days).
   const seen = new Set<string>();

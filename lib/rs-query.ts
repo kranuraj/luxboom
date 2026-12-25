@@ -37,7 +37,7 @@ export async function fetchRs(
 ): Promise<RsResult> {
   filters = { ...filters, ratings: timeframe === "W" ? undefined : cleanRatings(filters.ratings) };
   if (demo) {
-    const { rows, meta } = sampleRs(exchange);
+    const { rows, meta } = sampleRs(exchange, filters.line);
     const only = fno ? new Set(fno) : null;
     const passing = rows.filter((r) => rowPasses(r, filters) && (!only || only.has(r.symbol)));
     return { rows: passing, meta, truncated: false };
@@ -52,7 +52,7 @@ export async function fetchRs(
 
   const supabase = createClient();
   // The database returns at most 1,000 rows per request, so RS_LIMIT rows are read in parallel pages.
-  const [columns, ...fewer] = extraColumns(timeframe);
+  const [columns, ...fewer] = extraColumns(timeframe, filters.line);
   const read = (cols: string) => Promise.all(Array.from({ length: Math.ceil(RS_LIMIT / 1000) }, (_, i) => rsPage(supabase, exchange, filters, fno, timeframe, i, cols)));
   // eslint-disable-next-line prefer-const
   let [pages, metaResult] = await Promise.all([

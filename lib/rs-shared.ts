@@ -2,7 +2,7 @@
 // (lib/rs-query.ts) and the server's shared cache (lib/feeds-server.ts).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseOrder } from "@/lib/ema";
-import { FLAG_COLUMN, RS_RATINGS, type RsFilters, type RsRow } from "@/lib/rs";
+import { DVRS_COLUMN, FLAG_COLUMN, RS_RATINGS, type RsFilters, type RsRow } from "@/lib/rs";
 import type { Exchange, Timeframe } from "@/lib/types";
 
 /** Rows past this are left out; the screen says so. */
@@ -11,10 +11,16 @@ export const RS_LIMIT = 3000;
 export const COLUMNS =
   "symbol, name, day, ts, ms, rs_nh, rs_before, bg, bg_started, trend_up, strong_bull, close, day_change, market_change, from_high52, rvol, rsi, rsi70, ema_order, ltp";
 
+/** DVRS's readings under LuxRS's names, so a row reads the same way whichever line it is from. */
+const DVRS_COLUMNS =
+  "symbol, name, day, ts:dv_ts, ms:dv_ms, rs_nh:dv_nh, rs_before:dv_before, bg:dv_green, bg_started:dv_started, line_up:dv_line_up, trend_up:dv_trend_up, strong_bull:dv_strong, close, day_change, market_change, from_high52, rvol, rsi, rsi70, ema_order, ltp, adr_pct, rs_rating, tt";
+
 /** Columns added later, most recent last: a database without the newest is read without it. Weekly has no
  *  ratings per period and no RS days. */
-export const extraColumns = (tf: Timeframe) =>
-  tf === "W"
+export const extraColumns = (tf: Timeframe, line?: "dvrs") =>
+  line === "dvrs"
+    ? [tf === "W" ? DVRS_COLUMNS : `${DVRS_COLUMNS}, rs_ratings, rs_days`]
+    : tf === "W"
     ? [`${COLUMNS}, adr_pct, rs_rating, tt`, COLUMNS]
     : [`${COLUMNS}, adr_pct, rs_rating, tt, rs_ratings, rs_days`, `${COLUMNS}, adr_pct, rs_rating, tt, rs_ratings`, `${COLUMNS}, adr_pct, rs_rating, tt`, COLUMNS];
 export const missingColumn = (e: { message: string } | null) => Boolean(e && /adr_pct|rs_rating|rs_days|tt/.test(e.message));
@@ -31,6 +37,7 @@ export type DbRow = {
   bg_started: boolean;
   trend_up: boolean;
   strong_bull: boolean;
+  line_up?: boolean | null;
   close: number | null;
   day_change: number | null;
   market_change: number | null;
@@ -63,6 +70,7 @@ export function toRow(exchange: Exchange, r: DbRow): RsRow {
     bgStarted: Boolean(r.bg_started),
     trendUp: Boolean(r.trend_up),
     strongBull: Boolean(r.strong_bull),
+    lineUp: Boolean(r.line_up),
     close: num(r.close),
     dayChange: num(r.day_change),
     marketChange: num(r.market_change),
@@ -83,11 +91,15 @@ export function toRow(exchange: Exchange, r: DbRow): RsRow {
 /** One page (1,000 rows) of the exchange's RS readings that pass the filters, newest session first. */
 export function rsPage(supabase: SupabaseClient, exchange: Exchange, filters: RsFilters, fno: string[] | null, timeframe: Timeframe, i: number, columns: string) {
   let query = supabase.from(timeframe === "W" ? "rs_weekly" : "rs_daily").select(columns).eq("exchange", exchange);
-  for (const flag of filters.flags) query = query.eq(FLAG_COLUMN[flag], true);
+  const dv = filters.line === "dvrs";
+  for (const flag of filters.flags) {
+    const column = dv ? DVRS_COLUMN[flag] : flag === "lineUp" ? null : FLAG_COLUMN[flag];
+    if (column) query = query.eq(column, true);
+  }
   if (fno) query = query.in("symbol", fno.length ? fno : ["-"]);
   for (const [column, f] of [
-    ["ts", filters.ts],
-    ["ms", filters.ms],
+    [dv ? "dv_ts" : "ts", filters.ts],
+    [dv ? "dv_ms" : "ms", filters.ms],
   ] as const) {
     if (f.mode === "min") query = query.gte(column, f.min);
     else if (f.mode === "between") query = query.gte(column, f.min).lte(column, f.max);
@@ -99,7 +111,7 @@ export function rsPage(supabase: SupabaseClient, exchange: Exchange, filters: Rs
     }
   return query
     .order("day", { ascending: false })
-    .order("ts", { ascending: false, nullsFirst: false })
+    .order(dv ? "dv_ts" : "ts", { ascending: false, nullsFirst: false })
     .order("symbol", { ascending: true })
     .range(i * 1000, i * 1000 + 999);
 }

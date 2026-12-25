@@ -172,6 +172,13 @@ export default function HelpPage() {
               </div>
             ))}
           </dl>
+          <p>
+            <strong>LuxRS / DVRS</strong> at the top of the tab picks whose line the list reads; every filter and column works the same way
+            on both. DVRS is the plain relative strength line (the stock against the benchmark, not adjusted for the 52-week high) with its
+            21-day average. It opens on <strong>Just green</strong>: stocks whose line is above a rising average for the first day.{" "}
+            <strong>Green</strong> lists all that are in that zone, and <strong>Avg ↑</strong> those whose line crossed above its average that
+            day. Its Trend and Momentum Scores come from the line itself, so they can differ from LuxRS&apos;s.
+          </p>
           <p>RS readings update with each scan. They describe past price behaviour, for study, not a recommendation.</p>
 
           <h2 id="updates">When the data updates</h2>
