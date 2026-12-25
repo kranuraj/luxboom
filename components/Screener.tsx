@@ -495,6 +495,7 @@ export function Screener({
     const pop = () => {
       if (window.location.pathname !== "/") return;
       const t = tabFromUrl(showThemes, showRs);
+      pickSeq.current++; // a tab tapped just before, still to be drawn, is not wanted any more
       setPick(t);
       setTab(t);
     };
