@@ -6,7 +6,7 @@ they confirm them.
 
 ## Needed now
 
-- [ ] **DVRS on the RS tab (built 25 Dec, on `next`, not merged):** run `supabase/dvrs-screener.sql` in Supabase → SQL Editor (it ends with 18), then tell Claude ("dvrs sql done"). Then it can be merged, and a scan by hand fills in the numbers.
+- [x] (SQL ran and merged 25 Dec) **DVRS on the RS tab:** run `supabase/dvrs-screener.sql` in Supabase → SQL Editor (it ends with 18), then tell Claude ("dvrs sql done"). Then it can be merged, and a scan by hand fills in the numbers.
 - [x] (ran 25 Dec) **RS days on the RS tab:** run `supabase/rs-days.sql` in Supabase → SQL Editor, then tell Claude ("rs days done"). The column stays hidden until it has numbers (the next scan after that); the rest of the RS tab works without it.
 - [x] (ran 25 Dec) **DVRS ratings box, 1M to 12M:** `supabase/rs-ratings-periods.sql`. The numbers fill in with the next scan that writes data.
 - [ ] **More themes (56 new, 83 in all; written 25 Dec):** look through the list Claude sent, then run `supabase/more-themes.sql` in Supabase → SQL Editor (it ends with "83 themes, 678 stocks" if only the starter themes were there). Themes you already have are left as they are. They get their readings with the next full scan. Works with or without the theme tags merge.
