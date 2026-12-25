@@ -192,6 +192,14 @@ export default function HelpPage() {
           </p>
           <p>RS readings update with each scan. They describe past price behaviour, for study, not a recommendation.</p>
 
+          <h2 id="model-book">Model Book</h2>
+          <p>
+            Your own library of charts worth studying. On any stock&apos;s chart, press the book button (on phones: ⋯, then Model Book), pick the day, a folder
+            and write what you learned. Open it later from the account menu (on phones: Menu): <strong>Study</strong> shows the chart as it stood that day, with
+            nothing after it, and Play moves it forward one candle at a time. Each card shows the best rise and worst fall over the next 60 sessions (26 weeks
+            on weekly charts, 12 months on monthly ones). You can keep up to 100 charts, and only you can see them.
+          </p>
+
           <h2 id="updates">When the data updates</h2>
           <p>
             LuxBoom scans on trading days. During market hours the results are provisional: a signal can change or disappear by the

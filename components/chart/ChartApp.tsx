@@ -63,9 +63,13 @@ import "./chart.css";
 import { ThemeTagButton } from "@/components/ThemeTagButton";
 import { loadThemeNames, type ThemeIndex } from "@/lib/theme-tags";
 import dynamic from "next/dynamic";
+import { AHEAD, addToBook, barOn, bookDate, changeBook, dayOf, readBook, snapshot as bookSnapshot, UNIT, type BookEntry, type BookTf } from "@/lib/model-book";
+import type { BookForm } from "@/components/BookDialog";
+import { BookMarked } from "lucide-react";
 
 // Panels opened on demand load their code the first time they show, so the chart itself draws sooner.
 const ThemePanel = dynamic(() => import("@/components/ThemePanel").then((m) => m.ThemePanel), { ssr: false });
+const BookDialog = dynamic(() => import("@/components/BookDialog").then((m) => m.BookDialog), { ssr: false });
 const EmojiPicker = dynamic(() => import("./EmojiPicker").then((m) => m.EmojiPicker), { ssr: false });
 const ObjectTree = dynamic(() => import("./ObjectTree").then((m) => m.ObjectTree), { ssr: false });
 const AlertDialog = dynamic(() => import("./Alerts").then((m) => m.AlertDialog), { ssr: false });
@@ -3049,6 +3053,86 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     replayTo(at, false);
   };
 
+  // ── Model Book: keep this chart with its day, a folder and a note; ?book= opens one as it stood that day. ──
+  const [bookForm, setBookForm] = useState<{ day: string; min: string; max: string } | null>(null);
+  const [book, setBook] = useState<BookEntry | null>(null);
+  const openBookForm = () => {
+    setMenu(null);
+    // In a replay, the day it has reached.
+    const time = (replayFull.current ?? payload).candles.time;
+    setBookForm({ day: dayOf(candles.time[candles.time.length - 1]), min: dayOf(time[0]), max: dayOf(time[time.length - 1]) });
+    setReplay((r) => (r?.phase === "on" ? { ...r, playing: false } : r));
+  };
+  const closeBookForm = useCallback(() => setBookForm(null), []);
+  const saveToBook = async (form: BookForm) => {
+    const p = replayFull.current ?? payloadRef.current;
+    const at = Math.max(0, barOn(p.candles.time, form.day));
+    const kept = p.tf as BookTf;
+    await addToBook(demo, {
+      folder: form.folder,
+      note: form.note,
+      shared: form.shared,
+      exchange: p.exchange as "NSE" | "BSE",
+      symbol: p.symbol,
+      tf: kept,
+      day: dayOf(p.candles.time[at]),
+      ...bookSnapshot(p.candles, at, kept),
+    });
+    toast(`${p.symbol} saved to your Model Book`);
+  };
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("book");
+    if (!id || market) return;
+    setBackHref("/model-book");
+    let live = true;
+    void (async () => {
+      const entry = await readBook(demo, id).catch((e: Error) => {
+        toast(e.message, { tone: "error" });
+        return undefined;
+      });
+      if (!live || entry === undefined) return;
+      let p = payloadRef.current;
+      if (!entry || entry.symbol !== p.symbol || entry.exchange !== p.exchange) {
+        toast("That chart is no longer in the Model Book", { tone: "error" });
+        return;
+      }
+      let at = barOn(p.candles.time, entry.day);
+      if (at < 60 && p.history === "more") {
+        // Older than the years a chart starts with: the whole history.
+        const res = await chartData(p.exchange, p.symbol, p.tf, true, prefsRef.current.rsBench).catch(staleOrNull);
+        if (!live || payloadRef.current.symbol !== p.symbol || payloadRef.current.tf !== p.tf) return;
+        if (res?.ok) {
+          p = res.payload;
+          fullKey.current = `${p.exchange}:${p.symbol}:${p.tf}`;
+          setPayload(p);
+          at = barOn(p.candles.time, entry.day);
+        }
+      }
+      setBook(entry);
+      if (at < 0) {
+        toast("This chart's history starts after the saved day", { tone: "error" });
+        return;
+      }
+      // More candles have come since it was saved: what happened next is brought up to date.
+      if (entry.seen < AHEAD[entry.tf]) {
+        const now = bookSnapshot(p.candles, at, entry.tf);
+        if (now.seen > entry.seen) {
+          setBook({ ...entry, ...now });
+          void changeBook(demo, entry.id, now).catch(() => {});
+        }
+      }
+      if (at >= 20 && at < p.candles.time.length - 1) {
+        replayFull.current = p;
+        replayStart.current = at;
+        replayTo(at, false);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // ── Header actions ──
   const setTf = (next: Timeframe) => {
     if (split && !paneId && activeSide === "other") {
@@ -3870,6 +3954,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             <Rewind size={18} strokeWidth={1.8} aria-hidden="true" />
             <span>Replay</span>
           </button>
+          {!market && !paneId && (
+            <button type="button" className="tb-btn tb-icon" aria-label="Save to Model Book" data-tip="Save to Model Book: this chart, with a note" onClick={openBookForm}>
+              <BookMarked size={18} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          )}
           <span className="tb-sep" aria-hidden="true" />
           <button type="button" className="tb-btn tb-icon" aria-label="Undo" data-tip="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>
             <Undo2 size={18} strokeWidth={1.8} aria-hidden="true" />
@@ -4034,6 +4123,26 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
             <span className="rp-start" style={{ left: startX, height: "calc(100% - 26px)" }} aria-hidden="true">
               <span className="rp-start-tag">Replay from {fmtWhen(replayFull.current.candles.time[replayStart.current])}</span>
             </span>
+          )}
+          {book && book.symbol === symbol && book.exchange === exchange && (
+            <aside className="ct-book" aria-label="Model Book note">
+              <div className="ct-book-head">
+                <strong>
+                  {book.folder} · {bookDate(book.day)}
+                </strong>
+                <button type="button" aria-label="Close note" onClick={() => setBook(null)}>
+                  <X size={15} strokeWidth={2} aria-hidden="true" />
+                </button>
+              </div>
+              {book.note && <p>{book.note}</p>}
+              {/* Not while it plays: that would give the ending away. */}
+              {!replay && book.seen > 0 && book.best != null && book.worst != null && (
+                <p>
+                  Next {book.seen} {UNIT[book.tf]}: best +{book.best.toFixed(1)}%, worst {book.worst < 0 ? "−" : ""}
+                  {Math.abs(book.worst).toFixed(1)}%
+                </p>
+              )}
+            </aside>
           )}
           {replay?.phase === "select" && (
             // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut
@@ -4350,6 +4459,17 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         </div>
       </nav>
 
+      {bookForm && (
+        <BookDialog
+          title={`Save ${symbol} to Model Book`}
+          start={{ folder: "", note: "", shared: false, day: bookForm.day }}
+          days={bookForm}
+          demo={demo}
+          isAdmin={demo || Boolean(me?.isAdmin)}
+          onSave={saveToBook}
+          onClose={closeBookForm}
+        />
+      )}
       <PhoneNav
         section="chart"
         showThemes={(me ? seesThemes : themesHint) || demo}
@@ -4402,6 +4522,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                   <Layers size={28} strokeWidth={1.8} aria-hidden="true" />
                   <span>Object tree</span>
                 </button>
+                {!market && (
+                  <button type="button" className="mm-tile" onClick={openBookForm}>
+                    <BookMarked size={28} strokeWidth={1.8} aria-hidden="true" />
+                    <span>Model Book</span>
+                  </button>
+                )}
                 <button type="button" className="mm-tile" onClick={() => { setMenu(null); setSettingsOpen(true); }}>
                   <Settings size={28} strokeWidth={1.8} aria-hidden="true" />
                   <span>Chart settings</span>
