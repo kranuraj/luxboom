@@ -89,7 +89,7 @@ export type RsLine = "luxrs" | "dvrs";
 
 /** [flag, chip label, full name (tooltip and screen readers)] */
 export const RS_FLAGS: [RsFlag, string, string][] = [
-  ["rsNh", "RS line new high", "RS line new high: the RS line made a new 52-week high"],
+  ["rsNh", "RS NH", "RS line new high: the RS line made a new 52-week high"],
   ["rsBefore", "RS > P", "RS new high before price: the RS line made a new 52-week high while price did not"],
   ["bgStarted", "BG ↑", "Bullish background started: the Trend Score crossed above 20"],
   ["bg", "BG", "Bullish background: the Trend Score is above 20"],
@@ -97,13 +97,13 @@ export const RS_FLAGS: [RsFlag, string, string][] = [
   ["strongBull", "TS ↑60", "Strong bullish: the Trend Score crossed above 60"],
 ];
 
-/** The same conditions read off the DVRS line. The first two come first: who has just turned. */
+/** The same conditions read off the DVRS line, under the same short names, and one of its own (Avg ↑). */
 export const DVRS_FLAGS: [RsFlag, string, string][] = [
-  ["bgStarted", "Just green", "Just turned green: the first day the line is above a rising average"],
-  ["bg", "Green", "In the green zone: the line is above its average and the average is rising"],
-  ["lineUp", "Avg ↑", "Crossed above its average: the line turned from red to green that day"],
   ["rsNh", "RS NH", "RS line new high: the DVRS line made a new 52-week high"],
   ["rsBefore", "RS > P", "RS new high before price: the DVRS line made a new 52-week high while price did not"],
+  ["bgStarted", "BG ↑", "Bullish background started: the first day the line is above a rising average"],
+  ["bg", "BG", "Bullish background: the line is above its average and the average is rising"],
+  ["lineUp", "Avg ↑", "Crossed above its average: the line turned from red to green that day"],
   ["trendUp", "TS ↑0", "Trend turned up: the Trend Score crossed above 0"],
   ["strongBull", "TS ↑60", "Strong bullish: the Trend Score crossed above 60"],
 ];

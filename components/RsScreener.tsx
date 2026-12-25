@@ -44,12 +44,17 @@ import { quoteOf } from "@/lib/live-shared";
 import { fetchRs, type RsResult } from "@/lib/rs-query";
 import { MiniChartGrid, useViewMode, ViewToggle } from "@/components/MiniChartGrid";
 import { SiteFooter } from "@/components/SiteFooter";
-import { TimeframeSelect } from "@/components/TimeframeSelect";
+import { ChipSelect, TimeframeSelect } from "@/components/TimeframeSelect";
 import type { Exchange, Timeframe } from "@/lib/types";
 import "./rs.css";
 import { useProgressive } from "@/lib/progressive";
 
 const PAGE = 100;
+
+const RS_LINES: [RsLine, string][] = [
+  ["luxrs", "LuxRS"],
+  ["dvrs", "DVRS"],
+];
 
 type RsSortKey = "ts" | "ms" | "rsNh" | "rsBefore" | "bg" | "high" | "ema" | "vol" | "adr" | "rsi" | "tt" | RatingKey;
 
@@ -365,7 +370,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
         <SortHead label="TT" sortKey="tt" sort={sort} onSort={onSort} className="center" title="Minervini Trend Template: above the 50, 150 and 200-day averages in that order, 200-day rising, 30%+ above the 52W low, within 25% of the 52W high, RS Rating 70+" />
         <SortHead label="RS NH" sortKey="rsNh" sort={sort} onSort={onSort} className="center" title="RS line at a new 52-week high" />
         <SortHead label={<>RS &gt; P</>} sortKey="rsBefore" sort={sort} onSort={onSort} className="center" title="RS line new high before price" />
-        <SortHead label={dv ? "Zone" : "Background"} sortKey="bg" sort={sort} onSort={onSort} title={dv ? "Green: the line is above a rising average" : "Trend background"} />
+        <SortHead label="Background" sortKey="bg" sort={sort} onSort={onSort} title={dv ? "Bullish: the line is above a rising average" : "Trend background"} />
         <th
           scope="col"
           role="columnheader"
@@ -389,7 +394,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
     <p className="rs-foot">
       {dv ? (
         <>
-          DVRS: the line is the stock against {meta?.benchmarkName ?? benchmarkName}, with its 21-{weekly ? "week" : "day"} average. Green means the line is above a rising
+          DVRS: the line is the stock against {meta?.benchmarkName ?? benchmarkName}, with its 21-{weekly ? "week" : "day"} average. BG means the line is above a rising
           average. The Trend and Momentum Scores are worked out from the line itself. Each condition shows on the session it happened. For study, not a recommendation.
         </>
       ) : (
@@ -407,13 +412,6 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
     <div className="rs">
       {themes.panel}
       {canShare && <ShareDialog request={sharing} onClose={closeShare} />}
-      <div className="segmented rs-line" role="group" aria-label="RS indicator">
-        {(["luxrs", "dvrs"] as const).map((l) => (
-          <button key={l} type="button" aria-pressed={line === l} onClick={() => pickLine(l)}>
-            {l === "dvrs" ? "DVRS" : "LuxRS"}
-          </button>
-        ))}
-      </div>
       <div className="filters rs-filters" ref={filtersRef}>
         <label className="search">
           <span className="sr-only">Search stocks</span>
@@ -434,6 +432,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
         </label>
 
         <div className="chips rs-chips" role="group" aria-label="RS filters" ref={chipsRef}>
+          <ChipSelect name="RS indicator" title="Whose RS line the list reads: LuxRS or DVRS" options={RS_LINES} value={line} onChange={pickLine} />
           {onTimeframe && <TimeframeSelect value={timeframe} onChange={onTimeframe} />}
           <ViewToggle view={view} onChange={setView} />
           {exchange === "NSE" && (
@@ -671,12 +670,12 @@ function RsRowView({ row, ltp, demo, tag, ratings, dv }: { dv: boolean; row: RsR
       </td>
       <td role="cell">
         {row.bgStarted ? (
-          <span className="rs-bg started" title={dv ? "Turned green this session" : "Bullish background started this session"}>
-            {dv ? "Just green" : "Started"}
+          <span className="rs-bg started" title="Bullish background started this session">
+            Started
           </span>
         ) : row.bg ? (
-          <span className="rs-bg" title={dv ? "The line is above a rising average" : "Bullish background (Trend Score above 20)"}>
-            {dv ? "Green" : "Bullish"}
+          <span className="rs-bg" title={dv ? "Bullish background (the line is above a rising average)" : "Bullish background (Trend Score above 20)"}>
+            Bullish
           </span>
         ) : (
           <span className="rs-dash">—</span>

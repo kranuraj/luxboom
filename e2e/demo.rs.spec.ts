@@ -149,27 +149,38 @@ test("Scan tab: In many scans lists stocks in two or more, and each scan opens f
   await expect(page.locator(".scan-in")).toHaveCount(0);
 });
 
-test("LuxRS | DVRS: DVRS opens on stocks that just turned green, with its own conditions and the shared filters", async ({ page }) => {
+test("LuxRS / DVRS: DVRS opens on stocks whose background just started, with its own conditions and the shared filters", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/?tab=rs");
   await expect(rows(page).first()).toBeVisible();
-  const line = page.getByRole("group", { name: "RS indicator" });
   const filters = page.getByRole("group", { name: "RS filters" });
-  await expect(line.getByRole("button", { name: "LuxRS" })).toHaveAttribute("aria-pressed", "true");
-  await line.getByRole("button", { name: "DVRS" }).click();
-  await expect(filters.getByRole("button", { name: /^Just green/ })).toHaveAttribute("aria-pressed", "true");
+  const chip = filters.getByRole("button", { name: /^RS indicator/ });
+  const pick = async (name: string) => {
+    await chip.click();
+    await page.getByRole("menuitemradio", { name, exact: true }).click();
+  };
+  const started = filters.getByRole("button", { name: / – Bullish background started$/ });
+  const bg = filters.getByRole("button", { name: / – Bullish background$/ });
+  const oneLine = async () => expect((await page.locator(".rs-filters").boundingBox())!.height).toBeLessThan(80);
+  await expect(chip).toHaveText("LuxRS");
+  await oneLine();
+  await pick("DVRS");
+  await expect(chip).toHaveText("DVRS");
+  await expect(started).toHaveAttribute("aria-pressed", "true");
   await expect(rows(page).first()).toBeVisible();
+  await oneLine();
   const zones = await rows(page).evaluateAll((trs) => trs.map((tr) => tr.querySelector(".rs-bg")?.textContent?.trim()));
-  expect(zones.every((z) => z === "Just green")).toBe(true);
-  // The zone chip, a shared filter, and its own choices kept through a reload while LuxRS keeps its own.
-  await filters.getByRole("button", { name: /^Just green/ }).click();
-  await filters.getByRole("button", { name: /^Green/ }).click();
+  expect(zones.every((z) => z === "Started")).toBe(true);
+  // A shared filter, and its own choices kept through a reload while LuxRS keeps its own.
+  await started.click();
+  await bg.click();
   await filters.getByRole("button", { name: "FnO stocks only" }).click();
   await page.reload();
-  await expect(line.getByRole("button", { name: "DVRS" })).toHaveAttribute("aria-pressed", "true");
-  await expect(filters.getByRole("button", { name: /^Green/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(filters.getByRole("button", { name: /^Just green/ })).toHaveAttribute("aria-pressed", "false");
-  await line.getByRole("button", { name: "LuxRS" }).click();
+  await expect(chip).toHaveText("DVRS");
+  await expect(bg).toHaveAttribute("aria-pressed", "true");
+  await expect(started).toHaveAttribute("aria-pressed", "false");
+  await pick("LuxRS");
   await expect(filters.getByRole("button", { name: / – RS line new high$/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(filters.getByRole("button", { name: /^Just green/ })).toHaveCount(0);
+  await expect(filters.getByRole("button", { name: /^Avg ↑/ })).toHaveCount(0);
   await expect(filters.getByRole("button", { name: "FnO stocks only" })).toHaveAttribute("aria-pressed", "true");
 });
