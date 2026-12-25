@@ -495,7 +495,7 @@ export function Screener({
   }, []);
   const SETUP_TABS = TABS.filter(([v]) => v === "dot" || v === "breakout" || v === "rt" || v === "rs");
   const isSetup = pick === "dot" || pick === "breakout" || pick === "rt" || pick === "rs";
-  const section: PhoneSection = menuOpen || pick === "themes" || pick === "watch" ? "menu" : pick === "scan" ? "scan" : "setups";
+  const section: PhoneSection = menuOpen || pick === "watch" ? "menu" : pick === "scan" || pick === "themes" ? pick : "setups";
   const go = (t: Tab) => {
     setMenuOpen(false);
     selectTab(t);
@@ -512,6 +512,7 @@ export function Screener({
       }
       go(isSetup ? pick : last);
     },
+    themes: () => go("themes"),
     scan: () => go("scan"),
     chart: () => {
       // The chart's bottom bar then steps back to this list, already loaded.
@@ -670,14 +671,12 @@ export function Screener({
           ))}
         </div>
       )}
-      <PhoneNav section={section} isAdmin={isAdmin} on={phoneOn} leaving={LEAVING} />
+      <PhoneNav section={section} showThemes={showThemes} on={phoneOn} leaving={LEAVING} />
       <PhoneMenu
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
         isAdmin={isAdmin}
         demo={demo}
-        showThemes={showThemes}
-        onThemes={() => go("themes")}
         onWatch={() => go("watch")}
         top={menuTop}
       />

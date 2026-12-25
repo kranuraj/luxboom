@@ -86,7 +86,7 @@ test("phone app layout: tabs sit in a bottom bar, search opens from the top bar"
   const bar = page.getByRole("navigation", { name: "Sections" });
   const box = (await bar.boundingBox())!;
   expect(box.y + box.height).toBeGreaterThan(page.viewportSize()!.height - 40);
-  for (const name of ["Setups", "Chart", "Menu"]) await expect(bar.getByRole("button", { name, exact: true })).toBeVisible();
+  for (const name of ["Setups", "Chart", "Themes", "Scan", "Menu"]) await expect(bar.getByRole("button", { name, exact: true })).toBeVisible();
   const seg = page.getByRole("group", { name: "Setups" });
   // The search box is hidden until the icon opens it; closing clears it.
   const search = page.getByRole("searchbox", { name: "Search stocks" });
@@ -104,6 +104,9 @@ test("phone app layout: tabs sit in a bottom bar, search opens from the top bar"
   await page.getByRole("dialog", { name: "Menu" }).getByRole("button", { name: "Watch list" }).click();
   await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
   await expect(bar.getByRole("button", { name: "Menu" })).toHaveAttribute("aria-current", "page");
+  await bar.getByRole("button", { name: "Themes" }).click();
+  await expect(bar.getByRole("button", { name: "Themes" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("list", { name: /^Themes/ })).toBeVisible();
   await bar.getByRole("button", { name: "Setups" }).click();
   await expect(seg.getByRole("button", { name: "RT", exact: true })).toHaveAttribute("aria-pressed", "true");
   await bar.getByRole("button", { name: "Menu" }).click();

@@ -92,7 +92,7 @@ test("phone: each bottom bar icon moves once when its section is picked", async 
   const runs = async () => (await moved(page)).filter(([n]) => n.endsWith("script")).map(([, d]) => d);
   const item = (name: string) => page.locator(".pnav-item").and(page.getByLabel(name, { exact: true }));
   expect(await runs()).toEqual([]); // not while the page loads
-  for (const [name, times] of [["Scan", [600]], ["Menu", [260, 260, 260]], ["Setups", [380]]] as const) {
+  for (const [name, times] of [["Themes", [320, 320, 320, 320]], ["Scan", [600]], ["Menu", [260, 260, 260]], ["Setups", [380]]] as const) {
     await forget(page);
     await item(name).tap();
     await expect(item(name)).toHaveAttribute("aria-current", "page");
