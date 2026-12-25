@@ -80,22 +80,23 @@
 @media (prefers-reduced-motion: reduce) { .lt-panel, .lt-shade { animation: none; } }
 
 /* ── Calmer rows: colour in the figures themselves, not in boxes behind them ── */
-.stock-sub { display: flex; align-items: baseline; min-width: 0; max-width: 100%; margin-top: 1px; line-height: 16px; }
+.stock-sub { display: flex; align-items: baseline; min-width: 0; max-width: 100%; margin-top: 0; line-height: 16px; }
 .stock-sub:empty { display: none; }
-.stock-sub .company { display: block; flex: 0 1 auto; min-width: 2.5em; max-width: 100%; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--ink-3); }
-.stock-sub .theme-tags { flex: 0 0 auto; display: inline-flex; max-width: 62%; }
-.stock-sub .company + .theme-tags::before { content: "·"; margin: 0 1px 0 5px; color: var(--ink-3); font-size: 11.5px; }
+.stock-sub .theme-tags { flex: 0 1 auto; display: inline-flex; min-width: 0; max-width: 100%; }
+.stock-sub .ipo { flex: none; align-self: center; margin: 0; }
+.stock-sub .ipo + .theme-tags { margin-left: 5px; }
 :root .stock-sub .stock-theme-tag { display: inline-block; width: auto; max-width: 100%; margin: 0; padding: 0; background: none; font-size: 11.5px; font-weight: 550; line-height: 16px; vertical-align: baseline; overflow-x: clip; text-overflow: ellipsis; }
 :root .scr-table .stock-theme-tag { padding: 0; background: none; font-size: 11.5px; font-weight: 550; }
 @media (max-width: 759px) {
-  .stock-sub .company, :root .stock-sub .stock-theme-tag { font-size: 11px; }
+  :root .stock-sub .stock-theme-tag { font-size: 11px; }
 }
 @media (min-width: 760px) {
-  .list .row td { height: 54px; font-size: 13px; }
+  .list .row td { height: 46px; font-size: 13px; }
   .list .symbol, .list .c-date .stamp { font-size: 13px; }
 }
 @media (max-width: 759px) {
   .list .c-stock .symbol { line-height: 18px; }
+  .list .row td { height: 44px; }
 }
 :root .list .adr-pill, :root .list .rsi-pill { padding: 0; background: none; box-shadow: none; font-weight: 600; }
 :root .list .rsi-mid { font-weight: 500; }

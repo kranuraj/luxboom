@@ -617,11 +617,11 @@ function RsRowView({ row, ltp, demo, tag, ratings, has, dv }: { dv: boolean; has
         ) : null}
       </td>
       <td role="cell" className="c-stock">
-        <Link className="symbol" href={chartUrl(row.exchange, row.symbol)} prefetch={false} onClick={(e) => pickChart(e, row.exchange, row.symbol)}>
+        <Link className="symbol" title={row.name} href={chartUrl(row.exchange, row.symbol)} prefetch={false} onClick={(e) => pickChart(e, row.exchange, row.symbol)}>
           {row.symbol}
         </Link>
         <WatchStar demo={demo} exchange={row.exchange} symbol={row.symbol} />
-        <StockSub symbol={row.symbol} name={row.name} tag={tag} />
+        <StockSub tag={tag} />
       </td>
       {has.has("ltp") && (
         <td role="cell" className="c-close">

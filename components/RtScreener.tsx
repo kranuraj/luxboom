@@ -394,11 +394,11 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                           <span className={`rt-mark ${r.status}`} title={r.status === "bounced" ? "Bounced" : "Retesting"} />
                         </td>
                         <td role="cell" className="c-stock">
-                          <Link className="symbol" href={chartUrl(exchange, r.symbol, timeframe)} prefetch={false} onClick={(e) => pickChart(e, exchange, r.symbol, timeframe)}>
+                          <Link className="symbol" title={r.name} href={chartUrl(exchange, r.symbol, timeframe)} prefetch={false} onClick={(e) => pickChart(e, exchange, r.symbol, timeframe)}>
                             {r.symbol}
                           </Link>
                           <WatchStar demo={demo} exchange={exchange} symbol={r.symbol} />
-                          <StockSub symbol={r.symbol} name={r.name} tag={themes.tag(r.symbol)} />
+                          <StockSub tag={themes.tag(r.symbol)} />
                         </td>
                         {has.has("status") && (
                           <td role="cell" className="c-rt-status">

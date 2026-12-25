@@ -419,3 +419,25 @@ test("Themes search finds a theme and a stock; a stock opens its card", async ({
   await page.keyboard.press("Escape");
   await expect(card).toBeHidden();
 });
+
+test("a theme folds away without springing open for a moment", async ({ page }) => {
+  await page.goto("/?tab=themes");
+  const row = page.locator(".theme-row").nth(3);
+  await expect(page.locator(".state-days").first()).toBeVisible();
+  await row.click();
+  const panel = page.locator(".theme-reveal");
+  await expect(panel).toBeVisible();
+  await expect.poll(() => panel.evaluate((e) => e.getAnimations().length)).toBe(0);
+  const heights = await row.evaluate(async (r) => {
+    const box = document.querySelector(".theme-reveal")!;
+    const seen: number[] = [];
+    (r as HTMLElement).click();
+    while (box.isConnected && seen.length < 300) {
+      await new Promise(requestAnimationFrame);
+      if (box.isConnected) seen.push(box.getBoundingClientRect().height);
+    }
+    return seen;
+  });
+  expect(heights.length).toBeGreaterThan(3);
+  for (let i = 1; i < heights.length; i++) expect(heights[i], heights.join(" ")).toBeLessThanOrEqual(heights[i - 1] + 1);
+});

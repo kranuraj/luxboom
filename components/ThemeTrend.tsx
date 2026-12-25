@@ -132,7 +132,7 @@ export function Reveal({ open, children }: { open: boolean; children: ReactNode 
       { height: "0px", opacity: 0 },
       { height: tall, opacity: 1 },
     ];
-    const run = box.animate(open ? steps : steps.reverse(), { duration: open ? 420 : 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+    const run = box.animate(open ? steps : steps.reverse(), { duration: open ? 420 : 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: open ? "none" : "forwards" }); // closed, it stays closed until it is taken away
     if (!open) run.onfinish = () => setShown(false);
     return () => run.cancel();
   }, [open]);

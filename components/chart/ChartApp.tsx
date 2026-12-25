@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ActionType, DomPosition, dispose, init, OverlayMode, type Chart, type KLineData, type OverlayCreate } from "klinecharts";
 import { CopyGuard } from "@/components/CopyGuard";
+import { backToPage, replaceUrl, useBackCloses } from "@/lib/back";
 import { screenerHref } from "@/lib/kept";
 import { loadDrawings, saveMerged } from "@/lib/chart/drawings";
 import type { ChartPayload } from "@/lib/chart/payload";
@@ -2812,7 +2813,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         // No state of our own: Next.js then takes the new address as the page's. Passing its own state
         // (window.history.state) made it ignore the change, and its next refresh (say, a renewed sign-in
         // cookie) put the first chart's address back, and the first chart with it.
-        window.history.replaceState(null, "", url);
+        replaceUrl(url);
         document.title = `${sym} · Chart · LuxBoom`;
         post({ t: "stock", ex: res.payload.exchange, sym: res.payload.symbol });
       } else {
@@ -3676,6 +3677,16 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [alertLog, setAlertLog] = useState<AlertLog[]>([]);
   const [alertSeed, setAlertSeed] = useState<AlertSeed | null>(null);
+  // Phones: Back closes whatever is open over the chart, before it leaves the chart.
+  useBackCloses("panel", menu !== null || styleOf !== null || settingsOpen || themeOpen !== null || bookForm !== null || emojiOpen || alertSeed !== null, () => {
+    setMenu(null);
+    setStyleOf(null);
+    setSettingsOpen(false);
+    setThemeOpen(null);
+    setBookForm(null);
+    setEmojiOpen(false);
+    setAlertSeed(null);
+  });
   const seenLog = useRef<Set<number> | null>(null);
   const loadAlerts = useCallback(async () => {
     try {
@@ -3877,7 +3888,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           }
           if (window.history.length > 1 && fromScreener) {
             e.preventDefault();
-            router.back();
+            backToPage();
           }
         }}>
           <ArrowLeft size={20} strokeWidth={1.9} aria-hidden="true" />

@@ -6,6 +6,7 @@ import { Bookmark, BookMarked, CircleHelp, LayoutGrid, LogOut, Menu, Settings2, 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/actions";
+import { backToPage } from "@/lib/back";
 import { playIcon } from "@/lib/motion";
 import { cacheClear } from "@/lib/local-cache";
 import { forgetMeSnapshot } from "@/lib/client-data";
@@ -70,7 +71,7 @@ function backInstead(e: React.MouseEvent, id: PhoneSection) {
     if (!from || first.includes("/chart/") || sectionOf(from) !== id || window.history.length < 2) return;
     window.sessionStorage.removeItem(BACK_KEY);
     e.preventDefault();
-    window.history.back();
+    backToPage();
   } catch {
     // the link opens the list as usual
   }

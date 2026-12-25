@@ -16,6 +16,7 @@ import { TopBar } from "@/components/TopBar";
 import { freshnessNote, StaleNotice, UpdateClock } from "@/components/UpdateClock";
 import { cache, readMeSnapshot, FRESH_MS, loadFeed, loadWeeklyFeed, sharedMe, SIGNED_OUT, type Feed, type Me } from "@/lib/client-data";
 import { signOut } from "@/app/actions";
+import { replaceUrl } from "@/lib/back";
 import { DEFAULT_LOOKBACK_DAYS } from "@/lib/config";
 import { shortDate } from "@/lib/dates";
 import { useLiveOver } from "@/lib/live-prices";
@@ -117,7 +118,7 @@ export function ScreenerApp(props: Props) {
           if (!m.exchanges.includes(ex)) {
             const on = m.exchanges[0];
             setExchange(on);
-            window.history.replaceState(null, "", withExchange(on));
+            replaceUrl(withExchange(on));
             delete inFlight.current[ex];
             setLoading((l) => (l === ex ? null : l));
             if (!cache.feeds[on]) await load(on, { quiet });
@@ -166,7 +167,7 @@ export function ScreenerApp(props: Props) {
     if (ex === exchange) return;
     setExchange(ex);
     setError(null);
-    window.history.replaceState(null, "", withExchange(ex));
+    replaceUrl(withExchange(ex));
     if (!feeds[ex]) void load(ex);
   };
 
