@@ -9,8 +9,9 @@ import { pickChart } from "@/components/ChartPicker";
 import { AdrPill } from "@/components/AdrPill";
 import { RsiPill } from "@/components/RsiPill";
 import { ArrowUpRight, Check, ChevronDown, Info, RotateCcw, Search, Share2 } from "lucide-react";
-import { Fragment, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { publishList } from "@/lib/chart/list";
+import { ActiveFilters, activeFilters, FilterGroup, FilterPanel, FilterRow, FilterToggle, type ListColumn, StockSub, useListColumns } from "@/components/ListTools";
 import { EmaOrder } from "@/components/EmaOrder";
 import { SortHead } from "@/components/SortHead";
 import { isStacked } from "@/lib/ema";
@@ -58,6 +59,26 @@ const RS_LINES: [RsLine, string][] = [
 
 type RsSortKey = "ts" | "ms" | "rsNh" | "rsBefore" | "bg" | "high" | "ema" | "vol" | "adr" | "rsi" | "tt" | RatingKey;
 
+type RsCol = RsSortKey | "ltp" | "day";
+const PERIODS = RS_RATINGS.filter((r) => r.key !== "m12");
+const COLUMNS: ListColumn<RsCol>[] = [
+  { key: "ltp", label: "LTP", hint: "Last price", w: 84, pw: 76, usual: true, phone: true },
+  { key: "ts", label: "Trend", hint: "Trend Score, −100 to +100", w: 76, pw: 64, usual: true, phone: true },
+  { key: "ms", label: "Momentum", hint: "Momentum Score, −100 to +100", w: 64, pw: 58, usual: true },
+  { key: "m12", label: "RS", hint: "RS Rating, 1 to 99, against all stocks", w: 56, pw: 42, usual: true, phone: true },
+  ...PERIODS.map((r) => ({ key: r.key, label: r.key === "days" ? "RS days" : `RS ${r.label}`, hint: r.key === "days" ? "Days it beat the benchmark" : "RS Rating over that period", w: 56, pw: 56 })),
+  { key: "tt", label: "TT", hint: "Passes the Trend Template", w: 50, pw: 52 },
+  { key: "rsNh", label: "RS NH", hint: "RS line at a new 52-week high", w: 68, pw: 62 },
+  { key: "rsBefore", label: "RS > P", hint: "RS new high before price", w: 68, pw: 62 },
+  { key: "bg", label: "Background", hint: "The trend background, and crosses that day", w: 108, pw: 100, usual: true },
+  { key: "day", label: "Day vs market", hint: "Its move and the benchmark's", w: 128, pw: 132, usual: true },
+  { key: "high", label: "52W High", hint: "Distance from the 52-week high", w: 88, pw: 76, usual: true },
+  { key: "ema", label: "EMA order", hint: "10, 20, 50 and 200, highest first; green when stacked", w: 130, pw: 122 },
+  { key: "vol", label: "Volume", hint: "Against its usual volume", w: 54, pw: 52 },
+  { key: "adr", label: "ADR %", hint: "Average daily range", w: 74, pw: 70 },
+  { key: "rsi", label: "RSI", hint: "14-period RSI", w: 58, pw: 46 },
+];
+
 function rsValue(r: RsRow, key: RsSortKey): number | null {
   switch (key) {
     case "rsNh":
@@ -102,14 +123,6 @@ function signedPct(n: number | null | undefined, places = 2) {
 
 /** Bullish above 10, bearish below −10, neutral between, as in the indicator's table. */
 const scoreTone = (n: number | null) => (n == null ? "flat" : n > 10 ? "up" : n < -10 ? "down" : "flat");
-
-function shortName(name: string) {
-  const n = name.replace(/\s+(limited|ltd\.?)$/i, "").trim();
-  // No fixed cut: the column's own width decides, ending in "…" (CSS) only where the name runs out of room.
-  return n;
-}
-
-
 
 /** In the Trend Score menu: upward crosses, on the session the row belongs to. [flag, menu text, on the chip] */
 const TS_CROSSES: [RsFlag, string, string][] = [
@@ -158,8 +171,6 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
   const [stackedOnly, setStackedOnly] = useKept("rs.stackedOnly", false);
   const [rsi70Only, setRsi70Only] = useKept("rs.rsi70Only", false);
   const [sort, setSort] = useKept<SortState<RsSortKey>>("rs.sort", null);
-  // The 1M to 9M ratings and RS days as columns; a period that's filtered on shows either way.
-  const [periods, setPeriods] = useKept("rs.periods", false);
   const themes = useThemeTags({ demo, on: showThemes && exchange === "NSE", keep: "rs" });
   const { passes: inThemes } = themes;
   const onSort = (key: RsSortKey) => setSort((cur) => nextSort(cur, key));
@@ -232,6 +243,32 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
     themes.clear();
     setQuery("");
     setLimit(PAGE);
+  };
+
+  const set = (change: () => void) => () => {
+    change();
+    setLimit(PAGE);
+  };
+  const ratingOn = weekly ? undefined : cleanRatings(filters.ratings);
+  // The filters in use, beside the Filters button: a tap takes one off.
+  const active = activeFilters([
+    [filters.ts.mode !== "any", scoreLabel("TS", filters.ts) ?? "", () => update({ ts: { mode: "any" } })],
+    [filters.ms.mode !== "any", scoreLabel("MS", filters.ms) ?? "", () => update({ ms: { mode: "any" } })],
+    ...RS_RATINGS.map((r): [unknown, string, () => void] => [
+      ratingOn?.[r.key] != null,
+      `RS ${r.label} ${ratingOn?.[r.key]}${r.key === "days" ? "%" : ""}+`,
+      () => update({ ratings: cleanRatings({ ...ratingOn, [r.key]: undefined }) }),
+    ]),
+    ...flagsOf(line).map(([flag, label]): [unknown, string, () => void] => [filters.flags.includes(flag), label, () => toggleFlag(flag)]),
+    [fnoOnly && exchange === "NSE", "FnO", set(() => setFnoOnly(false))],
+    [stackedOnly, "Stacked EMAs", set(() => setStackedOnly(false))],
+    [rsi70Only, "RSI 70+", set(() => setRsi70Only(false))],
+    [themes.picked, themes.label, set(themes.clear)],
+  ]);
+  /** Every condition off, the usual one too: all stocks. (Reset brings the usual one back.) */
+  const clearAll = () => {
+    reset();
+    setFilters({ ...defaults, flags: [] });
   };
 
   const filtered = useMemo(
@@ -322,33 +359,13 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
   // Remembered, so a filter that leaves no stocks doesn't take the choice away.
   if (!daysSeen && result?.rows.some((r) => r.rsDays != null)) setDaysSeen(true);
   const hasDays = !weekly && (daysSeen || filters.ratings?.days != null);
-  const ratings = RS_RATINGS.filter((r) => !weekly && r.key !== "m12" && (r.key !== "days" || hasDays) && (periods || filters.ratings?.[r.key] != null || sort?.key === r.key));
+  const available = COLUMNS.filter((c) => !PERIODS.some((r) => r.key === c.key) || (!weekly && (c.key !== "days" || hasDays)));
+  // A period that's filtered on shows either way.
+  const cols = useListColumns<RsCol>("rs", available, { sorted: sort?.key, onHide: () => setSort(null), must: weekly ? [] : PERIODS.filter((r) => filters.ratings?.[r.key] != null).map((r) => r.key) });
+  const has = cols.on;
+  const ratings = PERIODS.filter((r) => has.has(r.key));
+  const periodKeys = available.filter((c) => PERIODS.some((r) => r.key === c.key)).map((c) => c.key);
 
-  // Column widths and labels, shared with the pinned copy of the labels on phones.
-  const columns = (
-    <colgroup>
-      <col className="col-mark" />
-      <col className="col-stock" />
-      <col className="col-rs-ltp" />
-      <col className="col-rs-score" />
-      <col className="col-rs-ms" />
-      <col className="col-rs-rating" />
-      {ratings.map((r) => (
-        <col key={r.key} className="col-rs-period" />
-      ))}
-      <col className="col-rs-flag" />
-      <col className="col-rs-flag" />
-      <col className="col-rs-flag" />
-      <col className="col-rs-bg" />
-      <col className="col-rs-day" />
-      <col className="col-rs-high" />
-      <col className="col-rs-ema" />
-      <col className="col-rs-vol" />
-      <col className="col-adr" />
-      <col className="col-rs-rsi" />
-      <col className="col-open" />
-    </colgroup>
-  );
   const header = (
     <thead className="results-head">
       <tr role="row">
@@ -358,32 +375,32 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
         <th scope="col" role="columnheader">
           Stock
         </th>
-        <th scope="col" role="columnheader" className="right">
-          <LtpHead live={live} />
-        </th>
-        <SortHead label="Trend" sortKey="ts" sort={sort} onSort={onSort} className="right" title={dv ? "Trend Score of the DVRS line, −100 to +100" : "Trend Score, −100 to +100"} />
-        <SortHead label="Mom." sortKey="ms" sort={sort} onSort={onSort} className="right" title={dv ? "Momentum Score of the DVRS line, −100 to +100" : "Momentum Score, (RSI − 50) × 2"} />
-        <SortHead label="RS" sortKey="m12" sort={sort} onSort={onSort} className="right" title="RS Rating 1–99: price change vs the RS benchmark over 3, 6, 9 and 12 months (latest quarter counted twice), ranked against all stocks" />
+        {has.has("ltp") && <th scope="col" role="columnheader" className="right"><LtpHead live={live} /></th>}
+        {has.has("ts") && <SortHead label="Trend" sortKey="ts" sort={sort} onSort={onSort} className="right" title={dv ? "Trend Score of the DVRS line, −100 to +100" : "Trend Score, −100 to +100"} />}
+        {has.has("ms") && <SortHead label="Mom." sortKey="ms" sort={sort} onSort={onSort} className="right" title={dv ? "Momentum Score of the DVRS line, −100 to +100" : "Momentum Score, (RSI − 50) × 2"} />}
+        {has.has("m12") && <SortHead label="RS" sortKey="m12" sort={sort} onSort={onSort} className="right" title="RS Rating 1–99: price change vs the RS benchmark over 3, 6, 9 and 12 months (latest quarter counted twice), ranked against all stocks" />}
         {ratings.map((r) => (
           <SortHead key={r.key} label={r.label} sortKey={r.key} sort={sort} onSort={onSort} className="right" title={r.name} />
         ))}
-        <SortHead label="TT" sortKey="tt" sort={sort} onSort={onSort} className="center" title="Minervini Trend Template: above the 50, 150 and 200-day averages in that order, 200-day rising, 30%+ above the 52W low, within 25% of the 52W high, RS Rating 70+" />
-        <SortHead label="RS NH" sortKey="rsNh" sort={sort} onSort={onSort} className="center" title="RS line at a new 52-week high" />
-        <SortHead label={<>RS &gt; P</>} sortKey="rsBefore" sort={sort} onSort={onSort} className="center" title="RS line new high before price" />
-        <SortHead label="Background" sortKey="bg" sort={sort} onSort={onSort} title={dv ? "Bullish: the line is above a rising average" : "Trend background"} />
-        <th
-          scope="col"
-          role="columnheader"
-          className="right"
-          title={`Stock % change / benchmark % change that ${timeframe === "W" ? "week" : "day"}`}
-        >
-          {timeframe === "W" ? "Week vs mkt" : "Day vs mkt"}
-        </th>
-        <SortHead label="52W High" sortKey="high" sort={sort} onSort={onSort} className="right" />
-        <SortHead label="EMA order" sortKey="ema" sort={sort} onSort={onSort} />
-        <SortHead label="Vol" sortKey="vol" sort={sort} onSort={onSort} className="right" />
-        <SortHead label="ADR %" sortKey="adr" sort={sort} onSort={onSort} className="right" />
-        <SortHead label="RSI" sortKey="rsi" sort={sort} onSort={onSort} className="right" />
+        {has.has("tt") && <SortHead label="TT" sortKey="tt" sort={sort} onSort={onSort} className="center" title="Minervini Trend Template: above the 50, 150 and 200-day averages in that order, 200-day rising, 30%+ above the 52W low, within 25% of the 52W high, RS Rating 70+" />}
+        {has.has("rsNh") && <SortHead label="RS NH" sortKey="rsNh" sort={sort} onSort={onSort} className="center" title="RS line at a new 52-week high" />}
+        {has.has("rsBefore") && <SortHead label={<>RS &gt; P</>} sortKey="rsBefore" sort={sort} onSort={onSort} className="center" title="RS line new high before price" />}
+        {has.has("bg") && <SortHead label="Background" sortKey="bg" sort={sort} onSort={onSort} title={dv ? "Bullish: the line is above a rising average" : "Trend background"} />}
+        {has.has("day") && (
+          <th
+            scope="col"
+            role="columnheader"
+            className="right"
+            title={`Stock % change / benchmark % change that ${timeframe === "W" ? "week" : "day"}`}
+          >
+            {timeframe === "W" ? "Week vs mkt" : "Day vs mkt"}
+          </th>
+        )}
+        {has.has("high") && <SortHead label="52W High" sortKey="high" sort={sort} onSort={onSort} className="right" />}
+        {has.has("ema") && <SortHead label="EMA order" sortKey="ema" sort={sort} onSort={onSort} />}
+        {has.has("vol") && <SortHead label="Vol" sortKey="vol" sort={sort} onSort={onSort} className="right" />}
+        {has.has("adr") && <SortHead label="ADR %" sortKey="adr" sort={sort} onSort={onSort} className="right" />}
+        {has.has("rsi") && <SortHead label="RSI" sortKey="rsi" sort={sort} onSort={onSort} className="right" />}
         <th scope="col" role="columnheader" className="c-open-head">
           <span className="sr-only">Open chart</span>
         </th>
@@ -434,68 +451,52 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
         <div className="chips rs-chips" role="group" aria-label="RS filters" ref={chipsRef}>
           <ChipSelect name="RS indicator" title="Whose RS line the list reads: LuxRS or DVRS" options={RS_LINES} value={line} onChange={pickLine} />
           {onTimeframe && <TimeframeSelect value={timeframe} onChange={onTimeframe} />}
+          <FilterPanel active={active} found={result ? filtered.length : undefined} onClear={clearAll}>
+            <FilterGroup title="Scores">
+              <FilterRow>
+                <ScoreMenu
+                  label="Trend Score"
+                  short="TS"
+                  options={TS_OPTIONS}
+                  value={filters.ts}
+                  onChange={(ts) => update(ts.mode === "any" ? { ts, flags: filters.flags.filter((f) => !TS_CROSSES.some(([c]) => c === f)) } : { ts })}
+                  crosses={TS_CROSSES}
+                  crossed={filters.flags}
+                  onCross={toggleFlag}
+                />
+                <ScoreMenu label="Momentum Score" short="MS" options={MS_OPTIONS} value={filters.ms} onChange={(ms) => update({ ms })} />
+                {!weekly && (
+                  <RatingMenu
+                    value={filters.ratings}
+                    days={hasDays}
+                    columns={periodKeys.every((k) => has.has(k))}
+                    onColumns={(show) => cols.setMany(periodKeys, show)}
+                    onChange={(r) => update({ ratings: r })}
+                  />
+                )}
+              </FilterRow>
+            </FilterGroup>
+            <FilterGroup title={dv ? "DVRS line, on that day" : "RS line, on that day"}>
+              {flagsOf(line)
+                .filter(([flag]) => !TS_CROSSES.some(([c]) => c === flag))
+                .map(([flag, label, hint]) => (
+                  <FilterToggle key={flag} label={label} name={`${label} – ${hint.split(":")[0]}`} hint={hint} on={filters.flags.includes(flag)} onChange={() => toggleFlag(flag)} />
+                ))}
+            </FilterGroup>
+            <FilterGroup title="Show only">
+              {exchange === "NSE" && <FilterToggle label="FnO" name="FnO stocks only" hint="Has futures and options on NSE" on={fnoOnly} onChange={set(() => setFnoOnly((v) => !v))} />}
+              <FilterToggle label="Stacked EMAs" hint="10 above 20 above 50 above 200" on={stackedOnly} onChange={set(() => setStackedOnly((v) => !v))} />
+              <FilterToggle label="RSI 70+" hint="Closed above 70 for the first time that day" on={rsi70Only} onChange={set(() => setRsi70Only((v) => !v))} />
+            </FilterGroup>
+            {themes.ready && (
+              <FilterGroup title="Narrow by">
+                <FilterRow>{themes.filter(() => setLimit(PAGE))}</FilterRow>
+              </FilterGroup>
+            )}
+          </FilterPanel>
+          {view === "table" && cols.button}
           <ViewToggle view={view} onChange={setView} />
-          {exchange === "NSE" && (
-            <button
-              type="button"
-              className="chip"
-              aria-pressed={fnoOnly}
-              title="FnO: only stocks with futures & options on NSE"
-              aria-label="FnO stocks only"
-              onClick={() => {
-                setFnoOnly((v) => !v);
-                setLimit(PAGE);
-              }}
-            >
-              FnO
-            </button>
-          )}
-          <button
-            type="button"
-            className="chip"
-            aria-pressed={stackedOnly}
-            title="Stacked EMAs: 10 › 20 › 50 › 200"
-            onClick={() => {
-              setStackedOnly((v) => !v);
-              setLimit(PAGE);
-            }}
-          >
-            Stacked EMAs
-          </button>
-          <button
-            type="button"
-            className="chip"
-            aria-pressed={rsi70Only}
-            title="RSI (14) closed above 70 for the first time that day"
-            onClick={() => {
-              setRsi70Only((v) => !v);
-              setLimit(PAGE);
-            }}
-          >
-            70+
-          </button>
-          <ScoreMenu
-            label="Trend Score"
-            short="TS"
-            options={TS_OPTIONS}
-            value={filters.ts}
-            onChange={(ts) => update(ts.mode === "any" ? { ts, flags: filters.flags.filter((f) => !TS_CROSSES.some(([c]) => c === f)) } : { ts })}
-            crosses={TS_CROSSES}
-            crossed={filters.flags}
-            onCross={toggleFlag}
-          />
-          <ScoreMenu label="Momentum Score" short="MS" options={MS_OPTIONS} value={filters.ms} onChange={(ms) => update({ ms })} />
-          {!weekly && <RatingMenu value={filters.ratings} days={hasDays} columns={periods} onColumns={setPeriods} onChange={(r) => update({ ratings: r })} />}
-          <span className="chip-sep" aria-hidden="true" />
-          {flagsOf(line).filter(([flag]) => !TS_CROSSES.some(([c]) => c === flag)).map(([flag, label, hint]) => {
-            const on = filters.flags.includes(flag);
-            return (
-              <button key={flag} type="button" className="chip" aria-pressed={on} title={hint} aria-label={`${label} – ${hint.split(":")[0]}`} onClick={() => toggleFlag(flag)}>
-                {label}
-              </button>
-            );
-          })}
-          {themes.filter(() => setLimit(PAGE))}
+          <ActiveFilters active={active} />
           {!isDefault && (
             <button type="button" className="chip rs-clear" aria-label="Reset" title="Reset filters" onClick={reset}>
               <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />
@@ -536,10 +537,10 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
           </>
         ) : (
           <div className={loading ? "table-frame rs-frame is-loading" : "table-frame rs-frame"} data-scrolled={edges.scrolled} data-end={edges.end}>
-            <div className="table-scroll" ref={scroller} onScroll={measure}>
-              <table className="list" role="table" data-tab="rs" style={ratings.length ? ({ "--rs-more": `${ratings.length * 56}px` } as CSSProperties) : undefined} data-more={ratings.length > 0 || undefined}>
+            <div className="table-scroll" data-wide={cols.wide} ref={scroller} onScroll={measure}>
+              <table className="list" role="table" data-tab="rs" style={cols.style}>
                 <caption className="sr-only">RS screener results, {filtered.length} rows over the last sessions</caption>
-                {columns}
+                {cols.cols}
                 {header}
                 <tbody>
                   {visible.map((row, i) => {
@@ -548,7 +549,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
                       <Fragment key={`${row.symbol}-${row.day}`}>
                         {newGroup && (
                           <tr className="group-row" role="row">
-                            <th colSpan={17 + ratings.length} scope="colgroup" role="rowheader">
+                            <th colSpan={cols.span} scope="colgroup" role="rowheader">
                               <span className="group-label">
                                 <span className="stamp">{dayLabel(row.day, today, true)}</span>
                                 <span className="group-count rs">
@@ -569,7 +570,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
                             </th>
                           </tr>
                         )}
-                        <RsRowView row={row} ltp={quoteOf(live, row.symbol)?.[0] ?? row.ltp} demo={demo} tag={themes.tag(row.symbol)} ratings={ratings} dv={dv} />
+                        <RsRowView row={row} ltp={quoteOf(live, row.symbol)?.[0] ?? row.ltp} demo={demo} tag={themes.tag(row.symbol)} ratings={ratings} has={has} dv={dv} />
                       </Fragment>
                     );
                   })}
@@ -604,7 +605,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
   );
 }
 
-function RsRowView({ row, ltp, demo, tag, ratings, dv }: { dv: boolean; row: RsRow; ltp: number | null; demo: boolean; tag: ReactNode; ratings: typeof RS_RATINGS }) {
+function RsRowView({ row, ltp, demo, tag, ratings, has, dv }: { dv: boolean; has: Set<RsCol>; row: RsRow; ltp: number | null; demo: boolean; tag: ReactNode; ratings: typeof RS_RATINGS }) {
   const rel = row.dayChange != null && row.marketChange != null ? row.dayChange - row.marketChange : null;
   return (
     <tr className="row" role="row" onClick={(e) => pickChart(e, row.exchange, row.symbol)}>
@@ -620,37 +621,37 @@ function RsRowView({ row, ltp, demo, tag, ratings, dv }: { dv: boolean; row: RsR
           {row.symbol}
         </Link>
         <WatchStar demo={demo} exchange={row.exchange} symbol={row.symbol} />
-        {row.name !== row.symbol && (
-          <>
-            <span className="company">{row.name}</span>
-            <span className="company-short" title={row.name}>
-              {shortName(row.name)}
-            </span>
-          </>
-        )}
-        {tag}
+        <StockSub symbol={row.symbol} name={row.name} tag={tag} />
       </td>
-      <td role="cell" className="c-close">
-        {ltp == null ? "—" : `₹${price.format(ltp)}`}
-      </td>
-      <td role="cell" className={`c-num rs-score ${scoreTone(row.ts)}`}>
-        {row.ts == null ? (
-          "—"
-        ) : (
-          <>
-            <span className="rs-sym" aria-hidden="true">
-              {trendSymbol(row.ts)}
-            </span>
-            {row.ts.toFixed(1)}
-          </>
-        )}
-      </td>
-      <td role="cell" className={`c-num rs-score ${scoreTone(row.ms)}`}>
-        {row.ms == null ? "—" : row.ms.toFixed(1)}
-      </td>
-      <td role="cell" className={`c-num rs-score ${row.rsRating == null ? "" : row.rsRating >= 80 ? "metric-hot" : ""}`}>
-        {row.rsRating ?? "—"}
-      </td>
+      {has.has("ltp") && (
+        <td role="cell" className="c-close">
+          {ltp == null ? "—" : `₹${price.format(ltp)}`}
+        </td>
+      )}
+      {has.has("ts") && (
+        <td role="cell" className={`c-num rs-score ${scoreTone(row.ts)}`}>
+          {row.ts == null ? (
+            "—"
+          ) : (
+            <>
+              <span className="rs-sym" aria-hidden="true">
+                {trendSymbol(row.ts)}
+              </span>
+              {row.ts.toFixed(1)}
+            </>
+          )}
+        </td>
+      )}
+      {has.has("ms") && (
+        <td role="cell" className={`c-num rs-score ${scoreTone(row.ms)}`}>
+          {row.ms == null ? "—" : row.ms.toFixed(1)}
+        </td>
+      )}
+      {has.has("m12") && (
+        <td role="cell" className={`c-num rs-score ${row.rsRating == null ? "" : row.rsRating >= 80 ? "metric-hot" : ""}`}>
+          {row.rsRating ?? "—"}
+        </td>
+      )}
       {ratings.map(({ key, steps }) => {
         const v = ratingOf(row, key);
         return (
@@ -659,62 +660,82 @@ function RsRowView({ row, ltp, demo, tag, ratings, dv }: { dv: boolean; row: RsR
           </td>
         );
       })}
-      <td role="cell" className="c-num center">
-        <Tick on={Boolean(row.tt)} label="Passes the Trend Template" />
-      </td>
-      <td role="cell" className="c-num center">
-        <Tick on={row.rsNh} label="RS line new high" />
-      </td>
-      <td role="cell" className="c-num center">
-        <Tick on={row.rsBefore} label="RS new high before price" />
-      </td>
-      <td role="cell">
-        {row.bgStarted ? (
-          <span className="rs-bg started" title="Bullish background started this session">
-            Started
-          </span>
-        ) : row.bg ? (
-          <span className="rs-bg" title={dv ? "Bullish background (the line is above a rising average)" : "Bullish background (Trend Score above 20)"}>
-            Bullish
-          </span>
-        ) : (
-          <span className="rs-dash">—</span>
-        )}
-        {row.strongBull && (
-          <span className="rs-event strong" title="Trend Score crossed above 60">
-            60↑
-          </span>
-        )}
-        {row.lineUp && !row.strongBull && !row.trendUp && (
-          <span className="rs-event" title="The line crossed above its average">
-            Avg↑
-          </span>
-        )}
-        {row.trendUp && !row.strongBull && (
-          <span className="rs-event" title="Trend Score crossed above 0">
-            0↑
-          </span>
-        )}
-      </td>
-      <td role="cell" className={rel == null ? "c-num" : rel > 0 ? "c-num up" : rel < 0 ? "c-num down" : "c-num"}>
-        {signedPct(row.dayChange)}
-        <span className="rs-mkt"> / {signedPct(row.marketChange)}</span>
-      </td>
-      <td role="cell" className="c-num">
-        {row.fromHigh52 == null ? "—" : row.fromHigh52 > -0.05 ? "At high" : signedPct(row.fromHigh52)}
-      </td>
-      <td role="cell" className="c-ema">
-        <EmaOrder order={row.emaOrder} />
-      </td>
-      <td role="cell" className={row.rvol != null && row.rvol >= 2 ? "c-vol metric-hot" : "c-vol"}>
-        {row.rvol == null ? "—" : `${row.rvol.toFixed(1)}×`}
-      </td>
-      <td role="cell" className="c-num">
-        <AdrPill value={row.adrPct} />
-      </td>
-      <td role="cell" className="c-num">
-        <RsiPill value={row.rsi} />
-      </td>
+      {has.has("tt") && (
+        <td role="cell" className="c-num center">
+          <Tick on={Boolean(row.tt)} label="Passes the Trend Template" />
+        </td>
+      )}
+      {has.has("rsNh") && (
+        <td role="cell" className="c-num center">
+          <Tick on={row.rsNh} label="RS line new high" />
+        </td>
+      )}
+      {has.has("rsBefore") && (
+        <td role="cell" className="c-num center">
+          <Tick on={row.rsBefore} label="RS new high before price" />
+        </td>
+      )}
+      {has.has("bg") && (
+        <td role="cell">
+          {row.bgStarted ? (
+            <span className="rs-bg started" title="Bullish background started this session">
+              Started
+            </span>
+          ) : row.bg ? (
+            <span className="rs-bg" title={dv ? "Bullish background (the line is above a rising average)" : "Bullish background (Trend Score above 20)"}>
+              Bullish
+            </span>
+          ) : (
+            <span className="rs-dash">—</span>
+          )}
+          {row.strongBull && (
+            <span className="rs-event strong" title="Trend Score crossed above 60">
+              60↑
+            </span>
+          )}
+          {row.lineUp && !row.strongBull && !row.trendUp && (
+            <span className="rs-event" title="The line crossed above its average">
+              Avg↑
+            </span>
+          )}
+          {row.trendUp && !row.strongBull && (
+            <span className="rs-event" title="Trend Score crossed above 0">
+              0↑
+            </span>
+          )}
+        </td>
+      )}
+      {has.has("day") && (
+        <td role="cell" className={rel == null ? "c-num" : rel > 0 ? "c-num up" : rel < 0 ? "c-num down" : "c-num"}>
+          {signedPct(row.dayChange)}
+          <span className="rs-mkt"> / {signedPct(row.marketChange)}</span>
+        </td>
+      )}
+      {has.has("high") && (
+        <td role="cell" className="c-num">
+          {row.fromHigh52 == null ? "—" : row.fromHigh52 > -0.05 ? "At high" : signedPct(row.fromHigh52)}
+        </td>
+      )}
+      {has.has("ema") && (
+        <td role="cell" className="c-ema">
+          <EmaOrder order={row.emaOrder} />
+        </td>
+      )}
+      {has.has("vol") && (
+        <td role="cell" className={row.rvol != null && row.rvol >= 2 ? "c-vol metric-hot" : "c-vol"}>
+          {row.rvol == null ? "—" : `${row.rvol.toFixed(1)}×`}
+        </td>
+      )}
+      {has.has("adr") && (
+        <td role="cell" className="c-num">
+          <AdrPill value={row.adrPct} />
+        </td>
+      )}
+      {has.has("rsi") && (
+        <td role="cell" className="c-num">
+          <RsiPill value={row.rsi} />
+        </td>
+      )}
       <td role="cell" className="c-open">
         <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" />
       </td>
@@ -908,7 +929,7 @@ function ScoreMenu({
           setOpen((o) => !o);
         }}
       >
-        {active ?? short}
+        {active ?? label}
         <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />
       </button>
       {open && (
