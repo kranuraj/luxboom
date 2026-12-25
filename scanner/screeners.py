@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 import requests
 
+import patterns
 import screener_data
 import volume_gap
 
@@ -558,6 +559,10 @@ def run(screener: dict, data: dict[str, pd.DataFrame]) -> list[tuple[str, dict]]
                     hits.append((sym, info))
             elif builtin == "volgap":
                 info = volume_gap.hit(df, newest)
+                if info is not None:
+                    hits.append((sym, info))
+            elif builtin in patterns.KINDS:
+                info = patterns.hit(df, builtin, newest)
                 if info is not None:
                     hits.append((sym, info))
             elif builtin in ("vcp_forming", "vcp_breakout"):
