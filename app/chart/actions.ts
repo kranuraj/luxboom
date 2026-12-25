@@ -3,6 +3,7 @@
 import { chartAccess, demoChart, loadChart, loadMinis, loadReplay, replayAccess, SYMBOL_RE } from "@/lib/chart/build";
 import type { ChartPayload } from "@/lib/chart/payload";
 import { isDemo } from "@/lib/config";
+import { cleanAverage, lineAverage, type LineAverage } from "@/lib/chart/dvrs";
 import { cleanSqueeze, squeeze, type SqueezeParams } from "@/lib/chart/squeeze";
 import { line } from "@/lib/chart/compose";
 import { anchoredVwap, volumeProfile, type Bars, type Profile } from "@/lib/chart/volume-tools";
@@ -135,6 +136,18 @@ export async function squeezeFor(
   if (!isDemo && (await chartAccess()) !== "ok") return { ok: false };
   const s = squeeze(candles, cleanSqueeze(params));
   return { ok: true, sqz: { mom: line(s.mom), col: s.col, dot: s.dot } };
+}
+
+/** DVRS with a member's own average, on the line their chart already shows. Same access rules as the chart. */
+export async function dvrsAverageFor(
+  rs: (number | null)[],
+  average: Partial<LineAverage>,
+): Promise<{ ok: true; dvrs: { avg: (number | null)[]; up: number[]; down: number[] } } | { ok: false }> {
+  if (!Array.isArray(rs) || rs.length > 20_000 || !rs.every((v) => v === null || (typeof v === "number" && Number.isFinite(v)))) return { ok: false };
+  if (!isDemo && (await chartAccess()) !== "ok") return { ok: false };
+  const a = lineAverage(rs.map((v) => v ?? NaN), cleanAverage(average));
+  const at = (flags: boolean[]) => flags.flatMap((f, i) => (f ? [i] : []));
+  return { ok: true, dvrs: { avg: line(a.avg), up: at(a.up), down: at(a.down) } };
 }
 
 /**

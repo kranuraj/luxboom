@@ -13,6 +13,7 @@ function ask<K extends keyof Ask>(fn: K) {
 
 export const chartData = ask("chartData");
 export const chartReplay = ask("chartReplay");
+export const dvrsAverageFor = ask("dvrsAverageFor");
 export const earningsFor = ask("earningsFor");
 export const splitsFor = ask("splitsFor");
 export const squeezeFor = ask("squeezeFor");

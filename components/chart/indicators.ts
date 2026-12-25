@@ -10,6 +10,13 @@ import type { Palette } from "./palette";
 
 export interface BoomOptions {
   emas: [boolean, boolean, boolean, boolean];
+  /** DVRS: which parts show, and the average of its line. */
+  dvrsAvgOn: boolean;
+  dvrsNewHigh: boolean;
+  dvrsBefore: boolean;
+  dvrsCross: boolean;
+  dvrsType: "ema" | "sma";
+  dvrsLength: number;
   volumeCandles: boolean;
   signals: boolean;
   breakout: boolean;
@@ -160,6 +167,12 @@ export const TABLE_ROWS: { id: TableRow; label: string }[] = [
 ];
 
 export const DEFAULT_BOOM: BoomOptions = {
+  dvrsAvgOn: true,
+  dvrsNewHigh: true,
+  dvrsBefore: true,
+  dvrsCross: true,
+  dvrsType: "ema",
+  dvrsLength: 21,
   emas: [true, true, true, true],
   volumeCandles: true,
   signals: true,
@@ -1072,6 +1085,105 @@ function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis
   return true;
 }
 
+// ── DVRS (own pane) ──────────────────────────────────────────────────────────
+
+/** The plain RS line, green above its average and red below, with its crosses and new highs. */
+function drawDvrs({ ctx, indicator, visibleRange, bounding, xAxis, yAxis }: IndicatorDrawParams): boolean {
+  const ext = indicator.extendData as Extend | undefined;
+  const d = ext?.p.dvrs;
+  if (!ext || !d) return true;
+  const { pal, compact } = ext;
+  const { from, to } = visibleRange;
+  const x = (i: number) => xAxis.convertToPixel(i);
+  const y = (v: number) => yAxis.convertToPixel(v);
+  const { rs, avg } = d;
+  const show = ext.boom;
+  const inView = (i: number) => i >= from - 1 && i <= to;
+  // Filled between the line and its average, split where they cross.
+  const piece = (up: boolean, pts: [number, number][]) => {
+    ctx.fillStyle = up ? pal.dvrsAbove : pal.dvrsBelow;
+    ctx.beginPath();
+    pts.forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+    ctx.closePath();
+    ctx.fill();
+  };
+  if (show.dvrsAvgOn) for (let i = Math.max(from, 1); i < Math.min(to + 1, rs.length); i++) {
+    const a0 = rs[i - 1], a1 = rs[i], b0 = avg[i - 1], b1 = avg[i];
+    if (a0 === null || a1 === null || b0 === null || b1 === null) continue;
+    const d0 = a0 - b0, d1 = a1 - b1;
+    const x0 = x(i - 1), x1 = x(i);
+    if (d0 * d1 >= 0) piece(d0 + d1 >= 0, [[x0, y(a0)], [x1, y(a1)], [x1, y(b1)], [x0, y(b0)]]);
+    else {
+      const t = d0 / (d0 - d1);
+      const mid: [number, number] = [x0 + (x1 - x0) * t, y(a0 + (a1 - a0) * t)];
+      piece(d0 > 0, [[x0, y(a0)], mid, [x0, y(b0)]]);
+      piece(d1 > 0, [mid, [x1, y(a1)], [x1, y(b1)]]);
+    }
+  }
+  const strong = (i: number) => rs[i] === null || avg[i] === null || rs[i]! >= avg[i]!;
+  if (show.dvrsAvgOn) strokeSeries(ctx, avg, from, to, x, y, pal.dvrsAvg, lw(ext, "dvrsAvg"));
+  strokeSeries(ctx, rs, from, to, x, y, (i) => (strong(i) ? pal.dvrsLine : pal.dvrsWeak), lw(ext, "dvrsLine"));
+
+  // Crosses: ▲ under the line when it goes above its average, ▼ over it when it goes below.
+  const arrow = (i: number, up: boolean) => {
+    const v = rs[i];
+    if (!inView(i) || v === null) return;
+    const s = compact ? 3 : 3.5;
+    const tip = y(v) + (up ? 6 : -6);
+    ctx.fillStyle = up ? pal.dvrsUp : pal.dvrsDown;
+    ctx.beginPath();
+    ctx.moveTo(x(i), tip);
+    ctx.lineTo(x(i) - s, tip + (up ? 1 : -1) * s * 1.7);
+    ctx.lineTo(x(i) + s, tip + (up ? 1 : -1) * s * 1.7);
+    ctx.closePath();
+    ctx.fill();
+  };
+  if (show.dvrsCross) {
+    for (const i of d.up) arrow(i, true);
+    for (const i of d.down) arrow(i, false);
+  }
+
+  // One dot per bar: pink while the price has not made its own new high, else green.
+  const size = (id: string) => (3 + 0.8 * ((ext.styles.widths[id] ?? 2) - 1)) * (compact ? 0.8 : 1);
+  const before = new Set(d.beforePrice);
+  for (const i of d.newHigh) {
+    if (!inView(i) || rs[i] === null) continue;
+    const early = show.dvrsBefore && before.has(i);
+    if (!early && !show.dvrsNewHigh) continue;
+    dot(ctx, x(i), y(rs[i]!), size(early ? "dvrsBefore" : "dvrsNewHigh"), early ? pal.dvrsBefore : pal.dvrsNewHigh);
+  }
+
+  // The latest value: a ring, with the RS Rating beside it.
+  const last = rs.length - 1;
+  const ring = compact ? 8 : 10;
+  if (inView(last) && rs[last] !== null) {
+    const color = strong(last) ? pal.dvrsLine : pal.dvrsWeak;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.globalAlpha = 0.6;
+    ctx.beginPath();
+    ctx.arc(x(last), y(rs[last]!), ring, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    if (d.rating !== null) {
+      ctx.font = `700 ${compact ? 10 : 11}px ${FONT}`;
+      ctx.fillStyle = color;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(d.rating), x(last) + ring + 4, y(rs[last]!));
+    }
+  }
+
+  let room = 0;
+  if (d.rating !== null) {
+    const r = d.rating;
+    const cells: Cell[] = [{ label: "RS Rating", value: String(r), color: r >= 70 ? pal.bull : r < 30 ? pal.bear : pal.neutral }];
+    room = drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact), 0, compact);
+  }
+  needRoom("LUXDVRS", room + ring + 6);
+  return true;
+}
+
 // ── LuxVol (own pane) ────────────────────────────────────────────────────────
 
 const short = (v: number) =>
@@ -1654,6 +1766,22 @@ export function registerLuxIndicators() {
       return data.map((_, i) => ({ rs: r?.rs[i] ?? undefined, fast: r?.fast[i] ?? undefined, slow: r?.slow[i] ?? undefined }));
     },
     draw: drawRs,
+  });
+
+  registerIndicator({
+    name: "LUXDVRS",
+    shortName: "DVRS",
+    precision: 2,
+    calcParams: [0],
+    figures: [
+      { key: "rs", title: "RS: ", type: "line" },
+      { key: "avg", title: "Average: ", type: "line" },
+    ],
+    calc: (data: KLineData[], ind) => {
+      const d = get(ind)?.p.dvrs;
+      return data.map((_, i) => ({ rs: d?.rs[i] ?? undefined, avg: d?.avg[i] ?? undefined }));
+    },
+    draw: drawDvrs,
   });
 
   registerIndicator({

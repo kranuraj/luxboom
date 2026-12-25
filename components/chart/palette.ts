@@ -99,6 +99,16 @@ export function palette(theme: ChartTheme) {
     // a bigger see-through blue circle underneath, so both show as a dot inside a ring.
     rsNewHigh: "#4CAF50",
     rsBefore: "rgba(33,150,243,0.35)",
+    // DVRS
+    dvrsLine: "#26a65b",
+    dvrsWeak: "#e53935",
+    dvrsAvg: "#ff9800",
+    dvrsAbove: dark ? "rgba(38,166,91,0.28)" : "rgba(38,166,91,0.20)",
+    dvrsBelow: dark ? "rgba(229,57,53,0.28)" : "rgba(229,57,53,0.18)",
+    dvrsUp: "#26a65b",
+    dvrsDown: "#e53935",
+    dvrsNewHigh: "#26a65b",
+    dvrsBefore: "#ec407a",
     // LuxBoom momentum mark: light, so it never competes with the Green and Red Dots
     momentum: dark ? "rgba(125,185,255,0.75)" : "rgba(80,150,240,0.55)",
     // Candle patterns

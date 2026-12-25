@@ -6,6 +6,7 @@ they confirm them.
 
 ## Needed now
 
+- [ ] **DVRS ratings box, 1M to 12M (written 25 Dec):** run `supabase/rs-ratings-periods.sql` in Supabase → SQL Editor, then tell Claude ("ratings sql done"). It adds one column; the scan and chart code for the box is built only after that. DVRS itself doesn't need it (it shows the one RS Rating we already have).
 - [ ] **More themes (56 new, 83 in all; written 25 Dec):** look through the list Claude sent, then run `supabase/more-themes.sql` in Supabase → SQL Editor (it ends with "83 themes, 678 stocks" if only the starter themes were there). Themes you already have are left as they are. They get their readings with the next full scan. Works with or without the theme tags merge.
 - [ ] **Before announcing theme tags to members:** Admin → Themes → "Show the Themes tab to members" must be on; the tags, the filter and the names on the chart follow the same switch.
 - [x] **Scan "Highest volume + gap up":** SQL ran and first scan done 23 Dec (41 stocks).

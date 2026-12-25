@@ -249,7 +249,7 @@ test("info table rows can be picked", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
   // The menu lists only the three indicators; table rows are in LuxBoom's settings.
-  await expect(page.getByRole("menuitemcheckbox")).toHaveCount(11); // the demo is an admin: Stage analysis too
+  await expect(page.getByRole("menuitemcheckbox")).toHaveCount(12); // the demo is an admin: Stage analysis too
   await page.getByRole("button", { name: "LuxBoom settings" }).click();
   await page.getByRole("dialog", { name: "LuxBoom V5.02" }).getByRole("checkbox", { name: "Distance from EMA 10" }).check();
   const rows = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.tableRows);
@@ -648,6 +648,24 @@ test("LuxRS: compare with another index, Nifty 500 by default, kept with the set
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").rsBench)).toBe("^NSEI");
 });
 
+test("DVRS: its own panel, off until switched on, with its own average and marks", async ({ page }) => {
+  await open(page);
+  const dvrs = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom ?? {});
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("button", { name: "DVRS settings" }).click();
+  const panel = page.getByRole("dialog", { name: "DVRS" });
+  await panel.getByText("Show on chart").click();
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, DVRS, LuxVol, Deviation channel");
+  await expect(panel.getByRole("combobox", { name: "DVRS compares with" })).toHaveValue("^CRSLDX");
+  await panel.getByRole("checkbox", { name: "RS new high", exact: true }).uncheck();
+  await panel.getByRole("radio", { name: "SMA" }).click();
+  const answer = page.waitForResponse((r) => r.url().endsWith("/ask") && (r.request().postData() ?? "").includes("dvrsAverageFor") && (r.request().postData() ?? "").includes("50"));
+  await panel.getByLabel("Length").fill("50");
+  await panel.getByLabel("Length").press("Enter");
+  expect(await (await answer).json()).toMatchObject({ ok: true });
+  expect(await dvrs()).toMatchObject({ dvrsType: "sma", dvrsLength: 50, dvrsNewHigh: false, dvrsBefore: true });
+});
+
 test("bar replay: pick a bar, step forward, play, and back to today", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Replay", exact: true }).click();
@@ -801,6 +819,7 @@ test("LuxSuper offset: 0 to 5, 1 by default, remembered", async ({ page }) => {
 });
 
 test("Object tree: drag a layer under the candles and a panel up; the eye hides; saved for every stock", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 }); // every row in view, so it can be dragged
   await open(page);
   await page.getByRole("button", { name: "Object tree" }).click();
   const tree = page.getByRole("complementary", { name: "Object tree" });
