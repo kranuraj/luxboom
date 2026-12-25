@@ -476,7 +476,7 @@ input {
   color: var(--ink-2);
 }
 
-/* Account avatar: the member's initial on their own colour. */
+/* Account avatar: the member's own waves (components/Avatar.tsx). */
 .avatar {
   display: inline-flex;
   align-items: center;

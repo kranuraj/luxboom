@@ -85,7 +85,7 @@ export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo,
           {children}
           <details className="menu" ref={menuRef}>
             <summary aria-label="Account menu">
-              <Avatar name={viewer?.name ?? viewer?.email ?? null} id={viewer?.id ?? ""} />
+              <Avatar id={viewer?.id ?? ""} admin={isAdmin} />
             </summary>
             <div className="menu-panel">
               <div className="menu-who">

@@ -60,7 +60,7 @@ function PersonRow({ person, demo, onChanged }: RowProps) {
 
   return (
     <li className="person" aria-busy={busy}>
-      <Avatar name={title} id={person.id} size={36} />
+      <Avatar id={person.id} admin={person.is_admin} size={36} />
       <div className="person-info">
         <div className="person-name">
           <span>{title}</span>
