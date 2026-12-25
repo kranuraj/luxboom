@@ -24,7 +24,7 @@ export function SearchToggle() {
     const root = document.documentElement;
     const input = document.querySelector<HTMLInputElement>(".filters .search input");
     // No list to search on this page (Today, the watch list): find any stock instead.
-    if (!open && !document.querySelector(".filters .search input, .theme-filters .theme-search input")) return findStock();
+    if (!open && !document.querySelector(".filters .search input, .theme-tools .theme-search input")) return findStock();
     if (!open) {
       root.classList.add("search-open");
       setOpen(true);

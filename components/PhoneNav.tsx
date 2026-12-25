@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { BACK_KEY } from "@/components/ChartPicker";
-import { Bookmark, CircleHelp, LayoutGrid, LogOut, Menu, Settings2, UserRound, X } from "lucide-react";
+import { Bookmark, BookMarked, CircleHelp, LayoutGrid, LogOut, Menu, Settings2, UserRound, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/actions";
@@ -243,6 +243,10 @@ export function PhoneMenu({
             <Bookmark size={22} strokeWidth={1.8} aria-hidden="true" />
             Watch list
           </button>
+          <Link href="/model-book" className="pmenu-tile">
+            <BookMarked size={22} strokeWidth={1.8} aria-hidden="true" />
+            Model Book
+          </Link>
           {!demo && (
             <Link href="/profile" className="pmenu-tile">
               <UserRound size={22} strokeWidth={1.8} aria-hidden="true" />

@@ -7,6 +7,12 @@ const themeRows = (page: Page) => page.getByRole("list", { name: /^Themes/ }).ge
 const themeNames = async (page: Page) =>
   (await page.locator(".theme-list .theme-name").allInnerTexts()).map((t) => t.split("\n")[0].trim());
 
+const stage = (page: Page) => page.getByRole("region", { name: "All themes at a glance" });
+const sortBy = async (page: Page, name: string) => {
+  await page.getByRole("button", { name: /^Sort: (Strongest|Rising|Fit|Move)/ }).click();
+  await page.getByRole("menuitemradio", { name }).click();
+};
+
 test.beforeEach(async ({ page }) => {
   await page.goto("/?tab=breakout");
   await expect(page.getByRole("tab", { name: "Breakout" })).toBeVisible();
@@ -18,7 +24,7 @@ test("Themes tab opens and lists themes with their readings", async ({ page }) =
   await expect(themeRows(page).first()).toBeVisible();
   expect(await themeRows(page).count()).toBeGreaterThanOrEqual(15);
   await expect(page.getByRole("group", { name: "Period" }).getByRole("button", { name: "Today" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText(/^Nifty 50/)).toBeVisible();
+  await expect(stage(page)).toContainText(/Nifty 50 today/);
   // The signal filters belong to the stock tabs only.
   await expect(page.getByRole("searchbox", { name: "Search stocks" })).toHaveCount(0);
   await expect(page).toHaveURL(/tab=themes/);
@@ -37,9 +43,9 @@ test("Rising and Move sorts reorder the themes", async ({ page }) => {
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Themes" }).click();
   await expect(themeRows(page).first()).toBeVisible();
   const strongest = await themeNames(page);
-  await page.getByRole("button", { name: "Rising", exact: true }).click();
+  await sortBy(page, "Rising");
   await expect.poll(() => themeNames(page)).not.toEqual(strongest);
-  await page.getByRole("button", { name: "Move", exact: true }).click();
+  await sortBy(page, "Move");
   // Move: returns in descending order.
   const values = (await page.locator(".theme-list .theme-ret").allInnerTexts()).map((t) => Number(t.replace(/[^0-9.+−-]/g, "").replace("−", "-")));
   expect(values).toEqual([...values].sort((a, b) => b - a));
@@ -84,10 +90,23 @@ test("states, Fit and Ignition are explained behind a Guide button", async ({ pa
   await expect(legend).toBeHidden();
 });
 
+test("the Sort menu opens where it fits, never under the bottom of the screen", async ({ page }) => {
+  await page.goto("/?tab=themes");
+  const chip = page.getByRole("button", { name: /^Sort: Strongest/ });
+  for (const block of ["end", "start"] as const) {
+    await chip.evaluate((e, block) => e.scrollIntoView({ block, behavior: "instant" }), block);
+    await chip.evaluate((e: HTMLElement) => e.click());
+    await expect(page.getByRole("menu", { name: "Sort" })).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
+  }
+});
+
 test("Fit shows how many stocks pass the LuxBoom checks, and sorts", async ({ page }) => {
   await page.goto("/?tab=themes");
+  // Not among the usual columns; sorting by it brings it in.
+  await expect(page.locator(".theme-fit")).toHaveCount(0);
+  await sortBy(page, "Fit");
   await expect(page.locator(".theme-fit").first()).toHaveText(/\d+\/\d+/);
-  await page.getByRole("group", { name: "Sort by" }).getByRole("button", { name: "Fit" }).click();
   const shares = await page.locator(".theme-row").evaluateAll((rows) =>
     rows.map((r) => {
       const m = r.querySelector(".theme-fit-num")?.textContent?.match(/(\d+)\/(\d+)/);
@@ -99,7 +118,7 @@ test("Fit shows how many stocks pass the LuxBoom checks, and sorts", async ({ pa
 
 test("Ignition filter, badge and signal timeline", async ({ page }) => {
   await page.goto("/?tab=themes");
-  const chip = page.getByRole("group", { name: "Filter" }).getByRole("button", { name: /Ignition/ });
+  const chip = page.locator(".ignition-chip");
   const count = Number(await chip.locator(".ignition-chip-count").textContent());
   await chip.click();
   await expect(chip).toHaveAttribute("aria-pressed", "true");
@@ -108,7 +127,7 @@ test("Ignition filter, badge and signal timeline", async ({ page }) => {
     return;
   }
   await expect(page.locator(".theme-row")).toHaveCount(count);
-  await expect(page.locator(".theme-row .theme-tags .ignition-badge")).toHaveCount(count);
+  await expect(page.locator(".theme-row .ignition-badge")).toHaveCount(count);
   await page.locator(".theme-row").first().click();
   const timeline = page.locator(".signal-timeline");
   await expect(timeline).toBeVisible();
@@ -151,25 +170,25 @@ test("Share makes an image of the themes list", async ({ page }) => {
 test("3D period sits between Today and 1W", async ({ page }) => {
   await page.goto("/?tab=themes");
   const periods = page.getByRole("group", { name: "Period" }).getByRole("button");
-  await expect(periods).toHaveText(["TodayT", "3D", "1W", "1M", "3M"].map((t) => new RegExp(t === "TodayT" ? "^(Today|T)" : `^${t}$`)));
+  await expect(periods).toHaveText(["Today", "3D", "1W", "1M", "3M"]);
   await periods.nth(1).click();
   await expect(periods.nth(1)).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText(/Nifty 50 3D/)).toBeVisible();
+  await expect(stage(page)).toContainText(/Nifty 50 over 3 days/);
 });
 
-test("market mood, badges and the Setups drawer", async ({ page }) => {
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Themes" }).click();
-  // Open on every visit; the header folds it to one line and back.
-  const mood = page.locator("details.market-mood");
-  await expect(mood).toHaveAttribute("open", "");
+test("the market line opens the mood, its drivers and the four cards on Today; back on Themes, Setups", async ({ page }) => {
+  await page.goto("/?tab=themes");
+  await expect(page.locator(".state-days").first()).toBeVisible();
+  await page.getByRole("button", { name: /^The market is Healthy, mood \d+/ }).click();
+  const health = page.locator(".td-health");
+  await expect(health).toHaveAttribute("open", "");
+  await expect(health.locator(".mh-tile")).toHaveCount(5);
+  await expect(health.locator(".mh-mark.bad")).toHaveCount(1);
+  const mood = page.getByRole("region", { name: "Market mood" });
   await expect(mood.getByRole("img", { name: /Market mood \d{1,3} of 100, (Extreme fear|Fear|Greed|Extreme greed)/ })).toBeVisible();
   await expect(mood).toContainText(/Breadth \d+% > 50 EMA/);
-  await mood.locator(".mood-summary").click();
-  await expect(mood).not.toHaveAttribute("open", "");
-  await expect(mood.locator(".mood-badge")).toContainText(/(Fear|Greed)\s*\d{1,3}/);
-  await page.reload();
-  await expect(page.locator("details.market-mood")).toHaveAttribute("open", "");
-  await expect(page.locator(".state-days").first()).toBeVisible();
+  for (const h of ["Theme movers", "Mood trend", "Top setups", "Breadth"]) await expect(health.getByRole("heading", { name: new RegExp(`^${h}`) })).toBeVisible();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Themes" }).click();
   await page.getByRole("button", { name: /^Setups/ }).click();
   const drawer = page.getByRole("dialog", { name: "Setups in strong themes" });
   await expect(drawer).toBeVisible();
@@ -177,25 +196,93 @@ test("market mood, badges and the Setups drawer", async ({ page }) => {
   await expect(drawer).toBeHidden();
 });
 
-test("market health: five checks with their history; one line on a phone until it's opened", async ({ page }) => {
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Themes" }).click();
-  const card = page.locator("details.market-health");
-  await expect(card).toHaveAttribute("open", "");
-  await expect(card.locator(".mh-summary")).toContainText(/Healthy\s*4 of 5 good/);
-  await expect(card.locator(".mh-tile")).toHaveCount(5);
-  await expect(card.getByRole("img")).toHaveCount(5);
-  await expect(card.locator(".mh-mark.bad")).toHaveCount(1);
+test("the stage: best to weakest, the figures of the one under the pointer, and into the list", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/?tab=themes");
+  const tiles = stage(page).locator(".st-item:not([data-off])");
+  await expect(tiles).toHaveCount(await themeRows(page).count());
+  const moves = (await tiles.locator(".st-tile-move").allTextContents()).map((t) => parseFloat(t.replace("\u2212", "-")));
+  expect(moves).toEqual([...moves].sort((a, b) => b - a));
+  await expect(stage(page).locator(".st-title")).toHaveText(/^\d+ of \d+ themes are up$/);
+  const name = (await tiles.nth(3).locator(".st-tile-name").textContent()) ?? "";
+  await tiles.nth(3).hover();
+  await expect(stage(page).locator(".st-title")).toHaveText(name);
+  await tiles.nth(3).click();
+  await expect(page.locator(".theme-item[data-open='true'] .theme-name-line")).toContainText(name);
+  // One tile takes the Tab key; the arrows move on from it.
+  await expect(stage(page).locator(".st-item[tabindex='0']")).toHaveCount(1);
+  await tiles.first().focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tiles.nth(1)).toBeFocused();
+});
+
+test("the stage's Map plays the last sessions, Strength follows the pointer, and the view is kept", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/?tab=themes");
+  const view = (name: string) => stage(page).getByRole("group", { name: "View" }).getByRole("button", { name });
+  await view("Map").click();
+  await expect(stage(page).locator(".st-corner")).toHaveText(["Emerging", "Leading", "Fading", "Lagging"]);
+  const last = (await stage(page).locator(".map-day").textContent()) ?? "";
+  await stage(page).getByRole("slider", { name: "Session" }).fill("16");
+  await expect(stage(page).locator(".map-day")).not.toHaveText(last);
+  await stage(page).getByRole("button", { name: "Play the last sessions" }).click();
+  await expect(stage(page).locator(".map-day")).toHaveText(last);
+  await view("Strength").click();
+  await expect(stage(page).locator(".st-line.lit")).toHaveCount(5);
+  const box = (await stage(page).locator(".st-box").boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.4);
+  await expect(stage(page).locator(".st-line.lit")).toHaveCount(1);
+  await expect(stage(page).locator(".st-sub")).toContainText(/Strength \d+\s*\d+ \w+/);
+  await page.reload();
+  await expect(view("Strength")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("an opened theme's chart: three views, and the figure follows the pointer", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/?tab=themes");
+  await page.locator(".theme-row").first().click();
+  const chart = page.locator(".theme-figure");
+  await expect(chart.locator(".theme-chart-when")).toHaveText(/of 100 in strength, now/);
+  await chart.locator(".theme-chart").evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
+  const box = (await chart.locator(".theme-chart").boundingBox())!;
+  await page.mouse.move(box.x + 10, box.y + 60);
+  await expect(chart.locator(".theme-chart-when")).toHaveText(/of 100 in strength, \d+ \w+/);
+  await chart.getByRole("button", { name: "vs Nifty" }).click();
+  await expect(chart.locator(".theme-chart-now")).toHaveText(/%$/);
+  await chart.getByRole("button", { name: "Rank" }).click();
+  await expect(chart.locator(".theme-chart-now")).toHaveText(/^#\d+$/);
+});
+
+test("Columns bring back rank, breadth, signals and the rest, and stay", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/?tab=themes");
+  await expect(page.locator(".theme-breadth")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Columns/ }).click();
+  for (const name of ["Rank", "Breadth", "Signals"]) await page.getByRole("dialog", { name: "Columns" }).getByText(name, { exact: true }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(page.locator(".theme-row .rank-spark").first()).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".theme-breadth").first()).toHaveText(/\d+%/);
+  await expect(page.locator(".theme-signals").first()).toBeVisible();
+});
+
+test("phone: every view and an opened theme fit the screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?tab=themes");
-  await expect(card).not.toHaveAttribute("open", "");
-  await card.locator(".mh-summary").click();
-  await expect(card.locator(".mh-tile").first()).toBeVisible();
+  await expect(page.locator(".theme-row").first()).toBeVisible();
+  for (const name of ["Map", "Strength", "Moves"]) {
+    await stage(page).getByRole("group", { name: "View" }).getByRole("button", { name }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+  await page.locator(".theme-row").first().click();
+  await expect(page.locator(".theme-panel-stats")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
 test("Map: themes by quadrant, a path for the one picked, past sessions, and into the list", async ({ page }) => {
   await page.goto("/?tab=themes");
-  await page.getByRole("button", { name: "Map", exact: true }).click();
+  await stage(page).getByRole("button", { name: "Map", exact: true }).click();
+  await page.getByRole("button", { name: "Full map" }).click();
   const drawer = page.getByRole("dialog", { name: "Theme rotation map" });
   await expect(drawer.getByRole("img", { name: /Rotation map on .+ Emerging/ })).toBeVisible();
   const all = await drawer.locator(".map-dot").count();
@@ -269,7 +356,7 @@ test("one tap flips the theme order: strongest first, then weakest first", async
   expect(await names()).toEqual([...before].reverse());
   // Works with any sort: Move over 1M, lowest first.
   await page.getByRole("group", { name: "Period" }).getByRole("button", { name: "1M" }).click();
-  await page.getByRole("group", { name: "Sort by" }).getByRole("button", { name: "Move" }).click();
+  await sortBy(page, "Move");
   const moves = await page.locator(".theme-row .theme-ret").evaluateAll((els) => els.map((e) => parseFloat((e.textContent ?? "").replace(/\u2212/g, "-").replace(/[^0-9.+-]/g, ""))));
   for (let i = 1; i < moves.length; i++) expect(moves[i]).toBeGreaterThanOrEqual(moves[i - 1]);
 });

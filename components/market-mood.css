@@ -1,0 +1,189 @@
+/* Behind the market verdict on Today: the mood's dial beside its facts, and four small cards. */
+.market-mood {
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--bg);
+}
+.mood-title { margin: 0; padding: 14px 18px 6px; font-size: 14px; font-weight: 650; letter-spacing: -0.01em; }
+.mood-body { display: flex; align-items: center; gap: 22px; padding: 2px 18px 16px; }
+
+/* The dial: ¾ gradient ring, raised inner disc, tapered pointer, readout. */
+.mood-gauge { position: relative; flex: none; width: 150px; height: 150px; }
+.mood-ring {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 150px;
+  border-radius: 50%;
+  background: conic-gradient(from 225deg, #e5483a 0deg, #f28c2e 70deg, #f6d23a 135deg, #b5d33f 200deg, #5aaf3e 270deg, transparent 270deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 13px), #000 calc(100% - 12px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 13px), #000 calc(100% - 12px));
+}
+.mood-disc {
+  position: absolute;
+  left: 22px;
+  top: 22px;
+  width: 106px;
+  height: 106px;
+  border-radius: 50%;
+  background: #f7f7f8;
+  box-shadow: 0 8px 16px rgba(14, 17, 22, 0.12), 0 1px 2px rgba(14, 17, 22, 0.08), inset 0 1px 0 var(--bg);
+}
+.mood-pointer {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transition: transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.mood-pointer span {
+  position: absolute;
+  left: -3px;
+  bottom: 0;
+  width: 6px;
+  height: 34px;
+  background: #4b5260;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  border-radius: 3px;
+}
+/* Hub: a small ring with a white centre. */
+.mood-pointer::after {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 3px solid #4b5260;
+  box-sizing: border-box;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+.mood-readout {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  display: grid;
+  justify-items: center;
+  line-height: 1.05;
+}
+.mood-readout strong { font-size: 21px; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.mood-readout span { margin-top: 2px; font-size: 9.5px; font-weight: 600; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.06em; }
+/* Under the ring's two ends (at 22px and 128px across), with a clear gap below them. */
+.mood-end { position: absolute; top: 137px; transform: translateX(-50%); font-size: 11px; font-weight: 500; line-height: 1; color: var(--ink-3); }
+/* Round caps on the ring's ends: discs the ring's width, centred on each end (radius 69 at ±135°). */
+.mood-cap { position: absolute; width: 12px; height: 12px; border-radius: 50%; transform: translate(-50%, -50%); top: 123.8px; }
+.mood-cap.start { left: 26.2px; background: #e5483a; }
+.mood-cap.end { left: 123.8px; background: #5aaf3e; }
+.mood-end.fear { left: 26px; }
+.mood-end.greed { left: 124px; }
+@media (prefers-reduced-motion: reduce) {
+  .mood-pointer { transition: none; }
+}
+
+.mood-text { min-width: 0; flex: 1; }
+.mood-facts { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.6; color: var(--ink-2); }
+.mood-facts strong { font-size: inherit; }
+.mood-facts strong { font-weight: 650; }
+.mood-facts strong:not([class]) { color: var(--ink); }
+.mood-asof { margin: 6px 0 0; font-size: 11px; color: var(--ink-3); }
+@media (max-width: 520px) {
+  .mood-body { gap: 10px; padding: 0 12px 14px; }
+  /* The same dial at three-quarters size, beside the facts. */
+  .mood-gauge { transform: scale(0.74); transform-origin: top left; margin: 0 -39px -39px 0; }
+  .mood-facts { line-height: 1.55; }
+  .mood-ema { display: none; }
+}
+
+/* Market mood: the five factors behind the score. */
+.mood-drivers { margin-top: 6px; }
+.mood-drivers summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink); list-style: none; }
+.mood-drivers summary::-webkit-details-marker { display: none; }
+.mood-drivers summary::after { content: " ›"; }
+.mood-drivers[open] summary::after { content: " ⌄"; }
+.mood-drivers ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.mood-drivers li {
+  display: grid;
+  grid-template-columns: 96px minmax(40px, 1fr) 26px;
+  align-items: center;
+  column-gap: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.mood-driver-name { font-weight: 600; color: var(--ink); }
+.mood-driver-bar { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.mood-driver-bar span { display: block; height: 100%; border-radius: 3px; }
+.mood-driver-bar .xfear { background: #d64532; }
+.mood-driver-bar .fear { background: #f0a63a; }
+.mood-driver-bar .greed { background: #8fcf7d; }
+.mood-driver-bar .xgreed { background: #1f7a34; }
+.mood-driver-score { text-align: right; font-variant-numeric: tabular-nums; font-weight: 650; color: var(--ink); }
+.mood-driver-detail { grid-column: 1 / -1; margin-top: -2px; font-size: 11px; color: var(--ink-3); }
+
+/* Phones: shorter wording for the facts, so they stay on one line at the card's 13px. */
+.mood-short { display: none; }
+@media (max-width: 520px) {
+  .mood-long { display: none; }
+  .mood-short { display: inline; }
+}
+@media (max-width: 360px) {
+  .mood-body { flex-direction: column; align-items: stretch; }
+  .mood-gauge { align-self: center; margin-right: -39px; }
+}
+
+/* Computers: the mood on the left, the four cards on the right; one under the other on phones. */
+.mood-row { display: grid; gap: 12px; }
+.market-side { display: grid; gap: 12px; }
+@media (min-width: 640px) { .market-side { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1024px) {
+  .mood-row { grid-template-columns: minmax(0, 440px) minmax(0, 1fr); align-items: stretch; }
+}
+.ms-card {
+  min-width: 0; padding: 11px 14px 12px; border: 1px solid var(--rule); border-radius: 14px;
+  background: var(--bg);
+}
+.ms-card h3 { margin: 0 0 8px; font-size: 13px; font-weight: 700; display: flex; align-items: baseline; gap: 6px; }
+.ms-card h3 span { font-size: 11px; font-weight: 500; color: var(--ink-3); }
+.ms-movers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ms-label { margin: 0 0 3px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.ms-label.up, .ms-delta.up { color: var(--green-ink); }
+.ms-label.down, .ms-delta.down { color: var(--danger); }
+.ms-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ms-list li { display: flex; align-items: center; gap: 6px; font-size: 12px; min-width: 0; }
+.ms-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); text-decoration: none; }
+.ms-score { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.ms-delta { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 26px; text-align: right; }
+.ms-none { margin: 0; font-size: 12px; color: var(--ink-3); }
+.ms-setups li { gap: 5px; }
+.ms-setups .ms-name { display: flex; align-items: baseline; gap: 6px; }
+.ms-setups .ms-name span { font-size: 11px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; }
+.ms-setups .ms-name:hover strong { text-decoration: underline; }
+.ms-setups .adr-pill, .ms-setups .rsi-pill { font-size: 11px; padding: 0 6px; }
+.ms-mood-chart { display: block; width: 100%; height: 84px; }
+.ms-mood-chart .band { opacity: 0.55; }
+.ms-mood-chart .band.xgreed { fill: light-dark(#cdeccf, #1f5a2c); }
+.ms-mood-chart .band.greed { fill: light-dark(#e8f3e9, #17361f); }
+.ms-mood-chart .band.fear { fill: light-dark(#fff0d9, #3b2b0d); }
+.ms-mood-chart .band.xfear { fill: light-dark(#fad4d4, #4a1d1f); }
+.ms-mood-chart .line { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.ms-mood-chart .dot { fill: var(--ink); }
+.ms-foot { margin: 6px 0 0; font-size: 11.5px; color: var(--ink-3); }
+.ms-foot strong { color: var(--ink); }
+.ms-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ms-bars li { display: grid; grid-template-columns: 118px 1fr 36px; align-items: center; gap: 8px; font-size: 12px; }
+.ms-bars strong { text-align: right; font-variant-numeric: tabular-nums; }
+.ms-bar { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.ms-bar span { display: block; height: 100%; border-radius: 3px; }
+.ms-bar .good { background: #2e8b3a; }
+.ms-bar .mid { background: #e0a526; }
+.ms-bar .bad { background: #c9353e; }
+.ms-states { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 0; }
+.ms-state { font-size: 10.5px; font-weight: 650; padding: 1px 7px; border-radius: 999px; background: var(--chip); color: var(--ink-2); }
+.ms-state.state-leading { background: var(--tag-green); color: var(--tag-green-ink); }
+.ms-state.state-emerging { background: var(--tag-purple); color: var(--tag-purple-ink); }
+.ms-state.state-fading { background: var(--tag-amber); color: var(--tag-amber-ink); }
+.ms-state.state-lagging { background: var(--tag-plain); color: var(--tag-plain-ink); }
+
+.mood-drivers > summary { -webkit-user-select: none; user-select: none; }

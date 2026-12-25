@@ -39,7 +39,7 @@ export function labelled(dots: { id: number; text: string; x: number; y: number 
       const box: [number, number, number, number] = [left, d.y - 8, left + width, d.y + 8];
       if (box[0] < 2 || box[2] > w - 2 || box[1] < 0 || box[3] > h) continue;
       if (taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
-      if (dots.some((o) => o.id !== d.id && o.x > box[0] - 4 && o.x < box[2] + 4 && o.y > box[1] && o.y < box[3])) continue;
+      if (dots.some((o) => o.id !== d.id && o.x > box[0] - 7 && o.x < box[2] + 7 && o.y > box[1] - 4 && o.y < box[3] + 4)) continue;
       taken.push(box);
       out.push({ id: d.id, text: d.text, x: end ? d.x - 9 : d.x + 9, y: d.y + 4, end });
       break;

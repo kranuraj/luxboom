@@ -311,24 +311,6 @@ test("RT and RS columns sort within each day, and RS has a Stacked EMAs filter",
   await expect((await filters(page)).getByRole("button", { name: "Stacked EMAs" })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("Themes on a computer shows movers, mood trend, top setups and breadth beside the mood", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/?tab=breakout");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Themes" }).click();
-  for (const h of ["Theme movers", "Mood trend", "Top setups", "Breadth"]) await expect(page.getByRole("heading", { name: new RegExp(`^${h}`) })).toBeVisible();
-});
-
-test("on a computer, the Market mood title folds the mood and the four cards together", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/?tab=breakout");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Themes" }).click();
-  await expect(page.getByRole("heading", { name: /^Breadth/ })).toBeVisible();
-  await page.locator(".mood-summary").click();
-  await expect(page.getByRole("heading", { name: /^Breadth/ })).toBeHidden();
-  await page.locator(".mood-summary").click();
-  await expect(page.getByRole("heading", { name: /^Breadth/ })).toBeVisible();
-});
-
 test("the chart steps through the tab you came from, with its filters and order", async ({ page }) => {
   await page.getByRole("tab", { name: "Breakout" }).click();
   const all = await page.locator("tbody .symbol").count();

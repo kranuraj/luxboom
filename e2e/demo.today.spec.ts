@@ -124,6 +124,7 @@ test("computers: the menu is on the other pages too, as links back; Help is in t
   await openList(page, "Strength");
   await page.locator(".menu > summary").click();
   await expect(page.locator(".menu-panel").getByRole("link", { name: "Help" })).toBeVisible();
+  await expect(page.locator(".menu-panel").getByRole("link", { name: "Model Book" })).toBeVisible();
 });
 
 test("the five lists and the bottom bar fit small phones", async ({ page }) => {

@@ -3,7 +3,7 @@
 import { openRecorder } from "@/components/Recorder";
 import { Video } from "lucide-react";
 import Link from "next/link";
-import { CircleHelp, LogOut, Settings2, UserRound } from "lucide-react";
+import { BookMarked, CircleHelp, LogOut, Settings2, UserRound } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { signOut } from "@/app/actions";
 import { cacheClear } from "@/lib/local-cache";
@@ -115,6 +115,10 @@ export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo,
                   Your profile
                 </Link>
               )}
+              <Link href="/model-book" className="menu-item">
+                <BookMarked size={16} strokeWidth={1.75} />
+                Model Book
+              </Link>
               <Link href="/help" className="menu-item">
                 <CircleHelp size={16} strokeWidth={1.75} />
                 Help

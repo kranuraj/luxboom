@@ -6,6 +6,7 @@ they confirm them.
 
 ## Needed now
 
+- [x] (SQL ran 25 Dec; waits for "merge model book") **Model Book (built 25 Dec, on `next`):** run `supabase/model-book.sql` in Supabase → SQL Editor (it ends with 4), then tell Claude ("model book sql done"). It waits on `next` until then.
 - [x] (SQL ran and merged 25 Dec) **DVRS on the RS tab:** run `supabase/dvrs-screener.sql` in Supabase → SQL Editor (it ends with 18), then tell Claude ("dvrs sql done"). Then it can be merged, and a scan by hand fills in the numbers.
 - [x] (ran 25 Dec) **RS days on the RS tab:** run `supabase/rs-days.sql` in Supabase → SQL Editor, then tell Claude ("rs days done"). The column stays hidden until it has numbers (the next scan after that); the rest of the RS tab works without it.
 - [x] (ran 25 Dec) **DVRS ratings box, 1M to 12M:** `supabase/rs-ratings-periods.sql`. The numbers fill in with the next scan that writes data.
@@ -214,8 +215,8 @@ they confirm them.
 
 ## Future ideas (from the indicator research, not started)
 
-- [ ] Market breadth: share of NSE stocks above their 50 / 200-day average, new highs minus new lows (cheap: the scan has the data); also a market filter for signals.
-- [ ] Relative Rotation Graph for themes / sectors (Leading, Weakening, Lagging, Improving from RS-Ratio and RS-Momentum).
+- [x] (Live 25 Dec: Market health card. Still open: a market filter for signals.) Market breadth: share of NSE stocks above their 50 / 200-day average, new highs minus new lows (cheap: the scan has the data); also a market filter for signals.
+- [x] (Live 25 Dec: Themes → Map.) Relative Rotation Graph for themes / sectors (Leading, Weakening, Lagging, Improving from RS-Ratio and RS-Momentum).
 - [ ] Auto chart patterns (zigzag-based, as Trendoscope's open-source work) and divergence-based support / resistance.
 - [ ] Volatility-adaptive (ATR) trailing stop as an exit guide for GD Breakout signals.
 - [x] (Shared with members 12 Dec with every scan; owner's call.) LuxLead (leadership breakout): built 9 Dec as an admin-only scan (`supabase/luxlead.sql`); validate it (watch its hits / backtest) before showing members.

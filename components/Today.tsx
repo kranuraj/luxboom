@@ -6,15 +6,17 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { pickChart } from "@/components/ChartPicker";
 import { HealthDetails } from "@/components/MarketHealth";
+import { MarketMood } from "@/components/MarketMood";
 import { findStock } from "@/components/StockFinder";
 import { WatchFailed } from "@/components/WatchFailed";
 import { chartUrl } from "@/lib/chart/url";
 import { dayLabel, shortDate } from "@/lib/dates";
 import { useLivePrices } from "@/lib/live-prices";
 import { laterThan, quoteOf } from "@/lib/live-shared";
-import type { StockList } from "@/lib/section";
+import { moodOf } from "@/lib/mood";
+import { todayOpensWith, type StockList } from "@/lib/section";
 import { sharedThemes } from "@/lib/theme-tags";
-import { setupsOf, STATE_LABEL, type MarketHealth, type ThemeFeed } from "@/lib/themes";
+import { setupsOf, STATE_LABEL, type Setup, type ThemeFeed } from "@/lib/themes";
 import { fetchTodayCounts, healthSentence, type TodayCounts } from "@/lib/today";
 import type { Exchange, SignalRow } from "@/lib/types";
 import { activeList, useWatchlists } from "@/lib/watchlist";
@@ -67,28 +69,44 @@ function Card({ title, more, onMore, className = "", children }: { title: string
   );
 }
 
-/** The market in a sentence; a tap shows the five checks behind it. */
-function Health({ health, asOf }: { health: MarketHealth; asOf: string }) {
-  const checks = Object.values(health.checks);
+const VERDICT = { xgreed: "healthy", greed: "healthy", fear: "mixed", xfear: "weak" } as const;
+
+/** The market in a sentence; a tap shows everything behind it: the five checks, the mood, and four cards. */
+function Market({ feed, setups, demo }: { feed: ThemeFeed; setups: Setup[]; demo: boolean }) {
+  const [open, setOpen] = useState(() => todayOpensWith.market);
+  useEffect(() => {
+    todayOpensWith.market = false;
+  }, []);
+  const health = feed.market?.health;
+  const mood = moodOf(feed);
+  if (!health && !mood) return null;
+  const checks = health ? Object.values(health.checks) : [];
   return (
-    <details className={`td-health ${health.verdict.toLowerCase()}`} aria-label="Market health">
+    <details className={`td-health ${health ? health.verdict.toLowerCase() : VERDICT[mood!.key]}`} open={open} onToggle={(e) => setOpen(e.currentTarget.open)} aria-label="Market health">
       <summary>
         <span className="td-verdict">
-          The market is <strong>{health.verdict}</strong>
+          {health ? "The market is" : "Market mood"} <strong>{health ? health.verdict : mood!.label}</strong>
         </span>
-        <span className="td-say">{healthSentence(health)}</span>
+        {health && <span className="td-say">{healthSentence(health)}</span>}
         <span className="td-checks">
-          <span className="td-dashes" aria-hidden="true">
-            {checks.map((_, i) => (
-              <i key={i} className={i < health.good ? "on" : undefined} />
-            ))}
-          </span>
-          {health.good} of {checks.length}
-          <span className="td-long">checks good</span>
+          {health ? (
+            <>
+              <span className="td-dashes" aria-hidden="true">
+                {checks.map((_, i) => (
+                  <i key={i} className={i < health.good ? "on" : undefined} />
+                ))}
+              </span>
+              {health.good} of {checks.length}
+              <span className="td-long">checks good</span>
+            </>
+          ) : (
+            `${mood!.score} of 100`
+          )}
           <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
         </span>
       </summary>
-      <HealthDetails health={health} asOf={asOf} />
+      {health && <HealthDetails health={health} asOf={feed.asOf} />}
+      {open && <MarketMood feed={feed} setups={setups} demo={demo} />}
     </details>
   );
 }
@@ -157,7 +175,6 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
   const picks = setups.slice(0, SHOWN).map(({ stock, theme }) => ({ exchange: "NSE", symbol: stock.symbol, name: stock.name, note: theme.name }));
   const latest = breakouts.slice(0, SHOWN).map((r) => ({ exchange: r.exchange as string, symbol: r.symbol, name: r.name, note: `Breakout ${dayLabel(r.date, today).toLowerCase()}` }));
   const cards = picks.length ? picks : latest;
-  const health = showThemes ? feed?.market?.health : null;
   const waiting = showThemes && feed === undefined;
 
   return (
@@ -176,7 +193,7 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
         </button>
       </div>
 
-      {health && feed ? <Health health={health} asOf={feed.asOf} /> : waiting ? <div className="td-health td-wait" aria-hidden="true" /> : null}
+      {feed ? <Market feed={feed} setups={setups} demo={demo} /> : waiting ? <div className="td-health td-wait" aria-hidden="true" /> : null}
 
       <div className="td-grid" data-cards={showThemes ? 3 : 2}>
         <Card title={!session || session === today ? "New today" : `New on ${shortDate(session)}`} className="td-new">
