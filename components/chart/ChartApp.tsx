@@ -4932,7 +4932,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                       </div>
                       <p className="sd-note">Nifty 500 by default, the same for LuxRS and DVRS. Only this chart changes; the RS tab keeps its own benchmark.</p>
                       {styleOf === "dvrs" && (
-                        <p className="sd-note">The line rises when the stock does better than the index: green above its average, red below. Green dot: RS new high. Pink dot: RS new high before the price. The latest value is the stock&apos;s RS Rating (1 to 99, against every stock); the box shows it over 1, 3, 6, 9 and 12 months. Green background: the line is above its average and the average is rising. Red: below, and falling.</p>
+                        <p className="sd-note">The line rises when the stock does better than the index: green above its average, red below. Green dot: RS new high. Blue ring around it: RS new high before the price. The latest value is the stock&apos;s RS Rating (1 to 99, against every stock); the box shows it over 1, 3, 6, 9 and 12 months. Green background: the line is above its average and the average is rising. Red: below, and falling.</p>
                       )}
                     </section>
                   )}

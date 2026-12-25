@@ -1151,15 +1151,10 @@ function drawDvrs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAx
     for (const i of d.down) arrow(i, false);
   }
 
-  // One dot per bar: pink while the price has not made its own new high, else green.
-  const size = (id: string) => (3 + 0.8 * ((ext.styles.widths[id] ?? 2) - 1)) * (compact ? 0.8 : 1);
-  const before = new Set(d.beforePrice);
-  for (const i of d.newHigh) {
-    if (!inView(i) || rs[i] === null) continue;
-    const early = show.dvrsBefore && before.has(i);
-    if (!early && !show.dvrsNewHigh) continue;
-    dot(ctx, x(i), y(rs[i]!), size(early ? "dvrsBefore" : "dvrsNewHigh"), early ? pal.dvrsBefore : pal.dvrsNewHigh);
-  }
+  // The same two dots as LuxRS: the big soft "before price" one first, the small new-high dot on top of it.
+  const markR = (id: string, base: number) => (base + 0.8 * ((ext.styles.widths[id] ?? 2) - 1)) * (compact ? 0.8 : 1);
+  if (show.dvrsBefore) for (const i of d.beforePrice) if (inView(i) && rs[i] !== null) dot(ctx, x(i), y(rs[i]!), markR("dvrsBefore", 7.5), pal.dvrsBefore);
+  if (show.dvrsNewHigh) for (const i of d.newHigh) if (inView(i) && rs[i] !== null) dot(ctx, x(i), y(rs[i]!), markR("dvrsNewHigh", 3), pal.dvrsNewHigh);
 
   // The latest value: a ring, with the RS Rating beside it.
   const last = rs.length - 1;
