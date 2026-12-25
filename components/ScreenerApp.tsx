@@ -302,6 +302,7 @@ export function ScreenerApp(props: Props) {
             timeframe={timeframe}
             onTimeframe={changeTimeframe}
             rows={feed?.rows ?? []}
+            daily={{ rows: daily?.rows ?? [], scannedAt: daily?.meta?.updatedAt ?? null, loading: !daily }}
             scannedAt={feed?.meta?.updatedAt}
             today={today}
             session={session}

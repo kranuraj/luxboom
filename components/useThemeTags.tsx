@@ -57,6 +57,8 @@ export function useThemeTags({ demo, on, keep }: { demo: boolean; on: boolean; k
     pick,
     picked: pick.inc.length + pick.exc.length > 0,
     passes: useCallback((symbol: string) => inPick(index?.of.get(symbol), pick), [index, pick]),
+    /** Opens a theme's stocks. */
+    show: useCallback((id: number) => show({ id }), [show]),
     /** The filter in words, for a shared picture. */
     label: pick.inc.length + pick.exc.length ? [...pick.inc.map((id) => nameOf(index, id)), ...pick.exc.map((id) => `not ${nameOf(index, id)}`)].join(", ") : "",
     /** The strongest theme is Emerging or Leading. */

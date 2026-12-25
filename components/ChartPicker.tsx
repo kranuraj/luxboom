@@ -83,13 +83,14 @@ export function openChartWindow(url: string) {
   else window.open(url, "_blank", "noopener");
 }
 
+/** Which chart a stock opens in: the member's choice, unless the admin has switched LuxChart off. */
+export const chartChoice = (): ChartChoiceValue => (links.length === 1 && links[0] === "tv" ? "tv" : readChartChoice());
+
 export function pickChart(e: React.MouseEvent, exchange: string, symbol: string, tf: "D" | "W" = "D") {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   // The stocks around this one, for LuxChart's next / previous.
   rememberListFrom(e.currentTarget as Element, exchange, symbol);
-  // The member's own choice opens straight away; only TradingView is left when the admin has switched
-  // LuxChart off for everyone (Admin → Settings → Charts).
-  const choice: ChartChoiceValue = links.length === 1 && links[0] === "tv" ? "tv" : readChartChoice();
+  const choice = chartChoice();
   const url = choice === "lux" ? chartUrl(exchange, symbol, tf) : tradingViewUrl(exchange, symbol);
   if (choice === "lux" && openAsNewTabLink(e, url)) return;
   e.preventDefault();

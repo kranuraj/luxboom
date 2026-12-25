@@ -8,6 +8,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { signOut } from "@/app/actions";
 import { cacheClear } from "@/lib/local-cache";
 import { forgetMeSnapshot } from "@/lib/client-data";
+import { MainNav } from "@/components/MainNav";
 import { Avatar } from "@/components/Avatar";
 import { Wordmark } from "@/components/Marks";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
@@ -66,6 +67,7 @@ export function TopBar({ exchange, onExchange, exchanges, isAdmin, viewer, demo,
         </Link>
         {/* Phones: room beside the title for a tab's own small control (the Themes guide). */}
         <span className="topbar-slot" />
+        <MainNav isAdmin={isAdmin} />
 
         <div className="topbar-center">
           {showSwitch && exchange && onExchange && exchanges && (

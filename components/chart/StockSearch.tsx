@@ -1,5 +1,6 @@
 "use client";
 
+import "./stock-search.css";
 import { PanelIcon } from "./SidePanel";
 import { activeList, useWatchlists } from "@/lib/watchlist";
 import { hasLogo, StockLogo } from "@/components/StockLogo";
@@ -291,7 +292,7 @@ export function StockSearch({ demo, exchange, symbol, startTab, onPick, onPeek, 
                         </span>
                       </span>
                       {opening === `${i.exchange}:${i.symbol}` ? (
-                        <span className="ct-spinner ss-opening" role="status" aria-label={`Opening ${i.symbol}`} />
+                        <span className="ss-opening" role="status" aria-label={`Opening ${i.symbol}`} />
                       ) : typeof i.price === "number" ? (
                         <span className="ss-quote">
                           <span className="ss-price">{i.price.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>

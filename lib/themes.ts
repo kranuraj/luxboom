@@ -187,3 +187,23 @@ export const MOOD_FACTORS: [keyof MarketMood["factors"], string][] = [
   ["volatility", "Volatility"],
   ["gold", "Gold demand"],
 ];
+
+export type Setup = { stock: ThemeStock; theme: Theme };
+
+/**
+ * Setups in strong themes: stocks with a fresh GD and no GD Breakout yet, inside Emerging or
+ * Leading themes; strongest theme first, then the stocks that pass most LuxBoom checks.
+ */
+export function setupsOf(themes: Theme[]): Setup[] {
+  const seen = new Set<string>();
+  const out: Setup[] = [];
+  for (const theme of [...themes].sort((a, b) => b.score - a.score)) {
+    if (theme.state !== "leading" && theme.state !== "emerging") continue;
+    for (const stock of [...theme.stocks].sort((a, b) => (b.fit ?? 0) - (a.fit ?? 0))) {
+      if (!stock.dot || stock.breakout || seen.has(stock.symbol)) continue;
+      seen.add(stock.symbol);
+      out.push({ stock, theme });
+    }
+  }
+  return out;
+}
