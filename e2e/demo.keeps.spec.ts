@@ -1,7 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
+import { done, filters } from "./lists";
 
 // Filters, sort and search stay while the member moves around (lib/kept.ts).
-const chip = (page: Page, name: string | RegExp) => page.locator("main .chip").filter({ hasText: name }).first();
+const chip = async (page: Page, name: string) => (await filters(page)).locator(".lt-toggle").filter({ hasText: name }).first();
 const symbols = (page: Page) => page.locator("tbody .symbol");
 const open = async (page: Page, path: string) => {
   await page.goto(path);
@@ -16,21 +17,21 @@ test.describe("computer", () => {
   test("each tab keeps its own filters, sort and search while switching tabs, and after a reload", async ({ page }) => {
     await open(page, "/?tab=rs");
     const plain = await symbols(page).count();
-    await chip(page, "Stacked").click();
+    await (await chip(page, "Stacked")).click();
     await expect.poll(() => symbols(page).count()).toBeLessThan(plain);
     await page.locator("main .sort-head").last().click();
     const rs = await symbols(page).allInnerTexts();
     await page.locator("#tab-rt").click();
     await expect(symbols(page).first()).toBeVisible();
-    await expect(chip(page, "Stacked")).toHaveAttribute("aria-pressed", "false"); // its own filters
-    await chip(page, "FnO").click();
+    await expect(await chip(page, "Stacked")).toHaveAttribute("aria-pressed", "false"); // its own filters
+    await (await chip(page, "FnO")).click();
     await page.locator("#tab-rs").click();
-    await expect(chip(page, "Stacked")).toHaveAttribute("aria-pressed", "true");
+    await expect(await chip(page, "Stacked")).toHaveAttribute("aria-pressed", "true");
     await expect.poll(() => symbols(page).allInnerTexts()).toEqual(rs);
     await page.reload();
     await expect.poll(() => symbols(page).allInnerTexts()).toEqual(rs);
     await page.locator("#tab-rt").click();
-    await expect(chip(page, "FnO")).toHaveAttribute("aria-pressed", "true");
+    await expect(await chip(page, "FnO")).toHaveAttribute("aria-pressed", "true");
     await page.locator("#tab-breakout").click();
     await page.getByPlaceholder("Search", { exact: true }).fill("A");
     await page.locator("#tab-rs").click();
@@ -57,22 +58,22 @@ test.describe("computer", () => {
 
   test("Back from a chart in a new tab shows the list with its filters, exchange and weekly candles", async ({ page, context }) => {
     await open(page, "/?tab=rs&ex=BSE&tf=w");
-    await chip(page, "Stacked").click();
+    await (await chip(page, "Stacked")).click();
     const opened = context.waitForEvent("page");
     await symbols(page).first().click();
     const chart = await opened;
     await chart.locator(".ct-back").click();
     await expect(chart).toHaveURL(/\/\?tab=rs&ex=BSE&tf=w$/);
-    await expect(chip(chart, "Stacked")).toHaveAttribute("aria-pressed", "true");
+    await expect(await chip(chart, "Stacked")).toHaveAttribute("aria-pressed", "true");
   });
 
   test("the back link on Help returns to the tab last open", async ({ page }) => {
     await open(page, "/?tab=rt");
-    await chip(page, "Stacked").click();
+    await (await chip(page, "Stacked")).click();
     await page.goto("/help");
     await page.getByRole("link", { name: "Back to LuxBoom" }).click();
     await expect(page).toHaveURL(/\?tab=rt$/);
-    await expect(chip(page, "Stacked")).toHaveAttribute("aria-pressed", "true");
+    await expect(await chip(page, "Stacked")).toHaveAttribute("aria-pressed", "true");
   });
 });
 
@@ -120,14 +121,16 @@ test.describe("phone", () => {
 
   test("phone: filters and search are still there after a chart, with the search box in view", async ({ page }) => {
     await open(page, "/?tab=rs");
-    await chip(page, "Stacked").click();
+    await (await chip(page, "Stacked")).click();
+    await done(page);
     await page.getByRole("button", { name: "Search stocks" }).click();
     await page.getByPlaceholder("Search", { exact: true }).fill("A");
     await symbols(page).first().click();
     await page.waitForURL(/\/chart\//);
     await page.goBack();
     await expect(symbols(page).first()).toBeVisible();
-    await expect(chip(page, "Stacked")).toHaveAttribute("aria-pressed", "true");
+    await expect(await chip(page, "Stacked")).toHaveAttribute("aria-pressed", "true");
+    await done(page);
     const search = page.getByPlaceholder("Search", { exact: true });
     await expect(search).toBeVisible();
     await expect(search).toHaveValue("A");

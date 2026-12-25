@@ -1,9 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
+import { filters } from "./lists";
 
 // Themes beside stocks, the Themes filter, a theme's stock list, and themes on the chart. Both sizes.
 const tags = (page: Page) => page.locator(".row .stock-theme-tag");
 const symbols = (page: Page) => page.locator("tbody .symbol");
-const chip = (page: Page) => page.locator("main .chip-menu").filter({ hasText: /^Themes/ });
+const chip = (page: Page) => page.locator(".lt-panel .chip-menu").filter({ hasText: /^Themes/ });
 const panel = (page: Page) => page.locator(".theme-panel [role='dialog']");
 const tagNames = async (page: Page) => (await tags(page).allInnerTexts()).map((t) => t.replace(/\s\+\d+$/, ""));
 
@@ -29,6 +30,7 @@ for (const tab of ["dot", "breakout", "rt", "rs"]) {
     await expect(tags(page).first()).toBeVisible();
     const all = await symbols(page).count();
     const name = (await tagNames(page))[0];
+    await filters(page);
     await chip(page).click();
     const pop = page.getByRole("dialog", { name: "Filter by theme" });
     await pop.getByRole("button", { name, exact: true }).click();
@@ -43,8 +45,9 @@ for (const tab of ["dot", "breakout", "rt", "rs"]) {
     await page.keyboard.press("Escape");
     await expect(pop).toHaveCount(0);
     await page.reload();
-    await expect(chip(page)).toContainText(`not ${name}`);
+    await expect(page.locator(".lt-active")).toContainText([`not ${name}`]);
     await expect.poll(() => tagNames(page)).not.toContain(name);
+    await filters(page);
     await chip(page).click();
     await pop.getByRole("button", { name: "Clear" }).click();
     await expect.poll(() => tagNames(page)).toContain(name);
@@ -53,11 +56,13 @@ for (const tab of ["dot", "breakout", "rt", "rs"]) {
 
 test("BSE shows no theme tags and a kept theme filter hides nothing there", async ({ page }) => {
   await page.goto("/?tab=dot");
+  await filters(page);
   await chip(page).click();
   await page.getByRole("dialog", { name: "Filter by theme" }).locator(".chip-option").first().click();
   await page.keyboard.press("Escape");
   await page.goto("/?tab=dot&ex=BSE");
   await expect(symbols(page).first()).toBeVisible();
+  await filters(page);
   await expect(chip(page)).toHaveCount(0);
   await expect(tags(page)).toHaveCount(0);
 });

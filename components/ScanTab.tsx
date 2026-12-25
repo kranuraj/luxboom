@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { pickChart } from "@/components/ChartPicker";
 import { MiniChartGrid, useViewMode, ViewToggle } from "@/components/MiniChartGrid";
+import { ActiveFilters, activeFilters, FilterGroup, FilterPanel, FilterRow, FilterToggle } from "@/components/ListTools";
 import { ScanPicker } from "@/components/ScanPicker";
 import { StockLogo } from "@/components/StockLogo";
 import { WatchStar } from "@/components/WatchStar";
@@ -27,13 +28,13 @@ const LEVELS: [Level, string][] = [
   ["quarter", "Quarter"],
 ];
 type Filter = "gd" | "breakout" | "stacked" | "r70" | "fno" | "strong";
-const FILTERS: [Filter, string][] = [
-  ["gd", "GD"],
-  ["breakout", "GD Breakout"],
-  ["stacked", "Stacked EMAs"],
-  ["r70", "70+"],
-  ["fno", "FnO"],
-  ["strong", "Strong themes"],
+const FILTERS: [Filter, string, string][] = [
+  ["gd", "GD", "Also on the GD list"],
+  ["breakout", "GD Breakout", "Also on the GD Breakout list"],
+  ["stacked", "Stacked EMAs", "10 above 20 above 50 above 200"],
+  ["r70", "RSI 70+", "Closed above 70 for the first time on the latest day"],
+  ["fno", "FnO", "Has futures and options on NSE"],
+  ["strong", "Strong themes", "Its strongest theme is Emerging or Leading"],
 ];
 
 const daysAgo = (n?: number) => (!n ? "Today" : n === 1 ? "1 day ago" : `${n} days ago`);
@@ -159,6 +160,22 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
   );
   const items = useMemo(() => (shown ?? []).map((h) => ({ exchange: h.exchange, symbol: h.symbol })), [shown]);
 
+  const filters = FILTERS.filter(([f]) => f !== "strong" || themesReady);
+  const flipLevel = (l: Level) => setLevels((cur) => (cur.includes(l) ? cur.filter((x) => x !== l) : [...cur, l]));
+  // The filters in use, beside the Filters button: a tap takes one off.
+  const active = activeFilters([
+    [many && least > 2, `${least}+ scans`, () => setLeast(2)],
+    ...LEVELS.map(([l, label]): [unknown, string, () => void] => [vol && levels.includes(l), `Volume: ${label.toLowerCase()}`, () => flipLevel(l)]),
+    ...filters.map(([f, label]): [unknown, string, () => void] => [on.has(f), label, () => toggle(f)]),
+    [themes.picked, themes.label, themes.clear],
+  ]);
+  const clear = () => {
+    setLeast(2);
+    setLevels([]);
+    setOnList([]);
+    themes.clear();
+  };
+
   if (error) return <p className="notice" role="alert">{error}</p>;
   if (!scans) return <div className="skeleton-row" />;
   if (!scans.length)
@@ -194,25 +211,42 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
           />
         </label>
         <div className="chips" role="group" aria-label="Filters">
+          <FilterPanel active={active} found={shown?.length} onClear={clear}>
+            {many && (
+              <FilterGroup title="In how many scans">
+                <FilterRow>
+                  {[3, 4].map((n) => (
+                    <button key={n} type="button" className="chip" aria-pressed={least === n} title={`In ${n} or more scans`} onClick={() => setLeast(least === n ? 2 : n)}>
+                      {n}+ scans
+                    </button>
+                  ))}
+                </FilterRow>
+              </FilterGroup>
+            )}
+            {vol && (
+              <FilterGroup title="Highest volume">
+                <FilterRow>
+                  {LEVELS.map(([l, label]) => (
+                    <button key={l} type="button" className="chip" aria-pressed={levels.includes(l)} title={`Highest volume: ${label.toLowerCase()}`} onClick={() => flipLevel(l)}>
+                      {label}
+                    </button>
+                  ))}
+                </FilterRow>
+              </FilterGroup>
+            )}
+            <FilterGroup title="Show only">
+              {filters.map(([f, label, hint]) => (
+                <FilterToggle key={f} label={label} hint={hint} on={on.has(f)} onChange={() => toggle(f)} />
+              ))}
+            </FilterGroup>
+            {themesReady && (
+              <FilterGroup title="Narrow by">
+                <FilterRow>{themes.filter()}</FilterRow>
+              </FilterGroup>
+            )}
+          </FilterPanel>
           <ViewToggle view={view} onChange={setView} />
-          {many &&
-            [3, 4].map((n) => (
-              <button key={n} type="button" className="chip" aria-pressed={least === n} title={`In ${n} or more scans`} onClick={() => setLeast(least === n ? 2 : n)}>
-                {n}+ scans
-              </button>
-            ))}
-          {vol &&
-            LEVELS.map(([l, label]) => (
-              <button key={l} type="button" className="chip" aria-pressed={levels.includes(l)} title={`Highest volume: ${label.toLowerCase()}`} onClick={() => setLevels((cur) => (cur.includes(l) ? cur.filter((x) => x !== l) : [...cur, l]))}>
-                {label}
-              </button>
-            ))}
-          {FILTERS.filter(([f]) => f !== "strong" || themesReady).map(([f, label]) => (
-            <button key={f} type="button" className="chip" aria-pressed={on.has(f)} onClick={() => toggle(f)}>
-              {label}
-            </button>
-          ))}
-          {themes.filter()}
+          <ActiveFilters active={active} />
         </div>
       </div>
       {themes.panel}

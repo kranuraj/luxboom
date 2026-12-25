@@ -11,6 +11,7 @@ import { RsiPill } from "@/components/RsiPill";
 import { Search, Share2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { publishList } from "@/lib/chart/list";
+import { ActiveFilters, activeFilters, FilterGroup, FilterPanel, FilterRow, FilterToggle, type ListColumn, StockSub, useListColumns } from "@/components/ListTools";
 import { ChipMenu } from "@/components/ChipMenu";
 import { EmaOrder } from "@/components/EmaOrder";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
@@ -56,6 +57,21 @@ type Props = {
 /** RT tab: GD Breakouts whose price came back to the 10 / 20 EMA, and inside candles after the breakout. */
 type RtSortKey = "tight" | "setup" | "ema" | "adr" | "rsi";
 
+const COLUMNS: ListColumn<RtCol>[] = [
+  { key: "status", label: "Retest", hint: "Retesting or bounced, and at which EMA", w: 100, pw: 88, usual: true, phone: true },
+  { key: "breakout", label: "Breakout", hint: "The day it broke out", w: 84, pw: 62 },
+  { key: "ltp", label: "LTP", hint: "Last price", w: 90, pw: 74, usual: true, phone: true },
+  { key: "trigger", label: "Trigger", hint: "The price that confirms the bounce", w: 84, pw: 66, usual: true },
+  { key: "stop", label: "Stop", hint: "And its distance from the price", w: 132, pw: 92, usual: true },
+  { key: "from", label: "From EMA", hint: "Distance from the EMA it came back to", w: 84, pw: 66 },
+  { key: "tight", label: "Tight", hint: "Tightness, 0 to 100", w: 92, pw: 60, usual: true },
+  { key: "setup", label: "Setup", hint: "Inside candles, narrow range, squeeze, dry volume, pocket pivot", w: 156, pw: 128, usual: true },
+  { key: "ema", label: "EMA order", hint: "10, 20, 50 and 200, highest first; green when stacked", w: 142, pw: 122 },
+  { key: "adr", label: "ADR %", hint: "Average daily range", w: 80, pw: 70 },
+  { key: "rsi", label: "RSI", hint: "14-period RSI", w: 72, pw: 46 },
+];
+type RtCol = RtSortKey | "status" | "breakout" | "ltp" | "trigger" | "stop" | "from";
+
 function rtValue(r: RtRow, key: RtSortKey): number | null {
   if (key === "tight") return r.tight;
   if (key === "setup") return r.insideCount + [r.insideBar, r.nr7, r.squeeze, r.dryUp, r.pocketPivot].filter(Boolean).length;
@@ -84,6 +100,8 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
   const [rsi70Only, setRsi70Only] = useKept("rt.rsi70Only", false);
   const [sort, setSort] = useKept<SortState<RtSortKey>>("rt.sort", null);
   const onSort = (key: RtSortKey) => setSort((cur) => nextSort(cur, key));
+  const cols = useListColumns<RtCol>("rt", COLUMNS, { sorted: sort?.key, onHide: () => setSort(null), open: false });
+  const has = cols.on;
   const [fnoOnly, setFnoOnly] = useKept("rt.fnoOnly", false);
   const [fnoSet, setFnoSet] = useState<Set<string> | null>(null);
   const [strongOnly, setStrongOnly] = useKept("rt.strongOnly", false);
@@ -197,19 +215,48 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
     };
   }, []);
 
-  const chip = (on: boolean, label: string, onClick: () => void, _title?: string) => (
-    <button
-      type="button"
-      className="chip"
-      aria-pressed={on}
-      onClick={() => {
-        onClick();
-        setLimit(PAGE);
-      }}
-    >
-      {label}
-    </button>
-  );
+  const set = (change: () => void) => () => {
+    change();
+    setLimit(PAGE);
+  };
+  // The filters in use, beside the Filters button: a tap takes one off.
+  const active = activeFilters([
+    [status !== "all", status === "bounced" ? "Bounced" : "Retesting", set(() => setStatus("all"))],
+    [ema, `${ema} EMA`, set(() => setEma(0))],
+    [tightOnly, "Tight", set(() => setTightOnly(false))],
+    [dryOnly, "Dry-up", set(() => setDryOnly(false))],
+    [squeezeOnly, "Squeeze", set(() => setSqueezeOnly(false))],
+    [insideOnly, "Inside", set(() => setInsideOnly(false))],
+    [stackedOnly, "Stacked EMAs", set(() => setStackedOnly(false))],
+    [rsi70Only, "RSI 70+", set(() => setRsi70Only(false))],
+    [fnoOnly && exchange === "NSE", "FnO", set(() => setFnoOnly(false))],
+    [strongOnly && tagsOn, "Strong themes", set(() => setStrongOnly(false))],
+    [themes.picked, themes.label, set(themes.clear)],
+  ]);
+
+  const share = () => {
+    const labels = [
+      status === "retesting" ? "Retesting" : status === "bounced" ? "Bounced" : "",
+      ema ? `${ema} EMA` : "",
+      insideOnly ? "Inside" : "",
+      stackedOnly ? "Stacked" : "",
+      rsi70Only ? "70+" : "",
+      fnoOnly ? "FnO" : "",
+      strongOnly ? "Strong themes" : "",
+      themes.label,
+    ].filter(Boolean);
+    const shown = filtered;
+    setSharing({
+      type: "rt",
+      date: today,
+      exchange,
+      stocks: [],
+      fileName: `luxboom-rt-${timeframe === "W" ? "weekly" : "daily"}-${today}.png`,
+      alt: `RT retests, ${exchange}, as of ${shortDate(today)}`,
+      render: () =>
+        renderRtImage({ rows: shown, exchange, timeframeLabel: timeframe === "W" ? "Weekly" : "Daily", filterLabel: labels.join(" · "), asOf: today }),
+    });
+  };
 
   return (
     <div className="rt">
@@ -234,80 +281,61 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
         </label>
         <div className="chips" role="group" aria-label="RT filters" ref={chipsRef}>
           {onTimeframe && <TimeframeSelect value={timeframe} onChange={onTimeframe} />}
+          <FilterPanel active={active} found={rows ? filtered.length : undefined} onClear={set(clear)}>
+            <FilterGroup title="Retest">
+              <FilterRow>
+                <ChipMenu
+                  label="Status"
+                  value={status}
+                  options={[
+                    ["all", "All"],
+                    ["retesting", "Retesting"],
+                    ["bounced", "Bounced"],
+                  ]}
+                  onChange={(v) => set(() => setStatus(v))()}
+                />
+                <ChipMenu
+                  label="EMA"
+                  value={ema}
+                  options={[
+                    [0, "Any"],
+                    [10, "10 EMA"],
+                    [20, "20 EMA"],
+                  ]}
+                  onChange={(v) => set(() => setEma(v))()}
+                />
+              </FilterRow>
+            </FilterGroup>
+            <FilterGroup title="Setup">
+              <FilterToggle label="Tight" hint={`Tightness of ${TIGHT_MIN} or more out of 100`} on={tightOnly} onChange={set(() => setTightOnly((v) => !v))} />
+              <FilterToggle label="Dry-up" hint="Volume under 70% of its 20-day average, or the lowest in 10 sessions" on={dryOnly} onChange={set(() => setDryOnly((v) => !v))} />
+              <FilterToggle label="Squeeze" hint="Price swings at a low" on={squeezeOnly} onChange={set(() => setSqueezeOnly((v) => !v))} />
+              <FilterToggle label="Inside" hint="Candles inside the breakout candle, or inside the one before" on={insideOnly} onChange={set(() => setInsideOnly((v) => !v))} />
+            </FilterGroup>
+            <FilterGroup title="Show only">
+              <FilterToggle label="Stacked EMAs" hint="10 above 20 above 50 above 200" on={stackedOnly} onChange={set(() => setStackedOnly((v) => !v))} />
+              <FilterToggle label="RSI 70+" hint="Closed above 70 for the first time on the latest day" on={rsi70Only} onChange={set(() => setRsi70Only((v) => !v))} />
+              {exchange === "NSE" && <FilterToggle label="FnO" hint="Has futures and options on NSE" on={fnoOnly} onChange={set(() => setFnoOnly((v) => !v))} />}
+              {tagsOn && <FilterToggle label="Strong themes" hint="Its strongest theme is Emerging or Leading" on={strongOnly} onChange={set(() => setStrongOnly((v) => !v))} />}
+            </FilterGroup>
+            {tagsOn && (
+              <FilterGroup title="Narrow by">
+                <FilterRow>{themes.filter(() => setLimit(PAGE))}</FilterRow>
+              </FilterGroup>
+            )}
+          </FilterPanel>
+          {view === "table" && cols.button}
           <ViewToggle view={view} onChange={setView} />
-          <ChipMenu
-            label="Status"
-            value={status}
-            options={[
-              ["all", "All"],
-              ["retesting", "Retesting"],
-              ["bounced", "Bounced"],
-            ]}
-            onChange={(v) => {
-              setStatus(v);
-              setLimit(PAGE);
-            }}
-          />
-          <ChipMenu
-            label="EMA"
-            value={ema}
-            options={[
-              [0, "Any"],
-              [10, "10 EMA"],
-              [20, "20 EMA"],
-            ]}
-            onChange={(v) => {
-              setEma(v);
-              setLimit(PAGE);
-            }}
-          />
-          {chip(tightOnly, "Tight", () => setTightOnly((v) => !v), `Tightness ${TIGHT_MIN}+ of 100: shrinking ranges, tight closes, squeeze, quiet volume`)}
-          {chip(dryOnly, "Dry-up", () => setDryOnly((v) => !v), "Volume under 70% of its 20-day average, or the lowest in 10 sessions")}
-          {chip(squeezeOnly, "Squeeze", () => setSqueezeOnly((v) => !v), "Bollinger Bands inside the Keltner Channel: volatility at a low")}
-          {chip(insideOnly, "Inside", () => setInsideOnly((v) => !v), "Candles inside the breakout candle, or the latest candle inside the one before")}
-          {chip(stackedOnly, "Stacked EMAs", () => setStackedOnly((v) => !v))}
-          {chip(rsi70Only, "70+", () => setRsi70Only((v) => !v), "RSI (14) closed above 70 for the first time on the latest day")}
-          {exchange === "NSE" && chip(fnoOnly, "FnO", () => setFnoOnly((v) => !v), "Only stocks with futures & options on NSE")}
-          {tagsOn && chip(strongOnly, "Strong themes", () => setStrongOnly((v) => !v), "Only stocks whose strongest theme is Emerging or Leading")}
-          {themes.filter(() => setLimit(PAGE))}
+          {canShare && filtered.length > 0 && (
+            <button type="button" className="chip" onClick={share} aria-label="Share the retests as an image" title="Share as an image">
+              <Share2 size={14} strokeWidth={2} aria-hidden="true" />
+              <span className="lt-word">Share</span>
+            </button>
+          )}
+          <ActiveFilters active={active} />
         </div>
       </div>
 
-      <p className="rs-context">
-        {canShare && filtered.length > 0 && (
-          <button
-            type="button"
-            className="group-share"
-            onClick={() => {
-              const labels = [
-                status === "retesting" ? "Retesting" : status === "bounced" ? "Bounced" : "",
-                ema ? `${ema} EMA` : "",
-                insideOnly ? "Inside" : "",
-                stackedOnly ? "Stacked" : "",
-                rsi70Only ? "70+" : "",
-                fnoOnly ? "FnO" : "",
-                strongOnly ? "Strong themes" : "",
-                themes.label,
-              ].filter(Boolean);
-              const shown = filtered;
-              setSharing({
-                type: "rt",
-                date: today,
-                exchange,
-                stocks: [],
-                fileName: `luxboom-rt-${timeframe === "W" ? "weekly" : "daily"}-${today}.png`,
-                alt: `RT retests, ${exchange}, as of ${shortDate(today)}`,
-                render: () =>
-                  renderRtImage({ rows: shown, exchange, timeframeLabel: timeframe === "W" ? "Weekly" : "Daily", filterLabel: labels.join(" · "), asOf: today }),
-              });
-            }}
-            aria-label="Share the retests as an image"
-          >
-            <Share2 size={13} strokeWidth={2} aria-hidden="true" />
-            Share
-          </button>
-        )}
-      </p>
       {canShare && <ShareDialog request={sharing} onClose={closeShare} />}
 
       <div id="rt-results" aria-live="polite">
@@ -333,24 +361,10 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
           </>
         ) : (
           <div className="table-frame" data-scrolled={edges.scrolled} data-end={edges.end}>
-            <div className="table-scroll" ref={scroller} onScroll={measure}>
-              <table className="list" role="table" data-tab="rt">
+            <div className="table-scroll" data-wide={cols.wide} ref={scroller} onScroll={measure}>
+              <table className="list" role="table" data-tab="rt" style={cols.style}>
                 <caption className="sr-only">Retests, {filtered.length} stocks</caption>
-                <colgroup>
-                  <col className="col-mark" />
-                  <col className="col-stock" />
-                  <col className="col-rt-status" />
-                  <col className="col-date" />
-                  <col className="col-ltp" />
-                  <col className="col-rt-price" />
-                  <col className="col-rt-stop" />
-                  <col className="col-rt-from" />
-                  <col className="col-rt-tight" />
-                  <col className="col-rt-setup" />
-                  <col className="col-ema" />
-                  <col className="col-adr" />
-                  <col className="col-rsi" />
-                </colgroup>
+                {cols.cols}
                 <thead className="results-head">
                   <tr role="row">
                     <th scope="col" role="columnheader">
@@ -359,29 +373,17 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                     <th scope="col" role="columnheader">
                       Stock
                     </th>
-                    <th scope="col" role="columnheader">
-                      Retest
-                    </th>
-                    <th scope="col" role="columnheader" className="right">
-                      Breakout
-                    </th>
-                    <th scope="col" role="columnheader" className="right">
-                      <LtpHead live={live} />
-                    </th>
-                    <th scope="col" role="columnheader" className="right">
-                      Trigger
-                    </th>
-                    <th scope="col" role="columnheader" className="right">
-                      Stop
-                    </th>
-                    <th scope="col" role="columnheader" className="right">
-                      From EMA
-                    </th>
-                    <SortHead label="Tight" sortKey="tight" sort={sort} onSort={onSort} />
-                    <SortHead label="Setup" sortKey="setup" sort={sort} onSort={onSort} />
-                    <SortHead label="EMA order" sortKey="ema" sort={sort} onSort={onSort} />
-                    <SortHead label="ADR %" sortKey="adr" sort={sort} onSort={onSort} className="right" />
-                    <SortHead label="RSI" sortKey="rsi" sort={sort} onSort={onSort} className="right" />
+                    {has.has("status") && <th scope="col" role="columnheader">Retest</th>}
+                    {has.has("breakout") && <th scope="col" role="columnheader" className="right">Breakout</th>}
+                    {has.has("ltp") && <th scope="col" role="columnheader" className="right"><LtpHead live={live} /></th>}
+                    {has.has("trigger") && <th scope="col" role="columnheader" className="right">Trigger</th>}
+                    {has.has("stop") && <th scope="col" role="columnheader" className="right">Stop</th>}
+                    {has.has("from") && <th scope="col" role="columnheader" className="right">From EMA</th>}
+                    {has.has("tight") && <SortHead label="Tight" sortKey="tight" sort={sort} onSort={onSort} />}
+                    {has.has("setup") && <SortHead label="Setup" sortKey="setup" sort={sort} onSort={onSort} />}
+                    {has.has("ema") && <SortHead label="EMA order" sortKey="ema" sort={sort} onSort={onSort} />}
+                    {has.has("adr") && <SortHead label="ADR %" sortKey="adr" sort={sort} onSort={onSort} className="right" />}
+                    {has.has("rsi") && <SortHead label="RSI" sortKey="rsi" sort={sort} onSort={onSort} className="right" />}
                   </tr>
                 </thead>
                 <tbody>
@@ -396,72 +398,86 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                             {r.symbol}
                           </Link>
                           <WatchStar demo={demo} exchange={exchange} symbol={r.symbol} />
-                          {r.name !== r.symbol && (
-                            <>
-                              <span className="company">{r.name}</span>
-                              <span className="company-short" title={r.name}>
-                                {r.name.replace(/\s+(limited|ltd\.?)$/i, "")}
-                              </span>
-                            </>
-                          )}
-                          {themes.tag(r.symbol)}
+                          <StockSub symbol={r.symbol} name={r.name} tag={themes.tag(r.symbol)} />
                         </td>
-                        <td role="cell" className="c-rt-status">
-                          <span className={`rt-pill ${r.status}`}>{r.status === "bounced" ? "Bounced" : "Retesting"}</span>
-                          <span className="rt-ema">{r.ema} EMA</span>
-                        </td>
-                        <td role="cell" className="c-date">
-                          <span className="stamp" title={r.touchDate ? `Retest ${shortDate(r.touchDate)}` : undefined}>
-                            {dayLabel(r.breakoutDate, today)}
-                          </span>
-                        </td>
-                        <td role="cell" className="c-close">
-                          {ltp(r) == null ? "—" : `₹${price.format(ltp(r)!)}`}
-                        </td>
-                        <td role="cell" className="c-num">
-                          {r.status === "bounced" ? <span className="quiet">—</span> : r.trigger == null ? "—" : price.format(r.trigger)}
-                        </td>
-                        <td role="cell" className="c-num">
-                          {r.stop == null ? "—" : price.format(r.stop)}
-                          {r.riskPct != null && <span className="rt-risk"> {signed(r.riskPct)}</span>}
-                        </td>
-                        <td role="cell" className="c-num">
-                          {signed(r.ema === 20 ? r.dist20 : r.dist10)}
-                        </td>
-                        <td role="cell" className="c-rt-tight">
-                          {r.tight == null ? (
-                            <span className="quiet">—</span>
-                          ) : (
-                            <span
-                              className={r.tight >= TIGHT_MIN ? "rt-tight hot" : "rt-tight"}
-                            >
-                              <span className="rt-tight-bar" aria-hidden="true">
-                                <span style={{ width: `${r.tight}%` }} />
-                              </span>
-                              {r.tight}
+                        {has.has("status") && (
+                          <td role="cell" className="c-rt-status">
+                            <span className={`rt-pill ${r.status}`}>{r.status === "bounced" ? "Bounced" : "Retesting"}</span>
+                            <span className="rt-ema">{r.ema} EMA</span>
+                          </td>
+                        )}
+                        {has.has("breakout") && (
+                          <td role="cell" className="c-date">
+                            <span className="stamp" title={r.touchDate ? `Retest ${shortDate(r.touchDate)}` : undefined}>
+                              {dayLabel(r.breakoutDate, today)}
                             </span>
-                          )}
-                        </td>
-                        <td role="cell" className="c-rt-setup">
-                          <span className="rt-tags">
-                            {r.insideCount > 0 && <span className="rt-inside">×{r.insideCount}</span>}
-                            {r.insideBar && <span className="rt-inside ib">IB</span>}
-                            {r.nr7 && <span className="rt-tag">NR7</span>}
-                            {r.squeeze && <span className="rt-tag">SQZ</span>}
-                            {r.dryUp && <span className="rt-tag dry">DRY</span>}
-                            {r.pocketPivot && <span className="rt-tag pp">PP</span>}
-                            {!r.insideCount && !r.insideBar && !r.nr7 && !r.squeeze && !r.dryUp && !r.pocketPivot && <span className="quiet">—</span>}
-                          </span>
-                        </td>
-                        <td role="cell" className="c-ema">
-                          <EmaOrder order={r.emaOrder} />
-                        </td>
-                        <td role="cell" className="c-num">
-                          <AdrPill value={r.adrPct} />
-                        </td>
-                        <td role="cell" className="c-num">
-                          <RsiPill value={r.rsi} />
-                        </td>
+                          </td>
+                        )}
+                        {has.has("ltp") && (
+                          <td role="cell" className="c-close">
+                            {ltp(r) == null ? "—" : `₹${price.format(ltp(r)!)}`}
+                          </td>
+                        )}
+                        {has.has("trigger") && (
+                          <td role="cell" className="c-num">
+                            {r.status === "bounced" ? <span className="quiet">—</span> : r.trigger == null ? "—" : price.format(r.trigger)}
+                          </td>
+                        )}
+                        {has.has("stop") && (
+                          <td role="cell" className="c-num">
+                            {r.stop == null ? "—" : price.format(r.stop)}
+                            {r.riskPct != null && <span className="rt-risk"> {signed(r.riskPct)}</span>}
+                          </td>
+                        )}
+                        {has.has("from") && (
+                          <td role="cell" className="c-num">
+                            {signed(r.ema === 20 ? r.dist20 : r.dist10)}
+                          </td>
+                        )}
+                        {has.has("tight") && (
+                          <td role="cell" className="c-rt-tight">
+                            {r.tight == null ? (
+                              <span className="quiet">—</span>
+                            ) : (
+                              <span
+                                className={r.tight >= TIGHT_MIN ? "rt-tight hot" : "rt-tight"}
+                              >
+                                <span className="rt-tight-bar" aria-hidden="true">
+                                  <span style={{ width: `${r.tight}%` }} />
+                                </span>
+                                {r.tight}
+                              </span>
+                            )}
+                          </td>
+                        )}
+                        {has.has("setup") && (
+                          <td role="cell" className="c-rt-setup">
+                            <span className="rt-tags">
+                              {r.insideCount > 0 && <span className="rt-inside">×{r.insideCount}</span>}
+                              {r.insideBar && <span className="rt-inside ib">IB</span>}
+                              {r.nr7 && <span className="rt-tag">NR7</span>}
+                              {r.squeeze && <span className="rt-tag">SQZ</span>}
+                              {r.dryUp && <span className="rt-tag dry">DRY</span>}
+                              {r.pocketPivot && <span className="rt-tag pp">PP</span>}
+                              {!r.insideCount && !r.insideBar && !r.nr7 && !r.squeeze && !r.dryUp && !r.pocketPivot && <span className="quiet">—</span>}
+                            </span>
+                          </td>
+                        )}
+                        {has.has("ema") && (
+                          <td role="cell" className="c-ema">
+                            <EmaOrder order={r.emaOrder} />
+                          </td>
+                        )}
+                        {has.has("adr") && (
+                          <td role="cell" className="c-num">
+                            <AdrPill value={r.adrPct} />
+                          </td>
+                        )}
+                        {has.has("rsi") && (
+                          <td role="cell" className="c-num">
+                            <RsiPill value={r.rsi} />
+                          </td>
+                        )}
                       </tr>
                     );
                   })}

@@ -12,6 +12,7 @@ import { publishList, saveList } from "@/lib/chart/list";
 import { useSlide } from "@/lib/motion";
 import { useRouter } from "next/navigation";
 import { EmaOrder } from "@/components/EmaOrder";
+import { ActiveFilters, activeFilters, FilterGroup, FilterPanel, FilterRow, FilterToggle, type ListColumn, StockSub, useListColumns } from "@/components/ListTools";
 import { ChannelFilter, inZone, type Zone } from "@/components/ChannelFilter";
 import { MiniChartGrid, useViewMode, ViewToggle } from "@/components/MiniChartGrid";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -90,13 +91,6 @@ function tabFromUrl(showThemes: boolean, showRs: boolean, showScan = false): Tab
 const IPO_DAYS = 182;
 const price = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** Phone label for a company: drops the trailing "Limited"; the column width decides where it ends ("…").  */
-function shortName(name: string) {
-  const n = name.replace(/\s+(limited|ltd\.?)$/i, "").trim();
-  // No fixed cut: the column's own width decides, ending in "…" (CSS) only where the name runs out of room.
-  return n;
-}
-
 /** A signal day: Today / Yesterday / "9 Nov". Phones show the date instead of "Yesterday", so the date
  *  columns can stay narrow. */
 function Stamp({ ymd, today }: { ymd: string; today: string }) {
@@ -138,6 +132,22 @@ function sortValue(row: SignalRow, key: SortKey): number | null {
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(2)}%`;
 
 
+
+/** GD Breakout's columns, in order; GD has them too, less the last three keys below. */
+const COLUMNS: ListColumn<ColKey>[] = [
+  { key: "gd", label: "GD", hint: "The day of its Green Dot", w: 92, pw: 62, usual: true },
+  { key: "breakout", label: "Breakout", hint: "The day it broke out", w: 92, pw: 62 },
+  { key: "ltp", label: "LTP", hint: "Last price", w: 100, pw: 74, usual: true, phone: true },
+  { key: "ema", label: "EMA order", hint: "10, 20, 50 and 200, highest first; green when stacked", w: 156, pw: 122 },
+  { key: "vol", label: "Volume", hint: "Against its usual volume", w: 80, pw: 70, usual: true },
+  { key: "delta", label: "Delta", hint: "Move since the Green Dot", w: 80, pw: 60, usual: true, phone: true },
+  { key: "adr", label: "ADR %", hint: "Average daily range", w: 80, pw: 70, usual: true },
+  { key: "rsi", label: "RSI", hint: "14-period RSI", w: 72, pw: 44, usual: true },
+  { key: "high", label: "52W High", hint: "Distance from the 52-week high", w: 96, pw: 76, usual: true },
+];
+type ColKey = "gd" | "breakout" | "ltp" | SortKey;
+/** The GD tab: no breakout yet, and the day headings already say the GD day. */
+const GD_COLUMNS = COLUMNS.filter((c) => c.key !== "breakout" && c.key !== "delta").map((c) => (c.key === "gd" ? { ...c, usual: false } : c.key === "rsi" ? { ...c, phone: true } : c));
 
 /** The app opens the chart once per visit, not again on every return to the screener. */
 let openedChart = false;
@@ -253,6 +263,8 @@ export function Screener({
   const [sortBy, setSortBy] = useKept<{ key: SortKey; dir: SortDir } | null>("gd.sort", null);
   const cycleSort = (key: SortKey) =>
     setSortBy((cur) => (!cur || cur.key !== key ? { key, dir: "desc" } : cur.dir === "desc" ? { key, dir: "asc" } : null));
+  const cols = useListColumns<ColKey>(tab === "dot" ? "dot" : "breakout", tab === "dot" ? GD_COLUMNS : COLUMNS, { sorted: sortBy && !(sortBy.key === "delta" && tab === "dot") ? sortBy.key : null, onHide: () => setSortBy(null) });
+  const has = cols.on;
   const [limit, setLimit] = useKept("gd.limit", PAGE, { share: false });
   const [sharing, setSharing] = useState<ShareRequest | null>(null);
   const closeShare = useCallback(() => setSharing(null), []);
@@ -563,23 +575,35 @@ export function Screener({
     );
   };
 
-  // Fixed column widths, so filtering never makes the columns jump. Shared with the pinned header copy on phones.
-  const columns = (
-    <colgroup>
-      <col className="col-mark" />
-      <col className="col-stock" />
-      <col className="col-date" />
-      {tab === "breakout" && <col className="col-date" />}
-      <col className="col-ltp" />
-      <col className="col-ema" />
-      <col className="col-vol" />
-      {tab === "breakout" && <col className="col-delta" />}
-      <col className="col-adr" />
-      <col className="col-rsi" />
-      <col className="col-high" />
-      <col className="col-open" />
-    </colgroup>
-  );
+  // The filters in use, beside the Filters button: a tap takes one off.
+  const reset = (off: () => void) => () => {
+    off();
+    setLimit(PAGE);
+  };
+  const ranges = (
+    isWeekly
+      ? [
+          ["all", `${Math.round(Math.max(lookbackDays, 365) / 7)} weeks`],
+          ["week", "This week"],
+        ]
+      : [
+          ["all", `${lookbackDays} days`],
+          ["week", "This week"],
+          ["session", sessionChip],
+        ]
+  ) as [Range, string][];
+  const zoneName = zone === "below4" ? "<4" : zone;
+  const active = activeFilters([
+    [range !== "all", ranges.find(([v]) => v === range)?.[1] ?? sessionChip, reset(() => setRange("all"))],
+    [stackedOnly, "Stacked EMAs", reset(() => setStackedOnly(false))],
+    [rsi70Only, "RSI 70+", reset(() => setRsi70Only(false))],
+    [ipoOnly, "IPOs", reset(() => setIpoOnly(false))],
+    [fnoActive, "FnO", reset(() => setFnoOnly(false))],
+    [strongActive, "Strong themes", reset(() => setStrongOnly(false))],
+    [themes.picked, themes.label, reset(themes.clear)],
+    [zone !== "any", `Channel ${zoneName}`, reset(() => setZone("any"))],
+  ]);
+
   const header = (
     <thead className="results-head">
       <tr role="row">
@@ -587,15 +611,15 @@ export function Screener({
           <span className="sr-only">Signal</span>
         </th>
         <Head label="Stock" />
-        {tab === "breakout" && <Head label="GD" right />}
-        <Head label={tab === "dot" ? "GD" : "Breakout"} right />
-        <Head label={<LtpHead live={live} />} right />
-        <Head label="EMA order" sortKey="ema" />
-        <Head label="Volume" right sortKey="vol" />
-        {tab === "breakout" && <Head label="Delta" right sortKey="delta" />}
-        <Head label="ADR %" right sortKey="adr" />
-        <Head label="RSI" right sortKey="rsi" />
-        <Head label="52W High" right sortKey="high" />
+        {has.has("gd") && <Head label="GD" right />}
+        {has.has("breakout") && <Head label="Breakout" right />}
+        {has.has("ltp") && <Head label={<LtpHead live={live} />} right />}
+        {has.has("ema") && <Head label="EMA order" sortKey="ema" />}
+        {has.has("vol") && <Head label="Volume" right sortKey="vol" />}
+        {has.has("delta") && <Head label="Delta" right sortKey="delta" />}
+        {has.has("adr") && <Head label="ADR %" right sortKey="adr" />}
+        {has.has("rsi") && <Head label="RSI" right sortKey="rsi" />}
+        {has.has("high") && <Head label="52W High" right sortKey="high" />}
         <th scope="col" role="columnheader" className="c-open-head">
           <span className="sr-only">Open chart</span>
         </th>
@@ -747,105 +771,43 @@ export function Screener({
 
         <div className="chips" role="group" aria-label="Filters" ref={chipsRef}>
           {onTimeframe && <TimeframeSelect value={timeframe} onChange={onTimeframe} />}
+          <FilterPanel active={active} found={loading ? undefined : filtered.length} onClear={clearFilters}>
+            <FilterGroup title="When">
+              <FilterRow>
+                {ranges.map(([value, label]) => (
+                  <button key={value} type="button" className="chip" aria-pressed={range === value} onClick={reset(() => setRange(value))}>
+                    {label}
+                  </button>
+                ))}
+              </FilterRow>
+            </FilterGroup>
+            <FilterGroup title="Show only">
+              <FilterToggle label="Stacked EMAs" hint="10 above 20 above 50 above 200" on={stackedOnly} onChange={reset(() => setStackedOnly((v) => !v))} />
+              <FilterToggle label="RSI 70+" hint="Closed above 70 for the first time on the latest day" on={rsi70Only} onChange={reset(() => setRsi70Only((v) => !v))} />
+              <FilterToggle label="IPOs" hint="Listed in the last 6 months" on={ipoOnly} onChange={reset(() => setIpoOnly((v) => !v))} />
+              {exchange === "NSE" && (
+                <FilterToggle
+                  label="FnO"
+                  hint={fnoError ? "Couldn't load the F&O list. Try again in a moment." : "Has futures and options on NSE"}
+                  on={fnoOnly}
+                  onChange={reset(() => {
+                    setFnoError(false);
+                    setFnoOnly((v) => !v);
+                  })}
+                />
+              )}
+              {themes.ready && <FilterToggle label="Strong themes" hint="Its strongest theme is Emerging or Leading" on={strongOnly} onChange={reset(() => setStrongOnly((v) => !v))} />}
+            </FilterGroup>
+            <FilterGroup title="Narrow by">
+              <FilterRow>
+                {themes.filter(() => setLimit(PAGE))}
+                <ChannelFilter zone={zone} onChange={(z) => reset(() => setZone(z))()} />
+              </FilterRow>
+            </FilterGroup>
+          </FilterPanel>
+          {view === "table" && cols.button}
           <ViewToggle view={view} onChange={setView} />
-          <button
-            type="button"
-            className="chip"
-            aria-pressed={stackedOnly}
-            onClick={() => {
-              setStackedOnly((v) => !v);
-              setLimit(PAGE);
-            }}
-          >
-            Stacked EMAs
-          </button>
-          <button
-            type="button"
-            className="chip"
-            aria-pressed={rsi70Only}
-            title="RSI (14) closed above 70 for the first time on the latest day"
-            onClick={() => {
-              setRsi70Only((v) => !v);
-              setLimit(PAGE);
-            }}
-          >
-            70+
-          </button>
-          <button
-            type="button"
-            className="chip"
-            aria-pressed={ipoOnly}
-            title="Stocks listed on the exchange in the last 6 months"
-            onClick={() => {
-              setIpoOnly((v) => !v);
-              setLimit(PAGE);
-            }}
-          >
-            IPOs
-          </button>
-          {exchange === "NSE" && (
-            <button
-              type="button"
-              className="chip"
-              aria-pressed={fnoOnly}
-              title={fnoError ? "Couldn't load the F&O list. Try again in a moment." : "Only stocks with futures & options on NSE"}
-              onClick={() => {
-                setFnoError(false);
-                setFnoOnly((v) => !v);
-                setLimit(PAGE);
-              }}
-            >
-              FnO
-            </button>
-          )}
-          {themes.ready && (
-            <button
-              type="button"
-              className="chip"
-              aria-pressed={strongOnly}
-              title="Only stocks whose strongest theme is Emerging or Leading"
-              onClick={() => {
-                setStrongOnly((v) => !v);
-                setLimit(PAGE);
-              }}
-            >
-              Strong themes
-            </button>
-          )}
-          {themes.filter(() => setLimit(PAGE))}
-          <ChannelFilter
-            zone={zone}
-            onChange={(z) => {
-              setZone(z);
-              setLimit(PAGE);
-            }}
-          />
-          <span className="chip-sep" aria-hidden="true" />
-          {(
-            (isWeekly
-              ? [
-                  ["all", `${Math.round(Math.max(lookbackDays, 365) / 7)} weeks`],
-                  ["week", "This week"],
-                ]
-              : [
-                  ["all", `${lookbackDays} days`],
-                  ["week", "This week"],
-                  ["session", sessionChip],
-                ]) as [Range, string][]
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              className="chip"
-              aria-pressed={range === value}
-              onClick={() => {
-                setRange(value);
-                setLimit(PAGE);
-              }}
-            >
-              {label}
-            </button>
-          ))}
+          <ActiveFilters active={active} />
         </div>
       </div>
 
@@ -874,12 +836,12 @@ export function Screener({
           </>
         ) : (
           <div className="table-frame" data-scrolled={edges.scrolled} data-end={edges.end}>
-            <div className="table-scroll" ref={scroller} onScroll={measure}>
-              <table className="list" role="table" data-tab={tab}>
+            <div className="table-scroll" data-wide={cols.wide} ref={scroller} onScroll={measure}>
+              <table className="list" role="table" data-tab={tab} style={cols.style}>
                 <caption className="sr-only">
                   {tab === "dot" ? "GD stocks" : "GD Breakout stocks"}, {filtered.length} results
                 </caption>
-                {columns}
+                {cols.cols}
                 {header}
                 <tbody>
                   {visible.map((row, i) => {
@@ -888,7 +850,7 @@ export function Screener({
                       <Fragment key={row.id}>
                         {newGroup && (
                           <tr className="group-row" role="row">
-                            <th colSpan={tab === "breakout" ? 12 : 10} scope="colgroup" role="rowheader">
+                            <th colSpan={cols.span} scope="colgroup" role="rowheader">
                               <span className="group-label">
                                 <span className="stamp">{dayLabel(row.date, today, true)}</span>
                                 <span className={tab === "dot" ? "group-count dot" : "group-count breakout"}>
@@ -932,33 +894,37 @@ export function Screener({
                                 IPO
                               </span>
                             )}
-                            {row.name !== row.symbol && (
-                              <>
-                                <span className="company">{row.name}</span>
-                                <span className="company-short" title={row.name}>
-                                  {shortName(row.name)}
-                                </span>
-                              </>
-                            )}
-                            {themes.tag(row.symbol)}
+                            <StockSub symbol={row.symbol} name={row.name} tag={themes.tag(row.symbol)} />
                           </td>
-                          {row.type === "breakout" && (
+                          {has.has("gd") && (
                             <td role="cell" className="c-date">
-                              <span className="stamp">{row.dotDate ? <Stamp ymd={row.dotDate} today={today} /> : "—"}</span>
+                              <span className="stamp">{row.type === "dot" ? <Stamp ymd={row.date} today={today} /> : row.dotDate ? <Stamp ymd={row.dotDate} today={today} /> : "—"}</span>
                             </td>
                           )}
-                          <td role="cell" className="c-date">
-                            {/* A breakout today stands out in purple. */}
-                            <span className={row.type === "breakout" && row.date === today ? "stamp today-breakout" : "stamp"}>
-                              <Stamp ymd={row.date} today={today} />
-                            </span>
-                          </td>
-                          <td role="cell" className="c-close">₹{price.format(row.close)}</td>
-                          <td role="cell" className="c-ema">
-                            <EmaOrder order={row.emaOrder} />
-                          </td>
-                          <td role="cell" className={row.rvol >= 2 ? "c-vol metric-hot" : "c-vol"}>{row.rvol.toFixed(1)}×</td>
-                          <MetricCells row={row} />
+                          {has.has("breakout") && (
+                            <td role="cell" className="c-date">
+                              {/* A breakout today stands out in purple. */}
+                              <span className={row.date === today ? "stamp today-breakout" : "stamp"}>
+                                <Stamp ymd={row.date} today={today} />
+                              </span>
+                            </td>
+                          )}
+                          {has.has("ltp") && (
+                            <td role="cell" className="c-close">
+                              ₹{price.format(row.close)}
+                            </td>
+                          )}
+                          {has.has("ema") && (
+                            <td role="cell" className="c-ema">
+                              <EmaOrder order={row.emaOrder} />
+                            </td>
+                          )}
+                          {has.has("vol") && (
+                            <td role="cell" className={row.rvol >= 2 ? "c-vol metric-hot" : "c-vol"}>
+                              {row.rvol.toFixed(1)}×
+                            </td>
+                          )}
+                          <MetricCells row={row} has={has} />
                           <td role="cell" className="c-open">
                             <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" />
                           </td>
@@ -993,25 +959,30 @@ export function Screener({
 }
 
 /** Delta (GD Breakout only), ADR %, RSI and distance from the 52-week high. Strong readings (volume ≥ 2×, ADR above 4%, RSI 55+) are green. */
-function MetricCells({ row }: { row: SignalRow }) {
+function MetricCells({ row, has }: { row: SignalRow; has: Set<ColKey> }) {
   const d = delta(row);
   return (
     <>
-      {row.type === "breakout" && (
+      {has.has("delta") && (
         <td role="cell" className={d == null ? "c-num" : d > 0 ? "c-num up" : d < 0 ? "c-num down" : "c-num"}>
           {d == null ? "—" : signed(d)}
         </td>
       )}
-      <td role="cell" className="c-num">
-        <AdrPill value={row.adrPct} />
-      </td>
-      <td role="cell" className="c-num">
-        <RsiPill value={row.rsi} />
-      </td>
-      <td role="cell" className="c-num">
-        {row.fromHigh52 == null ? "—" : row.fromHigh52 > -0.05 ? "At high" : signed(row.fromHigh52)}
-      </td>
+      {has.has("adr") && (
+        <td role="cell" className="c-num">
+          <AdrPill value={row.adrPct} />
+        </td>
+      )}
+      {has.has("rsi") && (
+        <td role="cell" className="c-num">
+          <RsiPill value={row.rsi} />
+        </td>
+      )}
+      {has.has("high") && (
+        <td role="cell" className="c-num">
+          {row.fromHigh52 == null ? "—" : row.fromHigh52 > -0.05 ? "At high" : signed(row.fromHigh52)}
+        </td>
+      )}
     </>
   );
 }
-
