@@ -80,7 +80,7 @@ test.describe("without the mark", () => {
   test.use({ extraHTTPHeaders: {} });
 
   test("no Terms pop-up", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/?tab=breakout");
     await expect(page.locator("tbody .symbol").first()).toBeVisible();
     await expect(page.locator(".terms-gate")).toHaveCount(0);
   });

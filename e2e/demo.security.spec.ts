@@ -44,7 +44,7 @@ test("each request gets a fresh script nonce", async ({ request }) => {
 test("no source maps are served", async ({ page, request }) => {
   const scripts: string[] = [];
   page.on("response", (r) => r.url().endsWith(".js") && scripts.push(r.url()));
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   await page.waitForLoadState("networkidle");
   expect(scripts.length).toBeGreaterThan(0);
   const res = await request.get(`${scripts[0]}.map`);
@@ -64,7 +64,7 @@ test("AI crawlers and scripted clients are refused; preview bots and browsers ar
 });
 
 test("members can't select, copy or print (right-click allowed); no on-screen watermark", async ({ page }) => {
-  await page.goto("/?guard=1");
+  await page.goto("/?guard=1&tab=breakout");
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
   await expect(page.locator(".guard-watermark")).toHaveCount(0);
   expect(await page.evaluate(() => getComputedStyle(document.body).userSelect)).toBe("none");
@@ -87,7 +87,7 @@ test("members can't select, copy or print (right-click allowed); no on-screen wa
 });
 
 test("own menus (data-menu-ok) hide the browser menu without a security log entry", async ({ page }) => {
-  await page.goto("/?guard=1");
+  await page.goto("/?guard=1&tab=breakout");
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
   const reports: string[] = [];
   page.on("request", (r) => r.method() === "POST" && r.headers()["next-action"] && reports.push(r.url()));
@@ -105,14 +105,14 @@ test("own menus (data-menu-ok) hide the browser menu without a security log entr
 });
 
 test("admins (the demo viewer) aren't restricted", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
   await expect(page.locator(".guard-watermark")).toHaveCount(0);
   expect(await page.evaluate(() => getComputedStyle(document.body).userSelect)).not.toBe("none");
 });
 
 test("the Print Screen key is noticed without breaking the page", async ({ page }) => {
-  await page.goto("/?guard=1");
+  await page.goto("/?guard=1&tab=breakout");
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
   await page.keyboard.press("PrintScreen");
   await expect(page.locator("tbody .symbol").first()).toBeVisible();

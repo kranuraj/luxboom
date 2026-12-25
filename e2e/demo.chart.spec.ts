@@ -330,7 +330,7 @@ test("changing stock swaps the candles in the same chart, keeps the zoom, and ea
 
 test("stock search: opens on the list the chart came from, searches names, suggests, and opens with the keyboard", async ({ page }) => {
   // Open a chart from the GD Breakout tab, so the search starts on it.
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   const first = page.locator("tbody .symbol").first();
   const symbol = (await first.innerText()).trim();
   const [tab] = await Promise.all([page.context().waitForEvent("page"), first.click()]);

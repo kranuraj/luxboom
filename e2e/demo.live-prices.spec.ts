@@ -8,7 +8,7 @@ const close = fixture.candles.close.at(-1)!;
 const last = Math.round(close * 101) / 100;
 
 test("newer NSE prices show in the lists with their time, and only for stocks that have one", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?tab=breakout");
   const row = page.getByRole("row").filter({ has: page.locator("td.c-close") }).first();
   const before = await row.locator("td.c-close").innerText();
   const symbol = await row.locator("a.symbol").innerText();
@@ -18,7 +18,7 @@ test("newer NSE prices show in the lists with their time, and only for stocks th
   await expect(row.locator("td.c-close")).toHaveText("₹1,234.50");
   expect(before).not.toContain("1,234.50");
   await expect(page.getByRole("columnheader", { name: "LTP 10:35" })).toBeVisible();
-  for (const tab of ["RS", "RT"]) {
+  for (const tab of ["Strength", "Retest"]) {
     await page.getByRole("tab", { name: tab, exact: true }).click();
     await expect(page.getByRole("columnheader", { name: "LTP 10:35" })).toBeVisible();
   }
