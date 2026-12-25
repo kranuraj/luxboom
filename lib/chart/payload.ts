@@ -60,7 +60,7 @@ export interface ChartPayload {
   } | null;
   /** DVRS: the plain RS line with its average, scaled so its latest value is the stock's RS Rating
    *  (1–99) when that is known. Optional: charts loaded before it existed don't have it. */
-  dvrs?: { rs: Num[]; avg: Num[]; up: number[]; down: number[]; /** Background per bar: g(reen) r(ed) n(one) -. */ bg?: string; newHigh: number[]; beforePrice: number[]; rating: Num; /** RS Ratings over 1, 3, 6, 9 and 12 months, once the scan has stored them. */ ratings?: Num[] | null } | null;
+  dvrs?: { rs: Num[]; avg: Num[]; up: number[]; down: number[]; /** Background per bar: g(reen) r(ed) n(one) -. */ bg?: string; /** Trend and Momentum Scores of the line itself. */ ts?: Num; ms?: Num; newHigh: number[]; beforePrice: number[]; rating: Num; /** RS Ratings over 1, 3, 6, 9 and 12 months, once the scan has stored them. */ ratings?: Num[] | null } | null;
   rsi: { rsi: Num[]; ma: Num[] };
   /** TTM Squeeze at its default inputs (lib/chart/squeeze.ts): histogram, column and dot colour codes. */
   sqz: { mom: Num[]; col: string; dot: string };

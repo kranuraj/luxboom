@@ -69,6 +69,8 @@ export function buildPayload(
       up: at(d.up),
       down: at(d.down),
       bg: d.bg,
+      ts: d.ts,
+      ms: d.ms,
       newHigh: at(d.newHigh),
       beforePrice: at(d.beforePrice),
       rating,

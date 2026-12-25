@@ -77,3 +77,36 @@ test("DVRS: its background follows its own line and average, not LuxRS", () => {
   expect(green).toBeGreaterThan(0);
   expect(same).toBeLessThan(all);
 });
+
+test("DVRS: its Trend and Momentum Scores come from its own line and average", () => {
+  const wave = (drift: number) => Array.from({ length: 200 }, (_, i) => Math.exp(drift * i + 0.01 * Math.sin(i)));
+  const flat = Array.from({ length: 200 }, () => 100);
+  const score = (rs: number[]) => dvrs(rs, flat);
+  const [up, down] = [score(wave(0.004)), score(wave(-0.004))];
+  expect(up.ts!).toBeGreaterThan(30);
+  expect(down.ts!).toBeLessThan(-30);
+  expect(up.ms!).toBeGreaterThan(10);
+  expect(down.ms!).toBeLessThan(-10);
+  // The level of the line doesn't matter, and a longer average reads its own trend.
+  expect(dvrs(wave(0.004).map((v) => v * 37), flat).ts!).toBeCloseTo(up.ts!, 6);
+  const mild = wave(0.0008);
+  expect(lineAverage(mild, { type: "sma", length: 50 }).ts!).not.toBeCloseTo(dvrs(mild, flat).ts!, 1);
+  // Too young: no score rather than a made-up one.
+  expect(dvrs(wave(0.004).slice(0, 15), flat.slice(0, 15))).toMatchObject({ ts: null, ms: null });
+
+  const seen: { ts: number; ms: number; lt: number; lm: number }[] = [];
+  for (const f of loadFixtures().filter((x) => x.benchmark)) {
+    const c = toCandles(f.candles);
+    const bench = alignBenchmark(c.time, f.benchmark!.date.map(dayToTime), f.benchmark!.close.map((v) => v ?? NaN));
+    const l = luxrs(c, bench);
+    for (let n = 120; n <= c.close.length; n += 9) {
+      const d = dvrs(c.close.slice(0, n), bench.slice(0, n));
+      seen.push({ ts: d.ts!, ms: d.ms!, lt: l.trend[n - 1], lm: l.momentum[n - 1] });
+    }
+  }
+  expect(seen.every((s) => Math.abs(s.ts) <= 100 && Math.abs(s.ms) <= 100)).toBe(true);
+  const at = (k: "ts" | "ms" | "lt" | "lm", q: number) => seen.map((s) => s[k]).sort((a, b) => a - b)[Math.floor(q * (seen.length - 1))].toFixed(0);
+  for (const k of ["ts", "lt", "ms", "lm"] as const) console.log(k, [0.05, 0.25, 0.5, 0.75, 0.95].map((q) => at(k, q)).join(" "));
+  const side = (v: number) => (v > 10 ? 1 : v < -10 ? -1 : 0);
+  console.log("same reading as LuxRS: TS", (seen.filter((s) => side(s.ts) === side(s.lt)).length / seen.length).toFixed(2), "MS", (seen.filter((s) => side(s.ms) === side(s.lm)).length / seen.length).toFixed(2), "n", seen.length);
+});

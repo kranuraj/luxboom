@@ -648,6 +648,41 @@ test("LuxRS: compare with another index, Nifty 500 by default, kept with the set
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").rsBench)).toBe("^NSEI");
 });
 
+test("DVRS: A and L on its scale as on LuxRS, and the line stays under its table", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("lb_chart_prefs")) localStorage.setItem("lb_chart_prefs", JSON.stringify({ boom: {}, panels: { boom: true, rs: true, dvrs: true } }));
+  });
+  await open(page);
+  const L = page.getByRole("button", { name: "Logarithmic DVRS scale", includeHidden: true });
+  const A = page.getByRole("button", { name: "Auto-fit DVRS scale", includeHidden: true });
+  const at = (await L.boundingBox())!;
+  await page.mouse.move(at.x + 4, at.y - 60);
+  await expect(L).toBeVisible();
+  await expect(A).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.down();
+  await page.mouse.move(at.x + 4, at.y - 25, { steps: 6 });
+  await page.mouse.up();
+  await expect(A).toHaveAttribute("aria-pressed", "false");
+  await A.click();
+  await expect(A).toHaveAttribute("aria-pressed", "true");
+  // Where the highest point on screen lands, in px from the panel's top.
+  const top = () =>
+    page.evaluate(() => {
+      type C = { getVisibleRange(): { from: number; to: number }; getIndicatorByPaneId(p: string, n: string): { result: { rs?: number }[] }; _drawPanes: { getId(): string; getAxisComponent(): { convertToPixel(v: number): number } }[] };
+      const ch = (window as unknown as { __lbChart: C }).__lbChart;
+      const { from, to } = ch.getVisibleRange();
+      const max = Math.max(...ch.getIndicatorByPaneId("lux_dvrs", "LUXDVRS").result.slice(from, to).map((r) => r.rs ?? 0));
+      return ch._drawPanes.find((q) => q.getId() === "lux_dvrs")!.getAxisComponent().convertToPixel(max);
+    });
+  await expect.poll(top).toBeGreaterThan(32);
+  await L.click();
+  await expect(L).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(top).toBeGreaterThan(32);
+  expect(await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("lb_chart_prefs")!); return [p.logDvrs, p.logRs === true]; })).toEqual([true, false]);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Logarithmic DVRS scale", includeHidden: true })).toHaveAttribute("aria-pressed", "true");
+});
+
 test("DVRS: its own panel, off until switched on, with its own average and marks", async ({ page }) => {
   await open(page);
   const dvrs = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom ?? {});
@@ -659,12 +694,14 @@ test("DVRS: its own panel, off until switched on, with its own average and marks
   await expect(panel.getByRole("combobox", { name: "DVRS compares with" })).toHaveValue("^CRSLDX");
   await panel.getByRole("checkbox", { name: "RS new high", exact: true }).uncheck();
   await panel.getByRole("checkbox", { name: "Above a rising average" }).uncheck();
+  await expect(panel.getByRole("checkbox", { name: /^Trend Score/ })).toBeChecked();
+  await panel.getByRole("checkbox", { name: /^Trend Score/ }).uncheck();
   await panel.getByRole("radio", { name: "SMA" }).click();
   const answer = page.waitForResponse((r) => r.url().endsWith("/ask") && (r.request().postData() ?? "").includes("dvrsAverageFor") && (r.request().postData() ?? "").includes("50"));
   await panel.getByLabel("Length").fill("50");
   await panel.getByLabel("Length").press("Enter");
   expect(await (await answer).json()).toMatchObject({ ok: true });
-  expect(await dvrs()).toMatchObject({ dvrsType: "sma", dvrsLength: 50, dvrsNewHigh: false, dvrsBefore: true, dvrsBg: false });
+  expect(await dvrs()).toMatchObject({ dvrsType: "sma", dvrsLength: 50, dvrsNewHigh: false, dvrsBefore: true, dvrsBg: false, dvrsScores: false });
 });
 
 test("bar replay: pick a bar, step forward, play, and back to today", async ({ page }) => {

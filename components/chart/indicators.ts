@@ -16,6 +16,8 @@ export interface BoomOptions {
   dvrsNewHigh: boolean;
   dvrsBefore: boolean;
   dvrsCross: boolean;
+  /** The line's own Trend and Momentum Scores in DVRS's table. */
+  dvrsScores: boolean;
   dvrsType: "ema" | "sma";
   dvrsLength: number;
   volumeCandles: boolean;
@@ -173,6 +175,7 @@ export const DEFAULT_BOOM: BoomOptions = {
   dvrsNewHigh: true,
   dvrsBefore: true,
   dvrsCross: true,
+  dvrsScores: true,
   dvrsType: "ema",
   dvrsLength: 21,
   emas: [true, true, true, true],
@@ -1009,6 +1012,17 @@ function rsColor(t: Num, pal: Palette) {
   return pal.rsNeutral;
 }
 
+/** A Trend and a Momentum Score in a table: LuxRS's, or DVRS's own. */
+function scoreCells(t: { ts: Num; ms: Num }, pal: Palette): Cell[] {
+  const tone = (v: Num) => (v === null ? pal.neutral : v > 10 ? pal.bull : v < -10 ? pal.bear : pal.neutral);
+  const sym = (v: Num) => (v === null ? "" : v > 30 ? "▲▲ " : v > 10 ? "▲ " : v < -30 ? "▼▼ " : v < -10 ? "▼ " : "● ");
+  const one = (v: Num) => (v === null ? "—" : v.toFixed(1));
+  return [
+    { label: "TS", value: `${sym(t.ts)}${one(t.ts)}`, color: tone(t.ts) },
+    { label: "MS", value: one(t.ms), color: tone(t.ms) },
+  ];
+}
+
 function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis }: IndicatorDrawParams): boolean {
   const ext = indicator.extendData as Extend | undefined;
   const r = ext?.p.rs;
@@ -1070,13 +1084,9 @@ function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis
 
   // Table: TS, MS, market vs stock change, RS new high, RS new high before price.
   const t = r.table;
-  const tone = (v: Num) => (v === null ? pal.neutral : v > 10 ? pal.bull : v < -10 ? pal.bear : pal.neutral);
-  const sym = (v: Num) => (v === null ? "" : v > 30 ? "▲▲ " : v > 10 ? "▲ " : v < -30 ? "▼▼ " : v < -10 ? "▼ " : "● ");
-  const one = (v: Num) => (v === null ? "—" : v.toFixed(1));
   const ms = t.stock === null || t.market === null ? pal.neutral : t.stock - t.market > 0 ? pal.bull : t.stock - t.market < 0 ? pal.bear : pal.neutral;
   const cells: Cell[] = [
-    { label: "TS", value: `${sym(t.ts)}${one(t.ts)}`, color: tone(t.ts) },
-    { label: "MS", value: one(t.ms), color: tone(t.ms) },
+    ...scoreCells(t, pal),
     { label: "M/S", value: `${pct(t.market)} / ${pct(t.stock)}`, color: ms },
     { label: "RS NH", value: t.newHigh ? "✓" : "—", color: t.newHigh ? pal.bull : pal.neutral },
     { label: "RS > P", value: t.beforePrice ? "✓" : "—", color: t.beforePrice ? pal.bull : pal.neutral },
@@ -1185,8 +1195,12 @@ function drawDvrs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAx
     : d.rating !== null
       ? [{ label: "RS Rating", value: String(d.rating), color: tone(d.rating) }]
       : [];
+  if (show.dvrsScores && d.ts !== undefined) cells.unshift(...scoreCells({ ts: d.ts, ms: d.ms ?? null }, pal));
   if (cells.length) room = drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact), 0, compact);
-  needRoom("LUXDVRS", room + ring + 6);
+  // The chart takes a panel's gap as a share of its lines' own height (plus 10% below), so a short panel gets
+  // less than it asked for: ask for enough that the ring and dots clear the table. Never over half the panel.
+  const clear = Math.min(room + ring + 6, bounding.height / 2);
+  needRoom("LUXDVRS", (clear * 1.1) / (1 - clear / bounding.height));
   return true;
 }
 
