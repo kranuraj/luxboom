@@ -176,18 +176,34 @@ test("3D period sits between Today and 1W", async ({ page }) => {
   await expect(stage(page)).toContainText(/Nifty 50 over 3 days/);
 });
 
-test("the market line opens the mood, its drivers and the four cards on Today; back on Themes, Setups", async ({ page }) => {
+test("the market line opens the health, the mood and the themes behind it on Today; back on Themes, Setups", async ({ page }) => {
   await page.goto("/?tab=themes");
   await expect(page.locator(".state-days").first()).toBeVisible();
   await page.getByRole("button", { name: /^The market is Healthy, mood \d+/ }).click();
   const health = page.locator(".td-health");
   await expect(health).toHaveAttribute("open", "");
-  await expect(health.locator(".mh-tile")).toHaveCount(5);
-  await expect(health.locator(".mh-mark.bad")).toHaveCount(1);
-  const mood = page.getByRole("region", { name: "Market mood" });
+  const parts = health.getByRole("tablist", { name: "Behind the market" });
+  // Health: five checks, one of them weak, each with its figures; and the market's breadth.
+  const checks = health.getByRole("region", { name: "Five checks" });
+  await expect(checks.locator(".md-mark")).toHaveCount(5);
+  await expect(checks.locator(".md-mark:not([data-good])")).toHaveCount(1);
+  for (const t of [/New highs[\d,]+ highs · [\d,]+ lows/, /Up vs down[\d,]+ up · [\d,]+ down/, /Big moves, 4%\+/, /Above 50 EMA\d+% of stocks/, /Stages, weekly\d+% rising · \d+% falling/, /Basing \d+%/, /Topping \d+%/])
+    await expect(checks).toContainText(t);
+  const breadth = health.getByRole("region", { name: "Breadth" });
+  for (const t of [/Above 50 EMA\d+%/, /Above 200 EMA\d+%/, /Theme stocks up today\d+%/, /At 52W high\d+/]) await expect(breadth).toContainText(t);
+  // Mood: the dial, Nifty, what drives it and its trend.
+  await parts.getByRole("tab", { name: "Mood" }).click();
+  const mood = health.getByRole("region", { name: "Market mood" });
   await expect(mood.getByRole("img", { name: /Market mood \d{1,3} of 100, (Extreme fear|Fear|Greed|Extreme greed)/ })).toBeVisible();
-  await expect(mood).toContainText(/Breadth \d+% > 50 EMA/);
-  for (const h of ["Theme movers", "Mood trend", "Top setups", "Breadth"]) await expect(health.getByRole("heading", { name: new RegExp(`^${h}`) })).toBeVisible();
+  await expect(mood).toContainText(/Nifty 50 today.*200 EMA/);
+  await expect(health.getByRole("region", { name: "What's driving it" }).locator("li")).toHaveCount(5);
+  await expect(health.getByRole("region", { name: "Mood trend" }).getByRole("img", { name: /^Mood from \d+ to \d+/ })).toBeVisible();
+  // Themes: where they stand, the movers and the setups. The arrow keys move along the switch.
+  await page.keyboard.press("ArrowRight");
+  await expect(parts.getByRole("tab", { name: "Themes" })).toHaveAttribute("aria-selected", "true");
+  await expect(health.getByRole("region", { name: "Where themes stand" })).toContainText(/Leading\d+Emerging\d+Fading\d+Lagging\d+/);
+  await expect(health.getByRole("region", { name: "Theme movers" })).toContainText(/Rising.*Falling/);
+  await expect(health.getByRole("region", { name: "Top setups" }).getByRole("link").first()).toBeVisible();
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Themes" }).click();
   await page.getByRole("button", { name: /^Setups/ }).click();
   const drawer = page.getByRole("dialog", { name: "Setups in strong themes" });

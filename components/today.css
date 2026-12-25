@@ -18,7 +18,7 @@
   }
 }
 body:has(.today) { background: var(--td-page); }
-body:has(.today) .topbar { background: color-mix(in srgb, var(--td-page) 88%, transparent); }
+body:has(.today) .topbar { background: var(--td-page); }
 
 .today { display: grid; gap: 16px; max-width: 1200px; margin: 0 auto; padding: 32px 0 28px; }
 .today p, .today h2, .today ul { margin: 0; }
@@ -80,11 +80,6 @@ body:has(.today) .topbar { background: color-mix(in srgb, var(--td-page) 88%, tr
 /* Opened: the market takes the whole width, the numbers move below it. */
 .td-lead:has(> .td-health[open]) { grid-template-columns: minmax(0, 1fr); }
 .td-health[open] > summary { height: auto; min-height: 300px; }
-.td-health .mh-grid { padding: 20px 28px 14px; }
-.td-health .mh-foot { padding: 0 28px 18px; color: var(--ink-2); }
-.td-health .mh-value, .td-health .mh-key { color: var(--ink-2); }
-@media (min-width: 1024px) { .td-health .mh-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-.td-health .mood-row { padding: 0 28px 28px; }
 
 .td-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; margin-bottom: 12px; }
 .td-head h2 { font-size: 18px; font-weight: 650; letter-spacing: -0.018em; }
@@ -176,8 +171,6 @@ body:has(.today) .topbar { background: color-mix(in srgb, var(--td-page) 88%, tr
   .td-chips { gap: 6px; margin-top: 18px; }
   .td-chip { height: 30px; padding: 0 10px; font-size: 12.5px; }
   .td-why { height: 30px; font-size: 13px; }
-  .td-health .mh-grid { padding: 18px 20px 12px; }
-  .td-health .mh-foot, .td-health .mood-row { padding-left: 20px; padding-right: 20px; }
   .td-new .td-rows, .td-lead[data-solo] .td-new .td-rows, .td-lead:has(> .td-health[open]) .td-new .td-rows { grid-template-columns: 1fr 1fr; gap: 12px; }
   .td-new .td-row { min-height: 136px; padding: 18px; }
   .td-new .td-n { font-size: 42px; }
