@@ -11,6 +11,7 @@ import type { Palette } from "./palette";
 export interface BoomOptions {
   emas: [boolean, boolean, boolean, boolean];
   /** DVRS: which parts show, and the average of its line. */
+  dvrsBg: boolean;
   dvrsAvgOn: boolean;
   dvrsNewHigh: boolean;
   dvrsBefore: boolean;
@@ -167,6 +168,7 @@ export const TABLE_ROWS: { id: TableRow; label: string }[] = [
 ];
 
 export const DEFAULT_BOOM: BoomOptions = {
+  dvrsBg: true,
   dvrsAvgOn: true,
   dvrsNewHigh: true,
   dvrsBefore: true,
@@ -1088,7 +1090,7 @@ function drawRs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis
 // ── DVRS (own pane) ──────────────────────────────────────────────────────────
 
 /** The plain RS line, green above its average and red below, with its crosses and new highs. */
-function drawDvrs({ ctx, indicator, visibleRange, bounding, xAxis, yAxis }: IndicatorDrawParams): boolean {
+function drawDvrs({ ctx, indicator, visibleRange, bounding, barSpace, xAxis, yAxis }: IndicatorDrawParams): boolean {
   const ext = indicator.extendData as Extend | undefined;
   const d = ext?.p.dvrs;
   if (!ext || !d) return true;
@@ -1099,6 +1101,12 @@ function drawDvrs({ ctx, indicator, visibleRange, bounding, xAxis, yAxis }: Indi
   const { rs, avg } = d;
   const show = ext.boom;
   const inView = (i: number) => i >= from - 1 && i <= to;
+  // Background: DVRS's own reading of its line (lib/chart/dvrs.ts), not LuxRS's.
+  const { bg } = d;
+  if (show.dvrsBg && bg) {
+    const tint: Record<string, string> = { g: pal.dvrsBgBull, r: pal.dvrsBgBear, n: pal.dvrsBgNeutral };
+    fillColumns(ctx, Math.max(from - 1, 0), Math.min(to, bg.length), (i) => tint[bg[i]] ?? null, x, barSpace.halfBar, bounding.height);
+  }
   // Filled between the line and its average, split where they cross.
   const piece = (up: boolean, pts: [number, number][]) => {
     ctx.fillStyle = up ? pal.dvrsAbove : pal.dvrsBelow;
@@ -1143,15 +1151,10 @@ function drawDvrs({ ctx, indicator, visibleRange, bounding, xAxis, yAxis }: Indi
     for (const i of d.down) arrow(i, false);
   }
 
-  // One dot per bar: pink while the price has not made its own new high, else green.
-  const size = (id: string) => (3 + 0.8 * ((ext.styles.widths[id] ?? 2) - 1)) * (compact ? 0.8 : 1);
-  const before = new Set(d.beforePrice);
-  for (const i of d.newHigh) {
-    if (!inView(i) || rs[i] === null) continue;
-    const early = show.dvrsBefore && before.has(i);
-    if (!early && !show.dvrsNewHigh) continue;
-    dot(ctx, x(i), y(rs[i]!), size(early ? "dvrsBefore" : "dvrsNewHigh"), early ? pal.dvrsBefore : pal.dvrsNewHigh);
-  }
+  // The same two dots as LuxRS: the big soft "before price" one first, the small new-high dot on top of it.
+  const markR = (id: string, base: number) => (base + 0.8 * ((ext.styles.widths[id] ?? 2) - 1)) * (compact ? 0.8 : 1);
+  if (show.dvrsBefore) for (const i of d.beforePrice) if (inView(i) && rs[i] !== null) dot(ctx, x(i), y(rs[i]!), markR("dvrsBefore", 7.5), pal.dvrsBefore);
+  if (show.dvrsNewHigh) for (const i of d.newHigh) if (inView(i) && rs[i] !== null) dot(ctx, x(i), y(rs[i]!), markR("dvrsNewHigh", 3), pal.dvrsNewHigh);
 
   // The latest value: a ring, with the RS Rating beside it.
   const last = rs.length - 1;

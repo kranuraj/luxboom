@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { cleanAverage, dvrs, lineAverage } from "@/lib/chart/dvrs";
-import { alignBenchmark } from "@/lib/chart/luxrs";
+import { alignBenchmark, luxrs } from "@/lib/chart/luxrs";
 import { buildPayload } from "@/lib/chart/compose";
 import { dayToTime } from "@/lib/chart/types";
 import { loadFixtures, toCandles } from "./fixtures";
@@ -49,4 +49,31 @@ test("DVRS: a member's own average is kept in range and worked out as asked", ()
   expect(cleanAverage({ type: "x" as never, length: 9999 })).toEqual({ type: "ema", length: 200 });
   expect(cleanAverage(null)).toEqual({ type: "ema", length: 21 });
   expect(lineAverage([1, 2, 3, 6], { type: "sma", length: 2 }).avg.slice(1)).toEqual([1.5, 2.5, 4.5]);
+});
+
+test("DVRS: its background follows its own line and average, not LuxRS", () => {
+  const up = Array.from({ length: 60 }, (_, i) => 100 + i);
+  const s3 = { type: "sma" as const, length: 3 };
+  expect(lineAverage(up, s3).bg.slice(0, 8)).toBe("-------g");
+  expect(lineAverage(up, s3).bg.at(-1)).toBe("g");
+  expect(lineAverage([...up].reverse(), s3).bg.at(-1)).toBe("r");
+  // A dip under an average that is still rising is neither.
+  expect(lineAverage([...up, 150], s3).bg.at(-1)).toBe("n");
+  let same = 0, all = 0, green = 0, red = 0, runs = 0;
+  for (const f of loadFixtures().filter((x) => x.benchmark)) {
+    const c = toCandles(f.candles);
+    const bench = alignBenchmark(c.time, f.benchmark!.date.map(dayToTime), f.benchmark!.close.map((v) => v ?? NaN));
+    const bg = dvrs(c.close, bench).bg;
+    const trend = luxrs(c, bench).trend;
+    for (let i = 60; i < bg.length; i++) {
+      all++;
+      if (bg[i] === "g") green++;
+      if (bg[i] === "r") red++;
+      if (bg[i] !== bg[i - 1]) runs++;
+      if ((bg[i] === "g") === trend[i] > 20) same++;
+    }
+  }
+  console.log(`green ${((green / all) * 100).toFixed(0)}% red ${((red / all) * 100).toFixed(0)}%, average stretch ${(all / runs).toFixed(1)} bars, green agrees with LuxRS on ${((same / all) * 100).toFixed(0)}% of bars`);
+  expect(green).toBeGreaterThan(0);
+  expect(same).toBeLessThan(all);
 });

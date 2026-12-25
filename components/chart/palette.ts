@@ -102,13 +102,17 @@ export function palette(theme: ChartTheme) {
     // DVRS
     dvrsLine: "#26a65b",
     dvrsWeak: "#e53935",
+    dvrsBgBull: dark ? "rgba(166,234,166,0.10)" : "rgba(166,234,166,0.20)",
+    dvrsBgBear: dark ? "rgba(244,151,151,0.10)" : "rgba(244,151,151,0.20)",
+    dvrsBgNeutral: dark ? "rgba(162,156,156,0.04)" : "rgba(162,156,156,0.05)",
     dvrsAvg: "#ff9800",
     dvrsAbove: dark ? "rgba(38,166,91,0.28)" : "rgba(38,166,91,0.20)",
     dvrsBelow: dark ? "rgba(229,57,53,0.28)" : "rgba(229,57,53,0.18)",
     dvrsUp: "#26a65b",
     dvrsDown: "#e53935",
-    dvrsNewHigh: "#26a65b",
-    dvrsBefore: "#ec407a",
+    // The two dots: LuxRS's colours.
+    dvrsNewHigh: "#4CAF50",
+    dvrsBefore: "rgba(33,150,243,0.35)",
     // LuxBoom momentum mark: light, so it never competes with the Green and Red Dots
     momentum: dark ? "rgba(125,185,255,0.75)" : "rgba(80,150,240,0.55)",
     // Candle patterns

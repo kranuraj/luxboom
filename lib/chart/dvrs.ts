@@ -17,10 +17,22 @@ export function cleanAverage(raw: Partial<LineAverage> | null | undefined): Line
   };
 }
 
-/** The line's average and where the line crosses it. */
-export function lineAverage(rs: Series, a: LineAverage = LINE_AVERAGE): { avg: Series; up: boolean[]; down: boolean[] } {
+/** The average's direction is read over a week of daily bars: against the bar before, an EMA rises
+ *  exactly when the line is above it, which would add nothing. */
+const DIRECTION_BARS = 5;
+
+/** The line's average, where the line crosses it, and the background per bar: g (above a rising
+ *  average), r (below a falling one), n (neither), - (not enough history). */
+export function lineAverage(rs: Series, a: LineAverage = LINE_AVERAGE): { avg: Series; up: boolean[]; down: boolean[]; bg: string } {
   const avg = a.type === "sma" ? sma(rs, a.length) : ema(rs, a.length);
-  return { avg, up: crossover(rs, avg), down: crossunder(rs, avg) };
+  const bg = rs
+    .map((v, i) => {
+      const before = i >= DIRECTION_BARS ? avg[i - DIRECTION_BARS] : NaN;
+      if (Number.isNaN(v) || Number.isNaN(avg[i]) || Number.isNaN(before)) return "-";
+      return v > avg[i] && avg[i] > before ? "g" : v < avg[i] && avg[i] < before ? "r" : "n";
+    })
+    .join("");
+  return { avg, up: crossover(rs, avg), down: crossunder(rs, avg), bg };
 }
 
 export interface DvrsResult {
@@ -28,6 +40,7 @@ export interface DvrsResult {
   avg: Series;
   up: boolean[];
   down: boolean[];
+  bg: string;
   newHigh: boolean[];
   /** A new one-year high of the line while the price has not made one. */
   beforePrice: boolean[];

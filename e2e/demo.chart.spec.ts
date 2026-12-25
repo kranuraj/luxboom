@@ -658,12 +658,13 @@ test("DVRS: its own panel, off until switched on, with its own average and marks
   await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, DVRS, LuxVol, Deviation channel");
   await expect(panel.getByRole("combobox", { name: "DVRS compares with" })).toHaveValue("^CRSLDX");
   await panel.getByRole("checkbox", { name: "RS new high", exact: true }).uncheck();
+  await panel.getByRole("checkbox", { name: "Above a rising average" }).uncheck();
   await panel.getByRole("radio", { name: "SMA" }).click();
   const answer = page.waitForResponse((r) => r.url().endsWith("/ask") && (r.request().postData() ?? "").includes("dvrsAverageFor") && (r.request().postData() ?? "").includes("50"));
   await panel.getByLabel("Length").fill("50");
   await panel.getByLabel("Length").press("Enter");
   expect(await (await answer).json()).toMatchObject({ ok: true });
-  expect(await dvrs()).toMatchObject({ dvrsType: "sma", dvrsLength: 50, dvrsNewHigh: false, dvrsBefore: true });
+  expect(await dvrs()).toMatchObject({ dvrsType: "sma", dvrsLength: 50, dvrsNewHigh: false, dvrsBefore: true, dvrsBg: false });
 });
 
 test("bar replay: pick a bar, step forward, play, and back to today", async ({ page }) => {

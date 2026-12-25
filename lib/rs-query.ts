@@ -1,7 +1,7 @@
 "use client";
 
-import { type RsFilters, type RsMeta, type RsRow, type ScoreFilter } from "@/lib/rs";
-import { COLUMNS, rsPage, toRow, type DbRow } from "@/lib/rs-shared";
+import { cleanRatings, RS_RATINGS, ratingOf, type RsFilters, type RsMeta, type RsRow, type ScoreFilter } from "@/lib/rs";
+import { extraColumns, missingColumn, rsPage, toRow, type DbRow } from "@/lib/rs-shared";
 import { withSignalAdr } from "@/lib/signal-adr";
 import { sampleRs } from "@/lib/sample-rs";
 import { createClient } from "@/lib/supabase/client";
@@ -20,7 +20,7 @@ export function scorePasses(v: number | null, f: ScoreFilter) {
 
 /** The same filters, for rows already in hand (demo data). */
 export function rowPasses(r: RsRow, f: RsFilters) {
-  return scorePasses(r.ts, f.ts) && scorePasses(r.ms, f.ms) && f.flags.every((flag) => r[flag]);
+  return scorePasses(r.ts, f.ts) && scorePasses(r.ms, f.ms) && f.flags.every((flag) => r[flag]) && RS_RATINGS.every(({ key }) => f.ratings?.[key] == null || (ratingOf(r, key) ?? -1) >= f.ratings[key]!);
 }
 
 export type RsResult = { rows: RsRow[]; meta: RsMeta | null; truncated: boolean };
@@ -35,6 +35,7 @@ export async function fetchRs(
   fno: string[] | null = null,
   timeframe: Timeframe = "D",
 ): Promise<RsResult> {
+  filters = { ...filters, ratings: timeframe === "W" ? undefined : cleanRatings(filters.ratings) };
   if (demo) {
     const { rows, meta } = sampleRs(exchange);
     const only = fno ? new Set(fno) : null;
@@ -51,16 +52,15 @@ export async function fetchRs(
 
   const supabase = createClient();
   // The database returns at most 1,000 rows per request, so RS_LIMIT rows are read in parallel pages.
-  const page = (i: number, columns = `${COLUMNS}, adr_pct, rs_rating, tt`) => rsPage(supabase, exchange, filters, fno, timeframe, i, columns);
+  const [columns, ...fewer] = extraColumns(timeframe);
+  const read = (cols: string) => Promise.all(Array.from({ length: Math.ceil(RS_LIMIT / 1000) }, (_, i) => rsPage(supabase, exchange, filters, fno, timeframe, i, cols)));
   // eslint-disable-next-line prefer-const
   let [pages, metaResult] = await Promise.all([
-    Promise.all(Array.from({ length: Math.ceil(RS_LIMIT / 1000) }, (_, i) => page(i))),
+    read(columns),
     supabase.from("rs_meta").select("updated_at, status, benchmark, benchmark_name, as_of").eq("exchange", exchange).maybeSingle(),
   ]);
-  // Before supabase/adr-columns.sql there's no adr_pct column: read again without it.
-  if (pages.some((p) => p.error && /adr_pct|rs_rating|tt/.test(p.error.message))) {
-    pages = await Promise.all(Array.from({ length: Math.ceil(RS_LIMIT / 1000) }, (_, i) => page(i, COLUMNS)));
-  }
+  // A column whose SQL hasn't been run yet: read again without it.
+  for (const cols of fewer) if (pages.some((p) => missingColumn(p.error))) pages = await read(cols);
   const failed = pages.find((p) => p.error);
   if (failed) throw failed.error;
   const result = { data: pages.flatMap((p) => p.data ?? []) };

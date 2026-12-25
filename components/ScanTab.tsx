@@ -16,13 +16,11 @@ import { loadFno } from "@/lib/fno";
 import { LtpHead } from "@/components/LtpHead";
 import { useLiveOver } from "@/lib/live-prices";
 import { quoteOf } from "@/lib/live-shared";
+import { inManyScans, MANY, type Hit, type Level } from "@/lib/scans";
 import { useThemeTags } from "@/components/useThemeTags";
 import "./admin-screeners.css";
 
 type Scan = { id: number; name: string; note: string; builtin: string | null; last_run: string | null };
-type Hit = { symbol: string; exchange: string; info: { close?: number; chg?: number | null; t?: number; depths?: number[]; pivot?: number; dry?: number; weeks?: number; vol?: number; base?: number; high52?: number; rs?: number; st?: boolean; rsi?: number; r70?: boolean; days?: number; volb?: boolean; dist?: number; level?: Level; gap?: number } };
-/** Highest volume + gap up: how far back the volume is the highest. */
-type Level = "ever" | "year" | "quarter";
 const LEVELS: [Level, string][] = [
   ["ever", "Ever"],
   ["year", "Year"],
@@ -40,6 +38,30 @@ const FILTERS: [Filter, string][] = [
 
 const daysAgo = (n?: number) => (!n ? "Today" : n === 1 ? "1 day ago" : `${n} days ago`);
 
+/** One scan's stocks, or those in many scans at once. Members read only the scans shared with them (the database's rule). */
+async function readHits(demo: boolean, pick: number, scans: Scan[]): Promise<Hit[]> {
+  if (demo) {
+    const { hits } = (await import("@/lib/sample-scans")).sampleScans();
+    return pick === MANY ? inManyScans(hits, scans) : hits.filter((h) => h.screener_id === pick);
+  }
+  const sb = createClient();
+  if (pick === MANY) {
+    const all: (Hit & { screener_id: number })[] = [];
+    // The database hands out 1,000 rows at a time.
+    for (let from = 0; from < 10_000; from += 1000) {
+      const { data, error } = await sb.from("screener_hits").select("screener_id,symbol,exchange,info").in("screener_id", scans.map((s) => s.id)).order("screener_id").order("exchange").order("symbol").range(from, from + 999);
+      if (error) throw error;
+      all.push(...((data ?? []) as typeof all));
+      if ((data?.length ?? 0) < 1000) break;
+    }
+    return inManyScans(all, scans);
+  }
+  const { data, error } = await sb.from("screener_hits").select("symbol,exchange,info").eq("screener_id", pick).limit(500);
+  if (error) throw error;
+  // Highest volume + gap up: today's first. Every scan: the biggest move first.
+  return ((data ?? []) as Hit[]).sort((a, b) => (a.info.level ? (a.info.days ?? 0) - (b.info.days ?? 0) : 0) || (b.info.chg ?? -Infinity) - (a.info.chg ?? -Infinity));
+}
+
 /** Admins only: the screeners made in Admin → Settings → Screeners, one chip each, their stocks below. */
 export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: boolean; isAdmin?: boolean; showThemes?: boolean }) {
   const [scans, setScans] = useState<Scan[] | null>(null);
@@ -52,6 +74,8 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
   const [onList, setOnList] = useKept<Filter[]>("scan.on", [], { ok: (l) => l.every((x) => FILTERS.some(([f]) => f === x)) });
   const on = useMemo(() => new Set(onList), [onList]);
   const [levels, setLevels] = useKept<Level[]>("scan.levels", [], { ok: (l) => l.every((x) => LEVELS.some(([f]) => f === x)) });
+  // "In many scans": at least this many.
+  const [least, setLeast] = useKept<number>("scan.least", 2, { ok: (n) => [2, 3, 4].includes(n) });
   const [signals, setSignals] = useState<{ gd: Set<string>; breakout: Set<string> } | null>(null);
   const [fno, setFno] = useState<Set<string> | null>(null);
   const themes = useThemeTags({ demo, on: showThemes, keep: "scan" });
@@ -69,7 +93,12 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
   }, [on, demo, signals, fno]);
 
   useEffect(() => {
-    if (demo) return setScans([]);
+    const start = (list: Scan[]) => {
+      setScans(list);
+      const saved = readKept<number>("scan.pick");
+      setPick(saved === MANY && list.length > 1 ? MANY : (list.find((s) => s.id === saved)?.id ?? list[0]?.id ?? null));
+    };
+    if (demo) return void import("@/lib/sample-scans").then((m) => start(m.sampleScans().scans));
     const sb = createClient();
     // Admins see every switched-on scan; members only the ones the admin shares (names, never rules).
     const read = isAdmin
@@ -78,10 +107,7 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
     void read
       .then(({ data, error: e }) => {
         if (e) return setError("Couldn't load the scans. Try again in a moment.");
-        const list = (data ?? []) as Scan[];
-        setScans(list);
-        const saved = readKept<number>("scan.pick");
-        setPick(list.find((s) => s.id === saved)?.id ?? list[0]?.id ?? null);
+        start((data ?? []) as Scan[]);
       });
   }, [demo, isAdmin]);
 
@@ -90,26 +116,22 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
     writeKept("scan.pick", pick);
     setHits(null);
     let live = true;
-    void createClient()
-      .from("screener_hits")
-      .select("symbol,exchange,info")
-      .eq("screener_id", pick)
-      .limit(500)
-      .then(({ data, error: e }) => {
-        if (!live) return;
-        if (e) return setError("Couldn't load this scan. Try again in a moment.");
-        const list = (data ?? []) as Hit[];
-        // Highest volume + gap up: today's first. Every scan: the biggest move first.
-        list.sort((a, b) => (a.info.level ? (a.info.days ?? 0) - (b.info.days ?? 0) : 0) || (b.info.chg ?? -Infinity) - (a.info.chg ?? -Infinity));
-        setHits(list);
-      });
+    void readHits(demo, pick, scans ?? []).then(
+      (list) => live && setHits(list),
+      () => live && setError("Couldn't load this scan. Try again in a moment."),
+    );
     return () => {
       live = false;
     };
-  }, [pick]);
+  }, [pick, demo, scans]);
 
-  const choices = useMemo(() => (scans ?? []).map((s) => ({ id: s.id, name: s.name, title: isAdmin ? s.note || undefined : undefined })), [scans, isAdmin]);
-  const scan = scans?.find((s) => s.id === pick);
+  const choices = useMemo(() => {
+    const list: { id: number; name: string; title?: string }[] = (scans ?? []).map((s) => ({ id: s.id, name: s.name, title: isAdmin ? s.note || undefined : undefined }));
+    return list.length > 1 ? [{ id: MANY, name: "In many scans", title: "Stocks in two or more of these scans at once" }, ...list] : list;
+  }, [scans, isAdmin]);
+  const many = pick === MANY;
+  // "In many scans" is as fresh as the scan that ran last.
+  const scan = many ? { name: "In many scans", builtin: null, last_run: (scans ?? []).map((s) => s.last_run).sort().at(-1) ?? null } : scans?.find((s) => s.id === pick);
   const live = useLiveOver(demo, "NSE", scan?.last_run);
   const quote = (h: Hit) => (h.exchange === "NSE" ? quoteOf(live, h.symbol) : null);
   const chg = (h: Hit) => quote(h)?.[1] ?? h.info.chg;
@@ -122,6 +144,7 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
     () =>
       hits?.filter((h) => {
         if (query && !h.symbol.includes(query)) return false;
+        if (many && (h.scans?.length ?? 0) < least) return false;
         if (vol && levels.length && !levels.includes(h.info.level!)) return false;
         if (on.has("gd") && !signals?.gd.has(h.symbol)) return false;
         if (on.has("breakout") && !signals?.breakout.has(h.symbol)) return false;
@@ -132,7 +155,7 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
         if (!inThemes(h.symbol)) return false;
         return true;
       }) ?? null,
-    [hits, query, on, signals, fno, themesReady, strongTheme, inThemes, vol, levels],
+    [hits, query, on, signals, fno, themesReady, strongTheme, inThemes, vol, levels, many, least],
   );
   const items = useMemo(() => (shown ?? []).map((h) => ({ exchange: h.exchange, symbol: h.symbol })), [shown]);
 
@@ -172,6 +195,12 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
         </label>
         <div className="chips" role="group" aria-label="Filters">
           <ViewToggle view={view} onChange={setView} />
+          {many &&
+            [3, 4].map((n) => (
+              <button key={n} type="button" className="chip" aria-pressed={least === n} title={`In ${n} or more scans`} onClick={() => setLeast(least === n ? 2 : n)}>
+                {n}+ scans
+              </button>
+            ))}
           {vol &&
             LEVELS.map(([l, label]) => (
               <button key={l} type="button" className="chip" aria-pressed={levels.includes(l)} title={`Highest volume: ${label.toLowerCase()}`} onClick={() => setLevels((cur) => (cur.includes(l) ? cur.filter((x) => x !== l) : [...cur, l]))}>
@@ -201,8 +230,10 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
             <thead>
               <tr>
                 <th scope="col">Stock</th>
+                {many && <th scope="col" className="num">Scans</th>}
                 <th scope="col" className="num"><LtpHead live={live} label="Close" /></th>
                 <th scope="col" className="num">Change</th>
+                {many && <th scope="col">Found in</th>}
                 {vcp && (
                   <>
                     <th scope="col">Contractions</th>
@@ -248,8 +279,20 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
                     <WatchStar demo={demo} exchange={h.exchange} symbol={h.symbol} />
                     {h.exchange === "NSE" && themes.tag(h.symbol)}
                   </td>
+                  {many && <td className="num">{h.scans?.length}</td>}
                   <td className="num">{(quote(h)?.[0] ?? h.info.close)?.toLocaleString("en-IN") ?? "—"}</td>
                   <td className={`num ${(chg(h) ?? 0) > 0 ? "up" : (chg(h) ?? 0) < 0 ? "down" : ""}`}>{chg(h) == null ? "—" : `${chg(h)! > 0 ? "+" : ""}${chg(h)!.toFixed(2)}%`}</td>
+                  {many && (
+                    <td>
+                      <span className="scan-in">
+                        {h.scans?.map((s) => (
+                          <button key={s.id} type="button" title={`Open ${s.name}`} onClick={() => setPick(s.id)}>
+                            {s.name}
+                          </button>
+                        ))}
+                      </span>
+                    </td>
+                  )}
                   {vcp && (
                     <>
                       <td>
@@ -290,7 +333,7 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
           </table>
         </div>
       )}
-      {hits && hits.length === 0 && <p className="admin-hint">No stocks in this scan after the latest scan.</p>}
+      {hits && hits.length === 0 && <p className="admin-hint">{many ? "No stock is in two or more scans after the latest scan." : "No stocks in this scan after the latest scan."}</p>}
       {hits && hits.length > 0 && shown?.length === 0 && <p className="admin-hint">No stocks match these filters.</p>}
     </div>
   );

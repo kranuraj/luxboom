@@ -83,6 +83,8 @@ def clamp(x: np.ndarray, lo: float = -100, hi: float = 100) -> np.ndarray:
 
 
 RATING_MONTHS = (1, 3, 6, 9)
+# RS days: the share of the last month's sessions the stock did better than the benchmark (daily only).
+RS_DAYS_SPAN = 21
 
 
 def crossover(a: np.ndarray, level: float) -> np.ndarray:
@@ -162,6 +164,8 @@ def luxrs(df: pd.DataFrame, bench: pd.Series, year: int = YEAR) -> list[dict] | 
         market_change = np.where(prev_bench != 0, (bench_close - prev_bench) / prev_bench * 100, 0.0)
         stock_change = np.where(prev_close != 0, (close - prev_close) / prev_close * 100, 0.0)
     rs_score = clamp((stock_change - market_change) * 10)
+    ahead = pd.Series(np.where(np.isfinite(stock_change) & np.isfinite(market_change), stock_change > market_change, np.nan))
+    ahead_share = (ahead.rolling(RS_DAYS_SPAN, min_periods=RS_DAYS_SPAN).mean() * 100).to_numpy()
 
     trend = rsi_score * 0.25 + ma_score * 0.35 + bb_score * 0.20 + rs_score * 0.20
     smooth = pine_ema(trend, TREND_SMOOTH)
@@ -234,6 +238,7 @@ def luxrs(df: pd.DataFrame, bench: pd.Series, year: int = YEAR) -> list[dict] | 
                 "ltp": ltp,
                 "_perf": float(perf[i]) if np.isfinite(perf[i]) else None,
                 **({"_perfs": [float(p[i]) if np.isfinite(p[i]) else None for p in periods]} if periods else {}),
+                **({"rs_days": int(round(ahead_share[i])) if np.isfinite(ahead_share[i]) else None} if periods else {}),
                 "_tt": bool(tt[i]),
             }
         )

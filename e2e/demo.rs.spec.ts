@@ -96,3 +96,55 @@ test("the filters stay on one line in the grid view, with a cross picked in the 
   await expect(page.getByRole("button", { name: /^TS – Trend Score$/ })).toBeVisible();
   await expect(group.getByRole("button", { name: "Reset" })).toHaveCount(0);
 });
+
+test("RS Rating columns sort, and the rating menu filters by period", async ({ page }) => {
+  await page.goto("/?tab=rs");
+  await expect(rows(page).first()).toBeVisible();
+  const head = page.locator("#rs-results thead");
+  // The extra columns stay out of the way until asked for.
+  await expect(head.getByRole("button", { name: "1M", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Rating – RS Rating" }).click();
+  await page.getByRole("checkbox", { name: "Show as columns" }).check();
+  for (const name of ["1M", "3M", "6M", "9M", "Days"]) await expect(head.getByRole("button", { name, exact: true })).toBeAttached();
+  const menu = page.getByRole("dialog", { name: "RS Rating" });
+  await menu.getByRole("group", { name: "RS Rating, 1 month" }).getByRole("button", { name: "70" }).click();
+  await menu.getByRole("group", { name: /^RS days/ }).getByRole("button", { name: "60%" }).click();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  // Scrolled sideways, the stock and its heading stay on the left together, the numbers under their own headings.
+  await page.locator(".table-scroll").evaluate((el) => (el.scrollLeft = 250));
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const left = (s: string) => Math.round(document.querySelector(s)!.getBoundingClientRect().left);
+        const top = (s: string) => Math.round(document.querySelector(s)!.getBoundingClientRect().top);
+        const [stock, m1] = [".pinned-head th:nth-child(2)", ".pinned-head th:nth-child(8)"];
+        return Math.abs(left(stock) - left("tr.row td.c-stock")) + Math.abs(left(m1) - left("tr.row td:nth-child(8)")) + Math.abs(top(stock) - top(m1));
+      }),
+    )
+    .toBeLessThanOrEqual(3);
+  await expect(page.getByRole("button", { name: "Rating · 2 – RS Rating: 1M 70+, Days 60%+" })).toBeVisible();
+  await expect(rows(page).first()).toBeVisible();
+  const cells = await rows(page).evaluateAll((trs) => trs.map((tr) => [6, 10].map((i) => Number((tr.querySelectorAll("td")[i].textContent ?? "").replace("%", "")))));
+  expect(cells.every(([m1, days]) => m1 >= 70 && days >= 60)).toBe(true);
+  await head.getByRole("button", { name: "1M", exact: true }).click();
+  await expect(page.locator(".table-scroll th[aria-sort=descending]")).toHaveText("1M");
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Rating – RS Rating" })).toBeVisible();
+});
+
+test("Scan tab: In many scans lists stocks in two or more, and each scan opens from its name", async ({ page }) => {
+  await page.goto("/?tab=scan");
+  const pick = page.getByRole("group", { name: "Scans" });
+  await expect(pick.getByRole("button", { name: "Sample scan A" })).toHaveAttribute("aria-pressed", "true");
+  await pick.getByRole("button", { name: "In many scans" }).click();
+  const list = page.locator(".scr-table tbody tr");
+  await expect(list.first()).toBeVisible();
+  const counts = () => list.evaluateAll((trs) => trs.map((tr) => tr.querySelectorAll(".scan-in button").length));
+  expect((await counts()).every((n) => n >= 2)).toBe(true);
+  await page.getByRole("button", { name: "3+ scans" }).click();
+  await expect.poll(async () => (await counts()).every((n) => n >= 3)).toBe(true);
+  await page.getByRole("button", { name: "3+ scans" }).click();
+  await list.first().getByRole("button", { name: "Open Sample scan B" }).or(list.first().locator(".scan-in button").last()).first().click();
+  await expect(page.locator(".scan-in")).toHaveCount(0);
+});

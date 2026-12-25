@@ -9,7 +9,7 @@ import { pickChart } from "@/components/ChartPicker";
 import { AdrPill } from "@/components/AdrPill";
 import { RsiPill } from "@/components/RsiPill";
 import { ArrowUpRight, Check, ChevronDown, Info, RotateCcw, Search, Share2 } from "lucide-react";
-import { Fragment, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { publishList } from "@/lib/chart/list";
 import { EmaOrder } from "@/components/EmaOrder";
 import { SortHead } from "@/components/SortHead";
@@ -20,11 +20,16 @@ import { TableLoader } from "@/components/TableLoader";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { dayLabel, shortDate } from "@/lib/dates";
 import {
+  cleanRatings,
   DEFAULT_RS_FILTERS,
   MS_OPTIONS,
+  ratingOf,
   RS_FLAGS,
+  RS_RATINGS,
   TS_OPTIONS,
   trendSymbol,
+  type RatingFilter,
+  type RatingKey,
   type RsFilters,
   type RsFlag,
   type RsRow,
@@ -44,7 +49,7 @@ import { useProgressive } from "@/lib/progressive";
 
 const PAGE = 100;
 
-type RsSortKey = "ts" | "ms" | "rsNh" | "rsBefore" | "bg" | "high" | "ema" | "vol" | "adr" | "rsi" | "rating" | "tt";
+type RsSortKey = "ts" | "ms" | "rsNh" | "rsBefore" | "bg" | "high" | "ema" | "vol" | "adr" | "rsi" | "tt" | RatingKey;
 
 function rsValue(r: RsRow, key: RsSortKey): number | null {
   switch (key) {
@@ -65,10 +70,15 @@ function rsValue(r: RsRow, key: RsSortKey): number | null {
       return r.adrPct;
     case "tt":
       return Number(Boolean(r.tt));
-    case "rating":
-      return r.rsRating ?? null;
+    case "m1":
+    case "m3":
+    case "m6":
+    case "m9":
+    case "m12":
+    case "days":
+      return ratingOf(r, key);
     default:
-      return r[key];
+      return r[key] ?? null;
   }
 }
 const price = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -136,6 +146,8 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
   const [stackedOnly, setStackedOnly] = useKept("rs.stackedOnly", false);
   const [rsi70Only, setRsi70Only] = useKept("rs.rsi70Only", false);
   const [sort, setSort] = useKept<SortState<RsSortKey>>("rs.sort", null);
+  // The 1M to 9M ratings and RS days as columns; a period that's filtered on shows either way.
+  const [periods, setPeriods] = useKept("rs.periods", false);
   const themes = useThemeTags({ demo, on: showThemes && exchange === "NSE", keep: "rs" });
   const { passes: inThemes } = themes;
   const onSort = (key: RsSortKey) => setSort((cur) => nextSort(cur, key));
@@ -174,6 +186,8 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
     };
   }, [key, exchange, filters, demo, fno, timeframe]);
 
+  // Weekly candles have the one RS Rating only.
+  const weekly = timeframe === "W";
   const update = (next: Partial<RsFilters>) => {
     setFilters((f) => ({ ...f, ...next }));
     setLimit(PAGE);
@@ -186,6 +200,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
     sameFilter(filters.ms, DEFAULT_RS_FILTERS.ms) &&
     filters.flags.length === DEFAULT_RS_FILTERS.flags.length &&
     DEFAULT_RS_FILTERS.flags.every((f) => filters.flags.includes(f)) &&
+    (weekly || !cleanRatings(filters.ratings)) &&
     !fnoOnly &&
     !stackedOnly &&
     !rsi70Only &&
@@ -283,6 +298,12 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
 
   const meta = result?.meta ?? null;
   const live = useLiveOver(demo, exchange, meta?.updatedAt);
+  // RS days appear once the scan has written them (supabase/rs-days.sql).
+  const [daysSeen, setDaysSeen] = useState(false);
+  // Remembered, so a filter that leaves no stocks doesn't take the choice away.
+  if (!daysSeen && result?.rows.some((r) => r.rsDays != null)) setDaysSeen(true);
+  const hasDays = !weekly && (daysSeen || filters.ratings?.days != null);
+  const ratings = RS_RATINGS.filter((r) => !weekly && r.key !== "m12" && (r.key !== "days" || hasDays) && (periods || filters.ratings?.[r.key] != null || sort?.key === r.key));
 
   // Column widths and labels, shared with the pinned copy of the labels on phones.
   const columns = (
@@ -293,6 +314,9 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
       <col className="col-rs-score" />
       <col className="col-rs-ms" />
       <col className="col-rs-rating" />
+      {ratings.map((r) => (
+        <col key={r.key} className="col-rs-period" />
+      ))}
       <col className="col-rs-flag" />
       <col className="col-rs-flag" />
       <col className="col-rs-flag" />
@@ -320,7 +344,10 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
         </th>
         <SortHead label="Trend" sortKey="ts" sort={sort} onSort={onSort} className="right" title="Trend Score, −100 to +100" />
         <SortHead label="Mom." sortKey="ms" sort={sort} onSort={onSort} className="right" title="Momentum Score, (RSI − 50) × 2" />
-        <SortHead label="RS" sortKey="rating" sort={sort} onSort={onSort} className="right" title="RS Rating 1–99: price change vs the RS benchmark over 3, 6, 9 and 12 months (latest quarter counted twice), ranked against all stocks" />
+        <SortHead label="RS" sortKey="m12" sort={sort} onSort={onSort} className="right" title="RS Rating 1–99: price change vs the RS benchmark over 3, 6, 9 and 12 months (latest quarter counted twice), ranked against all stocks" />
+        {ratings.map((r) => (
+          <SortHead key={r.key} label={r.label} sortKey={r.key} sort={sort} onSort={onSort} className="right" title={r.name} />
+        ))}
         <SortHead label="TT" sortKey="tt" sort={sort} onSort={onSort} className="center" title="Minervini Trend Template: above the 50, 150 and 200-day averages in that order, 200-day rising, 30%+ above the 52W low, within 25% of the 52W high, RS Rating 70+" />
         <SortHead label="RS NH" sortKey="rsNh" sort={sort} onSort={onSort} className="center" title="RS line at a new 52-week high" />
         <SortHead label={<>RS &gt; P</>} sortKey="rsBefore" sort={sort} onSort={onSort} className="center" title="RS line new high before price" />
@@ -429,6 +456,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
             onCross={toggleFlag}
           />
           <ScoreMenu label="Momentum Score" short="MS" options={MS_OPTIONS} value={filters.ms} onChange={(ms) => update({ ms })} />
+          {!weekly && <RatingMenu value={filters.ratings} days={hasDays} columns={periods} onColumns={setPeriods} onChange={(r) => update({ ratings: r })} />}
           <span className="chip-sep" aria-hidden="true" />
           {RS_FLAGS.filter(([flag]) => !TS_CROSSES.some(([c]) => c === flag)).map(([flag, label, hint]) => {
             const on = filters.flags.includes(flag);
@@ -480,7 +508,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
         ) : (
           <div className={loading ? "table-frame rs-frame is-loading" : "table-frame rs-frame"} data-scrolled={edges.scrolled} data-end={edges.end}>
             <div className="table-scroll" ref={scroller} onScroll={measure}>
-              <table className="list" role="table" data-tab="rs">
+              <table className="list" role="table" data-tab="rs" style={ratings.length ? ({ "--rs-more": `${ratings.length * 56}px` } as CSSProperties) : undefined} data-more={ratings.length > 0 || undefined}>
                 <caption className="sr-only">RS screener results, {filtered.length} rows over the last sessions</caption>
                 {columns}
                 {header}
@@ -491,7 +519,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
                       <Fragment key={`${row.symbol}-${row.day}`}>
                         {newGroup && (
                           <tr className="group-row" role="row">
-                            <th colSpan={17} scope="colgroup" role="rowheader">
+                            <th colSpan={17 + ratings.length} scope="colgroup" role="rowheader">
                               <span className="group-label">
                                 <span className="stamp">{dayLabel(row.day, today, true)}</span>
                                 <span className="group-count rs">
@@ -512,7 +540,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
                             </th>
                           </tr>
                         )}
-                        <RsRowView row={row} ltp={quoteOf(live, row.symbol)?.[0] ?? row.ltp} demo={demo} tag={themes.tag(row.symbol)} />
+                        <RsRowView row={row} ltp={quoteOf(live, row.symbol)?.[0] ?? row.ltp} demo={demo} tag={themes.tag(row.symbol)} ratings={ratings} />
                       </Fragment>
                     );
                   })}
@@ -547,7 +575,7 @@ export function RsScreener({ exchange, today, demo, benchmarkName, showThemes = 
   );
 }
 
-function RsRowView({ row, ltp, demo, tag }: { row: RsRow; ltp: number | null; demo: boolean; tag: ReactNode }) {
+function RsRowView({ row, ltp, demo, tag, ratings }: { row: RsRow; ltp: number | null; demo: boolean; tag: ReactNode; ratings: typeof RS_RATINGS }) {
   const rel = row.dayChange != null && row.marketChange != null ? row.dayChange - row.marketChange : null;
   return (
     <tr className="row" role="row" onClick={(e) => pickChart(e, row.exchange, row.symbol)}>
@@ -594,6 +622,14 @@ function RsRowView({ row, ltp, demo, tag }: { row: RsRow; ltp: number | null; de
       <td role="cell" className={`c-num rs-score ${row.rsRating == null ? "" : row.rsRating >= 80 ? "metric-hot" : ""}`}>
         {row.rsRating ?? "—"}
       </td>
+      {ratings.map(({ key, steps }) => {
+        const v = ratingOf(row, key);
+        return (
+          <td key={key} role="cell" className={`c-num rs-score ${v != null && v >= steps[1] ? "metric-hot" : ""}`}>
+            {v == null ? "—" : key === "days" ? `${v}%` : v}
+          </td>
+        );
+      })}
       <td role="cell" className="c-num center">
         <Tick on={Boolean(row.tt)} label="Passes the Trend Template" />
       </td>
@@ -666,32 +702,12 @@ function Tick({ on, label }: { on: boolean; label: string }) {
   );
 }
 
-/** A Trend Score / Momentum Score chip with a small floating menu, like the screener's Channel chip. */
-function ScoreMenu({
-  label,
-  short,
-  options,
-  value,
-  onChange,
-  crosses = [],
-  crossed = [],
-  onCross,
-}: {
-  label: string;
-  short: string;
-  options: [string, ScoreFilter][];
-  value: ScoreFilter;
-  onChange: (f: ScoreFilter) => void;
-  /** Extra on / off choices ("Crossed above 0"); "Any" clears them too. */
-  crosses?: [RsFlag, string, string][];
-  crossed?: RsFlag[];
-  onCross?: (f: RsFlag) => void;
-}) {
+/** A filter chip's floating menu: under the chip, closed by a tap outside, Escape, or the page scrolling. */
+function useChipPopover(width: number) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ top: 0, left: 0 });
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const width = crosses.length ? 192 : 168;
 
   const place = () => {
     const r = button.current?.getBoundingClientRect();
@@ -732,6 +748,86 @@ function ScoreMenu({
       window.removeEventListener("scroll", scrolled, true);
     };
   }, [open]);
+
+  return { open, setOpen, pos, place, button, menu };
+}
+
+/** RS Rating per period and RS days, each "at least": e.g. 12M 80+ with 1M 90+. */
+function RatingMenu({ value, days, columns, onColumns, onChange }: { value: RatingFilter | undefined; days: boolean; columns: boolean; onColumns: (on: boolean) => void; onChange: (f: RatingFilter | undefined) => void }) {
+  const { open, setOpen, pos, place, button, menu } = useChipPopover(272);
+  const on = cleanRatings(value) ?? {};
+  const active = RS_RATINGS.filter((r) => on[r.key] != null).map((r) => `${r.label} ${on[r.key]}${r.key === "days" ? "%" : ""}+`);
+  // Short on the chip, so the filters keep to one line; the full choice is in its tooltip.
+  const text = active.length > 1 ? `Rating · ${active.length}` : active.length ? active[0] : "Rating";
+  useEffect(() => {
+    if (open) menu.current?.focus();
+  }, [open, menu]);
+
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="chip chip-menu"
+        data-active={active.length > 0}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={`${text} – RS Rating${active.length > 1 ? `: ${active.join(", ")}` : ""}`}
+        title={active.length ? `RS Rating: ${active.join(", ")}` : "RS Rating by period"}
+        onClick={() => {
+          place();
+          setOpen((o) => !o);
+        }}
+      >
+        {text}
+        <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />
+      </button>
+      {open && (
+        <div ref={menu} className="chip-popover rs-popover rs-ratings" role="dialog" tabIndex={-1} aria-label="RS Rating" style={{ top: pos.top, left: pos.left, width: 272, maxHeight: `calc(100dvh - ${Math.round(pos.top)}px - var(--menu-floor, 12px))` }}>
+          <p className="rs-popover-title">At least</p>
+          {RS_RATINGS.filter((r) => r.key !== "days" || days).map((r) => (
+            <div key={r.key} className="rs-rating-row" role="group" aria-label={r.name}>
+              <span title={r.name}>{r.label}</span>
+              {[undefined, ...r.steps].map((n) => (
+                <button key={n ?? "any"} type="button" aria-pressed={on[r.key] === n} onClick={() => onChange(cleanRatings({ ...on, [r.key]: n }))}>
+                  {n == null ? "Any" : `${n}${r.key === "days" ? "%" : ""}`}
+                </button>
+              ))}
+            </div>
+          ))}
+          <label className="rs-rating-cols">
+            <input type="checkbox" checked={columns} onChange={(e) => onColumns(e.target.checked)} />
+            Show as columns
+          </label>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** A Trend Score / Momentum Score chip with a small floating menu, like the screener's Channel chip. */
+function ScoreMenu({
+  label,
+  short,
+  options,
+  value,
+  onChange,
+  crosses = [],
+  crossed = [],
+  onCross,
+}: {
+  label: string;
+  short: string;
+  options: [string, ScoreFilter][];
+  value: ScoreFilter;
+  onChange: (f: ScoreFilter) => void;
+  /** Extra on / off choices ("Crossed above 0"); "Any" clears them too. */
+  crosses?: [RsFlag, string, string][];
+  crossed?: RsFlag[];
+  onCross?: (f: RsFlag) => void;
+}) {
+  const width = crosses.length ? 192 : 168;
+  const { open, setOpen, pos, place, button, menu } = useChipPopover(width);
 
   useEffect(() => {
     if (open) menu.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();

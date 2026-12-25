@@ -30,6 +30,10 @@ export type RsRow = {
   adrPct: number | null;
   /** RS Rating 1–99 (O'Neil style) against the RS benchmark (null before supabase/rs-rating.sql). */
   rsRating?: number | null;
+  /** RS Ratings over 1, 3, 6 and 9 months, then the rating itself (daily readings only). */
+  rsRatings?: (number | null)[] | null;
+  /** Share of the last 21 sessions the stock did better than the benchmark, 0–100 (null before supabase/rs-days.sql). */
+  rsDays?: number | null;
   /** Passes Minervini's Trend Template (all 8 rules). */
   tt?: boolean;
   rsi: number | null;
@@ -98,10 +102,38 @@ export const FLAG_COLUMN: Record<RsFlag, string> = {
   strongBull: "strong_bull",
 };
 
+/** RS Rating periods and RS days, each with "at least" choices. `at`: its place in rsRatings. */
+export type RatingKey = "m1" | "m3" | "m6" | "m9" | "m12" | "days";
+export const RS_RATINGS: { key: RatingKey; label: string; name: string; steps: number[]; at?: number }[] = [
+  { key: "m1", label: "1M", name: "RS Rating, 1 month", steps: [70, 80, 90], at: 0 },
+  { key: "m3", label: "3M", name: "RS Rating, 3 months", steps: [70, 80, 90], at: 1 },
+  { key: "m6", label: "6M", name: "RS Rating, 6 months", steps: [70, 80, 90], at: 2 },
+  { key: "m9", label: "9M", name: "RS Rating, 9 months", steps: [70, 80, 90], at: 3 },
+  { key: "m12", label: "12M", name: "RS Rating, 12 months", steps: [70, 80, 90] },
+  { key: "days", label: "Days", name: "RS days: share of the last 21 sessions ahead of the index", steps: [50, 60, 70] },
+];
+export type RatingFilter = Partial<Record<RatingKey, number>>;
+
+/** The rating filter as it's stored and cached: known periods and steps only, in a fixed order; none = undefined. */
+export function cleanRatings(f: unknown): RatingFilter | undefined {
+  if (!f || typeof f !== "object") return undefined;
+  const v = f as Record<string, unknown>;
+  const on = RS_RATINGS.filter((r) => r.steps.includes(v[r.key] as number)).map((r) => [r.key, v[r.key]]);
+  return on.length ? (Object.fromEntries(on) as RatingFilter) : undefined;
+}
+
+export function ratingOf(r: RsRow, key: RatingKey): number | null {
+  if (key === "days") return r.rsDays ?? null;
+  if (key === "m12") return r.rsRating ?? null;
+  return r.rsRatings?.[RS_RATINGS.find((x) => x.key === key)!.at!] ?? null;
+}
+
 export type RsFilters = {
   ts: ScoreFilter;
   ms: ScoreFilter;
   flags: RsFlag[];
+  /** Lowest RS Rating per period, and RS days. Daily readings only. */
+  ratings?: RatingFilter;
 };
 
 /** Default view: RS line new high. */

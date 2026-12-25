@@ -16,3 +16,10 @@ test("shared RS cache: only well-formed filters from the browser are accepted", 
   expect(okFno(["TCS'--"])).toBeUndefined();
   expect(okFno("TCS")).toBeUndefined();
 });
+
+test("shared RS cache: rating filters are kept only for known periods and steps, in one order", () => {
+  const base = { ts: { mode: "any" }, ms: { mode: "any" }, flags: [] };
+  expect(okFilters({ ...base, ratings: { m12: 80, m1: 90, days: 60, x: 1 } })!.ratings).toEqual({ m1: 90, m12: 80, days: 60 });
+  expect(okFilters({ ...base, ratings: { m1: 13, m3: "80" } })).toEqual(base);
+  expect(okFilters({ ...base, ratings: "m1" })).toEqual(base);
+});

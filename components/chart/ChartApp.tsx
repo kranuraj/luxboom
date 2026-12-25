@@ -703,8 +703,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const ids = new Set(STYLE_FIELDS[p].map((f) => f.id));
     const keep = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => !ids.has(k)));
     // DVRS: its average and the shown parts go back too.
-    const { dvrsAvgOn, dvrsNewHigh, dvrsBefore, dvrsCross, dvrsType, dvrsLength } = DEFAULT_BOOM;
-    const boom = p === "dvrs" ? { ...prefs.boom, dvrsAvgOn, dvrsNewHigh, dvrsBefore, dvrsCross, dvrsType, dvrsLength } : prefs.boom;
+    const { dvrsBg, dvrsAvgOn, dvrsNewHigh, dvrsBefore, dvrsCross, dvrsType, dvrsLength } = DEFAULT_BOOM;
+    const boom = p === "dvrs" ? { ...prefs.boom, dvrsBg, dvrsAvgOn, dvrsNewHigh, dvrsBefore, dvrsCross, dvrsType, dvrsLength } : prefs.boom;
     changePrefs({ ...prefs, boom, styles: { colors: keep(prefs.styles.colors), widths: keep(prefs.styles.widths) } });
   };
 
@@ -1066,7 +1066,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const { dvrsType, dvrsLength } = prefs.boom;
   const dvrsCustom = dvrsType !== DEFAULT_BOOM.dvrsType || dvrsLength !== DEFAULT_BOOM.dvrsLength;
   const dvrsKey = (p: ChartPayload) => `${p.exchange}:${p.symbol}:${p.tf}:${p.benchmark}:${p.dvrs?.rs.length}:${p.dvrs?.rs.at(-1)}:${dvrsType}${dvrsLength}`;
-  const [dvrsOwn, setDvrsOwn] = useState<{ key: string; dvrs: Pick<NonNullable<ChartPayload["dvrs"]>, "avg" | "up" | "down"> } | null>(null);
+  const [dvrsOwn, setDvrsOwn] = useState<{ key: string; dvrs: Pick<NonNullable<ChartPayload["dvrs"]>, "avg" | "up" | "down" | "bg"> } | null>(null);
   useEffect(() => {
     const rs = payload.dvrs?.rs;
     if (!prefs.panels.dvrs || !dvrsCustom || !rs) return;
@@ -4932,7 +4932,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                       </div>
                       <p className="sd-note">Nifty 500 by default, the same for LuxRS and DVRS. Only this chart changes; the RS tab keeps its own benchmark.</p>
                       {styleOf === "dvrs" && (
-                        <p className="sd-note">The line rises when the stock does better than the index: green above its average, red below. Green dot: RS new high. Pink dot: RS new high before the price. The latest value is the stock&apos;s RS Rating (1 to 99, against every stock); the box shows it over 1, 3, 6, 9 and 12 months.</p>
+                        <p className="sd-note">The line rises when the stock does better than the index: green above its average, red below. Green dot: RS new high. Blue ring around it: RS new high before the price. The latest value is the stock&apos;s RS Rating (1 to 99, against every stock); the box shows it over 1, 3, 6, 9 and 12 months. Green background: the line is above its average and the average is rising. Red: below, and falling.</p>
                       )}
                     </section>
                   )}
