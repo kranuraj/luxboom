@@ -105,14 +105,6 @@
 
 :root .tab::after { background: var(--brand); }
 :root .tab[aria-selected="true"] { color: var(--brand-ink); }
-:root .chart-link {
-  border-color: var(--brand-solid);
-  border-radius: 8px;
-  background: var(--brand-solid);
-  color: #fff;
-  box-shadow: var(--lift);
-}
-:root .chart-link:hover { border-color: var(--brand-solid-hover); background: var(--brand-solid-hover); color: #fff; }
 
 /* ───────── Search, filters, buttons ───────── */
 

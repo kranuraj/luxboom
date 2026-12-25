@@ -76,9 +76,9 @@ export function screenerHref(tab?: string | null, extra?: string): string {
     const r = window.localStorage.getItem("lb_screener_rest") ?? "";
     if (/^(ex=BSE)?(&?tf=w)?$/.test(r)) rest = r;
   } catch {
-    // private mode: the first tab
+    // private mode: Today
   }
-  const parts = [t && /^[a-z]{2,12}$/.test(t) && t !== "breakout" ? `tab=${t}` : "", rest, extra ?? ""].filter(Boolean);
+  const parts = [t && /^[a-z]{2,12}$/.test(t) && t !== "today" ? `tab=${t}` : "", rest, extra ?? ""].filter(Boolean);
   return parts.length ? `/?${parts.join("&")}` : "/";
 }
 export function saveScreenerRest(exchange: string, weekly: boolean) {

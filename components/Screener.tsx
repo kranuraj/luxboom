@@ -5,8 +5,7 @@ import { WatchStar } from "@/components/WatchStar";
 import { chartUrl } from "@/lib/chart/url";
 import { pickChart } from "@/components/ChartPicker";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Blend, Circle, CircleHelp, Diamond, LayoutGrid, Radar, Search, Share2, Undo2 } from "lucide-react";
-import { ChartShortcut } from "@/components/ChartShortcut";
+import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Search, Share2 } from "lucide-react";
 import { Fragment, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { publishList, saveList } from "@/lib/chart/list";
 import { useSlide } from "@/lib/motion";
@@ -19,6 +18,9 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { TimeframeSelect } from "@/components/TimeframeSelect";
 import { TableLoader } from "@/components/TableLoader";
 import { loadFno } from "@/lib/fno";
+import { StockFinder } from "@/components/StockFinder";
+import { Today } from "@/components/Today";
+import { isStockList, lastList, type Section, setOnPage, STOCK_LISTS, type StockList, themesOpensWith } from "@/lib/section";
 import { useThemeTags } from "@/components/useThemeTags";
 import { DiamondMark } from "@/components/Marks";
 import { AdrPill } from "@/components/AdrPill";
@@ -28,7 +30,7 @@ import { useLiveOver } from "@/lib/live-prices";
 import { quoteOf } from "@/lib/live-shared";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { PhoneMenu, PhoneNav, type PhoneSection } from "@/components/PhoneNav";
-import { lastChartUrl } from "@/components/ChartShortcut";
+import { lastChartUrl } from "@/lib/chart/last";
 import { saveScreenerRest, useKept, useKeptSearch } from "@/lib/kept";
 import { BACK_KEY } from "@/components/ChartPicker";
 import { addDays, dayLabel, shortDate } from "@/lib/dates";
@@ -56,36 +58,22 @@ const ScanTab = dynamic(() => import("@/components/ScanTab").then((m) => m.ScanT
 const WatchTab = dynamic(() => import("@/components/WatchTab").then((m) => m.WatchTab), { loading: tabLoading });
 
 type Range = "all" | "session" | "week";
-type Tab = SignalType | "themes" | "rs" | "rt" | "scan" | "watch";
+type Tab = "today" | StockList | "themes" | "watch";
 
 const PAGE = 150;
-/** Phone bottom bar: short names under the icons. */
-const TAB_SHORT: Partial<Record<Tab, string>> = { dot: "GD", breakout: "Breakout", rt: "RT", rs: "RS", themes: "Themes", scan: "Scan" };
+/** The lists under Stocks: tabs on computers, the switch at the top on phones. */
+const LIST_LABEL: Record<StockList, string> = { dot: "Green Dot", breakout: "Breakout", rt: "Retest", rs: "Strength", scan: "Scans" };
 
-/** Phone page titles, one per bottom-bar tab. */
-const TAB_TITLE: Record<Tab, string> = { dot: "GD", breakout: "GD Breakout", rt: "Retest", rs: "Relative Strength", themes: "Themes", scan: "Scan", watch: "Watch list" } as Record<Tab, string>;
+/** Phone page titles; the lists share one, and the switch under it names the one open. */
+const PAGE_TITLE = { today: "Today", themes: "Themes", watch: "Watch list" };
 
-const SIGNAL_TABS: [Tab, string][] = [
-  ["dot", "GD"],
-  ["breakout", "GD Breakout"],
-];
-const THEMES_TAB: [Tab, string] = ["themes", "Themes"];
-const RS_TAB: [Tab, string] = ["rs", "RS"];
-const RT_TAB: [Tab, string] = ["rt", "RT"];
-/** Admins only: the screeners made in Admin → Settings → Screeners. */
-const SCAN_TAB: [Tab, string] = ["scan", "Scan"];
-
-/** The tab named in the address (?tab=dot / themes / rs), if it's one this person can see. */
-function tabFromUrl(showThemes: boolean, showRs: boolean, showScan = false): Tab {
-  if (typeof window === "undefined") return "breakout";
+/** The page named in the address (?tab=dot / themes / rs…), if it's one this person can see; else Today. */
+function tabFromUrl(showThemes: boolean, showRs: boolean): Tab {
+  if (typeof window === "undefined") return "today";
   const t = new URLSearchParams(window.location.search).get("tab");
-  if (t === "dot") return "dot";
-  if (t === "rt") return "rt";
-  if (t === "themes" && showThemes) return "themes";
-  if (t === "rs" && showRs) return "rs";
-  if (t === "scan" && showScan) return "scan";
-  if (t === "watch") return "watch";
-  return "breakout";
+  if (t === "themes") return showThemes ? t : "today";
+  if (t === "rs") return showRs ? t : "today";
+  return t === "watch" || isStockList(t) ? t : "today";
 }
 // Stocks listed within this many days count as recent IPOs.
 const IPO_DAYS = 182;
@@ -154,6 +142,8 @@ let openedChart = false;
 
 type Props = {
   rows: SignalRow[];
+  /** The daily list, for Today, whatever timeframe the lists are on. */
+  daily: { rows: SignalRow[]; scannedAt: string | null; loading: boolean };
   /** When these rows were scanned (newer NSE prices are shown over them). */
   scannedAt?: string | null;
   today: string;
@@ -180,6 +170,7 @@ type Props = {
 
 export function Screener({
   rows: scanned,
+  daily,
   scannedAt = null,
   today,
   session,
@@ -225,9 +216,9 @@ export function Screener({
     saveList("GD Breakout", items);
     router.push(chartUrl(items[0].exchange, items[0].symbol));
   }, [loading, rows, router]);
-  const TABS = [...SIGNAL_TABS, RT_TAB, ...(showRs ? [RS_TAB] : []), ...(showThemes ? [THEMES_TAB] : []), SCAN_TAB];
-  // GD Breakout opens first, unless the address names another tab.
-  const [tab, setTab] = useState<Tab>(() => tabFromUrl(showThemes, showRs, true));
+  const LISTS = STOCK_LISTS.filter((t) => t !== "rs" || showRs);
+  // Today opens first, unless the address names another tab.
+  const [tab, setTab] = useState<Tab>(() => tabFromUrl(showThemes, showRs));
   // The tab just tapped: highlighted (with a loader below) at once, its page drawn a frame later, so a tap
   // never waits for the page.
   const [pick, setPick] = useState<Tab>(tab);
@@ -253,7 +244,7 @@ export function Screener({
   }, [fnoOnly, demo]);
   const fnoActive = fnoOnly && exchange === "NSE";
   // Theme tags: each NSE stock's strongest theme (by score), when the Themes tab is visible.
-  const themes = useThemeTags({ demo, on: showThemes && exchange === "NSE" && (tab === "dot" || tab === "breakout"), keep: "gd" });
+  const themes = useThemeTags({ demo, on: showThemes && (tab === "today" || (exchange === "NSE" && (tab === "dot" || tab === "breakout"))), keep: "gd" });
   const [strongOnly, setStrongOnly] = useKept("gd.strongOnly", false);
   const strongActive = strongOnly && themes.ready;
   const { passes: inThemes, strong: strongTheme } = themes;
@@ -396,16 +387,16 @@ export function Screener({
   // Opened from inside the app (the chart's Back), the address may change only after this first render:
   // read the tab from it again once loaded.
   useEffect(() => {
-    const fromUrl = tabFromUrl(showThemes, showRs, true);
+    const fromUrl = tabFromUrl(showThemes, showRs);
     setTab((cur) => (cur === fromUrl ? cur : fromUrl));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The chart's Back button returns to this tab (not always GD Breakout), even from a chart in a new tab.
+  // The chart's Back button returns to this tab (not always Today), even from a chart in a new tab.
   useEffect(() => {
     try {
       window.localStorage.setItem("lb_screener_tab", tab);
-      if (tab === "dot" || tab === "breakout" || tab === "rt" || tab === "rs") window.localStorage.setItem("lb_setup_tab", tab);
+      if (isStockList(tab)) window.localStorage.setItem("lb_setup_tab", tab);
     } catch {
       // private mode: Back goes to the default tab
     }
@@ -422,7 +413,7 @@ export function Screener({
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         // Leaving for a chart: the loading screen is short, so the browser pulls the scroll up; not the member's.
-        if (!tabNow.current || window.location.pathname !== "/" || !document.querySelector("tbody")) return;
+        if (!tabNow.current || window.location.pathname !== "/" || !document.querySelector("tbody, .today")) return;
         try {
           window.sessionStorage.setItem(`lb_scroll_${tabNow.current}`, String(Math.round(window.scrollY)));
         } catch {
@@ -474,7 +465,7 @@ export function Screener({
     );
     // Keep the tab in the address, so a reload or a shared link opens it.
     const url = new URL(window.location.href);
-    if (value === "breakout") url.searchParams.delete("tab");
+    if (value === "today") url.searchParams.delete("tab");
     else url.searchParams.set("tab", value);
     window.history.replaceState(null, "", `${url.pathname}${url.search}`);
   };
@@ -482,11 +473,11 @@ export function Screener({
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home" && e.key !== "End") return;
     e.preventDefault();
-    const i = TABS.findIndex(([value]) => value === pick);
+    const i = LISTS.findIndex((value) => value === pick);
     const next =
-      e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + TABS.length) % TABS.length;
-    selectTab(TABS[next][0]);
-    document.getElementById(`tab-${TABS[next][0]}`)?.focus();
+      e.key === "Home" ? 0 : e.key === "End" ? LISTS.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + LISTS.length) % LISTS.length;
+    selectTab(LISTS[next]);
+    document.getElementById(`tab-${LISTS[next]}`)?.focus();
   };
 
   useEffect(() => {
@@ -495,7 +486,7 @@ export function Screener({
     return () => clearTimeout(t);
   }, [loading]);
 
-  // Phones: the bottom bar's sections. Setups holds GD, GD Breakout, Retest and RS (switched at the top).
+  // Phones: the bottom bar's sections. Stocks holds the five lists (switched at the top).
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("menu") !== "1") return;
@@ -505,27 +496,28 @@ export function Screener({
     url.searchParams.delete("menu");
     window.history.replaceState(null, "", `${url.pathname}${url.search}`);
   }, []);
-  const SETUP_TABS = TABS.filter(([v]) => v === "dot" || v === "breakout" || v === "rt" || v === "rs");
-  const isSetup = pick === "dot" || pick === "breakout" || pick === "rt" || pick === "rs";
-  const section: PhoneSection = menuOpen || pick === "watch" ? "menu" : pick === "scan" || pick === "themes" ? pick : "setups";
+  const inLists = isStockList(pick);
+  const section: PhoneSection = menuOpen || pick === "watch" ? "menu" : pick === "today" || pick === "themes" ? pick : "setups";
   const go = (t: Tab) => {
     setMenuOpen(false);
     selectTab(t);
   };
+  // Stocks opens the list last open.
+  const goTo = (to: Section) => {
+    const last = lastList();
+    go(to !== "stocks" ? to : inLists ? pick : last === "rs" && !showRs ? "breakout" : last);
+  };
+  // The top bar's menu (computers) moves within this page through this.
+  const goRef = useRef(goTo);
+  goRef.current = goTo;
+  const place: Section = pick === "today" || pick === "themes" ? pick : "stocks";
+  const firstSymbol = rows[0]?.symbol ?? null;
+  useEffect(() => setOnPage({ section: place, go: (to) => goRef.current(to), showThemes, exchange, symbol: firstSymbol }), [place, showThemes, exchange, firstSymbol]);
+  useEffect(() => () => setOnPage(null), []);
   const phoneOn: Partial<Record<PhoneSection, () => void>> = {
-    setups: () => {
-      // Back to the setup last open (GD the first time).
-      let last: Tab = "dot";
-      try {
-        const t = window.localStorage.getItem("lb_setup_tab");
-        if (t === "breakout" || t === "rt" || (t === "rs" && showRs)) last = t;
-      } catch {
-        last = "dot";
-      }
-      go(isSetup ? pick : last);
-    },
-    themes: () => go("themes"),
-    scan: () => go("scan"),
+    today: () => goTo("today"),
+    setups: () => goTo("stocks"),
+    themes: () => goTo("themes"),
     chart: () => {
       // The chart's bottom bar then steps back to this list, already loaded.
       try {
@@ -631,9 +623,7 @@ export function Screener({
   // Phones: the selected tab's name takes the place of "LuxBoom" beside the logo in the top bar.
   useEffect(() => {
     const root = document.documentElement;
-    // The four setups share one title; the switch under it names the one open.
-    const setup = tab === "dot" || tab === "breakout" || tab === "rt" || tab === "rs";
-    root.style.setProperty("--app-title", JSON.stringify(setup ? "Setups" : (TAB_TITLE[tab] ?? "")));
+    root.style.setProperty("--app-title", JSON.stringify(isStockList(tab) ? "Stocks" : PAGE_TITLE[tab]));
     root.dataset.appTitle = "on";
     return () => {
       root.style.removeProperty("--app-title");
@@ -643,16 +633,15 @@ export function Screener({
 
   return (
     <>
-      <div className="tabs signal-tabs">
-        {/* Left and Right arrows move between the tabs; only the selected one is in the Tab order. */}
-        <h1 className="sr-only">LuxBoom stock screener</h1>
-        <div className="tablist" ref={tabRow} role="tablist" aria-label="Signal" tabIndex={-1} onKeyDown={onTabKey}>
-          {TABS.map(([value, label]) => (
+      <h1 className="sr-only">LuxBoom {isStockList(pick) ? "stock screener" : PAGE_TITLE[pick]}</h1>
+      {/* Left and Right arrows move between the lists; only the selected one is in the Tab order. */}
+      <div className="tabs signal-tabs" hidden={!inLists}>
+        <div className="tablist" ref={tabRow} role="tablist" aria-label="Stock lists" tabIndex={-1} onKeyDown={onTabKey}>
+          {LISTS.map((value) => (
             <button
               key={value}
               type="button"
               role="tab"
-              aria-label={label}
               id={`tab-${value}`}
               className="tab"
               aria-selected={pick === value}
@@ -660,37 +649,17 @@ export function Screener({
               tabIndex={pick === value ? 0 : -1}
               onClick={() => selectTab(value)}
             >
-              {value === "dot" ? (
-                <Circle className="tab-icon-app" size={20} strokeWidth={1.9} aria-hidden="true" />
-              ) : value === "themes" ? (
-                <LayoutGrid className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
-              ) : value === "scan" ? (
-                <Radar className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
-              ) : value === "rs" ? (
-                <Blend className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
-              ) : value === "rt" ? (
-                <Undo2 className="tab-icon-app retest-icon" size={21} strokeWidth={1.9} aria-hidden="true" />
-              ) : (
-                <Diamond className="tab-icon-app" size={21} strokeWidth={1.9} aria-hidden="true" />
-              )}
-              <span className="tab-label">{label}</span>
-              <span className="tab-short" aria-hidden="true">{TAB_SHORT[value] ?? label}</span>
+              {LIST_LABEL[value]}
             </button>
           ))}
         </div>
-        <ChartShortcut exchange={exchange ?? "NSE"} fallback={rows[0]?.symbol ?? null} web />
-        <ChartShortcut exchange={exchange ?? "NSE"} fallback={rows[0]?.symbol ?? null} />
-        <Link className="help-link" href="/help" aria-label="Help" title="Help">
-          <CircleHelp size={16} strokeWidth={1.75} aria-hidden="true" />
-          <span className="help-text">Help</span>
-        </Link>
       </div>
 
-      {isSetup && (
-        <div className="setup-seg" ref={setupRow} role="group" aria-label="Setups">
-          {SETUP_TABS.map(([value]) => (
+      {inLists && (
+        <div className="setup-seg" ref={setupRow} role="group" aria-label="Stock lists">
+          {LISTS.map((value) => (
             <button key={value} type="button" className="setup-seg-item" aria-pressed={pick === value} onClick={() => selectTab(value)}>
-              {TAB_SHORT[value]}
+              {LIST_LABEL[value]}
             </button>
           ))}
         </div>
@@ -704,13 +673,40 @@ export function Screener({
         onWatch={() => go("watch")}
         top={menuTop}
       />
+      <StockFinder demo={demo} exchange={exchange as Exchange} />
 
       {pick !== tab ? (
-        <div id="results" role="tabpanel" aria-labelledby={`tab-${pick}`} aria-busy="true">
+        <div id="results" role={inLists ? "tabpanel" : undefined} aria-labelledby={inLists ? `tab-${pick}` : undefined} aria-busy="true">
           <TableLoader label="Loading" />
         </div>
+      ) : tab === "today" ? (
+        <div id="results">
+          {themes.panel}
+          <Today
+            rows={daily.rows}
+            scannedAt={daily.scannedAt}
+            loading={daily.loading}
+            today={today}
+            exchange={exchange as Exchange}
+            demo={demo}
+            showThemes={showThemes}
+            showRs={showRs}
+            onList={(list) => {
+              // Today counts daily signals: the list opens on daily too.
+              if (isWeekly) onTimeframe?.("D");
+              go(list);
+            }}
+            onThemes={(opens) => {
+              themesOpensWith.setups = opens === "setups";
+              go("themes");
+            }}
+            onTheme={themes.show}
+            onWatch={() => go("watch")}
+          />
+        </div>
       ) : tab === "watch" ? (
-        <div id="results" role="tabpanel" aria-label="Watch list">
+        <div id="results" role="region" aria-label="Watch list">
+          <h2 className="watch-title">Watch list</h2>
           <WatchTab demo={demo} />
         </div>
       ) : tab === "scan" ? (
@@ -718,7 +714,7 @@ export function Screener({
           <ScanTab demo={demo} isAdmin={isAdmin || demo} showThemes={showThemes} />
         </div>
       ) : tab === "themes" ? (
-        <div id="results" role="tabpanel" aria-labelledby="tab-themes">
+        <div id="results">
           <Themes demo={demo} isAdmin={isAdmin} exchange={exchange} />
         </div>
       ) : tab === "rt" ? (

@@ -51,6 +51,7 @@ import { CHART_RS_BENCHMARKS } from "@/lib/rs";
 import { WatchStar } from "@/components/WatchStar";
 import { loadBand } from "@/lib/price-band";
 import { StockSearch } from "./StockSearch";
+import { lastList } from "@/lib/section";
 import { preloadSearchLists } from "@/lib/chart/search-data";
 import { StockWheel } from "./StockWheel";
 import { clearTouchLog, startTouchLog, touchLogText } from "./touchLog";
@@ -392,20 +393,19 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   paneIdRef.current = paneId;
   /** The bare side: whether it is the one last clicked (only that one shows the favourite tools bar). */
   const [paneActive, setPaneActive] = useState(false);
-  /** Back: the screener tab the member came from (remembered by the screener), else GD Breakout. */
+  /** Back: the screener tab the member came from (remembered by the screener), else Today. */
   const [backHref, setBackHref] = useState("/");
   useEffect(() => {
     const t = readLocal("lb_screener_tab");
     setBackHref(screenerHref());
-    setScanHref(screenerHref("scan"));
+    setTodayHref(screenerHref("today"));
     setThemesHref(screenerHref("themes"));
     setMenuHref(screenerHref(t, "menu=1"));
-    const s = readLocal("lb_setup_tab");
-    if (s && /^(dot|breakout|rt|rs)$/.test(s)) setSetupHref(screenerHref(s));
+    setSetupHref(screenerHref(lastList()));
   }, []);
-  /** Phones' bottom bar: Setups returns to the setup last open. */
-  const [setupHref, setSetupHref] = useState("/?tab=dot");
-  const [scanHref, setScanHref] = useState("/?tab=scan");
+  /** Phones' bottom bar: Stocks returns to the list last open. */
+  const [setupHref, setSetupHref] = useState("/?tab=breakout");
+  const [todayHref, setTodayHref] = useState("/");
   const [themesHref, setThemesHref] = useState("/?tab=themes");
   const [menuHref, setMenuHref] = useState("/?menu=1");
   const splitCh = useRef<BroadcastChannel | null>(null);
@@ -4473,7 +4473,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       <PhoneNav
         section="chart"
         showThemes={(me ? seesThemes : themesHint) || demo}
-        hrefs={{ setups: setupHref, themes: themesHref, scan: scanHref, menu: menuHref }}
+        hrefs={{ today: todayHref, setups: setupHref, themes: themesHref, menu: menuHref }}
       />
       {menu === "dockMore" && (
         // Phones: everything the desktop toolbar and sidebars offer, in one full-screen menu.
@@ -5074,7 +5074,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                           ))}
                         </select>
                       </div>
-                      <p className="sd-note">Nifty 500 by default, the same for LuxRS and DVRS. Only this chart changes; the RS tab keeps its own benchmark.</p>
+                      <p className="sd-note">Nifty 500 by default, the same for LuxRS and DVRS. Only this chart changes; the Strength list keeps its own benchmark.</p>
                       {styleOf === "dvrs" && (
                         <p className="sd-note">The line rises when the stock does better than the index: green above its average, red below. Green dot: RS new high. Blue ring around it: RS new high before the price. The latest value is the stock&apos;s RS Rating (1 to 99, against every stock); the box shows it over 1, 3, 6, 9 and 12 months. TS and MS are this line&apos;s own Trend and Momentum Scores, −100 to +100: TS from its distance to the average, the average&apos;s speed and its place in the 3-month range; MS from the strength of its recent moves. Green background: the line is above its average and the average is rising. Red: below, and falling.</p>
                       )}

@@ -145,7 +145,7 @@ export async function fetchRetests(exchange: Exchange, timeframe: Timeframe, dem
 }
 
 /** One row per stock: with two breakouts in the window, the most recent one (the scan keeps only that now). */
-function onePerStock<T extends { symbol: string; breakoutDate: string }>(rows: T[]): T[] {
+export function onePerStock<T extends { symbol: string; breakoutDate: string }>(rows: T[]): T[] {
   const best = new Map<string, T>();
   for (const r of rows) {
     const had = best.get(r.symbol);

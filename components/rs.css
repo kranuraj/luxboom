@@ -209,45 +209,6 @@
   }
 }
 
-/* Four tabs on a phone: tighter, icons go, and the row may scroll as a last resort.
-   (Doubled class beats the three-tab spacing in themes.css.) */
-@media (max-width: 559px) {
-  .tabs.signal-tabs:has(#tab-rs) {
-    gap: 22px;
-  }
-
-  .tabs.signal-tabs:has(#tab-rs) .tab > svg,
-  .tabs.signal-tabs:has(#tab-rs) .tab > .mark-dot {
-    display: none;
-  }
-
-  .signal-tabs:has(#tab-rs) .tablist {
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .signal-tabs:has(#tab-rs) .tablist::-webkit-scrollbar {
-    display: none;
-  }
-}
-
-@media (max-width: 400px) {
-  .tabs.signal-tabs:has(#tab-rs) {
-    gap: 17px;
-  }
-}
-
-/* The smallest phones: just enough room for all four tabs and the help icon. */
-@media (max-width: 380px) {
-  .tabs.signal-tabs:has(#tab-rs) {
-    gap: 14px;
-  }
-
-  .signal-tabs:has(#tab-rs) .help-link {
-    min-width: 36px;
-  }
-}
-
 /* RS Rating menu: one row per period, "at least" choices beside it. */
 .rs-rating-row { display: grid; grid-template-columns: 40px repeat(4, 1fr); align-items: center; gap: 4px; padding: 3px 6px; font-size: 13px; }
 .rs-rating-row > span { font-weight: 600; color: var(--ink-2); }
