@@ -213,6 +213,12 @@ they confirm them.
   8. [ ] Product ideas (first-visit tour done 12 Dec): "add top 5 breakouts" for an empty watch list, data-freshness line
      on the screener, alerts via web push, focus ring on grid cards.
 
+## Look and openings (25 Dec)
+
+- [ ] **Owner, after the merge:** open the site signed out (or in a private window) and see the first opening play over the
+  sign-in page, then "Get started"; open the app signed in and see the short logo opening; look at the new Today page and the
+  calmer chart on your phone. The first opening plays once per device.
+
 ## Future ideas (from the indicator research, not started)
 
 - [x] (Live 25 Dec: Market health card. Still open: a market filter for signals.) Market breadth: share of NSE stocks above their 50 / 200-day average, new highs minus new lows (cheap: the scan has the data); also a market filter for signals.

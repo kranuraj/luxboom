@@ -59,7 +59,9 @@ test.describe("page protection", () => {
 });
 
 test.describe("sign in", () => {
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page, context }) => {
+    // Someone who has been past the opening on this device before.
+    await context.addCookies([{ name: "lb_opening", value: "1", domain: "localhost", path: "/" }]);
     await page.goto("/login");
     await expect(page.getByRole("heading", { name: "Sign in to LuxBoom" })).toBeVisible();
   });
