@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChartApp } from "@/components/chart/ChartApp";
-import { demoChart, loadChart, loadChartDefaultStyles, loadChartSettings, chartAccess, SYMBOL_RE } from "@/lib/chart/build";
+import { demoChart, loadChart, loadChartDefaultStyles, loadChartSettings, chartAccess, startsCalmer, SYMBOL_RE } from "@/lib/chart/build";
 import { isDemo } from "@/lib/config";
 import { tradingViewUrl } from "@/lib/chart/url";
 
@@ -55,7 +55,9 @@ export default async function ChartPage({ params, searchParams }: { params: Prom
   } catch {
     // unreadable: the default
   }
-  const payload = isDemo ? demoChart(exchange, symbol, tf) : await loadChart(exchange, symbol, tf, false, compareWith);
+  const [payload, newMember] = isDemo
+    ? ([demoChart(exchange, symbol, tf), true] as const)
+    : await Promise.all([loadChart(exchange, symbol, tf, false, compareWith), startsCalmer(savedSettings)]);
 
   if (!payload) {
     return (
@@ -69,7 +71,7 @@ export default async function ChartPage({ params, searchParams }: { params: Prom
     );
   }
   // One chart for every stock: switching swaps the candles in place (no rebuild), as TradingView does.
-  return <ChartApp defaultStyles={defaultStyles} payload={payload} demo={isDemo} savedSettings={savedSettings} pane={sp.pane} />;
+  return <ChartApp defaultStyles={defaultStyles} payload={payload} demo={isDemo} savedSettings={savedSettings} newMember={newMember} pane={sp.pane} />;
 }
 
 /** Markets (Bitcoin, gold): live from Binance, nothing stored; 15-minute candles to start with. */
@@ -96,5 +98,5 @@ async function marketPage(symbol: string, tfParam?: string, pane?: string) {
       </div>
     );
   }
-  return <ChartApp payload={payload} demo={isDemo} savedSettings={savedSettings} defaultStyles={defaultStyles} pane={pane} />;
+  return <ChartApp payload={payload} demo={isDemo} savedSettings={savedSettings} newMember={isDemo || (await startsCalmer(savedSettings))} defaultStyles={defaultStyles} pane={pane} />;
 }

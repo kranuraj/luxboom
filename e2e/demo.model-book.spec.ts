@@ -8,7 +8,10 @@ test("model book: save a chart from its page, find it in the book, study it as i
   if (phone) {
     await page.getByRole("button", { name: "More", exact: true }).click();
     await page.getByRole("dialog", { name: "More" }).getByRole("button", { name: "Model Book" }).click();
-  } else await page.getByRole("button", { name: "Save to Model Book" }).click();
+  } else {
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Save to Model Book" }).click();
+  }
   const form = page.getByRole("dialog", { name: "Save ABB to Model Book" });
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(form.getByRole("alert")).toContainText("Pick a folder");

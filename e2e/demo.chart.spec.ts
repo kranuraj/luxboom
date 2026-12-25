@@ -12,6 +12,22 @@ async function open(page: Page, path = "/chart/NSE/RELIANCE") {
   await expect(page.locator(".ct-loading")).toHaveCount(0);
 }
 
+/** An item of the toolbar's ••• menu. */
+async function more(page: Page, name: string) {
+  await page.getByRole("toolbar", { name: "Chart toolbar" }).getByRole("button", { name: /^More/ }).click();
+  await page.getByRole("menu", { name: "More" }).getByRole("menuitem", { name }).click();
+}
+const typeButton = (page: Page) => page.getByRole("button", { name: /^Chart type: / });
+async function pickType(page: Page, name: string) {
+  await typeButton(page).click();
+  await page.getByRole("menuitemradio", { name, exact: true }).click();
+}
+/** A drawing tool, from the left bar's ••• panel. */
+async function anyTool(page: Page, name: string) {
+  await page.getByRole("button", { name: "All drawing tools" }).click();
+  await page.getByRole("dialog", { name: "All drawing tools" }).getByRole("button", { name, exact: true }).click();
+}
+
 /** Clicks at a fraction of the chart's size (main pane is the top part). */
 async function clickAt(page: Page, fx: number, fy: number) {
   const box = (await chart(page).boundingBox())!;
@@ -25,11 +41,11 @@ async function clickAt(page: Page, fx: number, fy: number) {
   await page.mouse.up();
 }
 
-test("shows the stock, its last close and the three indicators", async ({ page }) => {
+test("shows the stock, its last close and the three indicators (the Deviation channel starts off)", async ({ page }) => {
   await open(page);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("RELIANCE");
   await expect(page.getByLabel("Last close")).toContainText("1,341.60");
-  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, LuxVol, Deviation channel");
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, LuxVol");
 });
 
 test("indicator logic never reaches the browser", async ({ page }) => {
@@ -67,9 +83,9 @@ test("top toolbar: daily, weekly and monthly candles, chart types, and coming-so
   await bar.getByRole("radio", { name: "D", exact: true }).click();
   await expect(page.getByText(/^Daily ·/)).toBeVisible();
 
-  await bar.getByRole("radio", { name: "Line" }).click();
-  await expect(bar.getByRole("radio", { name: "Line" })).toHaveAttribute("aria-checked", "true");
-  await bar.getByRole("radio", { name: "Candles", exact: true }).click();
+  await pickType(page, "Line");
+  await expect(typeButton(page)).toHaveAccessibleName("Chart type: Line");
+  await pickType(page, "Candles");
 
   for (const name of ["4h: coming soon"]) {
     await bar.getByRole("button", { name }).click({ force: true });
@@ -82,10 +98,10 @@ test("indicators can be switched off and stay off", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
   await page.getByRole("menuitemcheckbox", { name: /LuxVol/ }).click();
-  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, Deviation channel");
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS");
   await page.reload();
   await expect(chart(page).locator("canvas").first()).toBeVisible();
-  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, Deviation channel");
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS");
 });
 
 test("a trend line is drawn, saved, and back after a reload", async ({ page }) => {
@@ -258,12 +274,13 @@ test("info table rows can be picked", async ({ page }) => {
 
 test("chart type: Candles, Volume candles, Heikin Ashi or Line, remembered", async ({ page }) => {
   await open(page);
-  const types = page.getByRole("radiogroup", { name: "Chart type" });
-  await expect(types.getByRole("radio")).toHaveCount(4);
-  await types.getByRole("radio", { name: "Heikin Ashi" }).click();
-  await expect(types.getByRole("radio", { name: "Heikin Ashi" })).toHaveAttribute("aria-checked", "true");
+  await typeButton(page).click();
+  await expect(page.getByRole("menuitemradio")).toHaveCount(4);
+  await page.keyboard.press("Escape");
+  await pickType(page, "Heikin Ashi");
+  await expect(typeButton(page)).toHaveAccessibleName("Chart type: Heikin Ashi");
   await page.reload();
-  await expect(types.getByRole("radio", { name: "Heikin Ashi" })).toHaveAttribute("aria-checked", "true");
+  await expect(typeButton(page)).toHaveAccessibleName("Chart type: Heikin Ashi");
 });
 
 test("A puts a hand-scaled price scale back to auto, L switches to log, » returns to the latest candle", async ({ page }) => {
@@ -354,7 +371,7 @@ test("stock search: opens on the list the chart came from, searches names, sugge
 
 test("chart settings: watermark on / off with its own colour, and reset back to the defaults", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Chart settings" }).click();
+  await more(page, "Chart settings");
   const panel = page.getByRole("dialog", { name: "Chart settings" });
   const box = panel.getByRole("checkbox", { name: "Ticker and timeframe" });
   // Off by default; a member can switch it on, and it stays on.
@@ -367,7 +384,7 @@ test("chart settings: watermark on / off with its own colour, and reset back to 
   expect((await prefs()).symbolMark).toBe(true);
 
   // Reset: a second tap confirms; everything goes back to the defaults.
-  await page.getByRole("button", { name: "Chart settings" }).click();
+  await more(page, "Chart settings");
   await panel.getByRole("button", { name: "Reset to default view" }).click();
   await panel.getByRole("button", { name: "Tap again to reset" }).click();
   await expect(chart(page).locator("canvas").first()).toBeVisible();
@@ -393,7 +410,7 @@ test("drawing like TradingView: press-drag-release draws a rectangle, the brush 
   expect((await drawings())[0]).toMatchObject({ name: "rect" });
   expect((await drawings())[0].points).toHaveLength(2);
 
-  await page.getByRole("button", { name: "Brush" }).click();
+  await anyTool(page, "Brush");
   await drag(0.2, 0.4, 0.45, 0.3);
   await expect.poll(async () => (await drawings()).length).toBe(2);
   expect((await drawings())[1].name).toBe("lbBrush");
@@ -433,26 +450,32 @@ test("a drawing made on another device while this chart is open is kept, twice i
 test("the sidebar can be reordered by dragging, and the cursor mode is kept", async ({ page }) => {
   await open(page);
   const tools = page.getByRole("navigation", { name: "Drawing tools" });
+  await page.getByRole("button", { name: "All drawing tools" }).click();
+  await page.getByRole("button", { name: "Keep Brush in the left bar" }).click();
+  await page.keyboard.press("Escape");
   await tools.getByRole("button", { name: "Brush" }).dragTo(tools.getByRole("button", { name: "Trend line" }));
   const order = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_tool_order") ?? "[]"));
   expect((await order())[0]).toBe("lbBrush");
-  await tools.getByRole("button", { name: "Arrow", exact: true }).first().click();
+  await tools.getByRole("button", { name: "Cursor: Cross" }).click();
+  await page.getByRole("menuitemradio", { name: "Arrow" }).click();
   await expect(chart(page)).toHaveAttribute("data-cursor", "pointer");
   await page.reload();
   await expect(chart(page)).toHaveAttribute("data-cursor", "pointer");
   const labels = await tools.locator(".ct-tool").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
-  expect(labels.slice(0, 5)).toEqual(["Cross", "Arrow", "Demonstration", "Brush", "Trend line"]);
+  expect(labels).toEqual(["Cursor: Arrow", "Brush", "Trend line", "Horizontal line", "Rectangle", "Text", "Date and price range", "Fib retracement", "All drawing tools", "Magnet: snap to prices", "Hide drawings", "Clear all drawings"]);
 });
 
 test("demonstration is on only when picked; any drawing tool goes back to the cross", async ({ page }) => {
   await open(page);
   const tools = page.getByRole("navigation", { name: "Drawing tools" });
-  await tools.getByRole("button", { name: "Demonstration" }).click();
+  await tools.getByRole("button", { name: /^Cursor/ }).click();
+  await page.getByRole("menuitemradio", { name: "Demonstration" }).click();
   await expect(chart(page)).toHaveAttribute("data-cursor", "demo");
   await tools.getByRole("button", { name: "Trend line" }).click();
-  await expect(tools.getByRole("button", { name: "Cross" })).toHaveAttribute("aria-pressed", "false");
+  await expect(tools.getByRole("button", { name: "Cursor: Cross" })).toHaveAttribute("aria-pressed", "false");
   await page.keyboard.press("Escape");
-  await tools.getByRole("button", { name: "Demonstration" }).click();
+  await tools.getByRole("button", { name: /^Cursor/ }).click();
+  await page.getByRole("menuitemradio", { name: "Demonstration" }).click();
   await page.reload();
   await expect(chart(page)).toHaveAttribute("data-cursor", "cross");
 });
@@ -460,9 +483,9 @@ test("demonstration is on only when picked; any drawing tool goes back to the cr
 test("emoji panel opens beside the tool bar, scrolls down, and places the emoji", async ({ page }) => {
   await open(page);
   const tools = page.getByRole("navigation", { name: "Drawing tools" });
-  await tools.getByRole("button", { name: "Emoji" }).hover();
-  await expect(page.getByRole("tooltip")).toHaveText("Emoji");
-  await tools.getByRole("button", { name: "Emoji" }).click();
+  await tools.getByRole("button", { name: "Text" }).hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Text");
+  await anyTool(page, "Emoji");
   const panel = page.getByRole("dialog", { name: "Emojis" });
   await expect(panel).toBeVisible();
   const list = panel.locator(".ep-list");
@@ -525,7 +548,7 @@ test("the brush stays on for stroke after stroke; other tools are picked each ti
   await expect(tools.getByRole("button", { name: "Horizontal line" })).toHaveAttribute("aria-pressed", "false");
 
   const box = (await chart(page).boundingBox())!;
-  await tools.getByRole("button", { name: "Brush" }).click();
+  await anyTool(page, "Brush");
   for (const fy of [0.3, 0.4]) {
     await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * fy);
     await page.mouse.down();
@@ -533,14 +556,15 @@ test("the brush stays on for stroke after stroke; other tools are picked each ti
     await page.mouse.up();
   }
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]").length)).toBe(3);
-  await expect(tools.getByRole("button", { name: "Brush" })).toHaveAttribute("aria-pressed", "true");
+  const all = tools.getByRole("button", { name: "All drawing tools" });
+  await expect(all).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
-  await expect(tools.getByRole("button", { name: "Brush" })).toHaveAttribute("aria-pressed", "false");
+  await expect(all).toHaveAttribute("aria-pressed", "false");
 });
 
 test("watermark: position (corners or centre) and size, kept with the settings", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Chart settings" }).click();
+  await more(page, "Chart settings");
   await page.getByRole("checkbox", { name: "Ticker and timeframe" }).check();
   await page.getByRole("radiogroup", { name: "Watermark position" }).getByRole("radio", { name: "Bottom right" }).click();
   await page.getByRole("radiogroup", { name: "Watermark size" }).getByRole("radio", { name: "M" }).click();
@@ -590,7 +614,7 @@ test("price action: its own indicator, on from the Indicators menu, each part sw
   await page.getByRole("menuitemcheckbox", { name: "Price action" }).click();
   // Its own indicator: on and off apart from LuxBoom.
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").panels?.pac)).toBe(true);
-  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, Price action, LuxRS, LuxVol, Deviation channel");
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, Price action, LuxRS, LuxVol");
   await page.getByRole("button", { name: "Price action settings" }).click();
   const fvg = page.getByRole("checkbox", { name: "Fair value gaps: bullish" });
   // Fair value gaps: on by default, the latest 5 (1 to 10 to choose from).
@@ -618,9 +642,9 @@ test("menus close on a click elsewhere; indicator switches on the right strip", 
   await page.mouse.click(400, 300);
   await strip.getByRole("button", { name: "LuxVol: on" }).click();
   await expect(strip.getByRole("button", { name: "LuxVol: off" })).toBeVisible();
-  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, Deviation channel");
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS");
   await strip.getByRole("button", { name: "LuxVol: off" }).click();
-  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, LuxVol, Deviation channel");
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, LuxVol");
 });
 
 test("scrolling back to the first candle loads the older years, with the view kept", async ({ page }) => {
@@ -690,7 +714,7 @@ test("DVRS: its own panel, off until switched on, with its own average and marks
   await page.getByRole("button", { name: "DVRS settings" }).click();
   const panel = page.getByRole("dialog", { name: "DVRS" });
   await panel.getByText("Show on chart").click();
-  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, DVRS, LuxVol, Deviation channel");
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, DVRS, LuxVol");
   await expect(panel.getByRole("combobox", { name: "DVRS compares with" })).toHaveValue("^CRSLDX");
   await panel.getByRole("checkbox", { name: "RS new high", exact: true }).uncheck();
   await panel.getByRole("checkbox", { name: "Above a rising average" }).uncheck();
@@ -925,7 +949,7 @@ test("drawings like TradingView: Shift makes the brush straight, a click near a 
 
   // Brush with Shift: a level straight line, however the hand wobbles.
   await page.waitForTimeout(600);
-  await page.getByRole("button", { name: "Brush" }).click();
+  await anyTool(page, "Brush");
   await page.keyboard.down("Shift");
   await page.mouse.move(...P(0.2, 0.4));
   await page.mouse.down();
@@ -946,7 +970,7 @@ test("drawings like TradingView: Shift makes the brush straight, a click near a 
   expect(bb.y + bb.height).toBeLessThanOrEqual(box.y + box.height + 1);
 
   // Cross cursor: a click 4 px off the stroke still picks it.
-  await page.getByRole("button", { name: "Cross", exact: true }).click();
+  await page.getByRole("button", { name: "Cursor: Cross" }).click();
   await page.mouse.click(...P(0.7, 0.7));
   await expect(bar).toBeHidden();
   // (Two clicks within half a second count as a double-click in KLineCharts, even far apart.)
@@ -990,7 +1014,7 @@ test("favourites bar: drag a tool sideways to change its place", async ({ page }
 
 test("candle colours: body, borders and wick in Chart settings; LuxBoom's colours while it is on", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Chart settings" }).evaluate((e) => (e as HTMLElement).click());
+  await more(page, "Chart settings");
   const dialog = page.getByRole("dialog", { name: "Chart settings" });
   // LuxBoom is on by default: LuxBoom colours the candles, the settings stay editable.
   await expect(dialog.getByText("LuxBoom is on, so it colours the candles for now")).toBeVisible();
@@ -1000,7 +1024,7 @@ test("candle colours: body, borders and wick in Chart settings; LuxBoom's colour
     localStorage.setItem("lb_chart_prefs", JSON.stringify({ ...p, panels: { ...(p.panels ?? {}), boom: false } }));
   });
   await page.reload();
-  await page.getByRole("button", { name: "Chart settings" }).evaluate((e) => (e as HTMLElement).click());
+  await more(page, "Chart settings");
   await dialog.getByRole("checkbox", { name: "Wick" }).click();
   await expect
     .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").candles?.wick?.on))
@@ -1011,13 +1035,13 @@ test("candle colours: body, borders and wick in Chart settings; LuxBoom's colour
 
 test("earnings: E markers on by default, switched off in Chart settings and remembered", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Chart settings" }).evaluate((e) => (e as HTMLElement).click());
+  await more(page, "Chart settings");
   const box = page.getByRole("dialog", { name: "Chart settings" }).getByRole("checkbox", { name: /Earnings/ });
   await expect(box).toBeChecked();
   await box.click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").earnings)).toBe(false);
   await page.reload();
-  await page.getByRole("button", { name: "Chart settings" }).evaluate((e) => (e as HTMLElement).click());
+  await more(page, "Chart settings");
   await expect(page.getByRole("dialog", { name: "Chart settings" }).getByRole("checkbox", { name: /Earnings/ })).not.toBeChecked();
 });
 
@@ -1054,7 +1078,8 @@ test("Object tree → Drawings: this stock's drawings, hide one (saved), delete 
 test("split view: the other side loads on hover and shows a spinner until its chart is drawn", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await open(page);
-  const btn = page.getByRole("button", { name: "Split view: two timeframes" });
+  await page.getByRole("toolbar", { name: "Chart toolbar" }).getByRole("button", { name: /^More/ }).click();
+  const btn = page.getByRole("menuitem", { name: "Split view" });
   await btn.hover();
   const other = page.locator(".ct-other");
   await expect(other).toHaveAttribute("data-warm", "");
@@ -1064,11 +1089,11 @@ test("split view: the other side loads on hover and shows a spinner until its ch
   await expect(other.locator(".ct-loading")).toHaveCount(0, { timeout: 15_000 });
   // The same indicators on both sides, and a change on one side shows on the other.
   const otherChart = page.frameLocator(".ct-other iframe").getByTestId("chart");
-  await expect(otherChart).toHaveAttribute("aria-label", /with LuxBoom, LuxRS, LuxVol, Deviation channel$/);
+  await expect(otherChart).toHaveAttribute("aria-label", /with LuxBoom, LuxRS, LuxVol$/);
   await page.getByRole("button", { name: "Indicators" }).click();
   await page.getByRole("menuitemcheckbox", { name: /LuxVol/ }).click();
   await page.keyboard.press("Escape");
-  await expect(otherChart).toHaveAttribute("aria-label", /with LuxBoom, LuxRS, Deviation channel$/);
+  await expect(otherChart).toHaveAttribute("aria-label", /with LuxBoom, LuxRS$/);
     // Click the other side, then its timeframe at the top: it changes, this side stays daily.
   const tfs = page.getByRole("radiogroup", { name: "Timeframe" });
   await other.locator("iframe").click({ position: { x: 200, y: 200 } });
@@ -1078,7 +1103,7 @@ test("split view: the other side loads on hover and shows a spinner until its ch
   await expect(other.locator("iframe")).toHaveAttribute("src", /tf=M/);
   await page.locator(".ct-stage").click({ position: { x: 200, y: 200 } });
   await expect(tfs.getByRole("radio", { name: "D", exact: true })).toHaveAttribute("aria-checked", "true");
-  await page.getByRole("button", { name: "One chart" }).click();
+  await more(page, "One chart");
 });
 
 test("alerts: create on the stock, see it in the panel, pause and delete it", async ({ page }) => {
@@ -1120,14 +1145,68 @@ test("alerts: a horizontal line offers an alert on its price", async ({ page }) 
 test("save: off with a tick until something changes, then saves", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await open(page);
-  const saved = page.getByRole("button", { name: "Saved", exact: true });
+  const dots = page.getByRole("toolbar", { name: "Chart toolbar" }).getByRole("button", { name: /^More/ });
+  await expect(dots).toHaveAccessibleName("More");
+  await dots.click();
+  const saved = page.getByRole("menuitem", { name: "Saved", exact: true });
   await expect(saved).toBeDisabled();
-  await page.getByRole("radiogroup", { name: "Chart type" }).getByRole("radio").nth(1).click();
-  const save = page.getByRole("button", { name: "Save", exact: true });
-  await expect(save).toBeEnabled();
-  await save.click();
+  await page.keyboard.press("Escape");
+  await pickType(page, "Volume candles");
+  await expect(dots).toHaveAccessibleName("More: changes not saved");
+  await dots.click();
+  await page.getByRole("menuitem", { name: "Save", exact: true }).click();
   await expect(saved).toBeDisabled();
+  await expect(dots).toHaveAccessibleName("More");
+  await page.keyboard.press("Escape");
   // Back to the first chart type: a change again.
-  await page.getByRole("radiogroup", { name: "Chart type" }).getByRole("radio").nth(0).click();
-  await expect(save).toBeEnabled();
+  await pickType(page, "Candles");
+  await expect(dots).toHaveAccessibleName("More: changes not saved");
+});
+
+test("the left bar shows six tools; the ••• panel has all of them, found by name, and a star keeps one in the bar", async ({ page }) => {
+  await open(page);
+  const tools = page.getByRole("navigation", { name: "Drawing tools" });
+  await expect(tools.locator("[draggable]")).toHaveCount(6);
+  await tools.getByRole("button", { name: "All drawing tools" }).click();
+  const panel = page.getByRole("dialog", { name: "All drawing tools" });
+  await expect(panel.locator(".ct-all-pick")).toHaveCount(19);
+  await panel.getByRole("searchbox").fill("vwap");
+  await expect(panel.locator(".ct-all-pick")).toHaveCount(1);
+  await panel.getByRole("button", { name: "Keep Anchored VWAP in the left bar" }).click();
+  await expect(tools.getByRole("button", { name: "Anchored VWAP" })).toBeVisible();
+  await panel.getByRole("searchbox").fill("");
+  await panel.getByRole("button", { name: "Keep Text in the left bar" }).click();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await page.reload();
+  await expect(tools.getByRole("button", { name: "Anchored VWAP" })).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Text", exact: true })).toHaveCount(0);
+});
+
+test("a member's own tool order: their first six tools stay in the left bar, and saved indicators are kept", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("lb_tool_order")) return;
+    localStorage.setItem("lb_tool_order", JSON.stringify(["lbBrush", "lbAvwap", "circle"]));
+    localStorage.setItem("lb_chart_prefs", JSON.stringify({ panels: { boom: true, rs: true, vol: true } }));
+  });
+  await open(page);
+  const labels = await page.locator(".ct-tools [draggable]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  expect(labels).toEqual(["Brush", "Anchored VWAP", "Circle", "Trend line", "Horizontal line", "Rectangle"]);
+  // Saved before the calmer chart: the Deviation channel stays on.
+  await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, LuxVol, Deviation channel");
+});
+
+test("tablets: every button of the top bar is on the screen, the rest in •••", async ({ page }) => {
+  for (const [width, path] of [[820, "/chart/NSE/RELIANCE"], [740, "/chart/NSE/RELIANCE"], [1024, "/chart/NSE/RELIANCE"]] as const) {
+    await page.setViewportSize({ width, height: 1100 });
+    await open(page, path);
+    for (const b of await page.locator(".ct-actions .tb-btn:visible").all()) {
+      const r = (await b.boundingBox())!;
+      expect(r.x + r.width, `${await b.getAttribute("aria-label")} at ${width}`).toBeLessThanOrEqual(width);
+    }
+  }
+  await page.setViewportSize({ width: 820, height: 1100 });
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "More" });
+  for (const name of ["Create alert", "Replay", "Copy image", "Download image", "Save to Model Book", "Full screen", "Undo", "Redo", "Chart settings"]) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
 });
