@@ -10,6 +10,7 @@ import { ChartGantt, ChevronDown, Flame, Info, Share2, Rocket, Sprout, X, Zap } 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EmaOrder } from "@/components/EmaOrder";
+import { MarketHealth } from "@/components/MarketHealth";
 import { MarketSide } from "@/components/MarketSide";
 import { ThemeSearch } from "@/components/ThemeSearch";
 import { DiamondMark } from "@/components/Marks";
@@ -294,6 +295,7 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
         <MarketMood feed={feed} nifty={nifty ?? null} periodLabel={periodLabel} />
         <MarketSide feed={feed} setups={setups} demo={demo} />
       </div>
+      {feed.market?.health && <MarketHealth health={feed.market.health} asOf={feed.asOf} />}
 
       <div className="theme-context">
         {guideSlot ? createPortal(guide, guideSlot) : guide}

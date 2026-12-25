@@ -158,6 +158,12 @@ export default function HelpPage() {
             volatility (India VIX against its 50-day average) and gold demand (gold&apos;s 20-day return against Nifty&apos;s). Tap
             &quot;What&apos;s driving it&quot; to see each one.
           </p>
+          <p>
+            <strong>Market health</strong> (under the mood) asks five yes / no questions about all NSE stocks: are more making 52-week highs
+            than lows, are more going up than down, are more up 4% or more in a day than down 4% or more (each over the last 5 sessions), are at least half
+            above their 50-day average, and are more in the rising stage than the falling one (Weinstein&apos;s four stages, on weekly candles). Four or five ticks is
+            Healthy, two or three Mixed, fewer Weak. The small charts show how each has moved.
+          </p>
 
           <h2 id="rs">RS</h2>
           <p>

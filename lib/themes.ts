@@ -125,6 +125,8 @@ export type ThemeFeed = {
     stocks: number;
     /** Market mood 0–100 from the scanner: momentum, breadth, price strength, volatility, gold. */
     mood?: MarketMood | null;
+    /** Market health (missing before the first scan that counts it). */
+    health?: MarketHealth | null;
   };
   themes: Theme[];
 };
@@ -151,6 +153,25 @@ export const FIT_CHECKS: [keyof FitChecks, string, string][] = [
   ["adr", "ADR", "ADR above 4%"],
   ["vol", "Vol", "Volume 2× its 21-day average or more"],
 ];
+
+/** scanner/health.py: counts per session, oldest first, the stages per week, and five yes / no checks. */
+export type MarketHealth = {
+  days: string[];
+  hi: number[];
+  lo: number[];
+  up: number[];
+  dn: number[];
+  up4: number[];
+  dn4: number[];
+  /** % of stocks above their 50-day EMA. */
+  a50: (number | null)[];
+  /** Each week's Friday, and its stocks in stages 1 to 4. */
+  weeks: string[];
+  stages: number[][];
+  checks: { highs: boolean; moves: boolean; big: boolean; above50: boolean; stages?: boolean };
+  good: number;
+  verdict: "Healthy" | "Mixed" | "Weak";
+};
 
 export type MoodFactor = { score: number; detail: string };
 export type MarketMood = {
