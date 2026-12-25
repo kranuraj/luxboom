@@ -33,8 +33,9 @@
 .st-item:focus { outline: none; }
 .st-face { display: block; width: 100%; height: 100%; border-radius: 12px; overflow: hidden; transition: background-color 420ms ease, border-radius 420ms ease, box-shadow 180ms ease, scale 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease; animation: st-in 460ms cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i) * 7ms); }
 @keyframes st-in { from { opacity: 0; scale: 0.82; } }
-.st-tile { display: flex; flex-direction: column; justify-content: space-between; gap: 2px; height: 100%; padding: 9px 11px; transition: opacity 160ms ease; }
+.st-tile { display: flex; flex-direction: column; justify-content: space-between; gap: 2px; height: 100%; padding: 9px 9px 9px 10px; transition: opacity 160ms ease; }
 .st-tile-name { flex: none; overflow-wrap: anywhere; hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 12.5px; font-weight: 600; line-height: 1.22; letter-spacing: -0.01em; }
+.st-tile-name[data-long] { font-size: 11.25px; letter-spacing: -0.025em; line-height: 1.35; }
 .st-tile-move { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
 
 /* Moves: from soft to vivid; the figure says the direction too. */
@@ -94,6 +95,7 @@
   .segmented.st-views button { flex: 1; height: 34px; }
   .st-tile { padding: 7px 8px; }
   .st-tile-name, .st-tile-move { font-size: 11.5px; }
+  .st-tile-name[data-long] { font-size: 10.5px; }
   .st-name { font-size: 12px; }
   .st-more { min-height: 44px; }
 }

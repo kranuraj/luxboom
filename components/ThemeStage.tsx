@@ -322,7 +322,7 @@ export function ThemeStage({ feed, period, words, onOpen, onFullMap }: Props) {
               >
                 <span className="st-face">
                   <span className="st-tile">
-                    <span className="st-tile-name">{t.name}</span>
+                    <span className="st-tile-name" data-long={t.name.split(" ").some((x) => x.length > 10) || undefined}>{t.name}</span>
                     <span className="st-tile-move">{pct(ret)}</span>
                   </span>
                 </span>
@@ -338,7 +338,7 @@ export function ThemeStage({ feed, period, words, onOpen, onFullMap }: Props) {
               {all ? `Show the ${ENDS} best and weakest` : `Best and weakest ${ENDS}. Show all ${moves.length}`}
             </button>
           ) : (
-            <span className="st-hint">Best to weakest {words}. Brighter means a bigger move.</span>
+            <span className="st-hint">Best to weakest {words}. A stronger colour is a bigger move.</span>
           ))}
         {view === "map" && (
           <>
