@@ -71,3 +71,10 @@
 .scan-tab { grid-template-columns: minmax(0, 1fr); }
 .scan-tab .scan-filters { padding: 0; }
 .scr-members { display: flex; align-items: center; gap: 6px; margin: 8px 0 14px; font-size: 14px; color: var(--ink-2); }
+
+/* "In many scans": each scan the stock is in, one tap from that scan. */
+.scan-in { display: inline-flex; flex-wrap: nowrap; gap: 4px; }
+.scan-in button { padding: 3px 8px; border: 1px solid var(--rule); border-radius: 999px; background: var(--bg-sub); color: var(--ink-2); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.scan-in button:hover { color: var(--ink); border-color: var(--rule-strong); }
+.scan-in button:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+@media (pointer: coarse) { .scan-in button { min-height: 32px; } }
