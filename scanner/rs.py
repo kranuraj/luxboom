@@ -22,6 +22,8 @@ import math
 import numpy as np
 import pandas as pd
 
+import dvrs
+
 RS_DAYS = 10  # sessions kept per stock
 YEAR = 252
 
@@ -213,6 +215,8 @@ def luxrs(df: pd.DataFrame, bench: pd.Series, year: int = YEAR) -> list[dict] | 
 
     days = [d.strftime("%Y-%m-%d") for d in idx]
     ltp = rounded(close[-1])
+    dv = dvrs.readings(close, base_rs, year, RS_DAYS, pine_ema, pine_rsi)
+    dv_from = len(close) - len(dv)
     out = []
     for i in range(max(0, len(close) - RS_DAYS), len(close)):
         out.append(
@@ -240,6 +244,7 @@ def luxrs(df: pd.DataFrame, bench: pd.Series, year: int = YEAR) -> list[dict] | 
                 **({"_perfs": [float(p[i]) if np.isfinite(p[i]) else None for p in periods]} if periods else {}),
                 **({"rs_days": int(round(ahead_share[i])) if np.isfinite(ahead_share[i]) else None} if periods else {}),
                 "_tt": bool(tt[i]),
+                **dv[i - dv_from],
             }
         )
     return out
