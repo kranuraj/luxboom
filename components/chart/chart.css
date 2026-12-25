@@ -3729,7 +3729,11 @@ label.sd-row.sd-check {
 @media (max-width: 1599px) { .tb-soon { display: none; } }
 
 /* Phones: the app's bottom bar sits under the chart's dock (no Back button: the bar takes you anywhere). */
-.chart-page .pnav { position: static; flex: none; }
+/* On the chart the bar stays docked along the bottom edge: a floating one would take height from the chart. */
+.chart-page .pnav {
+  position: static; flex: none; height: calc(64px + env(safe-area-inset-bottom, 0px)); padding: 7px 8px env(safe-area-inset-bottom, 0px);
+  border-top: 1px solid var(--rule); border-radius: 0; background: var(--bg); box-shadow: none;
+}
 @media (min-width: 721px) {
   .chart-page .pnav { display: none; }
 }

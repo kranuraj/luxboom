@@ -1,14 +1,16 @@
 "use client";
 
 import "./today.css";
-import { ChevronDown, ChevronRight, Search } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Minus, Search } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { pickChart } from "@/components/ChartPicker";
 import { HealthDetails } from "@/components/MarketHealth";
 import { MarketMood } from "@/components/MarketMood";
 import { findStock } from "@/components/StockFinder";
+import { StockLogo } from "@/components/StockLogo";
 import { WatchFailed } from "@/components/WatchFailed";
+import { useCloses } from "@/lib/chart/mini-load";
 import { chartUrl } from "@/lib/chart/url";
 import { dayLabel, shortDate } from "@/lib/dates";
 import { useLivePrices } from "@/lib/live-prices";
@@ -16,7 +18,7 @@ import { laterThan, quoteOf } from "@/lib/live-shared";
 import { moodOf } from "@/lib/mood";
 import { todayOpensWith, type StockList } from "@/lib/section";
 import { sharedThemes } from "@/lib/theme-tags";
-import { setupsOf, STATE_LABEL, type Setup, type ThemeFeed } from "@/lib/themes";
+import { setupsOf, STATE_LABEL, type MarketHealth, type Setup, type ThemeFeed } from "@/lib/themes";
 import { fetchTodayCounts, healthSentence, type TodayCounts } from "@/lib/today";
 import type { Exchange, SignalRow } from "@/lib/types";
 import { activeList, useWatchlists } from "@/lib/watchlist";
@@ -47,7 +49,7 @@ function greeting() {
 }
 
 function Change({ v }: { v: number | null | undefined }) {
-  if (v == null) return null;
+  if (v == null) return <span className="td-chg" />; // keeps its place, so the lines stay in a column
   return <span className={v > 0 ? "td-chg up" : v < 0 ? "td-chg down" : "td-chg"}>{`${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)}%`}</span>;
 }
 
@@ -69,6 +71,75 @@ function Card({ title, more, onMore, className = "", children }: { title: string
   );
 }
 
+/** A stock's last two months of closes as a line, coloured by where it ended up. Its place is kept while it loads. */
+function Closes({ exchange, symbol, area = false }: { exchange: string; symbol: string; area?: boolean }) {
+  const closes = useCloses(exchange, symbol, 42);
+  const id = useId();
+  if (!closes) return <span className={area ? "td-area" : "td-line"} aria-hidden="true" />;
+  const lo = Math.min(...closes);
+  const span = Math.max(...closes) - lo || 1;
+  const line = closes.map((c, i) => `${i ? "L" : "M"}${((i / (closes.length - 1)) * 100).toFixed(2)} ${(37 - ((c - lo) / span) * 34).toFixed(2)}`).join("");
+  const move = (closes[closes.length - 1] / closes[0] - 1) * 100;
+  const says = `Last ${closes.length} sessions: ${move < 0 ? "down" : "up"} ${Math.abs(move).toFixed(1)}%`;
+  return (
+    <svg className={`${area ? "td-area" : "td-line"} ${move < 0 ? "down" : "up"}`} viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label={says}>
+      <title>{says}</title>
+      {area && (
+        <>
+          <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="currentColor" stopOpacity="0.32" />
+            <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+          </linearGradient>
+          <path d={`${line}V40H0Z`} fill={`url(#${id})`} />
+        </>
+      )}
+      <path d={line} fill="none" stroke="currentColor" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Each list's mark: breakout diamond, green dot, retest triangle, strength star. */
+const MARKS: Record<string, string> = {
+  breakout: "M12 1.5 22.5 12 12 22.5 1.5 12Z",
+  dot: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z",
+  rt: "M12 3.2 22 20.5H2Z",
+  rs: "m12 1.6 3.2 6.7 7.3 1-5.3 5.1 1.3 7.3-6.5-3.5-6.5 3.5 1.3-7.3-5.3-5.1 7.3-1Z",
+};
+
+const CHECKS: [keyof MarketHealth["checks"], string][] = [
+  ["highs", "New highs"],
+  ["moves", "Up vs down"],
+  ["big", "Big movers"],
+  ["above50", "Above 50-day"],
+  ["stages", "Stages"],
+];
+
+/** The ring: one piece per check, the good ones lit; or, with only the mood known, its score of 100. */
+function Ring({ good, of, score }: { good: number; of: number; score?: number }) {
+  const gap = 5;
+  const piece = 100 / of;
+  return (
+    <span className="td-ring">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        {score != null ? (
+          <>
+            <circle cx="60" cy="60" r="51" pathLength={100} />
+            <circle cx="60" cy="60" r="51" pathLength={100} className="on" strokeDasharray={`${score} 100`} />
+          </>
+        ) : (
+          Array.from({ length: of }, (_, i) => (
+            <circle key={i} cx="60" cy="60" r="51" pathLength={100} className={i < good ? "on" : undefined} strokeDasharray={`${piece - gap} 100`} strokeDashoffset={-(i * piece + gap / 2)} style={{ "--i": i } as CSSProperties} />
+          ))
+        )}
+      </svg>
+      <span className="td-ring-n">
+        <strong>{score ?? good}</strong>
+        <span>{score != null ? "of 100" : `of ${of} good`}</span>
+      </span>
+    </span>
+  );
+}
+
 const VERDICT = { xgreed: "healthy", greed: "healthy", fear: "mixed", xfear: "weak" } as const;
 
 /** The market in a sentence; a tap shows everything behind it: the five checks, the mood, and four cards. */
@@ -87,22 +158,21 @@ function Market({ feed, setups, demo }: { feed: ThemeFeed; setups: Setup[]; demo
         <span className="td-verdict">
           {health ? "The market is" : "Market mood"} <strong>{health ? health.verdict : mood!.label}</strong>
         </span>
-        {health && <span className="td-say">{healthSentence(health)}</span>}
-        <span className="td-checks">
-          {health ? (
-            <>
-              <span className="td-dashes" aria-hidden="true">
-                {checks.map((_, i) => (
-                  <i key={i} className={i < health.good ? "on" : undefined} />
-                ))}
+        {health && <span className="td-say">{healthSentence(health).split(/(50-day average)/).map((s, i) => (i % 2 ? <span key={i} className="td-keep">{s}</span> : s))}</span>}
+        {health ? <Ring good={health.good} of={checks.length} /> : <Ring good={0} of={1} score={mood!.score} />}
+        <span className="td-chips">
+          {health &&
+            CHECKS.filter(([k]) => health.checks[k] != null).map(([k, label]) => (
+              <span key={k} className="td-chip" data-good={health.checks[k] ? "" : undefined}>
+                {health.checks[k] ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : <Minus size={13} strokeWidth={3} aria-hidden="true" />}
+                {label}
+                <span className="sr-only">{health.checks[k] ? " good" : " not good"}</span>
               </span>
-              {health.good} of {checks.length}
-              <span className="td-long">checks good</span>
-            </>
-          ) : (
-            `${mood!.score} of 100`
-          )}
-          <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+            ))}
+          <span className="td-why">
+            Details
+            <ChevronDown size={16} strokeWidth={2.2} aria-hidden="true" />
+          </span>
         </span>
       </summary>
       {health && <HealthDetails health={health} asOf={feed.asOf} />}
@@ -163,6 +233,10 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
     return { price: now?.[0] ?? s?.close ?? null, change: now?.[1] ?? s?.ret.d ?? null };
   };
 
+  // The bars' lengths: today's moves against the biggest of the four.
+  const topThemes = themes.slice(0, SHOWN);
+  const widest = Math.max(0.01, ...topThemes.map((t) => Math.abs(t.ret.d ?? 0)));
+
   const list = activeList(watch);
   const signal = (ex: string, symbol: string) => {
     const hit = fresh.filter((r) => r.exchange === ex && r.symbol === symbol);
@@ -193,14 +267,17 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
         </button>
       </div>
 
-      {feed ? <Market feed={feed} setups={setups} demo={demo} /> : waiting ? <div className="td-health td-wait" aria-hidden="true" /> : null}
+      <div className="td-lead" data-solo={feed || waiting ? undefined : ""}>
+        {feed ? <Market feed={feed} setups={setups} demo={demo} /> : waiting ? <div className="td-health td-wait" aria-hidden="true" /> : null}
 
-      <div className="td-grid" data-cards={showThemes ? 3 : 2}>
         <Card title={!session || session === today ? "New today" : `New on ${shortDate(session)}`} className="td-new">
           <ul className="td-rows">
             {isNew.map(({ list: to, label, n }) => (
               <li key={to}>
                 <button type="button" className="td-row" onClick={() => onList(to)}>
+                  <svg className={`td-mark ${to}`} viewBox="0 0 24 24" aria-hidden="true">
+                    <path d={MARKS[to]} />
+                  </svg>
                   <span className="td-name">{label}</span>
                   <span className="td-n">{n ?? <span className="td-none" aria-label="Open the list">…</span>}</span>
                 </button>
@@ -208,14 +285,16 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
             ))}
           </ul>
         </Card>
+      </div>
 
+      <div className="td-grid" data-cards={showThemes ? 2 : 1}>
         {showThemes && (
-          <Card title="Strongest themes" more={themes.length ? `All ${themes.length}` : "All"} onMore={() => onThemes()}>
+          <Card title="Strongest themes" className="td-themes" more={themes.length ? `All ${themes.length}` : "All"} onMore={() => onThemes()}>
             {themes.length ? (
               <ul className="td-rows">
-                {themes.slice(0, SHOWN).map((t) => (
+                {topThemes.map((t, i) => (
                   <li key={t.id}>
-                    <button type="button" className="td-row" onClick={() => onTheme(t.id)}>
+                    <button type="button" className={`td-row td-bar ${(t.ret.d ?? 0) < 0 ? "down" : ""}`} style={{ "--w": `${Math.max(6, (Math.abs(t.ret.d ?? 0) / widest) * 100)}%`, "--i": i } as CSSProperties} onClick={() => onTheme(t.id)}>
                       <span className="td-name">{t.name}</span>
                       <span className="td-note">{STATE_LABEL[t.state]}</span>
                       <Change v={t.ret.d} />
@@ -229,20 +308,27 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
           </Card>
         )}
 
-        <Card title="Your watch list" more="Open" onMore={onWatch}>
+        <Card title="Your watch list" className="td-watch" more="Open" onMore={onWatch}>
           {watch.failed ? (
             <WatchFailed className="td-empty" />
           ) : watchTop.length ? (
             <ul className="td-rows">
-              {watchTop.map((i) => (
-                <li key={`${i.exchange}:${i.symbol}`}>
-                  <Link className="td-row" href={chartUrl(i.exchange, i.symbol)} prefetch={false} onClick={(e) => pickChart(e, i.exchange, i.symbol)}>
-                    <span className="td-name">{i.symbol}</span>
-                    {i.signal && <span className="td-note">{i.signal}</span>}
-                    <Change v={quote(i.exchange, i.symbol).change} />
-                  </Link>
-                </li>
-              ))}
+              {watchTop.map((i) => {
+                const q = quote(i.exchange, i.symbol);
+                return (
+                  <li key={`${i.exchange}:${i.symbol}`}>
+                    <Link className="td-row" href={chartUrl(i.exchange, i.symbol)} prefetch={false} onClick={(e) => pickChart(e, i.exchange, i.symbol)}>
+                      <StockLogo symbol={i.symbol} size={36} />
+                      <span className="td-who">
+                        <span className="td-name">{i.symbol}</span>
+                        <span className="td-note">{i.signal ?? (q.price != null ? `₹${money.format(q.price)}` : i.exchange)}</span>
+                      </span>
+                      <Closes exchange={i.exchange} symbol={i.symbol} />
+                      <Change v={q.change} />
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <p className="td-empty">{watch.ready ? "Tap the star beside any stock to keep an eye on it here." : "Loading…"}</p>
@@ -252,6 +338,7 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
 
       {cards.length > 0 && !waiting && (
         <Card
+          className="td-setups"
           title={picks.length ? "Best setups in strong themes" : "Latest breakouts"}
           more={picks.length ? `All ${setups.length}` : "All"}
           onMore={() => (picks.length ? onThemes("setups") : onList("breakout"))}
@@ -264,12 +351,16 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
               return (
                 <li key={`${c.exchange}:${c.symbol}`}>
                   <Link className="td-pick" href={chartUrl(c.exchange, c.symbol)} prefetch={false} onClick={(e) => pickChart(e, c.exchange, c.symbol)}>
-                    <span className="td-name">{c.symbol}</span>
-                    <span className="td-note">{c.note}</span>
-                    <span className="td-price">
-                      {price != null && <span>₹{money.format(price)}</span>}
-                      <Change v={q.change} />
+                    <span className="td-pick-top">
+                      <StockLogo symbol={c.symbol} size={36} />
+                      <span className="td-who">
+                        <span className="td-name">{c.symbol}</span>
+                        <span className="td-note">{c.note}</span>
+                      </span>
                     </span>
+                    {price != null && <span className="td-price">₹{money.format(price)}</span>}
+                    <Change v={q.change} />
+                    <Closes exchange={c.exchange} symbol={c.symbol} area />
                   </Link>
                 </li>
               );
