@@ -142,12 +142,12 @@ export async function squeezeFor(
 export async function dvrsAverageFor(
   rs: (number | null)[],
   average: Partial<LineAverage>,
-): Promise<{ ok: true; dvrs: { avg: (number | null)[]; up: number[]; down: number[]; bg: string } } | { ok: false }> {
+): Promise<{ ok: true; dvrs: { avg: (number | null)[]; up: number[]; down: number[]; bg: string; ts: number | null } } | { ok: false }> {
   if (!Array.isArray(rs) || rs.length > 20_000 || !rs.every((v) => v === null || (typeof v === "number" && Number.isFinite(v)))) return { ok: false };
   if (!isDemo && (await chartAccess()) !== "ok") return { ok: false };
   const a = lineAverage(rs.map((v) => v ?? NaN), cleanAverage(average));
   const at = (flags: boolean[]) => flags.flatMap((f, i) => (f ? [i] : []));
-  return { ok: true, dvrs: { avg: line(a.avg), up: at(a.up), down: at(a.down), bg: a.bg } };
+  return { ok: true, dvrs: { avg: line(a.avg), up: at(a.up), down: at(a.down), bg: a.bg, ts: a.ts } };
 }
 
 /**

@@ -80,6 +80,13 @@ const NO_AXIS_MARKS = { needDefaultXAxisFigure: false, needDefaultYAxisFigure: f
 const PANES = { rs: "lux_rs", dvrs: "lux_dvrs", rsi: "lux_rsi", vol: "lux_vol", sqz: "lux_sqz" };
 /** The Object tree's defaults: the price panel's layers top to bottom (as they drew before), and the panels. */
 const LAYER_DEFAULT = ["LUXAVWAP", "LUXCP", "LUXPAC", "LUXBOOM", "LUXSTAGE", "LUXAURA", "LUXCHAN", "candles"];
+/** The panels with A (auto-fit) and L (logarithmic) on their scale: the name read out, and where L is kept. */
+const SCALE_PANES = {
+  candle_pane: { name: "price", log: "logScale" },
+  [PANES.rs]: { name: "LuxRS", log: "logRs" },
+  [PANES.dvrs]: { name: "DVRS", log: "logDvrs" },
+  [PANES.vol]: { name: "LuxVol", log: "logVol" },
+} as Record<string, { name: string; log: "logScale" | "logRs" | "logDvrs" | "logVol" }>;
 const PANE_DEFAULT = ["candle_pane", PANES.rs, PANES.dvrs, PANES.rsi, PANES.sqz, PANES.vol];
 const LAYER_PANEL: Record<string, Panel> = { LUXAVWAP: "avwap", LUXCP: "cp", LUXPAC: "pac", LUXBOOM: "boom", LUXAURA: "aura", LUXCHAN: "chan", LUXSTAGE: "stage" };
 const PANE_PANEL: Record<string, Panel> = { [PANES.rs]: "rs", [PANES.dvrs]: "dvrs", [PANES.rsi]: "rsi", [PANES.sqz]: "sqz", [PANES.vol]: "vol" };
@@ -161,7 +168,7 @@ const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
 type Panels = { boom: boolean; pac: boolean; cp: boolean; avwap: boolean; rs: boolean; dvrs: boolean; rsi: boolean; vol: boolean; sqz: boolean; chan: boolean; aura: boolean; stage: boolean };
-type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** Panels top to bottom, as the member arranged them. */ paneOrder?: string[]; /** The price panel's layers top to bottom ("candles" for the candles). */ layers?: string[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string; /** TTM Squeeze inputs. */ sqzIn?: SqzInputs; /** Own candle colours (used while LuxBoom is off). */ candles?: CandleColors; /** Earnings markers (on unless switched off). */ earnings?: boolean; /** Split / bonus markers (on unless switched off). */ splits?: boolean };
+type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logDvrs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** Panels top to bottom, as the member arranged them. */ paneOrder?: string[]; /** The price panel's layers top to bottom ("candles" for the candles). */ layers?: string[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string; /** TTM Squeeze inputs. */ sqzIn?: SqzInputs; /** Own candle colours (used while LuxBoom is off). */ candles?: CandleColors; /** Earnings markers (on unless switched off). */ earnings?: boolean; /** Split / bonus markers (on unless switched off). */ splits?: boolean };
 /** TTM Squeeze inputs, as in the script (the sums run on the server: app/chart/actions.ts squeezeFor). */
 type SqzInputs = { length: number; bb: number; kc1: number; kc2: number; kc3: number; alertStart: boolean; alertFire: boolean };
 const SQZ_DEFAULTS: SqzInputs = { length: 20, bb: 2, kc1: 1, kc2: 1.5, kc3: 2, alertStart: true, alertFire: true };
@@ -236,7 +243,7 @@ function readPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!raw) return DEFAULT_PREFS;
-    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...(raw.panels && raw.panels.chan === undefined ? { chan: raw.boom?.channel !== false && raw.panels.boom !== false } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], paneOrder: Array.isArray(raw.paneOrder) ? raw.paneOrder.filter((k): k is string => typeof k === "string").slice(0, 8) : undefined, layers: Array.isArray(raw.layers) ? raw.layers.filter((k): k is string => typeof k === "string").slice(0, 12) : undefined, sqzIn: cleanSqzIn(raw.sqzIn), candles: cleanCandles(raw.candles), earnings: raw.earnings === false ? false : undefined, splits: raw.splits === false ? false : undefined, rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
+    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...(raw.panels && raw.panels.chan === undefined ? { chan: raw.boom?.channel !== false && raw.panels.boom !== false } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logDvrs: raw.logDvrs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], paneOrder: Array.isArray(raw.paneOrder) ? raw.paneOrder.filter((k): k is string => typeof k === "string").slice(0, 8) : undefined, layers: Array.isArray(raw.layers) ? raw.layers.filter((k): k is string => typeof k === "string").slice(0, 12) : undefined, sqzIn: cleanSqzIn(raw.sqzIn), candles: cleanCandles(raw.candles), earnings: raw.earnings === false ? false : undefined, splits: raw.splits === false ? false : undefined, rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -703,8 +710,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const ids = new Set(STYLE_FIELDS[p].map((f) => f.id));
     const keep = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => !ids.has(k)));
     // DVRS: its average and the shown parts go back too.
-    const { dvrsBg, dvrsAvgOn, dvrsNewHigh, dvrsBefore, dvrsCross, dvrsType, dvrsLength } = DEFAULT_BOOM;
-    const boom = p === "dvrs" ? { ...prefs.boom, dvrsBg, dvrsAvgOn, dvrsNewHigh, dvrsBefore, dvrsCross, dvrsType, dvrsLength } : prefs.boom;
+    const { dvrsBg, dvrsAvgOn, dvrsNewHigh, dvrsBefore, dvrsCross, dvrsScores, dvrsType, dvrsLength } = DEFAULT_BOOM;
+    const boom = p === "dvrs" ? { ...prefs.boom, dvrsBg, dvrsAvgOn, dvrsNewHigh, dvrsBefore, dvrsCross, dvrsScores, dvrsType, dvrsLength } : prefs.boom;
     changePrefs({ ...prefs, boom, styles: { colors: keep(prefs.styles.colors), widths: keep(prefs.styles.widths) } });
   };
 
@@ -1066,7 +1073,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const { dvrsType, dvrsLength } = prefs.boom;
   const dvrsCustom = dvrsType !== DEFAULT_BOOM.dvrsType || dvrsLength !== DEFAULT_BOOM.dvrsLength;
   const dvrsKey = (p: ChartPayload) => `${p.exchange}:${p.symbol}:${p.tf}:${p.benchmark}:${p.dvrs?.rs.length}:${p.dvrs?.rs.at(-1)}:${dvrsType}${dvrsLength}`;
-  const [dvrsOwn, setDvrsOwn] = useState<{ key: string; dvrs: Pick<NonNullable<ChartPayload["dvrs"]>, "avg" | "up" | "down" | "bg"> } | null>(null);
+  const [dvrsOwn, setDvrsOwn] = useState<{ key: string; dvrs: Pick<NonNullable<ChartPayload["dvrs"]>, "avg" | "up" | "down" | "bg" | "ts"> } | null>(null);
   useEffect(() => {
     const rs = payload.dvrs?.rs;
     if (!prefs.panels.dvrs || !dvrsCustom || !rs) return;
@@ -1551,10 +1558,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     sync("LUXVOL", PANES.vol, prefs.panels.vol, saved[PANES.vol] ?? Math.round(h * (compact ? 0.16 : 0.18)), {
       lines: [{ color: pal.volUp }, { color: pal.volSma }],
     });
-    // LuxRS on a log scale (KLineCharts only offers log on the candles, so its axis is told directly).
-    // LuxRS and LuxVol on a log scale (KLineCharts only offers log on the candles, so each panel's
+    // LuxRS, DVRS and LuxVol on a log scale (KLineCharts only offers log on the candles, so each panel's
     // axis is told directly). Volume's floor moves from 0 to 1 while it is logarithmic.
-    for (const [id, on] of [[PANES.rs, prefs.logRs === true], [PANES.vol, prefs.logVol === true]] as const) {
+    for (const [id, on] of [[PANES.rs, prefs.logRs === true], [PANES.dvrs, prefs.logDvrs === true], [PANES.vol, prefs.logVol === true]] as const) {
       const axis = (chart as Chart & { getDrawPaneById?(id: string): { getAxisComponent(): { getType: () => string } } | null })
         .getDrawPaneById?.(id)
         ?.getAxisComponent();
@@ -3291,7 +3297,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const chart = chartRef.current as (Chart & { getDrawPaneById?(id: string): { getAxisComponent(): { getAutoCalcTickFlag(): boolean } } | null }) | null;
     const box = boxRef.current;
     if (!chart || !box) return;
-    const next = ["candle_pane", PANES.rs, PANES.vol].flatMap((id) => {
+    const next = Object.keys(SCALE_PANES).flatMap((id) => {
       const y = chart.getSize(id, DomPosition.YAxis);
       if (!y || y.height < 40) return [];
       const auto = chart.getDrawPaneById?.(id)?.getAxisComponent().getAutoCalcTickFlag() ?? true;
@@ -3334,10 +3340,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     measureScales();
   };
   const toggleLog = (id: string) =>
-    changePrefs(
-      id === "candle_pane" ? { ...prefs, logScale: !prefs.logScale } : id === PANES.rs ? { ...prefs, logRs: !prefs.logRs } : { ...prefs, logVol: !prefs.logVol },
-    );
-  const isLog = (id: string) => (id === "candle_pane" ? prefs.logScale === true : id === PANES.rs ? prefs.logRs === true : prefs.logVol === true);
+    changePrefs({ ...prefs, [SCALE_PANES[id].log]: !prefs[SCALE_PANES[id].log] });
+  const isLog = (id: string) => prefs[SCALE_PANES[id].log] === true;
   useEffect(() => {
     const chart = chartRef.current;
     const box = boxRef.current;
@@ -3372,7 +3376,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       const r = box.getBoundingClientRect();
       const x = clientX - r.left;
       const y = clientY - r.top;
-      for (const id of ["candle_pane", PANES.rs, PANES.vol]) {
+      for (const id of Object.keys(SCALE_PANES)) {
         const a = chart.getSize(id, DomPosition.YAxis);
         if (a && x >= a.left && x <= a.left + a.width && y >= a.top && y <= a.top + a.height) return id;
       }
@@ -4159,7 +4163,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               <button
                 type="button"
                 aria-pressed={sc.auto}
-                aria-label={`Auto-fit ${sc.id === "candle_pane" ? "price" : sc.id === PANES.rs ? "LuxRS" : "LuxVol"} scale`}
+                aria-label={`Auto-fit ${SCALE_PANES[sc.id].name} scale`}
                 title="Auto (fits the data to the screen)"
                 onClick={() => autoScale(sc.id)}
               >
@@ -4169,7 +4173,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                 <button
                   type="button"
                   aria-pressed={isLog(sc.id)}
-                  aria-label={`Logarithmic ${sc.id === "candle_pane" ? "price" : sc.id === PANES.rs ? "LuxRS" : "LuxVol"} scale`}
+                  aria-label={`Logarithmic ${SCALE_PANES[sc.id].name} scale`}
                   title="Logarithmic scale (L)"
                   onClick={() => toggleLog(sc.id)}
                 >
@@ -4917,6 +4921,15 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                       </label>
                     </section>
                   )}
+                  {styleOf === "dvrs" && (
+                    <section className="sd-group">
+                      <h3>Table</h3>
+                      <label className="sd-row sd-check">
+                        <input type="checkbox" checked={prefs.boom.dvrsScores} onChange={() => changePrefs({ ...prefs, boom: { ...prefs.boom, dvrsScores: !prefs.boom.dvrsScores } })} />
+                        Trend Score (TS) and Momentum Score (MS)
+                      </label>
+                    </section>
+                  )}
                   {(styleOf === "rs" || styleOf === "dvrs") && (
                     <section className="sd-group">
                       <h3>Compare with</h3>
@@ -4932,7 +4945,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                       </div>
                       <p className="sd-note">Nifty 500 by default, the same for LuxRS and DVRS. Only this chart changes; the RS tab keeps its own benchmark.</p>
                       {styleOf === "dvrs" && (
-                        <p className="sd-note">The line rises when the stock does better than the index: green above its average, red below. Green dot: RS new high. Blue ring around it: RS new high before the price. The latest value is the stock&apos;s RS Rating (1 to 99, against every stock); the box shows it over 1, 3, 6, 9 and 12 months. Green background: the line is above its average and the average is rising. Red: below, and falling.</p>
+                        <p className="sd-note">The line rises when the stock does better than the index: green above its average, red below. Green dot: RS new high. Blue ring around it: RS new high before the price. The latest value is the stock&apos;s RS Rating (1 to 99, against every stock); the box shows it over 1, 3, 6, 9 and 12 months. TS and MS are this line&apos;s own Trend and Momentum Scores, −100 to +100: TS from its distance to the average, the average&apos;s speed and its place in the 3-month range; MS from the strength of its recent moves. Green background: the line is above its average and the average is rising. Red: below, and falling.</p>
                       )}
                     </section>
                   )}
