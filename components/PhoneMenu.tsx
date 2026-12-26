@@ -10,7 +10,6 @@ import { LogoMark } from "@/components/Marks";
 import { openRecorder } from "@/components/Recorder";
 import { StockLogo } from "@/components/StockLogo";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
-import { layerPath, waveFor } from "@/lib/avatar";
 import { forgetMeSnapshot } from "@/lib/client-data";
 import { cacheClear } from "@/lib/local-cache";
 import { DISCLAIMER } from "@/lib/terms";
@@ -54,7 +53,7 @@ function MenuPage({ onClose, isAdmin, demo, viewer, times, onWatch }: Props) {
         </button>
       </div>
 
-      <Pass viewer={viewer} isAdmin={isAdmin} demo={demo} />
+      <Account viewer={viewer} isAdmin={isAdmin} demo={demo} />
 
       {times && (
         <dl className="pmenu-card pmenu-times">
@@ -159,46 +158,31 @@ function Row({ href, icon, label }: { href: string; icon: ReactNode; label: stri
   );
 }
 
-/** Where each layer runs, down the card in %: the brand stands on the palest one, the name on the deepest. */
-const CRESTS = [5, 32, 43, 55];
+/** Up to two letters for the circle: first and last name. */
+const initials = (name: string) => {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  return [words[0], words.length > 1 ? words[words.length - 1] : ""].map((w) => [...(w ?? "")][0] ?? "").join("").toUpperCase();
+};
 
-/** The member's card, drawn with the waves of their own icon. It opens their profile. */
-function Pass({ viewer, isAdmin, demo }: { viewer: Viewer | null; isAdmin: boolean; demo: boolean }) {
-  const wave = waveFor(viewer?.id ?? "", isAdmin);
-  const [, back, middle, front, deep] = wave.colors;
-  const calm = { ...wave, height: 8, length: Math.max(92, wave.length) };
+/** Who is signed in, one short row as at the top of an iPhone's Settings. It opens their profile. */
+function Account({ viewer, isAdmin, demo }: { viewer: Viewer | null; isAdmin: boolean; demo: boolean }) {
+  const name = demo ? "Demo mode" : (viewer?.name ?? "Signed in");
   const inside = (
     <>
-      <svg className="pmenu-waves" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <rect width={100} height={100} fill={wave.colors[0]} />
-        <g transform="rotate(4 50 50)">
-          {[back, middle, front, deep].map((fill, i) => (
-            <g key={i} transform={`translate(0 ${CRESTS[i] - (22 + i * 19)})`}>
-              <path d={layerPath(calm, i)} fill={fill} />
-            </g>
-          ))}
-        </g>
-      </svg>
-      <span className="pmenu-brand">
-        <LogoMark size={22} />
-        LuxBoom
+      <span className="pmenu-face" aria-hidden="true">
+        {demo || !viewer?.name ? <LogoMark size={26} /> : initials(viewer.name)}
       </span>
-      <span className="pmenu-kind">{demo ? "Demo" : isAdmin ? "Admin" : "Member"}</span>
       <span className="pmenu-who">
-        <strong>{demo ? "Demo mode" : (viewer?.name ?? "Signed in")}</strong>
-        {viewer?.email && <span>{viewer.email}</span>}
+        <strong>{name}</strong>
+        <span className="pmenu-small">{demo ? "Sample data" : (viewer?.email ?? "Your profile")}</span>
       </span>
-      {!demo && (
-        <span className="pmenu-open">
-          <ChevronRight size={18} strokeWidth={2.2} aria-hidden="true" />
-        </span>
-      )}
+      {isAdmin && !demo && <span className="pmenu-small pmenu-kind">Admin</span>}
+      {!demo && <ChevronRight className="pmenu-go" size={17} strokeWidth={2.2} aria-hidden="true" />}
     </>
   );
-  const style = { "--deep": deep } as React.CSSProperties;
-  if (demo) return <div className="pmenu-pass" style={style}>{inside}</div>;
+  if (demo) return <div className="pmenu-card pmenu-me">{inside}</div>;
   return (
-    <Link href="/profile" className="pmenu-pass" style={style} aria-label={`Your profile, ${viewer?.name ?? "signed in"}`}>
+    <Link href="/profile" className="pmenu-card pmenu-me" aria-label={`Your profile, ${name}`}>
       {inside}
     </Link>
   );
