@@ -4209,7 +4209,7 @@ html.ct-going body::after {
   content: "";
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 59; /* under the bottom bar, which stays in use */
   background: var(--bg) radial-gradient(circle, transparent 11px, var(--ink) 12px, var(--ink) 14px, transparent 15px) no-repeat center / 40px 40px;
   animation: ct-fade 0.25s ease-out;
 }

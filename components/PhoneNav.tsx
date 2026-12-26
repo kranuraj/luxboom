@@ -2,21 +2,22 @@
 
 import Link from "next/link";
 import { BACK_KEY } from "@/components/ChartPicker";
-import { LayoutGrid, Menu } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { backToPage } from "@/lib/back";
+import { backToPage, replaceUrl } from "@/lib/back";
 import { playIcon } from "@/lib/motion";
 import "./glass.css";
 
 /** The phone's sections (bottom bar). "setups" is Stocks: the five lists, switched at the top. */
 export type PhoneSection = "today" | "setups" | "chart" | "themes" | "menu";
 
+// The five icons fill the same 17 or so of their 24 units, so none looks bigger than its neighbours.
+
 /** Today: a pulse line. */
 export function TodayIcon({ size = 24, strokeWidth = 1.8 }: { size?: number; strokeWidth?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M2.5 12.5h4l3-8.5 5 16 3-7.5h4" pathLength={1} />
+      <path d="M3.5 12.4h3.5l2.6-7.6 4.6 14.4 2.7-6.8h3.6" pathLength={1} />
     </svg>
   );
 }
@@ -35,8 +36,31 @@ export function SetupsIcon({ size = 24, strokeWidth = 1.8 }: { size?: number; st
 export function ChartIcon({ size = 24, strokeWidth = 1.8 }: { size?: number; strokeWidth?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="3" width="18" height="18" rx="5" />
-      <path d="M7 13.5l3-3 3.5 3.5L17 10.5" pathLength={1} />
+      <rect x="4" y="4" width="16" height="16" rx="4.5" />
+      <path d="M7.6 13.4l2.7-2.7 3 3 3.1-3.1" pathLength={1} />
+    </svg>
+  );
+}
+
+/** Themes: four tiles. */
+function ThemesIcon({ strokeWidth = 1.8 }: { strokeWidth?: number }) {
+  return (
+    <svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinejoin="round" aria-hidden="true">
+      <rect x="4.2" y="4.2" width="6" height="6" rx="1.5" />
+      <rect x="13.8" y="4.2" width="6" height="6" rx="1.5" />
+      <rect x="13.8" y="13.8" width="6" height="6" rx="1.5" />
+      <rect x="4.2" y="13.8" width="6" height="6" rx="1.5" />
+    </svg>
+  );
+}
+
+/** Menu: three lines. */
+function MenuIcon({ strokeWidth = 1.8 }: { strokeWidth?: number }) {
+  return (
+    <svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" aria-hidden="true">
+      <path d="M4.5 6h15" />
+      <path d="M4.5 12h15" />
+      <path d="M4.5 18h15" />
     </svg>
   );
 }
@@ -107,10 +131,15 @@ export function PhoneNav({
     setTapped(null);
     setGoing(false);
   };
-  // `url`: the list pages are light, so they start loading here. Never a chart: it would be built twice,
-  // and count twice towards the hourly limit.
+  /** Another tap while a page is on its way: that page is called off (the router drops it for a newer step). */
+  const callOff = () => {
+    clearTimeout(undo.current);
+    settle();
+    document.documentElement.classList.remove("ct-going");
+    replaceUrl(window.location.pathname + window.location.search);
+  };
+  // `url`: the list pages are light, so they start loading here.
   const press = (id: PhoneSection, url?: string) => {
-    if (going) return;
     setTapped(id);
     if (url) router.prefetch(url, FULL);
     clearTimeout(undo.current);
@@ -136,19 +165,20 @@ export function PhoneNav({
     clearTimeout(undo.current);
     undo.current = setTimeout(settle, 8000); // no connection: back to the page as it was
   };
-  // The list this page would go back to is ready before it is asked for (a light page, without data).
-  const ahead = hrefs?.setups;
+  // The pages this bar leads to are ready before they are asked for (light pages, without data; the
+  // router keeps each for five minutes), so leaving never waits for the server.
+  const ahead = hrefs ? Object.values(hrefs).join(" ") : "";
   useEffect(() => {
     if (!ahead || !window.matchMedia("(max-width: 759px)").matches) return;
-    const t = setTimeout(() => router.prefetch(ahead, FULL), 2500);
+    const t = setTimeout(() => ahead.split(" ").forEach((url) => router.prefetch(url, FULL)), 300);
     return () => clearTimeout(t);
   }, [ahead, router]);
   const items: { id: PhoneSection; label: string; icon: (active: boolean) => React.ReactNode }[] = [
     { id: "today", label: "Today", icon: (a) => <TodayIcon strokeWidth={a ? 2.2 : 1.8} /> },
     { id: "setups", label: "Stocks", icon: (a) => <SetupsIcon strokeWidth={a ? 2.2 : 1.8} /> },
     { id: "chart", label: "Chart", icon: (a) => <ChartIcon strokeWidth={a ? 2.2 : 1.8} /> },
-    ...(showThemes ? [{ id: "themes" as const, label: "Themes", icon: (a: boolean) => <LayoutGrid size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> }] : []),
-    { id: "menu", label: "Menu", icon: (a) => <Menu size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> },
+    ...(showThemes ? [{ id: "themes" as const, label: "Themes", icon: (a: boolean) => <ThemesIcon strokeWidth={a ? 2.2 : 1.8} /> }] : []),
+    { id: "menu", label: "Menu", icon: (a) => <MenuIcon strokeWidth={a ? 2.2 : 1.8} /> },
   ];
   const bar = useRef<HTMLElement>(null);
   const [under, setUnder] = useState<number | null>(null);
@@ -164,7 +194,7 @@ export function PhoneNav({
   const onDown = (e: React.PointerEvent) => {
     bar.current?.setAttribute("data-live", "");
     dragged.current = false;
-    if (e.pointerType !== "mouse" && e.isPrimary && !going) drag.current = { x: e.clientX, moving: false, over: -1 };
+    if (e.pointerType !== "mouse" && e.isPrimary) drag.current = { x: e.clientX, moving: false, over: -1 };
   };
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current;
@@ -238,13 +268,16 @@ export function PhoneNav({
             {...common}
             onPointerDown={(e) => {
               if (e.pointerType === "mouse") return;
-              if (!going) play(e);
+              play(e);
               press(id, href);
             }}
             onPointerCancel={settle}
             onClick={(e) => {
               if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-              if (going) return e.preventDefault();
+              if (going && section === id) {
+                callOff();
+                return e.preventDefault();
+              }
               if (toTop(id)) {
                 clearTimeout(undo.current);
                 setTapped(null);
@@ -266,13 +299,17 @@ export function PhoneNav({
             // Touch: switch the moment the finger lands, as app tab bars do; the click is then a no-op.
             onPointerDown={(e) => {
               if (e.pointerType === "mouse" || section === id) return;
-              if (!going) play(e);
-              if (leaving.includes(id)) press(id);
-              else on?.[id]?.();
+              play(e);
+              if (leaving.includes(id)) return press(id);
+              if (going) callOff();
+              on?.[id]?.();
             }}
             onPointerCancel={leaving.includes(id) ? settle : undefined}
             onClick={(e) => {
-              if (going || toTop(id)) return;
+              // Tapped again while its page is on the way: it is coming. Another section: that page is called off.
+              if (going && leaving.includes(id)) return;
+              if (going) callOff();
+              else if (toTop(id)) return;
               play(e);
               if (leaving.includes(id)) leave(id);
               on?.[id]?.();

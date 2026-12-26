@@ -49,8 +49,12 @@ export function initSettingsSync(demo: boolean) {
   enabled = !demo;
 }
 
+/** Saved (or reset) on this page: newer than what a chart loaded a few minutes ago says. */
+let newest: Saved | null = null;
+
 /** The account's settings, written into this browser before the chart reads them. */
-export function applySavedSettings(saved: unknown) {
+export function applySavedSettings(fromServer: unknown) {
+  const saved = newest ?? fromServer;
   if (!saved || typeof saved !== "object") return;
   for (const key of SETTING_KEYS) {
     const v = (saved as Saved)[key];
@@ -107,6 +111,7 @@ export async function saveView(): Promise<boolean> {
     const supabase = createClient();
     const { error } = await supabase.from("chart_settings").upsert({ settings: now, updated_at: new Date().toISOString() });
     if (error) return false;
+    newest = now;
   }
   savedJson = JSON.stringify(now);
   setDirty(false);
@@ -122,7 +127,10 @@ export async function resetSettings() {
       // private mode
     }
   }
-  if (enabled) await upload({}).catch(() => undefined);
+  if (enabled) {
+    newest = {};
+    await upload({}).catch(() => undefined);
+  }
   savedJson = JSON.stringify(collect());
   setDirty(false);
 }
