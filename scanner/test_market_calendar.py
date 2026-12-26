@@ -1,7 +1,9 @@
 """Run: cd scanner && python -m unittest test_market_calendar"""
 
 import unittest
+import urllib.error
 from datetime import date
+from unittest import mock
 
 import market_calendar as M
 
@@ -34,6 +36,16 @@ class MarketCalendar(unittest.TestCase):
 
         rows = [meet("SMALL", "28-Dec-2026"), meet("BIG", "05-Jan-2027"), meet("BIG", "04-Jan-2027"), meet("FUND", "28-Dec-2026", "Fund Raising"), meet("FAR", "12-Feb-2027"), meet("GONE", "24-Dec-2026")]
         self.assertEqual(M.results_from(rows, TODAY, {"BIG": 900.0}), [["BIG", "BIG", "2027-01-04", 900.0], ["SMALL", "SMALL", "2026-12-28", None]])
+
+    def test_it_waits_quietly_for_its_table_but_other_failures_show(self):
+        got = {"results": [], "upcoming": [], "open": [], "past": [past()] * 500, "holidays": {"CM": [{"tradingDate": "25-Dec-2026"}]}}
+        for code, ends in ((404, 0), (500, None)):
+            err = urllib.error.HTTPError("", code, "", None, None)
+            with mock.patch.object(M, "fetch", return_value=got), mock.patch.object(M, "traded", return_value={}), mock.patch.object(M.L, "rest", side_effect=err), mock.patch.object(M.sys, "argv", ["x"]):
+                if ends is None:
+                    self.assertRaises(urllib.error.HTTPError, M.main)
+                else:
+                    self.assertEqual(M.main(), ends)
 
     def test_a_broken_answer_is_refused(self):
         good = {"results": [], "upcoming": [], "open": [], "past": [past()] * 500, "holidays": {"CM": [{"tradingDate": "25-Dec-2026"}]}}

@@ -6,7 +6,7 @@ they confirm them.
 
 ## Needed now
 
-- [ ] **Results and IPOs on Today (built 26 Dec, on `next`):** run `supabase/market-calendar.sql` in Supabase → SQL Editor (it ends with 1), then tell Claude ("calendar sql done"). Then it can be merged; Claude or you then run GitHub → Actions → **Results and IPOs** → Run workflow once, and after that it runs by itself at about 8 am and 8 pm. The position size helper needs nothing.
+- [ ] **Results and IPOs on Today (merged before its SQL, at the owner's word; both cards stay hidden until it runs):** run `supabase/market-calendar.sql` in Supabase → SQL Editor (it ends with 1), then tell Claude ("calendar sql done"). Claude or you then run GitHub → Actions → **Results and IPOs** → Run workflow once, and after that it runs by itself at about 8 am and 8 pm. The position size helper needs nothing.
 - [x] (SQL ran and merged 26 Dec) **Tight leaders scan (built 26 Dec):** run `supabase/tight-leaders.sql` in Supabase → SQL Editor (it ends with 1), then tell Claude ("tight leaders sql done"). Then it can be merged, and a scan by hand fills the list.
 - [x] (SQL ran and merged 26 Dec) **Four pattern scans (built 26 Dec):** run `supabase/pattern-scans.sql` in Supabase → SQL Editor (it ends with 4), then tell Claude ("pattern sql done"). Then it can be merged, and a scan by hand fills the lists.
 - [x] (live 25 Dec) **Model Book (built 25 Dec, on `next`):** run `supabase/model-book.sql` in Supabase → SQL Editor (it ends with 4), then tell Claude ("model book sql done"). It waits on `next` until then.

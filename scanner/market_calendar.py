@@ -15,6 +15,7 @@ import json
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from datetime import date, datetime, timedelta
 
@@ -166,7 +167,13 @@ def main() -> int:
             print("I", json.dumps(i))
         L.note("notice", f"Dry run: {summary}")
         return 0
-    L.rest("POST", "market_calendar", {"id": 1, "as_of": now.isoformat(), "results": results, "ipos": ipos})
+    try:
+        L.rest("POST", "market_calendar", {"id": 1, "as_of": now.isoformat(), "results": results, "ipos": ipos})
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+        L.note("warning", "Nothing stored: the table isn't there yet. Run supabase/market-calendar.sql in Supabase.")
+        return 0
     L.note("notice", summary)
     return 0
 
