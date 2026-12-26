@@ -3909,3 +3909,12 @@ label.sd-row.sd-check {
   .db-pop .db-chip { height: 44px; }
   .db-card { width: 256px; }
 }
+
+/* The frame shown while a chart's candles are on the way (ChartWaiting). */
+.ct-waiting .ct-head { padding-left: max(16px, env(safe-area-inset-left)); font-size: 16px; }
+.ct-waiting-body { position: relative; flex: 1; }
+.ct-waiting-body::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; border: 2.5px solid var(--rule-strong);
+  border-top-color: var(--brand, var(--ink)); border-radius: 50%; animation: pnav-spin 0.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) { .ct-waiting-body::after { animation: none; } }

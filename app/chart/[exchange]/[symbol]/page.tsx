@@ -30,7 +30,7 @@ export default async function ChartPage({ params, searchParams }: { params: Prom
   // The access check and the member's settings at the same time (both are needed for a member's chart).
   const [access, savedSettings, defaultStyles] = isDemo
     ? (["ok", null, null] as const)
-    : await Promise.all([chartAccess(), loadChartSettings().catch(() => null), loadChartDefaultStyles().catch(() => null)]);
+    : await Promise.all([chartAccess(`${exchange}:${symbol}:${tf}`), loadChartSettings().catch(() => null), loadChartDefaultStyles().catch(() => null)]);
   if (access !== "ok") {
     return (
       <div className="chart-empty">
