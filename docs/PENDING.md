@@ -167,8 +167,8 @@ they confirm them.
      inside a rectangle or circle (top / middle / bottom, left / centre / right) and on a channel; double-click to type.
      **Text as a chip:** background and border each with colour, rounded corners, padding, italic, alignment,
      wrap to a width.
-  2. [ ] **Parallel channel, redone.** Shaded inside, dashed middle line on / off, ends stop at the points unless extended left /
-     right, extra levels (25 / 75%, outside the channel), handles to change width or slope, words.
+  2. [x] (Built 26 Dec, on `next`.) **Parallel channel, redone.** Shaded inside, dashed middle line on / off, ends stop at the points
+     unless extended left / right, quarter and outer lines, six handles to change width, slope or length, words.
   3. [ ] **Lines.** Extend left / right, arrow ends, a small label with % change, bars, days and angle (always or only
      when selected), middle point. Horizontal line: name and price tag on / off are built (26 Dec, on `next`); still open: distance from today's price.
   4. [ ] **Fib retracement.** Choose levels and their colours, shaded bands, lines only between the points (or extended),

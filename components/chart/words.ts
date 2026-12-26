@@ -2,6 +2,7 @@
 // One figure ("lbWords") draws them all, so they look the same everywhere; ChartApp's editor sits over
 // the same place, from the same measurements.
 import { registerFigure } from "klinecharts";
+import { channelGap } from "./channel";
 import { TV_FONT } from "./palette";
 import type { DrawStyle, ToolId } from "./tools";
 
@@ -265,9 +266,9 @@ export function wordsAnchor(name: string, c: Pt[], size: { width: number; height
   const at = { x: a.x + (b.x - a.x) * ax, y: a.y + (b.y - a.y) * ax };
   const dx = h === "left" ? 8 : h === "right" ? -8 : 0;
   if (name === "parallelStraightLine") {
-    // The second line runs through the third point; the words sit between the two, or outside them.
-    const slope = b.x === a.x ? 0 : (b.y - a.y) / (b.x - a.x);
-    const off = c[2] ? c[2].y - (a.y + slope * (c[2].x - a.x)) : 0;
+    // The words sit between the two lines (just above the middle one, when it's shown), or outside them.
+    const off = channelGap(c);
+    if (v === "middle" && s.mid !== false) return { x: at.x, y: at.y + off / 2, ax, ay: 1, dx, dy: -4, angle };
     const shift = v === "top" ? Math.min(0, off) : v === "bottom" ? Math.max(0, off) : off / 2;
     return { x: at.x, y: at.y + shift, ax, ay, dx, dy, angle };
   }

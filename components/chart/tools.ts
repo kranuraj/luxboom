@@ -2,6 +2,7 @@
 // extension, triangle, circle) and a text label of our own.
 import { getFigureClass, getOverlayClass, getSupportedOverlays, registerFigure, registerOverlay, type OverlayCreate, type OverlayTemplate } from "klinecharts";
 import { MIN_WRAP, registerWords, textBox, textFigure, WORDS, wordsFigure, type Align, type VAlign } from "./words";
+import { channelFigures, channelHandles } from "./channel";
 import { TV_FONT } from "./palette";
 import { registerVolumeTools } from "./volumeTools";
 
@@ -111,6 +112,13 @@ export interface DrawStyle {
   textColor?: string;
   /** Horizontal lines: the price on the scale (shown unless turned off). */
   tag?: boolean;
+  /** Parallel channel: its middle line (shown unless turned off), lines at a quarter and three quarters, one
+   *  more channel's width above and below, and either end run to the chart's edge. */
+  mid?: boolean;
+  quarters?: boolean;
+  outer?: boolean;
+  extL?: boolean;
+  extR?: boolean;
 }
 
 /** Shapes with an outline and a fill. */
@@ -179,6 +187,8 @@ export function cleanStyle(raw: unknown): DrawStyle | undefined {
   if (Number.isFinite(o.wrap) && o.wrap! >= MIN_WRAP && o.wrap! <= 2000) out.wrap = Math.round(o.wrap!);
   if (typeof o.textColor === "string" && COLOR.test(o.textColor)) out.textColor = o.textColor;
   if (o.tag === false) out.tag = false;
+  if (o.mid === false) out.mid = false;
+  for (const k of ["quarters", "outer", "extL", "extR"] as const) if (o[k] === true) out[k] = true;
   return out;
 }
 
@@ -270,6 +280,25 @@ export function registerTextOverlay() {
     needDefaultXAxisFigure: false,
     needDefaultYAxisFigure: false,
     createPointFigures: ({ coordinates }) => (coordinates.length > 1 ? [{ type: "line", attrs: { coordinates } }] : []),
+  });
+
+  // Parallel channel: the first line's two ends, then the second line's distance. It stops where it was drawn
+  // (KLineCharts' own runs on for ever); when selected, six handles, which ChartApp drags.
+  registerOverlay({
+    name: "parallelStraightLine",
+    totalStep: 4,
+    needDefaultPointFigure: false,
+    needDefaultXAxisFigure: false,
+    needDefaultYAxisFigure: false,
+    createPointFigures: ({ coordinates, overlay, bounding }) => {
+      if (!coordinates[0]) return [];
+      const ext = extOf(overlay);
+      const figures = coordinates[1] ? channelFigures(coordinates, ext.style ?? defaultStyle("parallelStraightLine"), bounding.width) : [];
+      const drawing = overlay.currentStep !== -1;
+      if (drawing) figures.push(...coordinates.slice(0, 2).map(handleFigure));
+      else if (ext.handles && coordinates[2]) figures.push(...channelHandles(coordinates).map(handleFigure));
+      return figures as never;
+    },
   });
 
   // Curve: start, end, then a third point the curve bends through.

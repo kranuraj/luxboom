@@ -1085,3 +1085,63 @@ test("every stock list on a phone: a tap on the price opens the chart; the star,
     await expect(page, tab).toHaveURL(/\/chart\//);
   }
 });
+
+test("phone: a tap outside ends typing and keeps the words; Done does too", async ({ page }) => {
+  await page.goto("/chart/NSE/RELIANCE");
+  const chart = page.getByTestId("chart");
+  await expect(chart.locator("canvas").first()).toBeVisible();
+  const saved = () => page.evaluate(() => (JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]") as { text?: string }[]).map((d) => d.text));
+  const editor = page.getByRole("textbox", { name: "Text on the chart" });
+  const b = (await chart.boundingBox())!;
+  const write = async (y: number, words: string) => {
+    await page.getByRole("navigation", { name: "Chart controls" }).getByRole("button", { name: "Drawing tools" }).tap();
+    await page.getByRole("dialog", { name: "Drawing tools" }).getByRole("button", { name: "Text", exact: true }).tap();
+    await expect(page.getByRole("dialog", { name: "Drawing tools" })).toBeHidden();
+    await page.touchscreen.tap(b.x + 90, b.y + y);
+    await expect(editor).toBeFocused();
+    await page.keyboard.type(words);
+  };
+  await write(110, "Base");
+  await page.touchscreen.tap(b.x + 220, b.y + 300);
+  await expect(editor).toHaveCount(0);
+  await expect.poll(saved).toEqual(["Base"]);
+  await page.waitForTimeout(600);
+  await write(220, "Breakout");
+  const done = page.getByRole("button", { name: "Done", exact: true });
+  expect((await done.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  await done.tap();
+  await expect(editor).toHaveCount(0);
+  await expect.poll(saved).toEqual(["Base", "Breakout"]);
+});
+
+test("phone: a channel takes three taps, stays where it was drawn, and a finger drags its width", async ({ page }) => {
+  await page.goto("/chart/NSE/RELIANCE");
+  const chart = page.getByTestId("chart");
+  await expect(chart.locator("canvas").first()).toBeVisible();
+  await page.getByRole("navigation", { name: "Chart controls" }).getByRole("button", { name: "Drawing tools" }).tap();
+  await page.getByRole("dialog", { name: "Drawing tools" }).getByRole("button", { name: "Parallel channel", exact: true }).tap();
+  await expect(page.getByRole("dialog", { name: "Drawing tools" })).toBeHidden();
+  const b = (await chart.boundingBox())!;
+  for (const [x, y] of [[80, 260], [220, 230], [150, 170]]) {
+    await page.touchscreen.tap(b.x + x, b.y + y);
+    await page.waitForTimeout(600);
+  }
+  const points = () => page.evaluate(() => (JSON.parse(localStorage.getItem("lb_drawings:NSE:RELIANCE") ?? "[]") as { points: { t: number; v: number }[] }[])[0]?.points ?? []);
+  await expect.poll(async () => (await points()).length).toBe(3);
+  const first = await points();
+  expect(first[2].t).toBe(first[0].t);
+  expect(first[2].v).toBeGreaterThan(first[0].v);
+  const bar = page.getByRole("toolbar", { name: "Drawing style" });
+  await expect(bar.getByRole("button", { name: "Channel lines" })).toBeVisible();
+  const box = (await bar.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  expect(box.height).toBeLessThan(60); // one row
+  // The upper line's middle, 30 px down.
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: string, y?: number) => cdp.send("Input.dispatchTouchEvent", { type: type as "touchStart", touchPoints: y === undefined ? [] : [{ x: b.x + 150, y: b.y + y }] });
+  await touch("touchStart", 170);
+  for (const y of [180, 190, 200]) await touch("touchMove", y);
+  await touch("touchEnd");
+  await expect.poll(async () => (await points())[2].v).toBeLessThan(first[2].v);
+  expect((await points()).slice(0, 2)).toEqual(first.slice(0, 2));
+});

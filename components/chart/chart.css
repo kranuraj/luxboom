@@ -2063,6 +2063,15 @@ label.sd-row.sd-check {
   overflow: hidden;
   field-sizing: content;
 }
+.ct-text-done {
+  position: absolute; z-index: 26; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 13px 0 10px;
+  border: 0; border-radius: 999px; background: #2962ff; color: #fff; font: 600 13px/1 inherit; font-family: inherit;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22); cursor: pointer; transition: transform 0.12s;
+}
+.ct-text-done:hover { background: #1e53e5; }
+.ct-text-done:active { transform: scale(0.96); }
+@media (pointer: coarse) { .ct-text-done { height: 40px; padding: 0 17px 0 13px; font-size: 15px; } }
+@media (prefers-reduced-motion: reduce) { .ct-text-done { transition: none; } }
 .ct-text-edit::placeholder {
   color: inherit;
   opacity: 0.5;
@@ -3896,6 +3905,9 @@ label.sd-row.sd-check {
 .db-seg { display: flex; margin-right: auto; padding: 2px; border-radius: 8px; background: var(--chip); }
 .db-pop .db-seg button { display: grid; place-items: center; width: 40px; height: 30px; padding: 0; color: var(--ink-2); }
 .db-pop .db-seg button[aria-checked="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16); }
+@media (max-width: 480px) { .db-px { display: none; } }
+.db-weights { margin: 0; }
+.db-pop .db-weights button { flex: 1; font-size: 14px; }
 .db-places { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: 2px; border: 1px solid var(--rule-strong); border-radius: 8px; }
 .db-places[data-line] { border-color: transparent; background: linear-gradient(var(--rule-strong), var(--rule-strong)) center / 100% 2px no-repeat; }
 .db-pop .db-places button { display: grid; place-items: center; height: 30px; padding: 0; background: none; }

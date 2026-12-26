@@ -62,6 +62,7 @@ import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, regis
 import { AXIS_INK, chartStyles, cleanCandles, defaultCandles, palette, type CandleColors, TV_DOWN, TV_FONT, TV_UP, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
 import { hasChip, measureBlock, MIN_WRAP, PAD_X, PAD_Y, fontOf, textBox, textLineHeight, WORDS, wordsAnchor, wordsLook } from "./words";
+import { channelGap, channelHandles, dragChannel } from "./channel";
 import { ALL_TOOLS, bboxOf, circleHandles, smoothPath, rectHandles, emojiCorners, emojiSizeFor, cleanStyle, defaultStyle, DRAG_TOOLS, readyTools, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, textHandle, type DrawStyle, type SavedDrawing, type Tool, type ToolId } from "./tools";
 import "./chart.css";
 import { ThemeTagButton } from "@/components/ThemeTagButton";
@@ -114,7 +115,7 @@ const TOOL_GROUPS: { name: string; ids: ToolId[] }[] = [
 ];
 const CURSOR_KEY = "lb_cursor";
 /** Drawings that show a box with resize handles while selected. */
-const BOXED = new Set(["rect", "lbText", "lbEmoji", "lbBrush", "circle"]);
+const BOXED = new Set(["parallelStraightLine", "rect", "lbText", "lbEmoji", "lbBrush", "circle"]);
 const TOOL_STYLES_KEY = "lb_tool_styles";
 /** Computers and tablets: the menus that drop down over the chart (a click elsewhere closes them). */
 const DROPDOWNS = new Set<string>(["indicators", "snap", "more", "kind", "tools", "cursor"]);
@@ -602,6 +603,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [textAt, setTextAt] = useState<{ x: number; y: number; style: DrawStyle; /** Words on a drawing: which part of them sits at x, y, and how wide they may run. */ on?: { ax: number; ay: number; max: number } } | null>(null);
   const editPad = textAt && hasChip(textAt.style) ? { x: PAD_X, y: PAD_Y } : { x: 2, y: 2 };
   const textRef = useRef<HTMLTextAreaElement>(null);
+  const doneRef = useRef<HTMLButtonElement>(null);
   /** The selected drawing's tool, look and lock, for the floating style bar. */
   const [selInfo, setSelInfo] = useState<{ tool: ToolId; style: DrawStyle; locked: boolean; words?: boolean } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -882,6 +884,18 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               typeof pt.timestamp === "number" || typeof pt.dataIndex === "number" ? pt : { dataIndex: next, value: pt.value },
             ),
           });
+        }
+        if (e.overlay.name === "parallelStraightLine") {
+          // Where the last click fell along the channel doesn't matter, only how far from the first line it was:
+          // that point is kept straight above or below the first, so the channel stays put on any scale.
+          const chart = chartRef.current;
+          const now = chart?.getOverlayById(id)?.points ?? [];
+          const px = (chart?.convertToPixel(now as never, { paneId: "candle_pane" }) ?? []) as Partial<{ x: number; y: number }>[];
+          if (chart && px.length === 3 && px.every((q) => typeof q.x === "number" && typeof q.y === "number")) {
+            const at = px as { x: number; y: number }[];
+            const [q] = chart.convertFromPixel([{ x: at[0].x, y: at[0].y + channelGap(at) }], { paneId: "candle_pane" }) as { value?: number }[];
+            if (typeof q?.value === "number") chart.overrideOverlay({ id, points: [now[0], now[1], { ...now[0], value: q.value }] });
+          }
         }
         ids.current.add(id);
         chartRef.current?.overrideOverlay({ id, zLevel: ids.current.size });
@@ -2167,6 +2181,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       | { kind: "brush"; a: Pt; b: Pt; handles: Pt[]; pts: Pt[]; anchor: Pt }
       | { kind: "circle"; c: Pt; r: number; handles: Pt[] }
       | { kind: "emoji"; c: Pt; size: number; handles: Pt[] }
+      | { kind: "channel"; pts: Pt[]; handles: Pt[] }
       | { kind: "text"; left: number; pad: number; handles: Pt[] }
       | { kind: "points"; handles: Pt[] };
     let rs: { id: string; handle: number; g: Geo } | null = null;
@@ -2212,6 +2227,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         const r = Math.hypot(P[1].x - P[0].x, P[1].y - P[0].y);
         return { kind: "circle", c: P[0], r, handles: circleHandles(P[0], r) };
       }
+      if (o.name === "parallelStraightLine" && P.length >= 3) return { kind: "channel", pts: P, handles: channelHandles(P) };
       if (o.name === "lbEmoji") {
         const c = { x: P[0].x + (Number(ext.fx) || 0) * bar, y: P[0].y };
         const size = ext.style?.size ?? 28;
@@ -2249,7 +2265,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     };
     // The mouse pointer over a handle: arrows that show which way it resizes.
     const BOX_CURSOR = ["nwse-resize", "nesw-resize", "nesw-resize", "nwse-resize", "ew-resize", "ew-resize", "ns-resize", "ns-resize"];
-    const cursorFor = (g: Geo, k: number) => (g.kind === "rect" || g.kind === "brush" ? BOX_CURSOR[k] : g.kind === "emoji" ? BOX_CURSOR[k] : g.kind === "circle" ? (k < 2 ? "ew-resize" : "ns-resize") : g.kind === "text" ? "ew-resize" : "move");
+    const cursorFor = (g: Geo, k: number) => (g.kind === "rect" || g.kind === "brush" ? BOX_CURSOR[k] : g.kind === "emoji" ? BOX_CURSOR[k] : g.kind === "circle" ? (k < 2 ? "ew-resize" : "ns-resize") : g.kind === "text" ? "ew-resize" : g.kind === "channel" && k > 3 ? "ns-resize" : "move");
     const hover = (cx: number, cy: number) => {
       const id = selectedRef.current;
       const g = id && !toolRef.current ? geo(id) : null;
@@ -2325,6 +2341,21 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         const st = { ...(ext.style ?? defaultStyle("lbText")), wrap: Math.max(MIN_WRAP, Math.round(p.x - 2 - g.pad - g.left)) };
         chart.overrideOverlay({ id: rs.id, extendData: { ...ext, style: st } });
         setSelInfo((s) => (s ? { ...s, style: st } : s));
+        return;
+      }
+      if (g.kind === "channel") {
+        let to = p;
+        // An end sits on a bar, as when drawn; with the magnet on, at that candle's nearest price.
+        const on = rs.handle < 4 ? fromPx(p) : null;
+        if (on) {
+          const bar = magnetRef.current ? chart.getDataList().find((d) => d.timestamp === on.point.timestamp) : undefined;
+          const value = bar ? [bar.open, bar.high, bar.low, bar.close].reduce((n, v) => (Math.abs(v - on.point.value) < Math.abs(n - on.point.value) ? v : n)) : on.point.value;
+          to = toPx({ ...on.point, value }) ?? p;
+        }
+        // A point that isn't moving keeps its exact price (going through pixels would shift it a hair).
+        const next = dragChannel(g.pts, rs.handle, to).map((q, k) => (Math.hypot(q.x - g.pts[k].x, q.y - g.pts[k].y) < 0.01 ? o.points[k] : fromPx(q)?.point));
+        if (next.some((q) => !q)) return;
+        chart.overrideOverlay({ id: rs.id, points: next as typeof o.points });
         return;
       }
       if (g.kind === "circle") {
@@ -2645,7 +2676,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const saveText = (value: string) => {
+  /** Ends typing and keeps the words. `keep`: the drawing stays selected, with its style bar (Done, Enter). */
+  const saveText = (value: string, keep = false) => {
     const chart = chartRef.current;
     if (!chart || !textEdit) return;
     const text = value.replace(/\s+$/, "").slice(0, 1000);
@@ -2662,12 +2694,29 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       chart.overrideOverlay({ id: textEdit.id, extendData: { ...ext, text } });
       scheduleSave();
     }
+    if (keep && (text.trim() || o?.name !== "lbText")) {
+      const now = chart.getOverlayById(textEdit.id);
+      if (now && BOXED.has(now.name)) chart.overrideOverlay({ id: now.id, extendData: { ...((now.extendData as object | null) ?? {}), handles: true } });
+      setSelected(textEdit.id);
+    }
     setTextEdit(null);
     setTextAt(null);
   };
+  const saveTextRef = useRef(saveText);
+  saveTextRef.current = saveText;
+  // A press anywhere outside ends typing. Phones need this said: the chart takes the touch for itself, so the
+  // editor never hears that it lost its place, and typing went on for ever.
+  useEffect(() => {
+    if (!textEdit?.id) return;
+    const away = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest?.(".ct-text-edit, .ct-text-done")) saveTextRef.current(textRef.current?.value ?? "");
+    };
+    window.addEventListener("pointerdown", away, true);
+    return () => window.removeEventListener("pointerdown", away, true);
+  }, [textEdit?.id]);
 
   // Text is typed where it goes: an editor over the text's point, in its colour and size, with the
-  // drawing itself hidden until it's done (a click elsewhere, or Ctrl / ⌘ + Enter; Enter starts a new line).
+  // drawing itself hidden until it's done (a tap elsewhere, Done, or Enter; Shift + Enter starts a new line).
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart || !textEdit) return;
@@ -2710,12 +2759,20 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   useLayoutEffect(() => {
     const el = textRef.current;
     const m = chartRef.current?.getSize("candle_pane", DomPosition.Main);
-    if (!el || !m || !textAt?.on) return;
+    if (!el || !m || !textAt) return;
     const w = el.offsetWidth, h = el.offsetHeight;
-    const x = Math.max(m.left + 4, Math.min(textAt.x - textAt.on.ax * w, m.left + m.width - w - 4));
-    const y = Math.max(m.top + 4, Math.min(textAt.y - textAt.on.ay * h, m.top + m.height - h - 4));
-    el.style.left = `${x}px`;
-    el.style.top = `${y}px`;
+    if (textAt.on) {
+      const x = Math.max(m.left + 4, Math.min(textAt.x - textAt.on.ax * w, m.left + m.width - w - 4));
+      const y = Math.max(m.top + 4, Math.min(textAt.y - textAt.on.ay * h, m.top + m.height - h - 4));
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+    }
+    // Done sits under the words, or over them at the chart's foot.
+    const done = doneRef.current;
+    if (!done) return;
+    const [top, dh] = [el.offsetTop, done.offsetHeight];
+    done.style.left = `${Math.max(m.left + 4, Math.min(el.offsetLeft, m.left + m.width - done.offsetWidth - 4))}px`;
+    done.style.top = `${top + h + 8 + dh <= m.top + m.height ? top + h + 8 : Math.max(m.top + 4, top - dh - 8)}px`;
   }, [textAt, textEdit?.value]);
 
   // The floating style bar follows the selection.
@@ -2776,6 +2833,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         const r = Math.hypot(xs[1] - xs[0], ys[1] - ys[0]);
         y0 = ys[0] - r;
         y1 = ys[0] + r;
+      }
+      if (o.name === "parallelStraightLine" && px.length > 2) {
+        const all = channelHandles(xs.map((x, k) => ({ x, y: ys[k] }))).map((q) => q.y);
+        y0 = Math.min(...all);
+        y1 = Math.max(...all);
       }
       if (ext.path) {
         for (let k = 1; k < ext.path.length; k += 2) {
@@ -4580,7 +4642,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               onChange={restyleSelected}
               onDelete={removeSelected}
               onClone={cloneSelected}
-              onWords={WORDS.has(selInfo.tool) && !selInfo.locked ? editWords : undefined}
+              onWords={(WORDS.has(selInfo.tool) || selInfo.tool === "lbText") && !selInfo.locked ? editWords : undefined}
               words={selInfo.words}
               onNoWords={removeWords}
               onAlert={selLevel ? () => newAlert(selLevel) : undefined}
@@ -4612,18 +4674,23 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               onChange={(e) => setTextEdit({ ...textEdit, value: e.target.value })}
               onKeyDown={(e) => {
                 e.stopPropagation();
-                // Enter starts a new line (as on TradingView); a click elsewhere, or Ctrl / ⌘ + Enter, finishes.
-                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                if (e.nativeEvent.isComposing) return;
+                // Enter finishes, Shift + Enter starts a new line. On a phone's keyboard, which has no such
+                // pair, Enter is the new line and Done (or a tap outside) finishes. Escape keeps the words too.
+                const newLine = !e.ctrlKey && !e.metaKey && (e.shiftKey || matchMedia("(pointer: coarse)").matches);
+                if (e.key === "Escape" || (e.key === "Enter" && !newLine)) {
                   e.preventDefault();
-                  saveText(textEdit.value);
-                } else if (e.key === "Escape") {
-                  e.preventDefault();
-                  if (textEdit.fresh) saveText("");
-                  else saveText(textEdit.original ?? "");
+                  saveText(textEdit.value, true);
                 }
               }}
               onBlur={() => saveText(textEdit.value)}
             />
+          )}
+          {textEdit && textAt && (
+            <button ref={doneRef} type="button" className="ct-text-done" title="Done (Enter). Shift + Enter for a new line" onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={() => saveText(textEdit.value, true)}>
+              <CheckIcon size={15} strokeWidth={2.4} aria-hidden="true" />
+              Done
+            </button>
           )}
           {(toolLabel || confirmClear || saveState === "error" || saveState === "loaderror") && (
             <div className="ct-hint" role="status">
