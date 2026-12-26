@@ -1,0 +1,14 @@
+name: IPO probe
+on:
+  push:
+    branches: [next]
+    paths: [scanner/ipo_probe.py, .github/workflows/ipo-probe.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: python3 scanner/ipo_probe.py
