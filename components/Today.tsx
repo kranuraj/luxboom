@@ -1,13 +1,17 @@
 "use client";
 
 import "./today.css";
-import { Check, ChevronDown, ChevronRight, Search } from "lucide-react";
+import "./coming-up.css";
+import { Check, ChevronDown, Search } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type CSSProperties } from "react";
 import { pickChart } from "@/components/ChartPicker";
+import { IpoCard, ResultsCard } from "@/components/ComingUp";
 import { MarketDetails } from "@/components/MarketDetails";
+import { PositionSize } from "@/components/PositionSize";
 import { findStock } from "@/components/StockFinder";
 import { StockLogo } from "@/components/StockLogo";
+import { TodayCard as Card } from "@/components/TodayCard";
 import { WatchFailed } from "@/components/WatchFailed";
 import { useCloses } from "@/lib/chart/mini-load";
 import { chartUrl } from "@/lib/chart/url";
@@ -39,6 +43,7 @@ type Props = {
   onTheme: (id: number) => void;
   onWatch: () => void;
   onGainers: () => void;
+  onCalendar: (part: "results" | "ipos") => void;
 };
 
 const SHOWN = 4;
@@ -53,24 +58,6 @@ function greeting() {
 export function Change({ v }: { v: number | null | undefined }) {
   if (v == null) return <span className="td-chg" />; // keeps its place, so the lines stay in a column
   return <span className={v > 0 ? "td-chg up" : v < 0 ? "td-chg down" : "td-chg"}>{`${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)}%`}</span>;
-}
-
-/** A card with its heading and, on the right, the way to the whole thing. */
-function Card({ title, more, onMore, className = "", children }: { title: string; more?: string; onMore?: () => void; className?: string; children: ReactNode }) {
-  return (
-    <section className={`td-card ${className}`} aria-label={title}>
-      <div className="td-head">
-        <h2>{title}</h2>
-        {onMore && (
-          <button type="button" className="td-more" onClick={onMore} aria-label={`${title}: ${more}`}>
-            {more}
-            <ChevronRight size={14} strokeWidth={2} aria-hidden="true" />
-          </button>
-        )}
-      </div>
-      {children}
-    </section>
-  );
 }
 
 /** A stock's last two months of closes as a line, coloured by where it ended up. Its place is kept while it loads. */
@@ -214,7 +201,7 @@ function GainersCard({ demo, scannedAt, today, onAll }: { demo: boolean; scanned
 }
 
 /** The first page: how the market is, what is new, and where to look, each opening the full list. */
-export function Today({ rows, scannedAt, loading, today, exchange, demo, showThemes, showRs, onList, onThemes, onTheme, onWatch, onGainers }: Props) {
+export function Today({ rows, scannedAt, loading, today, exchange, demo, showThemes, showRs, onList, onThemes, onTheme, onWatch, onGainers, onCalendar }: Props) {
   const [feed, setFeed] = useState<ThemeFeed | null | undefined>(undefined);
   const [counts, setCounts] = useState<TodayCounts | null>(null);
   const live = useLivePrices(demo);
@@ -402,6 +389,19 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
             })}
           </ul>
         </Card>
+      )}
+
+      {/* With the themes, not before: a refresh goes back to its place once the page above is whole. */}
+      {!waiting && (
+        <div className="td-plan">
+          {exchange === "NSE" && (
+            <>
+              <ResultsCard demo={demo} today={today} mine={list?.items ?? []} onAll={() => onCalendar("results")} />
+              <IpoCard demo={demo} today={today} onAll={() => onCalendar("ipos")} />
+            </>
+          )}
+          <PositionSize />
+        </div>
       )}
 
       {exchange === "NSE" && <GainersCard demo={demo} scannedAt={scannedAt} today={today} onAll={onGainers} />}

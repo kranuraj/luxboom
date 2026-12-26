@@ -46,3 +46,5 @@ export function lastList(): StockList {
 export const themesOpensWith = { setups: false };
 /** Asks Today to open on what is behind the market's verdict (the Themes page's line about it). */
 export const todayOpensWith = { market: false };
+/** Asks the results and IPOs page to open on one of its two lists. */
+export const calendarOpensWith: { part: "results" | "ipos" } = { part: "results" };

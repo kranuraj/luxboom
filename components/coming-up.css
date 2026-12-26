@@ -1,0 +1,26 @@
+/* What is ahead (results, IPOs) and the position size helper, on Today; and the page behind the first two. */
+.td-plan { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 16px; }
+.cu-day { flex: none; display: grid; margin-left: auto; font-size: 14.5px; font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cu-day small { font-size: 12.5px; font-weight: 400; color: var(--ink-3); }
+.today .cu-card [data-wait] { min-height: 224px; } /* four rows, so nothing below moves when they come */
+.cu-now { color: var(--td-up); }
+
+.ps-card { container-type: inline-size; }
+.ps-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@container (min-width: 700px) { .ps-fields { grid-template-columns: repeat(4, 1fr); } }
+.ps-field { display: grid; gap: 5px; min-width: 0; }
+.ps-field label { font-size: 13px; color: var(--ink-3); }
+.ps-box { display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 12px; border-radius: 12px; background: var(--td-well); color: var(--ink-3); font-size: 16px; }
+.ps-box:focus-within { box-shadow: 0 0 0 2px var(--brand-ink); }
+.ps-box input { flex: 1; width: 0; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-weight: 550; font-variant-numeric: tabular-nums; }
+.ps-out { display: grid; gap: 3px; min-height: 76px; align-content: center; margin-top: 14px; }
+.ps-out strong { font-size: 25px; font-weight: 700; letter-spacing: -0.026em; line-height: 1.2; }
+.ps-out span { font-size: 13.5px; line-height: 1.45; color: var(--ink-3); text-wrap: pretty; }
+
+.cu-list h3 { margin: 22px 0 4px; font-size: 15px; font-weight: 650; }
+.cu-list h3:first-child { margin-top: 0; }
+.cu-list ul { margin: 0; padding: 0; list-style: none; }
+.cu-list li { border-bottom: 1px solid var(--rule); }
+.cu-item { display: flex; align-items: center; }
+.cu-item .td-row { flex: 1; min-width: 0; }
+@media (max-width: 759px) { .td-plan { gap: 12px; } }
