@@ -1,5 +1,5 @@
 import { reportGuard } from "@/app/actions";
-import { chartData, chartReplay, dvrsAverageFor, earningsFor, splitsFor, squeezeFor, volumeToolFor } from "@/app/chart/actions";
+import { chartData, chartReplay, dvrsAverageFor, earningsFor, splitsFor, squeezeFor, tightFor, volumeToolFor } from "@/app/chart/actions";
 import { rsFeed, rtFeed, todayCounts } from "@/app/feeds-actions";
 import { marketCalendar } from "@/lib/calendar-server";
 import { topGainers } from "@/lib/gainers-server";
@@ -9,7 +9,7 @@ import { livePrices } from "@/lib/live-server";
 // action's reply that renews a sign-in cookie makes Next.js refresh the page, which on a chart that had
 // switched stock rebuilt everything and closed whatever was open (the stock search, mid-word). Actions
 // also run one at a time; these run side by side. Each function checks access and its input itself.
-const ASK = { chartData, chartReplay, dvrsAverageFor, earningsFor, splitsFor, squeezeFor, volumeToolFor, rsFeed, rtFeed, todayCounts, topGainers, marketCalendar, livePrices, reportGuard } as const;
+const ASK = { chartData, chartReplay, dvrsAverageFor, earningsFor, splitsFor, squeezeFor, tightFor, volumeToolFor, rsFeed, rtFeed, todayCounts, topGainers, marketCalendar, livePrices, reportGuard } as const;
 export type Ask = typeof ASK;
 
 const HEADERS = { "Cache-Control": "private, no-store" };

@@ -265,7 +265,7 @@ test("info table rows can be picked", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
   // The menu lists only the three indicators; table rows are in LuxBoom's settings.
-  await expect(page.getByRole("checkbox")).toHaveCount(12); // the demo is an admin: Stage analysis too
+  await expect(page.getByRole("checkbox")).toHaveCount(14); // the demo is an admin: Tight pivots and Tightness too
   await page.getByRole("button", { name: "LuxBoom settings" }).click();
   await page.getByRole("dialog", { name: "LuxBoom V5.02" }).getByRole("checkbox", { name: "Distance from EMA 10" }).check();
   const rows = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.tableRows);
@@ -870,6 +870,35 @@ test("LuxSuper can be turned on and is remembered", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").panels?.aura)).toBe(true);
   await page.keyboard.press("Escape");
   await page.screenshot({ path: "test-results/luxaura.png" });
+});
+
+test("Tight pivots and Tightness: off at first, settings remembered, own inputs worked out by the server", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await open(page);
+  const prefs = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}"));
+  await page.getByRole("button", { name: "Indicators" }).click();
+  const lines = page.getByRole("checkbox", { name: /Tight pivots/ });
+  await expect(lines).not.toBeChecked();
+  await lines.click();
+  await page.getByRole("checkbox", { name: /Tightness/ }).click();
+  await expect.poll(async () => (await prefs()).panels).toMatchObject({ tp: true, tight: true });
+
+  await page.getByRole("button", { name: "Tight pivots settings" }).click();
+  const sheet = page.getByRole("dialog", { name: "Tight pivots" });
+  await expect(sheet.getByRole("radio", { name: "3", exact: true })).toHaveAttribute("aria-checked", "true");
+  await sheet.getByRole("radio", { name: "5", exact: true }).click();
+  await sheet.getByRole("radio", { name: "Dashed" }).click();
+  await sheet.getByRole("checkbox", { name: "Show the price" }).check();
+  const asked = page.waitForResponse((r) => r.url().includes("/ask") && (r.request().postData() ?? "").includes("tightFor"));
+  await sheet.getByLabel("Tightness at or below").fill("900");
+  await sheet.getByLabel("Tightness at or below").press("Enter");
+  await expect(sheet.getByLabel("Tightness at or below")).toHaveValue("50"); // kept in range
+  expect(await (await asked).text()).toContain('"ok":true');
+  await expect.poll(async () => (await prefs()).tightIn).toMatchObject({ show: 5, dash: "dashed", price: true, level: 50 });
+  await sheet.getByRole("button", { name: "Reset inputs" }).click();
+  await expect(sheet.getByLabel("Tightness at or below")).toHaveValue("15");
+  expect(errors).toEqual([]);
 });
 
 test("LuxSuper offset: 0 to 5, 1 by default, remembered", async ({ page }) => {

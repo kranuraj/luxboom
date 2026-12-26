@@ -21,7 +21,8 @@ import { cache, sharedMe, readMeSnapshot, type Me } from "@/lib/client-data";
 import { readList, saveList, type ChartList } from "@/lib/chart/list";
 import { loadSearchLists } from "@/lib/chart/search-data";
 import { addRecent, tabForList } from "@/lib/chart/search-data";
-import { chartData, chartReplay, dvrsAverageFor, earningsFor, splitsFor, squeezeFor, volumeToolFor } from "@/lib/ask";
+import { chartData, chartReplay, dvrsAverageFor, earningsFor, splitsFor, squeezeFor, tightFor, volumeToolFor } from "@/lib/ask";
+import { cleanTightIn, TIGHT_IN, TIGHT_RANGE, TIGHT_SHOWN, TIGHT_SUMS, type TightInputs } from "@/lib/chart/tight-prefs";
 import { useLiveOver } from "@/lib/live-prices";
 import { liveCandle, liveTime, quoteOf } from "@/lib/live-shared";
 import { setVolumeToolFetcher } from "./volumeTools";
@@ -88,9 +89,9 @@ type Props = { payload: ChartPayload; demo: boolean; /** Joined after the calmer
 const GROUP = "drawings";
 /** Drawings show only on the chart: no price boxes on the right scale, no time boxes on the timeline. */
 const NO_AXIS_MARKS = { needDefaultXAxisFigure: false, needDefaultYAxisFigure: false } as const;
-const PANES = { rs: "lux_rs", dvrs: "lux_dvrs", rsi: "lux_rsi", vol: "lux_vol", sqz: "lux_sqz" };
+const PANES = { rs: "lux_rs", dvrs: "lux_dvrs", rsi: "lux_rsi", vol: "lux_vol", sqz: "lux_sqz", tight: "lux_tight" };
 /** The Object tree's defaults: the price panel's layers top to bottom (as they drew before), and the panels. */
-const LAYER_DEFAULT = ["LUXAVWAP", "LUXCP", "LUXPAC", "LUXBOOM", "LUXSTAGE", "LUXAURA", "LUXCHAN", "candles"];
+const LAYER_DEFAULT = ["LUXAVWAP", "LUXTIGHT", "LUXCP", "LUXPAC", "LUXBOOM", "LUXSTAGE", "LUXAURA", "LUXCHAN", "candles"];
 /** The panels with A (auto-fit) and L (logarithmic) on their scale: the name read out, and where L is kept. */
 const SCALE_PANES = {
   candle_pane: { name: "price", log: "logScale" },
@@ -98,9 +99,9 @@ const SCALE_PANES = {
   [PANES.dvrs]: { name: "DVRS", log: "logDvrs" },
   [PANES.vol]: { name: "LuxVol", log: "logVol" },
 } as Record<string, { name: string; log: "logScale" | "logRs" | "logDvrs" | "logVol" }>;
-const PANE_DEFAULT = ["candle_pane", PANES.rs, PANES.dvrs, PANES.rsi, PANES.sqz, PANES.vol];
-const LAYER_PANEL: Record<string, Panel> = { LUXAVWAP: "avwap", LUXCP: "cp", LUXPAC: "pac", LUXBOOM: "boom", LUXAURA: "aura", LUXCHAN: "chan", LUXSTAGE: "stage" };
-const PANE_PANEL: Record<string, Panel> = { [PANES.rs]: "rs", [PANES.dvrs]: "dvrs", [PANES.rsi]: "rsi", [PANES.sqz]: "sqz", [PANES.vol]: "vol" };
+const PANE_DEFAULT = ["candle_pane", PANES.rs, PANES.dvrs, PANES.rsi, PANES.sqz, PANES.tight, PANES.vol];
+const LAYER_PANEL: Record<string, Panel> = { LUXAVWAP: "avwap", LUXCP: "cp", LUXPAC: "pac", LUXBOOM: "boom", LUXAURA: "aura", LUXCHAN: "chan", LUXSTAGE: "stage", LUXTIGHT: "tp" };
+const PANE_PANEL: Record<string, Panel> = { [PANES.rs]: "rs", [PANES.dvrs]: "dvrs", [PANES.rsi]: "rsi", [PANES.sqz]: "sqz", [PANES.tight]: "tight", [PANES.vol]: "vol" };
 const HEIGHTS_KEY = "lb_chart_heights";
 const TOOL_ORDER_KEY = "lb_tool_order";
 const FAV_KEY = "lb_fav_tools";
@@ -201,17 +202,17 @@ function saveHeight(id: string, height: number) {
 const REFRESH_MS = 30 * 60 * 1000;
 const DAY = 86_400_000;
 
-type Panels = { boom: boolean; pac: boolean; cp: boolean; avwap: boolean; rs: boolean; dvrs: boolean; rsi: boolean; vol: boolean; sqz: boolean; chan: boolean; aura: boolean; stage: boolean };
-type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logDvrs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** Panels top to bottom, as the member arranged them. */ paneOrder?: string[]; /** The price panel's layers top to bottom ("candles" for the candles). */ layers?: string[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string; /** TTM Squeeze inputs. */ sqzIn?: SqzInputs; /** Own candle colours (used while LuxBoom is off). */ candles?: CandleColors; /** Earnings markers (on unless switched off). */ earnings?: boolean; /** Split / bonus markers (on unless switched off). */ splits?: boolean };
+type Panels = { boom: boolean; pac: boolean; cp: boolean; avwap: boolean; rs: boolean; dvrs: boolean; rsi: boolean; vol: boolean; sqz: boolean; chan: boolean; aura: boolean; stage: boolean; tp: boolean; tight: boolean };
+type Prefs = { boom: BoomOptions; panels: Panels; styles: LineStyles; logScale?: boolean; logRs?: boolean; logDvrs?: boolean; logVol?: boolean; /** Indicators starred to sit in the right strip. */ stars?: Panel[]; /** Panels top to bottom, as the member arranged them. */ paneOrder?: string[]; /** The price panel's layers top to bottom ("candles" for the candles). */ layers?: string[]; /** The index LuxRS compares against (Nifty 500 when unset). */ rsBench?: string; /** TTM Squeeze inputs. */ sqzIn?: SqzInputs; /** Tight pivots inputs. */ tightIn?: TightInputs; /** Own candle colours (used while LuxBoom is off). */ candles?: CandleColors; /** Earnings markers (on unless switched off). */ earnings?: boolean; /** Split / bonus markers (on unless switched off). */ splits?: boolean };
 /** TTM Squeeze inputs, as in the script (the sums run on the server: app/chart/actions.ts squeezeFor). */
 type SqzInputs = { length: number; bb: number; kc1: number; kc2: number; kc3: number; alertStart: boolean; alertFire: boolean };
 const SQZ_DEFAULTS: SqzInputs = { length: 20, bb: 2, kc1: 1, kc2: 1.5, kc3: 2, alertStart: true, alertFire: true };
-const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, cp: false, avwap: false, rs: true, dvrs: false, rsi: false, vol: true, sqz: false, chan: true, aura: false, stage: false }, styles: EMPTY_STYLES };
+const DEFAULT_PREFS: Prefs = { boom: DEFAULT_BOOM, panels: { boom: true, pac: false, cp: false, avwap: false, rs: true, dvrs: false, rsi: false, vol: true, sqz: false, chan: true, aura: false, stage: false, tp: false, tight: false }, styles: EMPTY_STYLES };
 /** Members who joined from 26 Dec 2026 start with a calmer chart; everyone before keeps DEFAULT_PREFS. */
 const NEW_MEMBER_PREFS: Prefs = { ...DEFAULT_PREFS, panels: { ...DEFAULT_PREFS.panels, chan: false } };
 /** What a member who never changed the chart sees (set as the chart opens, from the server's answer). */
 const startWith = { prefs: DEFAULT_PREFS };
-const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS", dvrs: "DVRS", rsi: "RSI", vol: "LuxVol", sqz: "TTM Squeeze", chan: "Deviation channel", aura: "LuxSuper", stage: "Stage analysis" };
+const PANEL_NAMES: Record<Panel, string> = { boom: "LuxBoom", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS", dvrs: "DVRS", rsi: "RSI", vol: "LuxVol", sqz: "TTM Squeeze", chan: "Deviation channel", aura: "LuxSuper", stage: "Stage analysis", tp: "Tight pivots", tight: "Tightness" };
 const IND_NOTES: Record<Panel, string> = {
   boom: "Trend, signals and breakouts",
   pac: "Structure and key levels",
@@ -225,8 +226,10 @@ const IND_NOTES: Record<Panel, string> = {
   chan: "Trend channel with deviation bands",
   aura: "Soft trend channel",
   stage: "Weinstein's four stages, weekly",
+  tp: "Lines above quiet areas",
+  tight: "How quiet the price is, 0 to 100",
 };
-const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS V05.02", dvrs: "DVRS", rsi: "RSI 14", vol: "LuxVol V03", sqz: "TTM Squeeze", chan: "Deviation channel", aura: "LuxSuper", stage: "Stage analysis" };
+const PANEL_TITLES: Record<Panel, string> = { boom: "LuxBoom V5.02", pac: "Price action", cp: "Candle patterns", avwap: "Anchored VWAP", rs: "LuxRS V05.02", dvrs: "DVRS", rsi: "RSI 14", vol: "LuxVol V03", sqz: "TTM Squeeze", chan: "Deviation channel", aura: "LuxSuper", stage: "Stage analysis", tp: "Tight pivots", tight: "Tightness" };
 function cleanSqzIn(raw: unknown): SqzInputs | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const r = raw as Partial<SqzInputs>;
@@ -241,6 +244,77 @@ function cleanSqzIn(raw: unknown): SqzInputs | undefined {
     alertFire: r.alertFire !== false,
   };
 }
+function Choice<T extends string | number>({ label, options, value, onPick }: { label: string; options: [T, string][]; value: T; onPick: (v: T) => void }) {
+  return (
+    <div className="sd-row cs-row">
+      <span className="sd-label">{label}</span>
+      <div className="cs-seg" role="radiogroup" aria-label={label}>
+        {options.map(([v, name]) => (
+          <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onPick(v)}>
+            {name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Tight pivots' inputs; the Tightness panel has only the two that shape its reading. */
+function TightSettings({ lines, value, onChange }: { lines: boolean; value: TightInputs; onChange: (v: TightInputs | undefined) => void }) {
+  const set = (v: Partial<TightInputs>) => onChange(cleanTightIn({ ...value, ...v }));
+  const number = (k: keyof typeof TIGHT_RANGE, label: string) => (
+    <label className="sd-row cs-row">
+      <span className="sd-label">{label}</span>
+      <input
+        className="sd-num"
+        type="number"
+        inputMode="decimal"
+        min={TIGHT_RANGE[k][0]}
+        max={TIGHT_RANGE[k][1]}
+        step={TIGHT_RANGE[k][2]}
+        key={value[k]}
+        defaultValue={value[k]}
+        onBlur={(e) => {
+          const v = Number(e.target.value);
+          if (e.target.value !== "" && Number.isFinite(v)) set({ [k]: v });
+          e.target.value = String(cleanTightIn({ ...value, [k]: e.target.value === "" ? value[k] : v })![k]);
+        }}
+        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      />
+    </label>
+  );
+  return (
+    <>
+      {lines && (
+        <section className="sd-group">
+          <h3>Lines</h3>
+          <Choice label="Show the last" options={TIGHT_SHOWN.map((v) => [v, v ? String(v) : "All"])} value={value.show} onPick={(show) => set({ show })} />
+          <Choice label="Style" options={[["solid", "Solid"], ["dashed", "Dashed"], ["dotted", "Dotted"]]} value={value.dash} onPick={(dash) => set({ dash })} />
+          <label className="sd-row sd-check">
+            <input type="checkbox" checked={value.price} onChange={() => set({ price: !value.price })} />
+            Show the price
+          </label>
+          <Choice label="A line ends by" options={[["adr", "ADR"], ["pct", "%"]]} value={value.end} onPick={(end) => set({ end })} />
+          {value.end === "adr" ? number("adr", "Close past it by (× ADR)") : number("pct", "Close past it by (%)")}
+          {number("merge", "Join lines within (%)")}
+        </section>
+      )}
+      <section className="sd-group">
+        <h3>What counts as tight</h3>
+        {number("level", "Tightness at or below")}
+        {number("look", "Compared with the last (bars)")}
+        <p className="sd-note">
+          Tightness is 0 when the last few candles cover the least ground of late, and 100 when they cover the most.
+          {lines && " When it turns tight, a line is drawn at the top of that area and stays until the price has clearly left it. ADR is the stock's average daily range."} It shows where the price is quiet, not whether it will rise: look at the trend and the whole setup too.
+        </p>
+        <button type="button" className="sd-reset" onClick={() => onChange(undefined)}>
+          Reset inputs
+        </button>
+      </section>
+    </>
+  );
+}
+
 /** A panel's style fields, grouped in order. */
 function groupsOf(p: Panel): [string, StyleField[]][] {
   const out: [string, StyleField[]][] = [];
@@ -281,7 +355,7 @@ function readPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!raw) return startWith.prefs;
-    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...(raw.panels && raw.panels.chan === undefined ? { chan: raw.boom?.channel !== false && raw.panels.boom !== false } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logDvrs: raw.logDvrs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], paneOrder: Array.isArray(raw.paneOrder) ? raw.paneOrder.filter((k): k is string => typeof k === "string").slice(0, 8) : undefined, layers: Array.isArray(raw.layers) ? raw.layers.filter((k): k is string => typeof k === "string").slice(0, 12) : undefined, sqzIn: cleanSqzIn(raw.sqzIn), candles: cleanCandles(raw.candles), earnings: raw.earnings === false ? false : undefined, splits: raw.splits === false ? false : undefined, rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
+    return { boom: { ...DEFAULT_BOOM, ...raw.boom, tableRows: { ...DEFAULT_BOOM.tableRows, ...raw.boom?.tableRows } }, panels: { ...DEFAULT_PREFS.panels, ...(raw.boom && (raw.boom as { pac?: boolean }).pac ? { pac: true } : {}), ...(raw.panels && raw.panels.chan === undefined ? { chan: raw.boom?.channel !== false && raw.panels.boom !== false } : {}), ...raw.panels }, styles: cleanStyles(raw.styles), logScale: raw.logScale === true, logRs: raw.logRs === true, logDvrs: raw.logDvrs === true, logVol: raw.logVol === true, stars: Array.isArray(raw.stars) ? raw.stars.filter((k): k is Panel => k in PANEL_NAMES) : [], paneOrder: Array.isArray(raw.paneOrder) ? raw.paneOrder.filter((k): k is string => typeof k === "string").slice(0, 8) : undefined, layers: Array.isArray(raw.layers) ? raw.layers.filter((k): k is string => typeof k === "string").slice(0, 12) : undefined, sqzIn: cleanSqzIn(raw.sqzIn), tightIn: cleanTightIn(raw.tightIn), candles: cleanCandles(raw.candles), earnings: raw.earnings === false ? false : undefined, splits: raw.splits === false ? false : undefined, rsBench: typeof raw.rsBench === "string" ? raw.rsBench : undefined };
   } catch {
     return startWith.prefs;
   }
@@ -1141,6 +1215,37 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [payload, prefs.panels.sqz, sqzCustom, sqzIn.length, sqzIn.bb, sqzIn.kc1, sqzIn.kc2, sqzIn.kc3]);
 
+  // Tight pivots: always asked of the server, which answers admins only for now.
+  const seesTight = demo || Boolean(me?.isAdmin);
+  const tightIn = prefs.tightIn ?? TIGHT_IN;
+  const tightOn = seesTight && (prefs.panels.tp || prefs.panels.tight);
+  const tightSums = TIGHT_SUMS.map((k) => tightIn[k]).join();
+  const tightChart = (p: ChartPayload) => `${p.exchange}:${p.symbol}:${p.tf}:${p.candles.time[0]}:${tightSums}`;
+  const tightKey = (p: ChartPayload) => `${tightChart(p)}:${p.candles.time.length}:${p.candles.close[p.candles.close.length - 1]}`;
+  const [tightOwn, setTightOwn] = useState<{ key: string; chart: string; data: NonNullable<Extend["tight"]>["data"] } | null>(null);
+  // While the next answer is on its way (a new bar, a replay step) the last one stays, unless it knows later bars.
+  const tightData = (p: ChartPayload) => (tightOwn && tightOwn.chart === tightChart(p) && (tightOwn.key === tightKey(p) || (tightOwn.data?.r.length ?? 0) < p.candles.time.length) ? tightOwn.data : undefined);
+  useEffect(() => {
+    if (!tightOn) return;
+    const key = tightKey(payload);
+    const chart = tightChart(payload);
+    if (tightOwn?.key === key) return;
+    let current = true;
+    const t = window.setTimeout(() => {
+      const { high, low, close } = payload.candles;
+      tightFor({ high, low, close }, tightIn)
+        .then((res) => {
+          if (res.ok && current) setTightOwn({ key, chart, data: res.tight });
+        })
+        .catch(() => undefined);
+    }, 100);
+    return () => {
+      current = false;
+      window.clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [payload, tightOn, tightSums]);
+
   // DVRS with the member's own average: also asked of the server (EMA 21 comes with the chart).
   const { dvrsType, dvrsLength } = prefs.boom;
   const dvrsCustom = dvrsType !== DEFAULT_BOOM.dvrsType || dvrsLength !== DEFAULT_BOOM.dvrsLength;
@@ -1164,9 +1269,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
   // ── The chart itself ──
   const extend = useCallback(
-    (p: ChartPayload): Extend => ({ p: p.dvrs && dvrsCustom && dvrsOwn?.key === dvrsKey(p) ? { ...p, dvrs: { ...p.dvrs, ...dvrsOwn.dvrs } } : p, pal: styledPalette(palette(theme), styles), boom: { ...prefs.boom, volumeCandles: true }, compact, styles, kind, sqz: sqzOwn && sqzOwn.key === sqzKey(p) ? sqzOwn.sqz : undefined }),
+    (p: ChartPayload): Extend => ({ p: p.dvrs && dvrsCustom && dvrsOwn?.key === dvrsKey(p) ? { ...p, dvrs: { ...p.dvrs, ...dvrsOwn.dvrs } } : p, pal: styledPalette(palette(theme), styles), boom: { ...prefs.boom, volumeCandles: true }, compact, styles, kind, sqz: sqzOwn && sqzOwn.key === sqzKey(p) ? sqzOwn.sqz : undefined, tight: { data: tightData(p), is: tightIn } }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [theme, prefs.boom, styles, compact, kind, sqzOwn, dvrsOwn],
+    [theme, prefs.boom, styles, compact, kind, sqzOwn, dvrsOwn, tightOwn, prefs.tightIn],
   );
 
   const toData = (p: ChartPayload, ha: boolean) => {
@@ -1247,7 +1352,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     document.addEventListener("pointerover", onHover);
     // A panel's table grew or shrank (two rows on a narrow screen, another stock): match its top gap.
     onTableRoom(() => {
-      for (const [name, id] of [["LUXRS", PANES.rs], ["LUXDVRS", PANES.dvrs], ["LUXVOL", PANES.vol], ["LUXRSI", PANES.rsi]] as const) {
+      for (const [name, id] of [["LUXRS", PANES.rs], ["LUXDVRS", PANES.dvrs], ["LUXVOL", PANES.vol], ["LUXRSI", PANES.rsi], ["LUXTN", PANES.tight]] as const) {
         if (tableRoom[name] && chart.getIndicatorByPaneId(id, name)) chart.setPaneOptions({ id, gap: { top: tableRoom[name], bottom: 0.1 } });
       }
     });
@@ -1614,6 +1719,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     sync("LUXBOOM", "candle_pane", prefs.panels.boom, 0, { lines: pal.ema.map((color) => ({ color, size: 1 })) });
     sync("LUXPAC", "candle_pane", prefs.panels.pac, 0);
     sync("LUXCP", "candle_pane", prefs.panels.cp, 0);
+    sync("LUXTIGHT", "candle_pane", seesTight && prefs.panels.tp, 0);
     sync("LUXAVWAP", "candle_pane", prefs.panels.avwap, 0);
     // LuxBoom's info table: its own layer, above every other indicator on the candles.
     sync("LUXTABLE", "candle_pane", prefs.panels.boom && prefs.boom.table, 0);
@@ -1628,6 +1734,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       lines: [{ color: pal.rsiLine }, { color: pal.rsiMa }],
     });
     sync("LUXSQZ", PANES.sqz, prefs.panels.sqz, saved[PANES.sqz] ?? Math.round(h * (compact ? 0.16 : 0.18)));
+    sync("LUXTN", PANES.tight, seesTight && prefs.panels.tight, saved[PANES.tight] ?? Math.round(h * (compact ? 0.16 : 0.18)), { lines: [{ color: pal.tightLine }] });
     sync("LUXVOL", PANES.vol, prefs.panels.vol, saved[PANES.vol] ?? Math.round(h * (compact ? 0.16 : 0.18)), {
       lines: [{ color: pal.volUp }, { color: pal.volSma }],
     });
@@ -1654,7 +1761,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const ink = AXIS_INK[theme];
     raf = requestAnimationFrame(() => {
       if (!box) return;
-      boldEveryOtherPrice(chart, box, ["candle_pane", PANES.rs, PANES.dvrs, PANES.rsi, PANES.vol, PANES.sqz], () => ink, () => chart.getDataList().at(-1)?.close);
+      boldEveryOtherPrice(chart, box, ["candle_pane", PANES.rs, PANES.dvrs, PANES.rsi, PANES.vol, PANES.sqz, PANES.tight], () => ink, () => chart.getDataList().at(-1)?.close);
       chart.resize();
     });
     });
@@ -3377,6 +3484,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     prefs.panels.chan && "Deviation channel",
     prefs.panels.aura && "LuxSuper",
     prefs.panels.stage && payload.stage && "Stage analysis",
+    seesTight && prefs.panels.tp && "Tight pivots",
+    seesTight && prefs.panels.tight && "Tightness",
   ].filter(Boolean) as string[];
   const toolLabel = ALL_TOOLS.find((t) => t.id === tool)?.label;
 
@@ -3812,15 +3921,21 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     { id: "sqz", label: "TTM Squeeze", on: prefs.panels.sqz, toggle: () => panel("sqz") },
     { id: "chan", label: "Deviation channel", on: prefs.panels.chan, toggle: () => panel("chan") },
     { id: "aura", label: "LuxSuper", on: prefs.panels.aura, toggle: () => panel("aura") },
-    // Admins only for now: members' charts don't carry it (lib/chart/build.ts), so the switch isn't shown.
     { id: "stage" as const, label: "Stage analysis", on: prefs.panels.stage && Boolean(payload.stage), disabled: !payload.stage, toggle: () => panel("stage") },
+    // Admins only for now (app/chart/actions.ts tightFor), so members don't see the switches.
+    ...(seesTight
+      ? [
+          { id: "tp" as const, label: "Tight pivots", on: prefs.panels.tp, toggle: () => panel("tp") },
+          { id: "tight" as const, label: "Tightness", on: prefs.panels.tight, toggle: () => panel("tight") },
+        ]
+      : []),
   ];
   /** The Object tree: every panel top to bottom, the price panel with its layers. */
-  const treePanes: TreePane[] = fullOrder(prefs.paneOrder, PANE_DEFAULT).map((id) => {
+  const treePanes: TreePane[] = fullOrder(prefs.paneOrder, PANE_DEFAULT).filter((id) => id !== PANES.tight || seesTight).map((id) => {
     if (id === "candle_pane") {
       return {
         id,
-        rows: fullOrder(prefs.layers, LAYER_DEFAULT).map((l) =>
+        rows: fullOrder(prefs.layers, LAYER_DEFAULT).filter((l) => l !== "LUXTIGHT" || seesTight).map((l) =>
           l === "candles"
             ? { id: l, label: `${symbol} · ${exchange === "MKT" ? "Markets" : exchange}, ${market ? TF_SHORT[tf] : `1${tf}`}`, on: true, candles: true }
             : { id: l, label: PANEL_TITLES[LAYER_PANEL[l]], on: prefs.panels[LAYER_PANEL[l]], toggle: () => panel(LAYER_PANEL[l]) },
@@ -5363,6 +5478,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                       </button>
                     </section>
                   )}
+                  {(styleOf === "tp" || styleOf === "tight") && <TightSettings lines={styleOf === "tp"} value={tightIn} onChange={(v) => changePrefs({ ...prefs, tightIn: v })} />}
                   {styleOf === "dvrs" && (
                     <section className="sd-group">
                       <h3>Average of the line</h3>

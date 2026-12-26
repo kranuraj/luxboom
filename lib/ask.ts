@@ -17,6 +17,7 @@ export const dvrsAverageFor = ask("dvrsAverageFor");
 export const earningsFor = ask("earningsFor");
 export const splitsFor = ask("splitsFor");
 export const squeezeFor = ask("squeezeFor");
+export const tightFor = ask("tightFor");
 export const volumeToolFor = ask("volumeToolFor");
 export const rsFeed = ask("rsFeed");
 export const rtFeed = ask("rtFeed");
