@@ -234,8 +234,8 @@ export interface Extend {
   compact: boolean;
   /** The member's line thickness choices (colours are already in `pal`). */
   styles: LineStyles;
-  /** Chart type: plain candles, volume candles (width by volume, as on TradingView) or Heikin Ashi. */
-  kind?: "candles" | "volume" | "ha" | "line";
+  /** Chart type: plain candles, bars (open and close as ticks), volume candles (width by volume, as on TradingView) or Heikin Ashi. */
+  kind?: "candles" | "bars" | "volume" | "ha" | "line";
   /** TTM Squeeze worked out with the member's own inputs (else the chart's, at the defaults). */
   sqz?: ChartPayload["sqz"];
 }
@@ -895,6 +895,17 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
       const body = s === null ? plain : Math.max(1, s * EQV_BODY);
       const cx = Math.round(x(i));
       ctx.fillStyle = color;
+      if (ext.kind === "bars") {
+        // A stick from high to low, the open a tick on its left, the close a tick on its right.
+        const t = Math.max(1, Math.round(plain * 0.26));
+        const arm = Math.max(1, Math.round((plain - t) / 2));
+        const left = Math.round(cx - t / 2);
+        const tick = (v: number) => Math.round(Math.min(Math.max(y(v) - t / 2, y(high(i))), Math.max(y(high(i)), y(low(i)) - t)));
+        ctx.fillRect(left, y(high(i)), t, Math.max(t, y(low(i)) - y(high(i))));
+        ctx.fillRect(left - arm, tick(open(i)), arm, t);
+        ctx.fillRect(left + t, tick(close(i)), arm, t);
+        continue;
+      }
       ctx.fillRect(cx - 0.5, y(high(i)), 1, Math.max(1, y(low(i)) - y(high(i))));
       const top = y(Math.max(open(i), close(i)));
       const bottom = y(Math.min(open(i), close(i)));

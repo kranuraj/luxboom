@@ -250,13 +250,13 @@ function groupsOf(p: Panel): [string, StyleField[]][] {
 }
 const PREFS_KEY = "lb_chart_prefs";
 // Chart type, as in TradingView's chart-type menu.
-type Kind = "candles" | "volume" | "ha" | "line";
-const KINDS: [Kind, string][] = [["candles", "Candles"], ["volume", "Volume candles"], ["ha", "Heikin Ashi"], ["line", "Line"]];
+type Kind = "candles" | "bars" | "volume" | "ha" | "line";
+const KINDS: [Kind, string][] = [["candles", "Candles"], ["bars", "Bars"], ["volume", "Volume candles"], ["ha", "Heikin Ashi"], ["line", "Line"]];
 const KIND_KEY = "lb_chart_kind";
 function readKind(): Kind {
   try {
     const k = window.localStorage.getItem(KIND_KEY);
-    if (k === "candles" || k === "volume" || k === "ha" || k === "line") return k;
+    if (k === "candles" || k === "bars" || k === "volume" || k === "ha" || k === "line") return k;
   } catch {
     // Private mode: plain candles.
   }
@@ -1171,7 +1171,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       locale: "en-US",
       // Never "0.0₃4": small values (LuxRS of a low-priced stock) are written out in full.
       decimalFoldThreshold: 12,
-      styles: chartStyles(resolvedTheme(), readPrefs().panels.boom, narrow, readPrefs().logScale === true, readKind() === "line", readPrefs().candles),
+      styles: chartStyles(resolvedTheme(), readPrefs().panels.boom, narrow, readPrefs().logScale === true, readKind(), readPrefs().candles),
       customApi: {
         formatDate: (_f, ts, _fmt, type) => (type === 2 ? fmtAxis(ts) : fmtWhen(ts)),
       },
@@ -1551,7 +1551,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const yAx = (chart as Chart & { getDrawPaneById?(id: string): { getAxisComponent(): { getAutoCalcTickFlag(): boolean; setAutoCalcTickFlag(on: boolean): void } } | null }).getDrawPaneById?.("candle_pane")?.getAxisComponent();
     const manual = yAx ? !yAx.getAutoCalcTickFlag() && logRef.current === (prefs.logScale === true) : false;
     logRef.current = prefs.logScale === true;
-    chart.setStyles(chartStyles(theme, prefs.panels.boom, compact, prefs.logScale === true, kind === "line", prefs.candles));
+    chart.setStyles(chartStyles(theme, prefs.panels.boom, compact, prefs.logScale === true, kind, prefs.candles));
     if (manual) yAx?.setAutoCalcTickFlag(false);
     // Markets: the price tag is drawn with its countdown under it (ct-countdown), so not by the library.
     if (market) chart.setStyles({ candle: { priceMark: { last: { text: { show: false } } } } });
@@ -3271,7 +3271,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
   const boomOpt = (k: keyof Omit<BoomOptions, "emas" | "tableRows">) =>
     changePrefs({ ...prefs, boom: { ...prefs.boom, [k]: !prefs.boom[k] } });
-  /** Candles, Volume candles (width by volume) or Heikin Ashi, all in LuxBoom's volume colours. */
+  /** Candles, Bars (open and close as ticks), Volume candles (width by volume) or Heikin Ashi, all in LuxBoom's volume colours. */
   const pickKind = (k: Kind) => {
     setKind(k);
     try {
@@ -5576,6 +5576,8 @@ function KindIcon({ kind, size = 18 }: { kind: Kind; size?: number }) {
   const p = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
   // Line: a zig-zag.
   if (kind === "line") return <svg {...p}><path d="M3 17.5l5.5-6 4 3.5 8-8.5" /></svg>;
+  // Bars: two sticks, each with its open on the left and its close on the right.
+  if (kind === "bars") return <svg {...p}><path d="M8 4v16M4.5 15.5H8M8 8h3.5M17 3v14M13.5 13H17M17 6.5h3.5" /></svg>;
   // Volume candles: a thin candle beside a wide one.
   if (kind === "volume")
     return (
