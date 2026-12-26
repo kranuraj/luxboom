@@ -462,7 +462,7 @@ test("phone search: looks through every stock, shows the stock opening, and stay
   await open.tap();
   const search = page.getByRole("dialog", { name: "Search stocks" });
   // On a short list, a stock that isn't in it is still found, under "All stocks".
-  await search.getByRole("tab", { name: /^RT/ }).tap();
+  await search.getByRole("tab", { name: /^Retest/ }).tap();
   const inList = await search.getByRole("option").allInnerTexts();
   const input = search.getByLabel("Search stocks");
   await input.fill("consultancy");
@@ -569,7 +569,7 @@ test("phone ⋯ menu: Indicators, Object tree and every list open as the same bo
     ["Indicators", "Indicators", "ind"],
     ["Object tree", "Object tree", "tree"],
     ["Watch list", "Watch list", "watch"],
-    ["GD Breakout", "GD Breakout", "list"],
+    ["Breakout", "Breakout", "list"],
   ] as const) {
     await more();
     await page.getByRole("dialog", { name: "More" }).getByRole("button", { name: tile, exact: true }).tap();

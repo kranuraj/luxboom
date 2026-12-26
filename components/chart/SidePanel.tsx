@@ -31,12 +31,13 @@ import {
 export type PanelId = "watch" | "markets" | "tree" | "alerts" | Exclude<SearchTab, "all">;
 type Go = (item: WatchItem, listName: string, items: WatchItem[]) => void;
 
+// Named as on the Stocks page.
 export const PANELS: { id: PanelId; label: string }[] = [
   { id: "watch", label: "Watch list" },
-  { id: "gd", label: "GD" },
-  { id: "gdb", label: "GD Breakout" },
-  { id: "rt", label: "RT" },
-  { id: "rs", label: "RS" },
+  { id: "gd", label: "Green Dot" },
+  { id: "gdb", label: "Breakout" },
+  { id: "rt", label: "Retest" },
+  { id: "rs", label: "Strength" },
   { id: "markets", label: "Markets" },
 ];
 
@@ -356,7 +357,7 @@ export function WatchPanel({ demo, exchange, current, onGo, onList }: { demo: bo
         <WatchFailed className="sp-empty" />
       ) : items.length === 0 ? (
         <p className="sp-empty">
-          No stocks yet. Tap ☆ beside a stock on the GD, GD Breakout, RT or RS lists, on this chart&apos;s name, or use +.
+          No stocks yet. Tap ☆ beside a stock on any list, on this chart&apos;s name, or use +.
         </p>
       ) : (
         <ul className="sp-list" aria-label={list?.name}>

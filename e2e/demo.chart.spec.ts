@@ -357,7 +357,7 @@ test("stock search: opens on the list the chart came from, searches names, sugge
   await expect(tab.getByTestId("chart").locator("canvas").first()).toBeVisible();
   await tab.getByRole("button", { name: `${symbol} NSE, change stock` }).click();
   const search = tab.getByRole("dialog", { name: "Search stocks" });
-  await expect(search.getByRole("tab", { name: /GD Breakout/ })).toHaveAttribute("aria-selected", "true");
+  await expect(search.getByRole("tab", { name: /^Breakout/ })).toHaveAttribute("aria-selected", "true");
   await expect(search.getByRole("option", { name: new RegExp(symbol) }).first()).toBeVisible();
 
   // All, empty: suggestions, with this stock recently viewed.
@@ -590,8 +590,8 @@ test("snapshot: copy the chart image to the clipboard, or download it", async ({
 
 test("right panel: ticker only, and the up / down keys step through its stocks", async ({ page }) => {
   await open(page);
-  await page.getByRole("navigation", { name: "Stock lists" }).getByRole("button", { name: "GD Breakout" }).click();
-  const panel = page.getByRole("complementary", { name: "GD Breakout" });
+  await page.getByRole("navigation", { name: "Stock lists" }).getByRole("button", { name: "Breakout" }).click();
+  const panel = page.getByRole("complementary", { name: "Breakout" });
   const first = panel.locator(".sp-row").first();
   await expect(first).toBeVisible();
   await expect(panel.locator(".sp-tag")).toHaveCount(0);
@@ -756,7 +756,7 @@ test("bar replay: pick a bar, step forward, play, and back to today", async ({ p
 
 test("switching stocks in place survives the page refreshing itself (no jump back to the first chart)", async ({ page }) => {
   await open(page);
-  await page.locator(".sp-rail").getByRole("button", { name: "GD Breakout" }).click();
+  await page.locator(".sp-rail").getByRole("button", { name: "Breakout" }).click();
   const rows = page.locator(".sp-panel .sp-row .sp-go");
   await rows.nth(0).click();
   await expect(page).not.toHaveURL(/RELIANCE/);
