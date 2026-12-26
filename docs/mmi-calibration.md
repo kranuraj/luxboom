@@ -10,3 +10,4 @@ the readings here. Don't change the scoring.
 | Earlier (date not noted) | 76.59 | |
 | 2026-11-20 | 74.79 | |
 | 2026-12-12 | 61.19 | |
+| 2026-12-24 | 56.24 | |
