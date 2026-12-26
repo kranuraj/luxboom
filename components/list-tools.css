@@ -91,8 +91,14 @@
   :root .stock-sub .stock-theme-tag { font-size: 11px; }
 }
 @media (min-width: 760px) {
-  .list .row td { height: 46px; font-size: 13px; }
+  .list .row td { height: 48px; font-size: 13px; }
   .list .symbol, .list .c-date .stamp { font-size: 13px; }
+  /* The name, the star and the theme under them are each 24px tall to click; the padding is on the outer sides, so the two lines still sit close. */
+  .list .row td.c-stock { padding-top: 0; padding-bottom: 0; }
+  .list .c-stock .symbol { min-width: 24px; padding: 3px 0; line-height: 18px; }
+  .list .c-stock:has(.stock-theme-tag) .symbol { padding: 6px 0 0; }
+  .list .c-stock:has(.stock-theme-tag) .watch-star svg { margin-top: 6px; }
+  :root .list .stock-sub .stock-theme-tag { min-width: 24px; padding-bottom: 8px; }
 }
 @media (max-width: 759px) {
   .list .c-stock .symbol { line-height: 18px; }
@@ -126,3 +132,6 @@
   .list .group-label { position: sticky; left: 12px; }
   .table-frame[data-scrolled="true"] .row td.c-stock { box-shadow: 1px 0 0 var(--rule); }
 }
+
+/* A dash in a cell is only a dash: not the page-wide "quiet" message, with its padding and line. */
+.list td .quiet { padding: 0; margin: 0; border: 0; }

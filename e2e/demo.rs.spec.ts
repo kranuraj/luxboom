@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { allColumns, done, filters as openFilters } from "./lists";
 
@@ -222,4 +223,29 @@ test("Scan tab: the pattern scans show their own columns, newest first, and 3 we
   const near = (await column(5)).map((v) => parseFloat(v));
   expect(near.length).toBeGreaterThan(2);
   expect(near).toEqual([...near].sort((a, b) => a - b));
+  await pick.getByRole("button", { name: "Tight leaders" }).click();
+  await expect(table.getByRole("columnheader", { name: "Daily swing now" })).toBeAttached();
+  expect((await table.locator("th").allTextContents()).slice(3)).toEqual(["Daily swing now", "Usual swing", "Of usual", "From 52W high"]);
+  const width = (await column(6)).map((v) => parseFloat(v));
+  expect(width.length).toBeGreaterThan(2);
+  expect(width).toEqual([...width].sort((a, b) => a - b));
+});
+
+test("stock lists on a computer: every name, star and theme is a target of at least 24px", async ({ page }) => {
+  for (const tab of ["dot", "breakout", "rt", "rs"]) {
+    await page.goto(`/?tab=${tab}`);
+    await expect(page.locator("tbody .stock-theme-tag").first()).toBeVisible();
+    const found = await new AxeBuilder({ page }).include("tbody").options({ runOnly: ["target-size"], rules: { "target-size": { enabled: true } } }).analyze();
+    expect(found.violations.flatMap((v) => v.nodes.map((n) => n.target.join(" "))), tab).toEqual([]);
+    // The star stays level with the name.
+    const off = await page.locator("tbody .c-stock").evaluateAll((cells) =>
+      Math.max(...cells.filter((c) => c.querySelector(".watch-star")).map((c) => {
+        const name = document.createRange();
+        name.selectNodeContents(c.querySelector(".symbol")!);
+        const mid = (b: DOMRect) => b.top + b.height / 2;
+        return Math.abs(mid(name.getBoundingClientRect()) - mid(c.querySelector(".watch-star svg")!.getBoundingClientRect()));
+      })),
+    );
+    expect(off, tab).toBeLessThan(1);
+  }
 });

@@ -604,6 +604,7 @@ input {
 }
 
 .signal-tabs {
+  margin-top: 14px;
   align-items: center;
 }
 
