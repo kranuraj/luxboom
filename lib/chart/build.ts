@@ -53,7 +53,28 @@ const ACCESS_TTL_MS = 60_000;
 let chartSwitch: { at: number; on: boolean | null } | null = null;
 const adminFlags = new Map<string, { at: number; admin: boolean }>();
 
-export async function chartAccess(): Promise<"ok" | "off" | "limited"> {
+/** Charts each member opened in the last few minutes: the same one again is not another chart towards the
+ *  limit (phones load the last chart ahead, so its tab opens at once), a few times over. */
+const justOpened = new Map<string, Map<string, { at: number; again: number }>>();
+const SAME_CHART_MS = 10 * 60_000;
+const SAME_CHART_TIMES = 5;
+export function openedAgain(userId: string, chart: string, now = Date.now()): boolean {
+  const mine = justOpened.get(userId) ?? new Map<string, { at: number; again: number }>();
+  const had = mine.get(chart);
+  if (had && now - had.at < SAME_CHART_MS && had.again < SAME_CHART_TIMES) {
+    had.again++;
+    return true;
+  }
+  mine.delete(chart);
+  mine.set(chart, { at: now, again: 0 });
+  if (mine.size > 20) mine.delete(mine.keys().next().value as string);
+  justOpened.set(userId, mine);
+  if (justOpened.size > 5000) justOpened.delete(justOpened.keys().next().value as string);
+  return false;
+}
+
+/** `chart`: which one, e.g. "NSE:TCS:D"; without it the use always counts. */
+export async function chartAccess(chart?: string): Promise<"ok" | "off" | "limited"> {
   const { createClient } = await import("@/lib/supabase/server");
   const { chartLimit } = await import("@/lib/security");
   const supabase = await createClient();
@@ -83,7 +104,10 @@ export async function chartAccess(): Promise<"ok" | "off" | "limited"> {
   if (isAdmin) return "ok";
   const on = onRes ? (onRes.error ? null : onRes.data) : sw!.on;
   if (on === false) return "off";
-  return (await chartLimit(auth.user.id, CHART_VIEWS_PER_HOUR)) ? "ok" : "limited";
+  if (chart && openedAgain(userId, chart, now)) return "ok";
+  if (await chartLimit(userId, CHART_VIEWS_PER_HOUR)) return "ok";
+  if (chart) justOpened.get(userId)?.delete(chart); // refused: not opened
+  return "limited";
 }
 
 /** First stored quarter of a day (supabase/charts.sql: year × 10 + quarter). */

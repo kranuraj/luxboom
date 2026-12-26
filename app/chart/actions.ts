@@ -28,7 +28,7 @@ export async function chartData(
   if (exchange === "MKT") return marketData(symbol, String(tfIn));
   if ((exchange !== "NSE" && exchange !== "BSE") || !SYMBOL_RE.test(symbol)) return { ok: false, reason: "bad" };
   if (isDemo) return { ok: true, payload: demoChart(exchange, symbol, tf, full === true) };
-  const access = await chartAccess();
+  const access = await chartAccess(full === true ? undefined : `${exchange}:${symbol}:${tf}`);
   if (access !== "ok") return { ok: false, reason: access };
   const payload = await loadChart(exchange, symbol, tf, full === true, typeof compareWith === "string" ? compareWith : undefined);
   return payload ? { ok: true, payload } : { ok: false, reason: "none" };

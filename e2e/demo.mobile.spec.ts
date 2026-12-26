@@ -649,6 +649,62 @@ test("bottom bar: a tap reacts before the next page arrives, loads the chart onc
   expect(asked.filter((a) => a === "/")).toEqual([]);
 });
 
+test("bottom bar: while a chart is on its way, any other section opens at once, and the chart stays away", async ({ page }) => {
+  const nav = page.getByRole("navigation", { name: "Sections" });
+  let release = () => {};
+  const held = new Promise<void>((ok) => (release = ok));
+  await page.route(/\/chart\/NSE\/.*_rsc/, async (route) => {
+    await held;
+    await route.continue().catch(() => undefined);
+  });
+  await page.goto("/?tab=dot");
+  await expect(page.locator("tr.row").first()).toBeVisible();
+  await nav.getByRole("button", { name: "Chart" }).tap();
+  await expect(page.locator(".pnav-wait")).toBeVisible();
+  await nav.getByRole("button", { name: "Themes" }).tap();
+  await expect(page.locator(".pnav-wait")).toHaveCount(0);
+  await expect(page.getByRole("list", { name: /^Themes/ })).toBeVisible();
+  await nav.getByRole("button", { name: "Chart" }).tap();
+  // The section it was tapped from calls it off too.
+  await nav.getByRole("button", { name: "Themes" }).tap();
+  await expect(page.locator(".pnav-wait")).toHaveCount(0);
+  release();
+  await page.waitForTimeout(1200);
+  await expect(page).toHaveURL(/tab=themes/);
+  await expect(nav.getByRole("button", { name: "Themes" })).toHaveAttribute("aria-current", "page");
+});
+
+test("the Chart tab is ready before the tap, and every tab away from the chart too", async ({ page }) => {
+  const nav = page.getByRole("navigation", { name: "Sections" });
+  const got = page.waitForResponse((r) => /\/chart\/NSE\/.*_rsc/.test(r.url()) && !r.request().headers()["next-router-prefetch"]);
+  await page.goto("/?tab=dot");
+  await (await got).finished();
+  const asked: string[] = [];
+  page.on("request", (r) => r.url().includes("_rsc") && !r.headers()["next-router-prefetch"] && asked.push(new URL(r.url()).pathname));
+  await nav.getByRole("button", { name: "Chart" }).tap();
+  await expect(page).toHaveURL(/\/chart\/NSE\//);
+  await expect(page.getByTestId("chart").locator("canvas").first()).toBeVisible();
+  expect(asked.filter((a) => a.startsWith("/chart/"))).toEqual([]);
+  await page.waitForLoadState("networkidle");
+  asked.length = 0;
+  await nav.getByRole("link", { name: "Themes" }).tap();
+  await expect(page.getByRole("list", { name: /^Themes/ })).toBeVisible();
+  expect(asked.filter((a) => a === "/")).toEqual([]);
+});
+
+test("the bottom bar's five icons are the same size to the eye", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".pnav-item > svg")).toHaveCount(5);
+  const sizes = await page.locator(".pnav-item > svg").evaluateAll((all) => all.map((svg) => {
+    const r = [...svg.children].map((c) => (c as SVGGraphicsElement).getBBox());
+    const w = Math.max(...r.map((b) => b.x + b.width)) - Math.min(...r.map((b) => b.x));
+    const h = Math.max(...r.map((b) => b.y + b.height)) - Math.min(...r.map((b) => b.y));
+    return Math.max(w, h);
+  }));
+  expect(sizes).toHaveLength(5);
+  expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(2.1);
+});
+
 test("bottom bar: the highlight follows a finger along the bar and opens the section it is let go on", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
@@ -721,6 +777,8 @@ test("the bar's glass and highlight stay inside the bar on every page, so nothin
     await page.setViewportSize(size);
     for (const path of ["/", "/?tab=breakout", "/chart/NSE/HAL", "/help"]) {
       await page.goto(path);
+      await expect(page.locator(".ct-waiting")).toHaveCount(0); // the chart's loading frame gives way to the chart
+      await expect(page.locator(".pnav-lens")).toHaveCount(1);
       await expect(page.locator(".pnav-lens")).toBeVisible();
       const [bar, lens, glass] = await page.locator(".pnav").evaluate((e) => {
         const g = getComputedStyle(e, "::before");

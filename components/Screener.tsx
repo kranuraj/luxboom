@@ -47,8 +47,20 @@ const tabLoading = () => <TableLoader label="Loading" />;
 /** Bottom-bar items that open another page. */
 const LEAVING: PhoneSection[] = ["chart"];
 
+/**
+ * Phones: the Chart tab opens at once. Its code, and the chart it would open, are fetched while the page is
+ * idle; the router keeps that chart for five minutes, so the tap itself asks for nothing.
+ */
+const warmChart = (router: ReturnType<typeof useRouter>, url: string) => {
+  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  void import("@/components/chart/ChartApp").catch(() => undefined);
+  void import("@/components/chart/tools").then((m) => m.loadProOverlays()).catch(() => undefined);
+  router.prefetch(url, { kind: "full" } as Parameters<typeof router.prefetch>[1]);
+};
+
 /** Phones: the other sections' code, fetched once the page is idle, so a tap doesn't wait for it. */
 const warmTabs = () => {
+  void import("@/components/Themes").catch(() => undefined);
   void import("@/components/ScanTab").catch(() => undefined);
   void import("@/components/RtScreener").catch(() => undefined);
   void import("@/components/RsScreener").catch(() => undefined);
@@ -497,6 +509,17 @@ export function Screener({
     const t = setTimeout(warmTabs, 1500);
     return () => clearTimeout(t);
   }, [loading]);
+  const listFirst = rows[0]?.symbol ?? null;
+  useEffect(() => {
+    if (loading || !window.matchMedia("(max-width: 759px)").matches) return;
+    const warm = () => !document.hidden && warmChart(router, lastChartUrl(exchange ?? "NSE", listFirst));
+    const t = setTimeout(warm, 400);
+    document.addEventListener("visibilitychange", warm); // back in the app after a while: warm again
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener("visibilitychange", warm);
+    };
+  }, [loading, router, exchange, listFirst, pick]);
 
   // Phones: the bottom bar's sections. Stocks holds the five lists (switched at the top).
   const [menuOpen, setMenuOpen] = useState(false);
