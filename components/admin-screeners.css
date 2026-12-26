@@ -84,4 +84,6 @@
 
 /* Like the other lists: a click anywhere on a row opens its chart. */
 .scr-table .scr-row { cursor: pointer; }
+/* Design review: the first row's star sits a touch higher. */
+.scr-table .scr-row:first-of-type > td:first-of-type > .watch-star > svg { margin-bottom: 1px; }
 @media (hover: hover) { .scr-table .scr-row:hover td { background: var(--bg-sub); } }
