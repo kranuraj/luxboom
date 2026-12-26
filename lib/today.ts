@@ -1,4 +1,4 @@
-import type { MarketHealth } from "@/lib/themes";
+import type { MarketHealth, Theme } from "@/lib/themes";
 import type { Exchange } from "@/lib/types";
 
 /** The latest day in a list, and how many stocks are on it. */
@@ -11,14 +11,27 @@ export function onLatestDay(days: (string | null)[]): DayCount | null {
   return day ? { day, n: days.filter((d) => d === day).length } : null;
 }
 
-/** The market in one sentence, from the health checks (scanner/health.py). */
+/** The market in two short sentences, from the health checks (scanner/health.py; highs and lows over 5 sessions). */
 export function healthSentence(h: MarketHealth): string {
   const a50 = h.a50.at(-1);
-  const highs = h.checks.highs ? "more stocks made new highs than lows" : "more stocks made new lows than highs";
-  const start = `Over the last 5 sessions, ${highs}`;
-  if (a50 == null) return `${start}.`;
-  const above = `${h.checks.above50 ? "" : "only "}${Math.round(a50)}% of stocks are above their 50-day average`;
-  return `${start}, ${h.checks.highs === h.checks.above50 ? "and" : "but"} ${above}.`;
+  const start = h.checks.highs ? "New highs lead new lows." : "New lows lead new highs.";
+  if (a50 == null) return start;
+  return `${start} ${h.checks.above50 ? "" : "Only "}${Math.round(a50)}% of stocks are above their 50-day average.`;
+}
+
+/**
+ * The themes worth a look today: ahead of Nifty over the month or catching up, and gaining strength this week
+ * (Leading and Emerging), in the Themes tab's own order. Themes losing strength are left out, however high they rank.
+ */
+export function risingThemes(themes: Theme[]): Theme[] {
+  return themes.filter((t) => t.state === "leading" || t.state === "emerging").sort((a, b) => a.rank - b.rank || b.score - a.score);
+}
+
+/** Why this theme, in a few words: setups waiting in it, places gained in the week, and how many of its stocks take part. */
+export function themeReason(t: Theme, setups: number): string {
+  const up = t.rankW == null ? 0 : t.rankW - t.rank;
+  const first = setups ? `${setups} ${setups === 1 ? "setup" : "setups"}` : up > 0 ? `Up ${up} ${up === 1 ? "place" : "places"}` : null;
+  return [first, `${t.breadth50}% above 50-day`].filter(Boolean).join(" · ");
 }
 
 const FRESH_MS = 5 * 60 * 1000;

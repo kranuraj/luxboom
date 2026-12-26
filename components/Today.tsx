@@ -1,7 +1,7 @@
 "use client";
 
 import "./today.css";
-import { Check, ChevronDown, ChevronRight, Minus, Search } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { pickChart } from "@/components/ChartPicker";
@@ -17,8 +17,8 @@ import { laterThan, quoteOf } from "@/lib/live-shared";
 import { moodOf } from "@/lib/mood";
 import { todayOpensWith, type StockList } from "@/lib/section";
 import { sharedThemes } from "@/lib/theme-tags";
-import { setupsOf, STATE_LABEL, type MarketHealth, type Setup, type ThemeFeed } from "@/lib/themes";
-import { fetchTodayCounts, healthSentence, type TodayCounts } from "@/lib/today";
+import { setupsOf, type MarketHealth, type Setup, type ThemeFeed } from "@/lib/themes";
+import { fetchTodayCounts, healthSentence, risingThemes, themeReason, type TodayCounts } from "@/lib/today";
 import type { Exchange, SignalRow } from "@/lib/types";
 import { activeList, useWatchlists } from "@/lib/watchlist";
 
@@ -161,11 +161,12 @@ function Market({ feed, setups, demo, onTheme }: { feed: ThemeFeed; setups: Setu
         {health ? <Ring good={health.good} of={checks.length} /> : <Ring good={0} of={1} score={mood!.score} />}
         <span className="td-chips">
           {health &&
-            CHECKS.filter(([k]) => health.checks[k] != null).map(([k, label]) => (
-              <span key={k} className="td-chip" data-good={health.checks[k] ? "" : undefined}>
-                {health.checks[k] ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : <Minus size={13} strokeWidth={3} aria-hidden="true" />}
+            // Only the checks that pass; all five are in the details.
+            CHECKS.filter(([k]) => health.checks[k]).map(([k, label]) => (
+              <span key={k} className="td-chip">
+                <Check size={13} strokeWidth={3} aria-hidden="true" />
                 {label}
-                <span className="sr-only">{health.checks[k] ? " good" : " not good"}</span>
+                <span className="sr-only"> good</span>
               </span>
             ))}
           <span className="td-why">
@@ -231,9 +232,9 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
     return { price: now?.[0] ?? s?.close ?? null, change: now?.[1] ?? s?.ret.d ?? null };
   };
 
-  // The bars' lengths: today's moves against the biggest of the four.
-  const topThemes = themes.slice(0, SHOWN);
-  const widest = Math.max(0.01, ...topThemes.map((t) => Math.abs(t.ret.d ?? 0)));
+  // The themes gaining strength, in the Themes tab's order; the bar is the same strength (0 to 100) as there.
+  const topThemes = useMemo(() => risingThemes(themes).slice(0, SHOWN), [themes]);
+  const setupsIn = useMemo(() => setups.reduce((m, s) => m.set(s.theme.id, (m.get(s.theme.id) ?? 0) + 1), new Map<number, number>()), [setups]);
 
   const list = activeList(watch);
   const signal = (ex: string, symbol: string) => {
@@ -288,20 +289,23 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
       <div className="td-grid" data-cards={showThemes ? 2 : 1}>
         {showThemes && (
           <Card title="Strongest themes" className="td-themes" more={themes.length ? `All ${themes.length}` : "All"} onMore={() => onThemes()}>
-            {themes.length ? (
+            {topThemes.length ? (
+              <>
+              <p className="td-key">Gaining strength now, with their 1-month move</p>
               <ul className="td-rows">
                 {topThemes.map((t, i) => (
                   <li key={t.id}>
-                    <button type="button" className={`td-row td-bar ${(t.ret.d ?? 0) < 0 ? "down" : ""}`} style={{ "--w": `${Math.max(6, (Math.abs(t.ret.d ?? 0) / widest) * 100)}%`, "--i": i } as CSSProperties} onClick={() => onTheme(t.id)}>
+                    <button type="button" className="td-row td-bar" title={`Strength ${t.score} of 100, rank ${t.rank} of ${themes.length}`} style={{ "--w": Math.max(6, t.score) / 100, "--i": i } as CSSProperties} onClick={() => onTheme(t.id)}>
                       <span className="td-name">{t.name}</span>
-                      <span className="td-note">{STATE_LABEL[t.state]}</span>
-                      <Change v={t.ret.d} />
+                      <span className="td-note">{themeReason(t, setupsIn.get(t.id) ?? 0)}</span>
+                      <Change v={t.ret.m} />
                     </button>
                   </li>
                 ))}
               </ul>
+              </>
             ) : (
-              <p className="td-empty">{waiting ? "Loading…" : "Themes show after the next scan."}</p>
+              <p className="td-empty">{waiting ? "Loading…" : themes.length ? "No theme is gaining strength right now." : "Themes show after the next scan."}</p>
             )}
           </Card>
         )}
@@ -329,7 +333,7 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
               })}
             </ul>
           ) : (
-            <p className="td-empty">{watch.ready ? "Tap the star beside any stock to keep an eye on it here." : "Loading…"}</p>
+            <p className="td-empty">{watch.ready ? "Add stocks to your watch list to see them here." : "Loading…"}</p>
           )}
         </Card>
       </div>
