@@ -204,3 +204,28 @@ body:has(.today) .topbar { background: var(--td-page); }
 
 /* On a narrow phone the line breaks before "Last session", not inside its date. */
 .td-session { white-space: nowrap; }
+
+/* Gainers: six small cards; on phones two rows that slide sideways, the next column peeking in. */
+.td-gains { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.td-gains .td-pick { min-height: 172px; padding: 14px 14px 0; border-radius: 20px; }
+.td-gains .td-pick-top { gap: 8px; }
+.td-gains .td-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.td-gains .td-price { margin-top: 10px; font-size: 19px; }
+.td-gain-by { display: flex; align-items: baseline; gap: 7px; white-space: nowrap; }
+.td-gain-by .td-note { font-size: 12px; }
+.td-gains .td-area { width: calc(100% + 28px); height: 52px; margin: auto -14px 0; }
+.td-gone { opacity: 0.6; }
+@media (max-width: 1099px) { .td-gains { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 759px) {
+  .today .td-gains {
+    grid-template: repeat(2, auto) / none; grid-auto-flow: column; grid-auto-columns: 43%; gap: 10px; margin: 0 calc(var(--gutter) * -1); padding: 2px var(--gutter) 6px;
+    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding: var(--gutter); scrollbar-width: none;
+  }
+  .td-gains::-webkit-scrollbar { display: none; }
+  .td-gains > li { scroll-snap-align: start; min-width: 0; }
+  .td-gains .td-pick { min-height: 160px; padding: 13px 12px 0; }
+  .td-gains .td-pick-top { gap: 7px; }
+  .td-gains .td-pick-top .stock-logo { width: 24px !important; height: 24px !important; }
+  .td-gains .td-name { font-size: 13px; }
+  .td-gains .td-area { width: calc(100% + 24px); margin-inline: -12px; }
+}

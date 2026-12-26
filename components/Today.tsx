@@ -12,6 +12,7 @@ import { WatchFailed } from "@/components/WatchFailed";
 import { useCloses } from "@/lib/chart/mini-load";
 import { chartUrl } from "@/lib/chart/url";
 import { dayLabel, shortDate } from "@/lib/dates";
+import { NEAR_HIGH } from "@/lib/gainers";
 import { useLivePrices } from "@/lib/live-prices";
 import { laterThan, quoteOf } from "@/lib/live-shared";
 import { moodOf } from "@/lib/mood";
@@ -20,6 +21,7 @@ import { sharedThemes } from "@/lib/theme-tags";
 import { setupsOf, type MarketHealth, type Setup, type ThemeFeed } from "@/lib/themes";
 import { fetchTodayCounts, healthSentence, risingThemes, themeReason, type TodayCounts } from "@/lib/today";
 import type { Exchange, SignalRow } from "@/lib/types";
+import { useGainers } from "@/lib/use-gainers";
 import { activeList, useWatchlists } from "@/lib/watchlist";
 
 type Props = {
@@ -36,6 +38,7 @@ type Props = {
   onThemes: (opens?: "setups") => void;
   onTheme: (id: number) => void;
   onWatch: () => void;
+  onGainers: () => void;
 };
 
 const SHOWN = 4;
@@ -47,7 +50,7 @@ function greeting() {
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
 
-function Change({ v }: { v: number | null | undefined }) {
+export function Change({ v }: { v: number | null | undefined }) {
   if (v == null) return <span className="td-chg" />; // keeps its place, so the lines stay in a column
   return <span className={v > 0 ? "td-chg up" : v < 0 ? "td-chg down" : "td-chg"}>{`${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)}%`}</span>;
 }
@@ -180,8 +183,38 @@ function Market({ feed, setups, demo, onTheme }: { feed: ThemeFeed; setups: Setu
   );
 }
 
+/** NSE's biggest risers of the session, six at a time; the rest are on their own page. */
+function GainersCard({ demo, scannedAt, today, onAll }: { demo: boolean; scannedAt: string | null; today: string; onAll: () => void }) {
+  const got = useGainers(demo, scannedAt);
+  if (got === null || got?.rows.length === 0) return null;
+  const top = got?.rows.slice(0, 6) ?? [];
+  return (
+    <Card title={!got || got.day === today ? "Today's gainers" : `Gainers on ${shortDate(got.day)}`} className="td-setups td-gain" more={got ? `Top ${got.rows.length}` : undefined} onMore={got ? onAll : undefined}>
+      <ul className="td-gains" aria-busy={!got}>
+        {!got && Array.from({ length: 6 }, (_, i) => <li key={i} className="td-pick td-gone" aria-hidden="true" />)}
+        {top.map((g) => (
+          <li key={g.symbol}>
+            <Link className="td-pick" href={chartUrl("NSE", g.symbol)} prefetch={false} onClick={(e) => pickChart(e, "NSE", g.symbol)}>
+              <span className="td-pick-top">
+                <StockLogo symbol={g.symbol} size={28} />
+                <span className="td-name">{g.symbol}</span>
+              </span>
+              <span className="td-price">₹{money.format(g.price)}</span>
+              <span className="td-gain-by">
+                <Change v={g.change} />
+                {g.limit ? <span className="td-note">At limit</span> : (g.high ?? -100) >= NEAR_HIGH && <span className="td-note">Near high</span>}
+              </span>
+              <Closes exchange="NSE" symbol={g.symbol} area />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 /** The first page: how the market is, what is new, and where to look, each opening the full list. */
-export function Today({ rows, scannedAt, loading, today, exchange, demo, showThemes, showRs, onList, onThemes, onTheme, onWatch }: Props) {
+export function Today({ rows, scannedAt, loading, today, exchange, demo, showThemes, showRs, onList, onThemes, onTheme, onWatch, onGainers }: Props) {
   const [feed, setFeed] = useState<ThemeFeed | null | undefined>(undefined);
   const [counts, setCounts] = useState<TodayCounts | null>(null);
   const live = useLivePrices(demo);
@@ -370,6 +403,8 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
           </ul>
         </Card>
       )}
+
+      {exchange === "NSE" && <GainersCard demo={demo} scannedAt={scannedAt} today={today} onAll={onGainers} />}
     </div>
   );
 }
