@@ -161,3 +161,20 @@
 
 /* A dash in a cell is only a dash: not the page-wide "quiet" message, with its padding and line. */
 .list td .quiet { padding: 0; margin: 0; border: 0; }
+
+/* Phones: the row's buttons are taller to tap than they look (44px), and sit close enough for Strength's to fit. */
+@media (max-width: 759px) {
+  :root .filters .chips { gap: 6px; margin-block: -6px; padding-block: 6px; }
+  .filters .chips .chip { position: relative; }
+  .filters .chips .chip::after { content: ""; position: absolute; inset: -6px 0; }
+  :root .rs-filters .rs-chips .chip { padding-inline: 10px; }
+}
+/* Strength has two menus more: its Filters button is the icon alone, so the table / charts switch shows whole. */
+@media (max-width: 430px) {
+  .rs-filters .lt-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 380px) {
+  :root .filters .rs-chips { gap: 5px; }
+  :root .rs-filters .rs-chips .chip { padding-inline: 7px; }
+  :root .rs-filters .view-toggle button { width: 32px; min-width: 0; padding-inline: 0; }
+}
