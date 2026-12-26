@@ -716,6 +716,24 @@ test("Scans: a wide scan slides sideways only, and the stock names stay put", as
   }
 });
 
+test("the bar's glass and highlight stay inside the bar on every page, so nothing covers the chart", async ({ page }) => {
+  for (const size of [{ width: 390, height: 844 }, { width: 390, height: 664 }, { width: 360, height: 640 }]) {
+    await page.setViewportSize(size);
+    for (const path of ["/", "/?tab=breakout", "/chart/NSE/HAL", "/help"]) {
+      await page.goto(path);
+      await expect(page.locator(".pnav-lens")).toBeVisible();
+      const [bar, lens, glass] = await page.locator(".pnav").evaluate((e) => {
+        const g = getComputedStyle(e, "::before");
+        return [e.getBoundingClientRect().height, e.querySelector(".pnav-lens")!.getBoundingClientRect().height, parseFloat(g.height)];
+      });
+      expect(bar, path).toBeLessThan(70);
+      expect(lens, path).toBeLessThan(bar);
+      // The pane reaches 40px past the bar and is cut back to its shape.
+      expect(Math.abs(glass - bar - 80), path).toBeLessThan(2);
+    }
+  }
+});
+
 test("the bars are glass, and solid for people who ask for less transparency", async ({ page }) => {
   await page.goto("/?tab=breakout");
   const look = () => page.evaluate(() => {
