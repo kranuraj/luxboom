@@ -3910,6 +3910,7 @@ label.sd-row.sd-check {
   .db-card { width: 256px; }
 }
 
+
 /* The frame shown while a chart's candles are on the way (ChartWaiting). */
 .ct-waiting .ct-head { padding-left: max(16px, env(safe-area-inset-left)); font-size: 16px; }
 .ct-waiting-body { position: relative; flex: 1; }

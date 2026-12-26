@@ -694,6 +694,7 @@ test("the Chart tab is ready before the tap, and every tab away from the chart t
 
 test("the bottom bar's five icons are the same size to the eye", async ({ page }) => {
   await page.goto("/");
+  await expect(page.locator(".pnav-item > svg")).toHaveCount(5);
   const sizes = await page.locator(".pnav-item > svg").evaluateAll((all) => all.map((svg) => {
     const r = [...svg.children].map((c) => (c as SVGGraphicsElement).getBBox());
     const w = Math.max(...r.map((b) => b.x + b.width)) - Math.min(...r.map((b) => b.x));
@@ -776,6 +777,8 @@ test("the bar's glass and highlight stay inside the bar on every page, so nothin
     await page.setViewportSize(size);
     for (const path of ["/", "/?tab=breakout", "/chart/NSE/HAL", "/help"]) {
       await page.goto(path);
+      await expect(page.locator(".ct-waiting")).toHaveCount(0); // the chart's loading frame gives way to the chart
+      await expect(page.locator(".pnav-lens")).toHaveCount(1);
       await expect(page.locator(".pnav-lens")).toBeVisible();
       const [bar, lens, glass] = await page.locator(".pnav").evaluate((e) => {
         const g = getComputedStyle(e, "::before");

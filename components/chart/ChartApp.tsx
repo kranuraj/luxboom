@@ -426,7 +426,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [paneActive, setPaneActive] = useState(false);
   /** Back: the screener tab the member came from (remembered by the screener), else Today. */
   const [backHref, setBackHref] = useState("/");
-  useEffect(() => {
+  // Before the page is painted: a quick tap must already have the right address.
+  useLayoutEffect(() => {
     const t = readLocal("lb_screener_tab");
     setBackHref(screenerHref());
     setTodayHref(screenerHref("today"));
