@@ -161,6 +161,23 @@ they confirm them.
 
 ## Next to build (owner's ideas)
 
+- [ ] **Better drawing tools (owner, 26 Dec; remind them).** No new tools: more in each one we have, from a comparison
+  with TradingView's. No SQL needed (drawings are saved as they are today). Order suggested; the owner picks:
+  1. [ ] **Words on drawings.** Type on a line (trend, horizontal, ray, arrow: left / middle / right, above / on / below),
+     inside a rectangle or circle (top / middle / bottom, left / centre / right) and on a channel; double-click to type.
+     **Text as a chip:** background and border each with colour, rounded corners, padding, italic, alignment,
+     wrap to a width.
+  2. [ ] **Parallel channel, redone.** Shaded inside, dashed middle line on / off, ends stop at the points unless extended left /
+     right, extra levels (25 / 75%, outside the channel), handles to change width or slope, words.
+  3. [ ] **Lines.** Extend left / right, arrow ends, a small label with % change, bars, days and angle (always or only
+     when selected), middle point. Horizontal line: name beside the price, price tag on / off, distance from today's price.
+  4. [ ] **Fib retracement.** Choose levels and their colours, shaded bands, lines only between the points (or extended),
+     label left / right, price or % or both, reverse.
+  5. [ ] **Shapes and measures.** Rectangle: middle line, extend right, rounded corners. Price / date ranges:
+     choose what the label shows, own note. Anchored VWAP: bands on / off and width, label. Volume
+     profiles: value-area lines extended right, colours, width.
+  6. [ ] **For every drawing.** Saved looks ("My supply zone"), show only on daily / weekly / monthly, select several at once,
+     Ctrl-drag to copy, bring to front / send back, keep the tool on for several drawings, exact price and date boxes.
 - [ ] **Strategy backtester (owner, 16 Dec; to discuss first).** Members pick a ready-made setup (GD Breakout,
   Stage 2, VCP breakout, RS new high…) with entry / stop / exit rules, and see win rate, average gain / loss,
   drawdown and the trade list over 3 years of NSE candles. Runs server-side on our own data; members get only
