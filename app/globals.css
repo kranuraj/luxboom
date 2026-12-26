@@ -4126,7 +4126,7 @@ html:has(.chart-page) { scrollbar-gutter: auto; }
 }
 
 /* ---- Phones: bottom bar (Setups · Watch list · Chart · Scan · Menu), Setups switch, Menu page ---- */
-.pnav, .setup-seg, .pmenu { display: none; }
+.pnav, .setup-seg { display: none; }
 .watch-rows { list-style: none; margin: 8px 0 0; padding: 0; }
 .watch-row { display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--rule); }
 .watch-go { flex: 1; display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; min-width: 0; }
@@ -4169,34 +4169,6 @@ html:has(.chart-page) { scrollbar-gutter: auto; }
     padding: 6px 0; border-radius: 8px; cursor: pointer; touch-action: manipulation;
   }
   .setup-seg-item[aria-pressed="true"] { color: var(--ink); }
-  .pmenu {
-    display: block; position: fixed; inset: 0; z-index: 55; overflow-y: auto;
-    background: var(--bg); padding: 12px 16px var(--nav-h); animation: pmenu-in 180ms var(--ease-out);
-  }
-  @keyframes pmenu-in { from { opacity: 0; transform: translateY(16px); } }
-  .pmenu-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-  .pmenu-head h2 { margin: 0; font-size: 20px; }
-  .pmenu-close { background: none; border: 0; color: var(--ink); padding: 8px; cursor: pointer; }
-  /* Sections and square tiles, as in the chart's ⋯ menu. */
-  .pmenu form { margin: 0; }
-  .pmenu-sec { padding: 14px 4px 14px; border-bottom: 1px solid var(--rule); }
-  .pmenu-sec:last-child { border-bottom: 0; }
-  .pmenu-sec h3 {
-    margin: 0 0 10px; font-size: 11.5px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3);
-  }
-  .pmenu-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .pmenu-tile {
-    display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 92px; padding: 14px 6px 12px;
-    border: 0; border-radius: 14px; background: var(--chip); color: var(--ink); font: inherit; font-size: 13px;
-    line-height: 1.2; text-align: center; text-decoration: none; cursor: pointer; touch-action: manipulation;
-  }
-  .pmenu-tile:active { opacity: 0.7; }
-  .pmenu-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; font-size: 15.5px; }
-  .pmenu-signout {
-    display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px;
-    border: 0; border-radius: 14px; background: var(--chip); color: var(--danger, #dc2626); font: inherit;
-    font-size: 15.5px; font-weight: 600; cursor: pointer;
-  }
 }
 @media (max-width: 759px) {
   .topbar .segmented { padding: 2px; }
@@ -4207,13 +4179,7 @@ html:has(.chart-page) { scrollbar-gutter: auto; }
   /* Phones on the screener: the account menu lives in the bottom bar's Menu page; only search stays up top. */
   body:has(.pnav) .topbar .menu { display: none; }
   /* The disclaimer, the links and the copyright are at the end of the Menu. */
-  body:has(.pnav) .footer:not(.pmenu-foot) { display: none; }
-  .pmenu .pmenu-foot { margin: 0; padding: 18px 4px 12px; border: 0; }
-  .pmenu-top { padding: 4px 4px 14px; border-bottom: 1px solid var(--rule); }
-  .pmenu-top .menu-who, .pmenu-top .menu-updates { border: 0; padding: 0; margin: 0; }
-  .pmenu-top .menu-who { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
-  .pmenu-top .menu-who span { color: var(--ink-3); font-size: 13px; }
-  .pmenu-top .menu-updates { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
+  body:has(.pnav) .footer { display: none; }
 }
 /* Phones: the star lines up with the ticker's letters, and rows are a little shorter. */
 @media (max-width: 759px) {

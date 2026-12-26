@@ -29,7 +29,8 @@ import { LtpHead } from "@/components/LtpHead";
 import { useLiveOver } from "@/lib/live-prices";
 import { quoteOf } from "@/lib/live-shared";
 import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
-import { PhoneMenu, PhoneNav, type PhoneSection } from "@/components/PhoneNav";
+import { PhoneMenu, type MenuTimes } from "@/components/PhoneMenu";
+import { PhoneNav, type PhoneSection } from "@/components/PhoneNav";
 import { dropOver, replaceUrl, useBackCloses, wasOpen } from "@/lib/back";
 import { lastChartUrl } from "@/lib/chart/last";
 import { saveScreenerRest, useKept, useKeptSearch } from "@/lib/kept";
@@ -37,7 +38,7 @@ import { BACK_KEY } from "@/components/ChartPicker";
 import { addDays, dayLabel, shortDate } from "@/lib/dates";
 import { isStacked } from "@/lib/ema";
 import { DEFAULT_RS_BENCHMARK } from "@/lib/rs";
-import type { Exchange, SignalRow, SignalType, Timeframe } from "@/lib/types";
+import type { Exchange, SignalRow, SignalType, Timeframe, Viewer } from "@/lib/types";
 import { useProgressive } from "@/lib/progressive";
 import dynamic from "next/dynamic";
 
@@ -162,8 +163,9 @@ type Props = {
   exchange?: string;
   /** The stock list is still loading: tabs and filters show, the table shows a loader. */
   loading?: boolean;
-  /** Phones: the top of the Menu page (who is signed in, when the data updates). */
-  menuTop?: React.ReactNode;
+  /** Phones: the top of the Menu page (when the data updates), and who is signed in. */
+  menuTimes?: MenuTimes;
+  viewer?: Viewer | null;
   /** Daily (default) or weekly candles, shared by the signal and RS tabs. */
   timeframe?: Timeframe;
   onTimeframe?: (tf: Timeframe) => void;
@@ -184,7 +186,8 @@ export function Screener({
   demo = false,
   exchange = "NSE",
   loading = false,
-  menuTop,
+  menuTimes,
+  viewer = null,
   timeframe = "D",
   onTimeframe,
 }: Props) {
@@ -699,7 +702,8 @@ export function Screener({
         isAdmin={isAdmin}
         demo={demo}
         onWatch={() => go("watch")}
-        top={menuTop}
+        viewer={viewer}
+        times={menuTimes ?? null}
       />
       <StockFinder demo={demo} exchange={exchange as Exchange} />
 

@@ -875,3 +875,31 @@ test("a refresh keeps the place on every page, Themes too, even when its data co
     await page.evaluate(() => sessionStorage.clear());
   }
 });
+
+test("the Menu page: the card, the times, both tiles and every row, on any phone width", async ({ page }) => {
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto("/?tab=breakout");
+    await page.locator("tbody .watch-star[aria-pressed=false]").first().tap();
+    await page.getByRole("navigation", { name: "Sections" }).getByLabel("Menu", { exact: true }).tap();
+    const menu = page.getByRole("dialog", { name: "Menu" });
+    await expect(menu.getByText("Demo mode")).toBeVisible();
+    await expect(menu.getByText("Last update")).toBeVisible();
+    await expect(menu.getByRole("timer")).toHaveText(/\d/);
+    await expect(menu.getByRole("button", { name: "Watch list" })).toContainText(/\d stock/);
+    for (const [name, href] of [["Model Book", "/model-book"], ["Admin", "/admin"], ["Help", "/help"], ["Terms of use", "/terms"], ["Privacy", "/privacy"]])
+      await expect(menu.getByRole("link", { name })).toHaveAttribute("href", href);
+    await expect(menu.getByRole("button", { name: "Record a video" })).toBeVisible();
+    // Nothing is wider than the phone, and no label is cut.
+    expect(await menu.evaluate((m) => m.scrollWidth - m.clientWidth)).toBe(0);
+    expect(await menu.locator(".pmenu-label").evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent))).toEqual([]);
+    // The end clears the floating bar.
+    await menu.evaluate((m) => m.scrollTo(0, 9999));
+    const end = (await menu.locator(".pmenu-end").boundingBox())!;
+    const bar = (await page.locator(".pnav").boundingBox())!;
+    expect(end.y + end.height).toBeLessThanOrEqual(bar.y);
+    await menu.getByRole("radio", { name: "Dark" }).tap();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await menu.getByRole("radio", { name: "Light" }).tap();
+  }
+});

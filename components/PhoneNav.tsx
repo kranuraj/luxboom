@@ -2,18 +2,11 @@
 
 import Link from "next/link";
 import { BACK_KEY } from "@/components/ChartPicker";
-import { Bookmark, BookMarked, CircleHelp, LayoutGrid, LogOut, Menu, Settings2, UserRound, X } from "lucide-react";
+import { LayoutGrid, Menu } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { signOut } from "@/app/actions";
 import { backToPage } from "@/lib/back";
 import { playIcon } from "@/lib/motion";
-import { cacheClear } from "@/lib/local-cache";
-import { forgetMeSnapshot } from "@/lib/client-data";
-import { SiteFooter } from "@/components/SiteFooter";
-import { ThemeSwitch } from "@/components/ThemeSwitch";
-import { openRecorder } from "@/components/Recorder";
-import { Video } from "lucide-react";
 
 /** The phone's sections (bottom bar). "setups" is Stocks: the five lists, switched at the top. */
 export type PhoneSection = "today" | "setups" | "chart" | "themes" | "menu";
@@ -225,107 +218,5 @@ export function PhoneNav({
       })}
     </nav>
     </>
-  );
-}
-
-/** Phones: the Menu section, a page over the screener with everything that isn't a bottom-bar item. */
-export function PhoneMenu({
-  open,
-  onClose,
-  isAdmin,
-  demo,
-  onWatch,
-  top,
-}: {
-  open: boolean;
-  onClose: () => void;
-  isAdmin: boolean;
-  demo: boolean;
-  onWatch: () => void;
-  top?: React.ReactNode;
-}) {
-  useEffect(() => {
-    if (!open) return;
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [open, onClose]);
-  if (!open) return null;
-  return (
-    <div className="pmenu" role="dialog" aria-modal="true" aria-label="Menu">
-      <div className="pmenu-head">
-        <h2>Menu</h2>
-        <button type="button" className="pmenu-close" aria-label="Close menu" onClick={onClose}>
-          <X size={20} strokeWidth={2} aria-hidden="true" />
-        </button>
-      </div>
-      {top}
-      <section className="pmenu-sec" aria-labelledby="pmenu-go">
-        <h3 id="pmenu-go">Go to</h3>
-        <div className="pmenu-tiles">
-          <button type="button" className="pmenu-tile" onClick={onWatch}>
-            <Bookmark size={22} strokeWidth={1.8} aria-hidden="true" />
-            Watch list
-          </button>
-          <Link href="/model-book" className="pmenu-tile">
-            <BookMarked size={22} strokeWidth={1.8} aria-hidden="true" />
-            Model Book
-          </Link>
-          {!demo && (
-            <Link href="/profile" className="pmenu-tile">
-              <UserRound size={22} strokeWidth={1.8} aria-hidden="true" />
-              Your profile
-            </Link>
-          )}
-          <Link href="/help" className="pmenu-tile">
-            <CircleHelp size={22} strokeWidth={1.8} aria-hidden="true" />
-            Help
-          </Link>
-          {isAdmin && (
-            <Link href="/admin" className="pmenu-tile">
-              <Settings2 size={22} strokeWidth={1.8} aria-hidden="true" />
-              Admin
-            </Link>
-          )}
-          {isAdmin && (
-            <button
-              type="button"
-              className="pmenu-tile"
-              onClick={() => {
-                onClose();
-                openRecorder();
-              }}
-            >
-              <Video size={22} strokeWidth={1.8} aria-hidden="true" />
-              Record a video
-            </button>
-          )}
-        </div>
-      </section>
-      <section className="pmenu-sec" aria-labelledby="pmenu-look">
-        <h3 id="pmenu-look">Appearance</h3>
-        <div className="pmenu-row">
-          <span>Mode</span>
-          <ThemeSwitch noSystem />
-        </div>
-      </section>
-      {!demo && (
-        <section className="pmenu-sec">
-          <form
-            action={signOut}
-            onSubmit={() => {
-              forgetMeSnapshot();
-              void cacheClear();
-            }}
-          >
-            <button type="submit" className="pmenu-signout">
-              <LogOut size={20} strokeWidth={1.8} aria-hidden="true" />
-              Sign out
-            </button>
-          </form>
-        </section>
-      )}
-      <SiteFooter className="pmenu-foot" />
-    </div>
   );
 }
