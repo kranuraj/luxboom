@@ -13,6 +13,7 @@ import { WatchStar } from "@/components/WatchStar";
 import { band, comingDay, type Ipo, type ResultDay, resultsAhead, type Stage, stageOf } from "@/lib/calendar";
 import { publishList } from "@/lib/chart/list";
 import { chartUrl } from "@/lib/chart/url";
+import { shortDate } from "@/lib/dates";
 import { calendarOpensWith } from "@/lib/section";
 import { useCalendar } from "@/lib/use-calendar";
 import { activeList, useWatchlists, type WatchItem } from "@/lib/watchlist";
@@ -61,9 +62,9 @@ export function ResultsCard({ demo, today, mine, onAll }: { demo: boolean; today
 
 /** What comes next for it, and the line under that. */
 function dates(i: Ipo, stage: Stage, today: string): [string, string] {
-  const lists = i.lists ? `Lists about ${comingDay(i.lists, today)}` : "";
-  if (stage === "soon") return [`Opens ${comingDay(i.open, today)}`, lists];
-  if (stage === "open") return [i.close === today ? "Closes today" : `Open until ${comingDay(i.close, today)}`, lists];
+  const lists = i.lists ? `Lists about ${shortDate(i.lists)}` : "";
+  if (stage === "soon") return [`Opens ${shortDate(i.open)}`, lists];
+  if (stage === "open") return [i.close === today ? "Closes today" : `Open until ${shortDate(i.close)}`, lists];
   return [stage === "today" ? "Listing today" : i.lists ? comingDay(i.lists, today) : "Date awaited", i.sure || !i.lists ? "" : "Expected"];
 }
 
