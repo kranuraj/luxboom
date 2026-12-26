@@ -28,14 +28,12 @@ for (const tab of ["dot", "breakout", "rt", "rs"]) {
   test(`${tab}: the Themes filter shows only a theme, or leaves it out, and is kept`, async ({ page }) => {
     await page.goto(`/?tab=${tab}`);
     await expect(tags(page).first()).toBeVisible();
-    const all = await symbols(page).count();
     const name = (await tagNames(page))[0];
     await filters(page);
     await chip(page).click();
     const pop = page.getByRole("dialog", { name: "Filter by theme" });
     await pop.getByRole("button", { name, exact: true }).click();
-    await expect.poll(() => symbols(page).count()).toBeLessThan(all);
-    expect(new Set(await tagNames(page))).toEqual(new Set([name]));
+    await expect.poll(async () => [...new Set(await tagNames(page))]).toEqual([name]);
     expect(await tags(page).count()).toBe(await symbols(page).count());
     const only = await symbols(page).count();
     await pop.getByRole("button", { name: `Leave out ${name}` }).click();

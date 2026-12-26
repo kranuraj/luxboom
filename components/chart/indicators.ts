@@ -6,6 +6,7 @@ import type { Pac, PacBreak, PacOb, PacZone } from "@/lib/chart/pac";
 import type { ChartPayload, Num } from "@/lib/chart/payload";
 import { adrBand } from "@/lib/adr";
 import { fieldWidth, STYLE_FIELDS, type LineStyles } from "./lineStyles";
+import type { TightInputs } from "@/lib/chart/tight-prefs";
 import type { Palette } from "./palette";
 
 export interface BoomOptions {
@@ -238,6 +239,8 @@ export interface Extend {
   kind?: "candles" | "bars" | "volume" | "ha" | "line";
   /** TTM Squeeze worked out with the member's own inputs (else the chart's, at the defaults). */
   sqz?: ChartPayload["sqz"];
+  /** Tight pivots: the lines and readings for the member's inputs, and how to show them. */
+  tight?: { data?: { r: (number | null)[]; lines: [number, number, number][] }; is: TightInputs };
 }
 
 /** A line's thickness: the member's choice, else the default. */
@@ -1599,6 +1602,62 @@ function drawRsi({ ctx, indicator, visibleRange, bounding, xAxis, yAxis }: Indic
   return true;
 }
 
+/** Tight pivots over the candles: the latest lines the member asked for; the ones that are over, lighter. */
+function drawTightLines({ ctx, indicator, visibleRange, xAxis, yAxis }: IndicatorDrawParams): boolean {
+  const ext = indicator.extendData as Extend | undefined;
+  const t = ext?.tight;
+  if (!ext || !t?.data) return true;
+  const last = ext.p.candles.close.length - 1;
+  const width = lw(ext, "tpLine");
+  ctx.save();
+  ctx.strokeStyle = ctx.fillStyle = ext.pal.tpLine;
+  ctx.lineWidth = width;
+  ctx.lineCap = t.is.dash === "dotted" ? "round" : "butt";
+  ctx.setLineDash(t.is.dash === "dashed" ? [7, 5] : t.is.dash === "dotted" ? [0.1, width + 3.5] : []);
+  ctx.font = `600 ${ext.compact ? 10 : 11}px ${FONT}`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "bottom";
+  for (const [from, end, price] of t.is.show ? t.data.lines.slice(-t.is.show) : t.data.lines) {
+    // One that still counts runs a little past the last candle.
+    const to = end < 0 ? last + 4 : end;
+    if (from > visibleRange.to || to < visibleRange.from) continue;
+    const y = yAxis.convertToPixel(price);
+    ctx.globalAlpha = end < 0 ? 1 : 0.6;
+    ctx.beginPath();
+    ctx.moveTo(xAxis.convertToPixel(from), y);
+    ctx.lineTo(xAxis.convertToPixel(to), y);
+    ctx.stroke();
+    if (t.is.price) {
+      ctx.globalAlpha = 1;
+      const digits = price < 10 ? 4 : 2;
+      ctx.fillText(price.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: digits }), xAxis.convertToPixel(from), y - width / 2 - 3);
+    }
+  }
+  ctx.restore();
+  return true;
+}
+
+/** The tightness panel: 0 the tightest of late, 100 the widest; the tight zone is shaded. */
+function drawTightness({ ctx, indicator, visibleRange, bounding, xAxis, yAxis }: IndicatorDrawParams): boolean {
+  const ext = indicator.extendData as Extend | undefined;
+  const t = ext?.tight;
+  if (!ext || !t?.data) return true;
+  const { pal, compact } = ext;
+  const { r } = t.data;
+  const y = (v: number) => yAxis.convertToPixel(v);
+  ctx.fillStyle = pal.tightZone;
+  ctx.fillRect(0, y(t.is.level), bounding.width, y(0) - y(t.is.level));
+  strokeSeries(ctx, r, visibleRange.from, visibleRange.to, (i) => xAxis.convertToPixel(i), y, pal.tightLine, lw(ext, "tightLine"));
+  let at = Math.min(visibleRange.to, r.length) - 1;
+  while (at >= 0 && r[at] === null) at--;
+  if (at >= 0) {
+    const v = r[at] as number;
+    const cells: Cell[] = [{ label: "Tightness", value: `${Math.round(v)}${v <= t.is.level ? " · Tight" : ""}`, color: v <= t.is.level ? pal.tpLine : pal.tightLine }];
+    needRoom("LUXTN", drawTable(ctx, oneRow(cells), compact ? "top-left" : "top-right", bounding.width, bounding.height, pal, tableSize(compact)) + 6);
+  }
+  return true;
+}
+
 // ── Registration ─────────────────────────────────────────────────────────────
 
 const get = (ind: { extendData: unknown }) => ind.extendData as Extend | undefined;
@@ -1765,6 +1824,18 @@ export function registerLuxIndicators() {
     },
   });
 
+  // Tight pivots: a line above each tight area, from its high to where the price left it.
+  registerIndicator({
+    name: "LUXTIGHT",
+    shortName: "Tight pivots",
+    series: IndicatorSeries.Price,
+    precision: 2,
+    calcParams: [0],
+    figures: [],
+    calc: (data: KLineData[]) => data.map(() => ({})),
+    draw: drawTightLines,
+  });
+
   // Candle patterns: E / H marks under (bullish) or over (bearish) the candle, and inside-bar boxes.
   registerIndicator({
     name: "LUXCP",
@@ -1831,6 +1902,21 @@ export function registerLuxIndicators() {
       return data.map((_, i) => ({ rsi: r?.rsi[i] ?? undefined, ma: r?.ma[i] ?? undefined }));
     },
     draw: drawRsi,
+  });
+
+  registerIndicator({
+    name: "LUXTN",
+    shortName: "Tightness",
+    precision: 0,
+    minValue: 0,
+    maxValue: 100,
+    calcParams: [0],
+    figures: [{ key: "r", title: "Tightness: ", type: "line" }],
+    calc: (data: KLineData[], ind) => {
+      const t = get(ind)?.tight?.data;
+      return data.map((_, i) => ({ r: t?.r[i] ?? undefined }));
+    },
+    draw: drawTightness,
   });
 
   registerIndicator({

@@ -2,7 +2,7 @@
 // Anything not changed follows the theme's palette.
 import type { Palette } from "./palette";
 
-export type Panel = "boom" | "pac" | "cp" | "avwap" | "rs" | "dvrs" | "rsi" | "vol" | "sqz" | "chan" | "aura" | "stage";
+export type Panel = "boom" | "pac" | "cp" | "avwap" | "rs" | "dvrs" | "rsi" | "vol" | "sqz" | "chan" | "aura" | "stage" | "tp" | "tight";
 
 /**
  * One editable part of an indicator: a palette colour, a thickness when it is a line, the group it
@@ -133,6 +133,11 @@ export const STYLE_FIELDS: Record<Panel, StyleField[]> = {
     { id: "stage4", label: "Stage 4 (declining)", color: "stage4", group: "Stages" },
     { id: "stageMa", label: "30-week average (flat)", color: "stageMaFlat", width: 2, group: "Lines" },
     { id: "stageBox", label: "Stage 1 / Stage 3 box", color: "stageBox", width: 2, group: "Lines" },
+  ],
+  tp: [{ id: "tpLine", label: "Colour and thickness", color: "tpLine", width: 2, group: "Look" }],
+  tight: [
+    { id: "tightLine", label: "Tightness", color: "tightLine", width: 2, group: "Look" },
+    { id: "tightZone", label: "Tight zone", color: "tightZone", group: "Look" },
   ],
   sqz: [
     { id: "sqzUp", label: "Above 0, rising", color: "sqzUp", group: "Momentum histogram" },

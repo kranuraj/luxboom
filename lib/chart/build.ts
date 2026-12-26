@@ -110,6 +110,19 @@ export async function chartAccess(chart?: string): Promise<"ok" | "off" | "limit
   return "limited";
 }
 
+/** Whether the reader is an admin (for what is still being tried out on the chart). */
+export async function chartAdmin(): Promise<boolean> {
+  const { createClient } = await import("@/lib/supabase/server");
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims?.sub as string | undefined;
+  if (!userId) return false;
+  const known = adminFlags.get(userId);
+  if (known && Date.now() - known.at < ACCESS_TTL_MS) return known.admin;
+  const { data, error } = await supabase.from("profiles").select("is_admin").eq("id", userId).maybeSingle();
+  return !error && (data as { is_admin?: boolean } | null)?.is_admin === true;
+}
+
 /** First stored quarter of a day (supabase/charts.sql: year × 10 + quarter). */
 const periodOf = (day: string) => Number(day.slice(0, 4)) * 10 + Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1;
 

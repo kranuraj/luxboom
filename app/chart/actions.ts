@@ -1,10 +1,11 @@
 "use server";
 
-import { chartAccess, demoChart, loadChart, loadMinis, loadReplay, replayAccess, SYMBOL_RE } from "@/lib/chart/build";
+import { chartAccess, chartAdmin, demoChart, loadChart, loadMinis, loadReplay, replayAccess, SYMBOL_RE } from "@/lib/chart/build";
 import type { ChartPayload } from "@/lib/chart/payload";
 import { isDemo } from "@/lib/config";
 import { cleanAverage, lineAverage, type LineAverage } from "@/lib/chart/dvrs";
 import { cleanSqueeze, squeeze, type SqueezeParams } from "@/lib/chart/squeeze";
+import { cleanTight, tight, type Tight, type TightParams } from "@/lib/chart/tight";
 import { line } from "@/lib/chart/compose";
 import { anchoredVwap, volumeProfile, type Bars, type Profile } from "@/lib/chart/volume-tools";
 import { MINI_BATCH, toMini, type MiniChart } from "@/lib/chart/mini";
@@ -136,6 +137,15 @@ export async function squeezeFor(
   if (!isDemo && (await chartAccess()) !== "ok") return { ok: false };
   const s = squeeze(candles, cleanSqueeze(params));
   return { ok: true, sqz: { mom: line(s.mom), col: s.col, dot: s.dot } };
+}
+
+/** Tight pivots on the candles a chart already shows. Admins only for now, so the chart itself never carries them. */
+export async function tightFor(candles: { high: number[]; low: number[]; close: number[] }, params: Partial<TightParams>): Promise<{ ok: true; tight: Tight } | { ok: false }> {
+  const ok = (a: unknown): a is number[] => Array.isArray(a) && a.length <= 20_000 && a.every((v) => typeof v === "number" && Number.isFinite(v));
+  if (!candles || !ok(candles.high) || !ok(candles.low) || !ok(candles.close)) return { ok: false };
+  if (candles.high.length !== candles.close.length || candles.low.length !== candles.close.length) return { ok: false };
+  if (!isDemo && !(await chartAdmin())) return { ok: false };
+  return { ok: true, tight: tight(candles, cleanTight(params)) };
 }
 
 /** DVRS with a member's own average, on the line their chart already shows. Same access rules as the chart. */

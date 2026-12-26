@@ -132,6 +132,10 @@ export function palette(theme: ChartTheme) {
     rsiLevel: dark ? "#787b86" : "#9598a1",
     rsiOver: "rgba(242,54,69,0.18)",
     rsiUnder: "rgba(8,153,129,0.18)",
+    // Tight pivots
+    tpLine: dark ? "#5b8cff" : "#2962ff",
+    tightLine: dark ? "#d1d4dc" : "#434651",
+    tightZone: dark ? "rgba(91,140,255,0.22)" : "rgba(41,98,255,0.14)",
     // TTM Squeeze (the script's colours; its black dot is light grey on the dark theme)
     sqzUp: "#00bcd4",
     sqzUpFall: "#2962ff",

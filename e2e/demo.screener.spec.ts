@@ -363,9 +363,9 @@ test("the app opens on the chart with the latest GD Breakout stocks; Back return
   await page.goto("/?open=chart");
   await expect(page).toHaveURL(/\/chart\/(NSE|BSE)\/[^/?]+$/);
   // Next / previous step through that day's GD Breakout list.
-  const list = await page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_list") ?? "null"));
-  expect(list?.name).toBe("GD Breakout");
-  expect(list.items.length).toBeGreaterThan(1);
+  const list = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_list") ?? "null"));
+  await expect.poll(async () => (await list())?.name).toBe("GD Breakout");
+  expect((await list()).items.length).toBeGreaterThan(1);
   await page.goBack();
   await expect(page).toHaveURL(/localhost:\d+\/$/);
   // Back on the screener it stays there.

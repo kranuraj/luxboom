@@ -33,6 +33,8 @@ for (const theme of ["light", "dark"]) {
     await context.addCookies([{ name: "lb_theme", value: theme, url: baseURL! }]);
     await open(page);
     await page.getByRole("navigation", { name: "Stock lists" }).getByRole("button", { name: /Breakout/ }).click();
+    // The sample signals change with the date: open one that is on the list today.
+    await page.locator(".sp-row").first().click();
     await expect(page.locator('.sp-row[aria-current="true"]')).toBeVisible();
     expect(await wcag(page)).toEqual([]);
     await page.getByRole("toolbar", { name: "Chart toolbar" }).getByRole("button", { name: "Indicators" }).click();
