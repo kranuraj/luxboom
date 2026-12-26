@@ -23,7 +23,8 @@ export function ThemeStocks({ theme, period, periodLabel }: { theme: Theme; peri
   if (stocks.length === 0) return <p className="theme-missing">No stock data for this theme yet.</p>;
   return (
     <div className="theme-stocks-scroll">
-      <table className="theme-stocks">
+      {/* Roles by name: on phones the rows are laid out as blocks, which would otherwise stop being a table for screen readers. */}
+      <table className="theme-stocks of-theme" role="table">
         <caption className="sr-only">
           {theme.name}: {stocks.length} stocks, by return {PERIOD_WORDS[period]}
         </caption>
@@ -57,15 +58,15 @@ export function ThemeStocks({ theme, period, periodLabel }: { theme: Theme; peri
 function StockRow({ stock: s, period, big }: { stock: ThemeStock; period: ThemePeriod; big: number }) {
   const ret = s.ret[period];
   return (
-    <tr>
-      <td>
+    <tr role="row">
+      <td role="cell" className="c-stock">
         <Link className="theme-symbol" href={chartUrl("NSE", s.symbol)} prefetch={false} onClick={(e) => pickChart(e, "NSE", s.symbol)} title={`Open the ${s.symbol} chart`}>
           {s.symbol}
         </Link>
         <WatchStar demo={isDemo} exchange="NSE" symbol={s.symbol} />
         <span className="theme-company">{s.name}</span>
       </td>
-      <td className={`right num tone-${tone(ret)}`}>
+      <td role="cell" className={`c-move right num tone-${tone(ret)}`}>
         <span className="theme-stock-move">
           <span className="theme-stock-bar" aria-hidden="true">
             <span className={tone(ret)} style={{ width: `${Math.min(100, (Math.abs(ret ?? 0) / big) * 100)}%` }} />
@@ -73,14 +74,14 @@ function StockRow({ stock: s, period, big }: { stock: ThemeStock; period: ThemeP
           {pct(ret)}
         </span>
       </td>
-      <td>
+      <td role="cell" className="c-fit">
         <StockFit stock={s} />
       </td>
-      <td>
+      <td role="cell" className="c-order">
         <EmaOrder order={parseOrder(s.emaOrder)} />
       </td>
-      <td className={s.rsi != null && s.rsi >= 55 ? "right num metric-hot" : "right num"}>{s.rsi == null ? "—" : s.rsi.toFixed(1)}</td>
-      <td className="center">
+      <td role="cell" className={s.rsi != null && s.rsi >= 55 ? "c-rsi right num metric-hot" : "c-rsi right num"}>{s.rsi == null ? "—" : s.rsi.toFixed(1)}</td>
+      <td role="cell" className="c-above center">
         {s.above50 ? (
           <span className="theme-tick" title="Above its 50-day EMA">
             ✓<span className="sr-only">Above</span>
@@ -91,7 +92,7 @@ function StockRow({ stock: s, period, big }: { stock: ThemeStock; period: ThemeP
           </span>
         )}
       </td>
-      <td>
+      <td role="cell" className="c-marks">
         <span className="theme-marks">
           {s.dot && (
             <span className="theme-mark" title={`GD on ${shortDate(s.dot)}`}>

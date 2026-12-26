@@ -356,10 +356,6 @@
   overscroll-behavior-x: contain;
 }
 
-.timeline {
-  min-width: 660px;
-}
-
 .timeline-row {
   display: grid;
   grid-template-columns: 168px minmax(0, 1fr) 112px;
@@ -587,23 +583,20 @@
 }
 
 @media (max-width: 599px) {
-  /* Phones: name and strength stay pinned on the left; only the bars scroll. */
-  .timeline {
-    min-width: 600px;
-  }
-
-  .timeline-row {
-    grid-template-columns: 116px 78px minmax(0, 1fr);
-  }
+  /* Phones: name, strength, then the bars in what is left, so nothing scrolls sideways. */
+  .timeline-row { grid-template-columns: minmax(0, 94px) 66px minmax(0, 1fr); min-height: 48px; }
+  .timeline-score { font-size: 11px; letter-spacing: -0.02em; white-space: nowrap; }
+  .timeline-score strong { font-size: 13px; }
+  .timeline-name { padding: 0 6px 0 10px; }
+  .timeline-name button { line-height: 1.25; }
+  .timeline-track, .timeline-head .timeline-track { margin: 0 8px; }
+  .timeline-tick:nth-child(even):not(.today) { display: none; }
 
   .timeline-strength {
     order: 2;
-    position: sticky;
-    left: 116px;
-    z-index: 2;
     align-self: stretch;
     justify-content: center;
-    padding: 0 8px;
+    padding: 0 7px 0 4px;
     border-right: 1px solid var(--rule);
     background: var(--bg);
   }
@@ -677,8 +670,8 @@
 }
 
 /* The list: figures in columns on computers, two quiet lines on phones. */
-.theme-table { overflow: auto hidden; }
-.theme-head, .theme-row { display: grid; grid-template-columns: var(--cols); align-items: center; column-gap: 16px; min-width: var(--min, 0); }
+.theme-table { overflow: auto hidden; container-type: inline-size; }
+.theme-head, .theme-row { display: grid; --gap: clamp(8px, 1.27cqw, 16px); grid-template-columns: var(--cols); align-items: center; column-gap: var(--gap); min-width: var(--min, 0); }
 .theme-head { padding: 0 14px 10px; border-bottom: 1px solid var(--rule); font-size: 12px; font-weight: 550; color: var(--ink-3); }
 .theme-head .right, .theme-stocks .right { text-align: right; }
 .theme-head .center, .theme-stocks .center { text-align: center; }
@@ -1211,3 +1204,47 @@
 :root .theme-stocks .ema.stacked span[aria-hidden], :root .theme-stocks .ema.stacked .ema-sep { color: var(--tag-green-ink); }
 :root .theme-stocks .ema.near span[aria-hidden], :root .theme-stocks .ema.near .ema-sep { color: var(--ink); }
 :root .theme-stocks .ema.reversed span[aria-hidden], :root .theme-stocks .ema.reversed .ema-sep { color: var(--danger); }
+
+/* A theme's stocks fit their box, whatever its width: nothing to scroll sideways. First the spare room goes. */
+.theme-stocks-scroll { container-type: inline-size; }
+@container (max-width: 900px) {
+  .theme-stocks.of-theme { min-width: 0; }
+  .theme-stocks.of-theme :is(th, td) { padding-inline: 6px; }
+  .theme-stocks.of-theme :is(th, td):first-child { padding-left: 12px; }
+  .theme-stocks.of-theme .theme-company { max-width: 116px; }
+  .theme-stocks.of-theme .theme-stock-bar { width: 32px; }
+  .theme-stocks.of-theme .theme-stock-move { gap: 7px; }
+}
+/* Then, on phones, each stock is a block of three short lines with every reading in it, the move as a line under it. */
+@container (max-width: 690px) {
+  .theme-stocks.of-theme, .theme-stocks.of-theme :is(thead, tbody) { display: block; }
+  .theme-stocks.of-theme thead tr { display: flex; justify-content: space-between; border-bottom: 1px solid var(--rule); }
+  .theme-stocks.of-theme thead th { padding: 8px 12px; border: 0; }
+  .theme-stocks.of-theme thead th:nth-child(n + 3) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .theme-stocks.of-theme tbody tr {
+    position: relative; display: grid; grid-template: "stock marks move" auto "stock above rsi" auto "fit order order" auto / minmax(0, 1fr) auto auto;
+    align-items: center; gap: 3px 10px; padding: 10px 12px 12px; border-bottom: 1px solid var(--rule);
+  }
+  .theme-stocks.of-theme tbody tr:last-child { border-bottom: 0; }
+  .theme-stocks.of-theme tbody td, .theme-stocks.of-theme tbody td:first-child { display: block; padding: 0; border: 0; }
+  .theme-stocks.of-theme .c-stock { grid-area: stock; min-width: 0; }
+  .theme-stocks.of-theme .c-marks { grid-area: marks; text-align: right; }
+  .theme-stocks.of-theme .c-marks .theme-dash { display: none; }
+  .theme-stocks.of-theme .c-move { grid-area: move; font-size: 13.5px; }
+  .theme-stocks.of-theme .c-above { grid-area: above; text-align: right; font-size: 11.5px; color: var(--ink-3); white-space: nowrap; }
+  .theme-stocks.of-theme .c-above > span::after { content: " 50 EMA"; font-weight: 450; color: var(--ink-3); }
+  .theme-stocks.of-theme .c-rsi { grid-area: rsi; }
+  .theme-stocks.of-theme .c-rsi::before { content: "RSI "; font-size: 11.5px; font-weight: 450; color: var(--ink-3); }
+  .theme-stocks.of-theme .c-fit { grid-area: fit; margin-top: 4px; }
+  .theme-stocks.of-theme .c-order { grid-area: order; justify-self: end; margin-top: 4px; }
+  .theme-stocks.of-theme .theme-company { max-width: none; }
+  .theme-stocks.of-theme .theme-tag { padding-inline: 5px; }
+  .theme-stocks.of-theme .theme-stock-bar { position: absolute; left: 12px; right: 12px; bottom: -1px; width: auto; height: 2px; background: none; opacity: 0.6; }
+}
+
+/* The smallest phones: the Early list's reasons a little tighter. */
+@media (max-width: 380px) {
+  .setups-table th, .setups-table td { padding-inline: 4px; }
+  .setups-table .early-why { padding-inline: 4px; font-size: 10px; }
+  .setups-table .setup-theme, .setups-table .theme-symbol { font-size: 12px; }
+}
