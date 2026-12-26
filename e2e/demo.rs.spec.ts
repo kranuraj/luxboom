@@ -249,3 +249,18 @@ test("stock lists on a computer: every name, star and theme is a target of at le
     expect(off, tab).toBeLessThan(1);
   }
 });
+
+test("every page on a computer is as wide as its top bar, from the logo to the account picture", async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 963 });
+  const edges = (sel: string) => page.locator(sel).first().evaluate((e) => [Math.round(e.getBoundingClientRect().left), Math.round(e.getBoundingClientRect().right)]);
+  const widths = new Set<string>();
+  for (const [url, content] of [["/", ".today"], ["/?tab=dot", ".table-frame"], ["/?tab=scan", ".signal-tabs"], ["/profile", ".profile-grid"], ["/model-book", ".admin-hint"]]) {
+    await page.goto(url);
+    await expect(page.locator(content).first()).toBeVisible();
+    const [left] = await edges(".topbar a");
+    const [, right] = await edges(".topbar .menu > summary");
+    expect(await edges(content), url).toEqual([left, right]);
+    widths.add(`${left}-${right}`);
+  }
+  expect([...widths]).toHaveLength(1);
+});

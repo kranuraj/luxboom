@@ -3630,7 +3630,7 @@ html { scrollbar-gutter: stable; }
 /* The chart fills the window and never scrolls: no empty strip at its right edge. */
 html:has(.chart-page) { scrollbar-gutter: auto; }
 @media (min-width: 1120px) {
-  body:has(.screener-main) .wrap { max-width: 1200px; }
+  :root { --max: 1200px; }
 }
 /* Between tablet and wide: if the table still doesn't fit, it scrolls sideways (as on tablets). */
 .table-scroll[data-wide] { position: relative; overflow-x: auto; overscroll-behavior-x: contain; }
@@ -4086,7 +4086,7 @@ html:has(.chart-page) { scrollbar-gutter: auto; }
   .filters .view-toggle button { width: 38px; }
 }
 @media (min-width: 1360px) {
-  body:has(.screener-main) .wrap { max-width: 1320px; }
+  :root { --max: 1320px; }
 }
 
 /* The app's start screen (/open): white like the Android splash, so one flows into the other. */
