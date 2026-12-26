@@ -24,7 +24,7 @@ export function WatchTab({ demo }: { demo: boolean }) {
     <div className="watch-tab">
       {s.lists.length > 1 && <ScanPicker label="Watch lists" items={s.lists} value={list?.id ?? null} onPick={setActiveList} />}
       {items.length === 0 ? (
-        <p className="admin-hint">Your watch list is empty. Tap the star next to any stock to add it here.</p>
+        <p className="admin-hint watch-empty">Your watch list is empty. Tap the star next to any stock to add it here.</p>
       ) : (
         <ul className="watch-rows">
           {items.map((i) => (

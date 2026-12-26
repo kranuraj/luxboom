@@ -7,6 +7,7 @@ import type { ScreenerRow } from "@/components/AdminScreeners";
 import { setScreenerMembers } from "@/app/admin/screeners/actions";
 import { SiteFooter } from "@/components/SiteFooter";
 import { StockLogo } from "@/components/StockLogo";
+import { change, price } from "@/lib/figures";
 import { MiniChartGrid, useViewMode, ViewToggle } from "@/components/MiniChartGrid";
 import { pickChart } from "@/components/ChartPicker";
 import { PagePhoneNav } from "@/components/PagePhoneNav";
@@ -140,15 +141,15 @@ export function AdminScreenerDetail({ demo, id, lines }: { demo: boolean; id: nu
                         {h.symbol}
                       </Link>
                     </td>
-                    <td className="num">{h.info.close?.toLocaleString("en-IN") ?? "—"}</td>
-                    <td className={`num ${(h.info.chg ?? 0) > 0 ? "up" : (h.info.chg ?? 0) < 0 ? "down" : ""}`}>{h.info.chg == null ? "—" : `${h.info.chg > 0 ? "+" : ""}${h.info.chg.toFixed(2)}%`}</td>
+                    <td className="num">{price(h.info.close)}</td>
+                    <td className={`num ${(h.info.chg ?? 0) > 0 ? "up" : (h.info.chg ?? 0) < 0 ? "down" : ""}`}>{change(h.info.chg)}</td>
                     {vcp && (
                       <>
                         <td>
                           {h.info.weeks}W {h.info.t}T {h.info.depths?.map((d) => `${Math.round(d)}%`).join(" → ")}
                           {h.info.vol ? ` · BO ${h.info.vol}×V` : ""}
                         </td>
-                        <td className="num">{h.info.pivot?.toLocaleString("en-IN")}</td>
+                        <td className="num">{price(h.info.pivot)}</td>
                         <td className="num">{h.info.dry != null ? `${Math.round(h.info.dry * 100)}%` : "—"}</td>
                       </>
                     )}

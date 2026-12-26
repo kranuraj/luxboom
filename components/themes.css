@@ -162,7 +162,7 @@
 
 .stock-fit.is-fit .stock-fit-box.on {
   background: var(--green);
-  color: #fff;
+  color: var(--bg);
 }
 
 /* Signal timeline in an opened theme. */

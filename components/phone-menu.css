@@ -81,6 +81,8 @@
 /* The narrowest phones: Light and Dark in words only, so "Appearance" fits. */
 @media (max-width: 359px) {
   .pmenu-row .theme-switch svg { display: none; }
+  .pmenu-row { gap: 11px; padding-inline: 13px; }
+  .pmenu-row + .pmenu-row::before { left: 56px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .pmenu-waves path { animation: none; }

@@ -159,7 +159,7 @@
 
 .rs-bg.started {
   background: var(--green);
-  color: #fff;
+  color: var(--bg);
 }
 
 .rs-event {

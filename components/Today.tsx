@@ -256,7 +256,7 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
           <p className="td-hello">{greeting()}</p>
           <p className="td-date">
             {DAY.format(new Date(`${today}T00:00:00Z`))}
-            {session && session !== today && `. Last session ${shortDate(session)}`}
+            {session && session !== today && <>. <span className="td-session">Last session {shortDate(session)}</span></>}
           </p>
         </div>
         <button type="button" className="td-find" onClick={findStock}>

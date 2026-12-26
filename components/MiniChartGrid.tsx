@@ -552,7 +552,7 @@ function MiniCard({
         ) : res === "none" ? (
           <p className="mini-msg">No chart yet.</p>
         ) : (
-          <span className="mini-wait" aria-label="Loading" />
+          <span className="mini-wait" role="img" aria-label="Loading" />
         )}
       </div>
     </li>

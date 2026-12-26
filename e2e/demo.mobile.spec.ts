@@ -901,5 +901,30 @@ test("the Menu page: the card, the times, both tiles and every row, on any phone
     await menu.getByRole("radio", { name: "Dark" }).tap();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await menu.getByRole("radio", { name: "Light" }).tap();
+    // Closed before the next width: a reload rightly keeps an open Menu open.
+    await menu.getByRole("button", { name: /close/i }).tap();
+    await expect(menu).toBeHidden();
+  }
+});
+
+test("every stock list on a phone: a tap on the price opens the chart; the star, level with the name, only stars", async ({ page }) => {
+  for (const tab of ["dot", "breakout", "rt", "rs", "scan"]) {
+    await page.goto(`/?tab=${tab}`);
+    const row = page.locator("tbody tr").filter({ has: page.locator(".watch-star") }).first();
+    const off = await row.evaluate((r) => {
+      const name = document.createRange();
+      name.selectNodeContents([...r.querySelector("a.symbol, a.scr-stock")!.childNodes].at(-1)!);
+      const mid = (b: DOMRect) => b.top + b.height / 2;
+      return Math.abs(mid(name.getBoundingClientRect()) - mid(r.querySelector(".watch-star svg")!.getBoundingClientRect()));
+    });
+    expect(off, `${tab}: star level with the name`).toBeLessThan(1.5);
+    // A finger a little beside the star still finds it (a theme name right under it keeps its own taps).
+    const star = (await row.locator(".watch-star").boundingBox())!;
+    const was = await row.locator(".watch-star").getAttribute("aria-pressed");
+    await page.touchscreen.tap(star.x + star.width + 5, star.y + star.height / 2);
+    await expect(row.locator(".watch-star")).not.toHaveAttribute("aria-pressed", was!);
+    await expect(page).toHaveURL(new RegExp(`tab=${tab}`));
+    await row.locator("td", { hasText: /^₹?[\d,]+\.\d\d$/ }).first().tap();
+    await expect(page, tab).toHaveURL(/\/chart\//);
   }
 });

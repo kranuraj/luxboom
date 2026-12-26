@@ -3308,6 +3308,7 @@ label.sd-row.sd-check {
   color: #2962ff;
   box-shadow: inset 0 0 0 1.5px #2962ff;
 }
+.ct-draw-pick[aria-pressed="true"] > span { color: var(--ink); font-weight: 600; }
 .ct-draw-pick:disabled {
   opacity: 0.4;
 }

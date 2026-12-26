@@ -58,7 +58,10 @@
 .scr-stock:hover { text-decoration: underline; }
 @media (max-width: 600px) {
   .scr-add-row .button.primary { margin-left: 0; width: 100%; }
-  .scr-table th, .scr-table td { padding: 9px 8px; }
+  .scr-table { font-size: 13px; }
+  .scr-table th, .scr-table td { padding: 9px 6px; }
+  .scr-table th:first-child, .scr-table td:first-child { padding-left: 10px; }
+  .scr-table .scr-stock { gap: 6px; }
 }
 .scr-add h2 { margin: 0; }
 
@@ -78,3 +81,7 @@
 .scan-in button:hover { color: var(--ink); border-color: var(--rule-strong); }
 .scan-in button:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 @media (pointer: coarse) { .scan-in button { min-height: 32px; } }
+
+/* Like the other lists: a click anywhere on a row opens its chart. */
+.scr-table .scr-row { cursor: pointer; }
+@media (hover: hover) { .scr-table .scr-row:hover td { background: var(--bg-sub); } }
