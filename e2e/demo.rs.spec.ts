@@ -87,7 +87,6 @@ test("RS FnO chip narrows the results to F&O stocks", async ({ page }) => {
 });
 
 test("the filters stay on one line in the grid view, with a cross picked in the TS menu; Any clears it", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/?tab=rs");
   const group = page.getByRole("group", { name: "RS filters" });
   await (await openFilters(page)).getByRole("button", { name: /^TS – Trend Score$/ }).click();
@@ -160,10 +159,9 @@ test("Scan tab: In many scans lists stocks in two or more, and each scan opens f
 });
 
 test("LuxRS / DVRS: DVRS opens on stocks whose background just started, with its own conditions and the shared filters", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/?tab=rs");
   await expect(rows(page).first()).toBeVisible();
-  const filters = page.getByRole("dialog", { name: "Filters", exact: true });
+  const filters = page.locator(".lt-strip");
   const chip = page.getByRole("group", { name: "RS filters" }).getByRole("button", { name: /^RS indicator/ });
   const pick = async (name: string) => {
     await chip.click();
@@ -248,4 +246,19 @@ test("stock lists on a computer: every name, star and theme is a target of at le
     );
     expect(off, tab).toBeLessThan(1);
   }
+});
+
+test("every page on a computer is as wide as its top bar, from the logo to the account picture", async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 963 });
+  const edges = (sel: string) => page.locator(sel).first().evaluate((e) => [Math.round(e.getBoundingClientRect().left), Math.round(e.getBoundingClientRect().right)]);
+  const widths = new Set<string>();
+  for (const [url, content] of [["/", ".today"], ["/?tab=dot", ".table-frame"], ["/?tab=scan", ".signal-tabs"], ["/profile", ".profile-grid"], ["/model-book", ".admin-hint"]]) {
+    await page.goto(url);
+    await expect(page.locator(content).first()).toBeVisible();
+    const [left] = await edges(".topbar a");
+    const [, right] = await edges(".topbar .menu > summary");
+    expect(await edges(content), url).toEqual([left, right]);
+    widths.add(`${left}-${right}`);
+  }
+  expect([...widths]).toHaveLength(1);
 });

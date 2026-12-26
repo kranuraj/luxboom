@@ -27,7 +27,7 @@ export default defineConfig({
       name: "demo",
       testMatch: /demo\..*\.spec\.ts/,
       testIgnore: /demo\.mobile\.spec\.ts/,
-      use: { ...devices["Desktop Chrome"], baseURL: `http://localhost:${DEMO_PORT}` },
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, baseURL: `http://localhost:${DEMO_PORT}` },
     },
     {
       name: "demo-mobile",

@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { done, filters } from "./lists";
 
 // Filters, sort and search stay while the member moves around (lib/kept.ts).
-const chip = async (page: Page, name: string) => (await filters(page)).locator(".lt-toggle").filter({ hasText: name }).first();
+const chip = async (page: Page, name: string) => (await filters(page)).getByRole("button", { name: new RegExp(name) }).first();
 const symbols = (page: Page) => page.locator("tbody .symbol");
 const open = async (page: Page, path: string) => {
   await page.goto(path);

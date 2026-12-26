@@ -3,11 +3,12 @@
 import { Check, Columns3Cog, ListFilter, X } from "lucide-react";
 import { useBackCloses } from "@/lib/back";
 import { shortDate } from "@/lib/dates";
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, type CSSProperties, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import "./list-tools.css";
 
-// Shared by every stock list: one Filters button, the filters in use beside it, and a Columns button.
+// Shared by every stock list: its filters (on a computer in the row itself, on a phone behind one Filters
+// button with the ones in use beside it) and a Columns button.
 
 const PHONE = "(max-width: 759px)";
 const watchPhone = (cb: () => void) => {
@@ -18,7 +19,7 @@ const watchPhone = (cb: () => void) => {
 const usePhone = () => useSyncExternalStore(watchPhone, () => window.matchMedia(PHONE).matches, () => false);
 
 /** A button whose panel hangs under it on a computer, and slides up from the bottom on a phone. */
-function Panel({ button, label, title, active, foot, children }: { button: ReactNode; label?: string; title: string; active?: boolean; foot?: ReactNode; children: ReactNode }) {
+function Panel({ button, label, title, active, wait, foot, children }: { button: ReactNode; label?: string; title: string; active?: boolean; /** Not yet known whether a computer needs it: only phones show it. */ wait?: boolean; foot?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ top: 0, left: 0 });
   const opener = useRef<HTMLButtonElement>(null);
@@ -80,6 +81,7 @@ function Panel({ button, label, title, active, foot, children }: { button: React
         type="button"
         className="chip lt-open"
         data-on={active || undefined}
+        data-wait={wait || undefined}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={label}
@@ -134,19 +136,24 @@ export const activeFilters = (rows: [on: unknown, label: string, clear: () => vo
 
 export function FilterPanel({ active, found, onClear, children }: { active: ActiveFilter[]; /** How many stocks match now. */ found?: number; onClear: () => void; children: ReactNode }) {
   const n = active.length;
-  return (
+  const phone = usePhone();
+  const { strip, more, behind } = useStrip(!phone);
+  const all = phone || more === null;
+  const count = all ? n : behind;
+  const panel = (
     <Panel
       title="Filters"
-      active={n > 0}
+      active={count > 0}
+      wait={!phone && more === null}
       button={
         <>
           <ListFilter size={15} strokeWidth={2} aria-hidden="true" />
-          Filters
-          {n > 0 && (
+          {all ? "Filters" : "More"}
+          {count > 0 && (
             <>
-              <span className="sr-only">{n} on</span>
+              <span className="sr-only">{count} on</span>
               <span className="lt-count" aria-hidden="true">
-                {n}
+                {count}
               </span>
             </>
           )}
@@ -168,9 +175,68 @@ export function FilterPanel({ active, found, onClear, children }: { active: Acti
       {children}
     </Panel>
   );
+  return (
+    <>
+      {!phone && (
+        <div ref={strip} className="lt-strip">
+          <InStrip.Provider value>{children}</InStrip.Provider>
+        </div>
+      )}
+      {(phone || more !== false) && panel}
+      {!phone && n > 0 && (
+        <button type="button" className="chip lt-wipe" aria-label="Clear all filters" title="Clear all filters" onClick={onClear}>
+          <X size={15} strokeWidth={2} aria-hidden="true" />
+        </button>
+      )}
+    </>
+  );
 }
 
-/** The filters in use, last in the row: a tap takes one off. */
+/** True for filters shown in the row itself, on a computer: shorter, their hints as tooltips. */
+const InStrip = createContext(false);
+export const useInStrip = () => useContext(InStrip);
+
+/**
+ * A computer's filters, always on one line. The ones that don't fit wrap out of sight; they are switched
+ * off there and a More button opens them all. `more`: whether it is needed (null until measured);
+ * `behind`: how many of the hidden ones are in use.
+ */
+function useStrip(on: boolean) {
+  const strip = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<{ more: boolean | null; behind: number }>({ more: null, behind: 0 });
+  const measure = useCallback(() => {
+    const box = strip.current;
+    if (!box?.clientWidth) return;
+    const items = [...box.querySelectorAll<HTMLElement>(".chip")];
+    const gap = parseFloat(getComputedStyle(box).columnGap) || 0;
+    // The room with and without the More button is the same sum, so the button never flips on and off.
+    const opener = box.parentElement?.querySelector<HTMLElement>(":scope > .lt-open:not([aria-label])");
+    const room = box.getBoundingClientRect().width + (opener?.offsetWidth ? opener.offsetWidth + gap : 0);
+    const need = items.reduce((w, i) => w + i.getBoundingClientRect().width + gap, -gap);
+    const top = items[0]?.offsetTop ?? 0;
+    let behind = 0;
+    for (const i of items) {
+      const hidden = i.offsetTop > top + 8;
+      i.inert = hidden;
+      if (hidden && (i.getAttribute("aria-pressed") === "true" || i.dataset.active === "true")) behind++;
+    }
+    const more = need > room + 0.5;
+    setState((s) => (s.more === more && s.behind === behind ? s : { more, behind }));
+  }, []);
+  // After every change: a menu's chip grows with its choice.
+  useLayoutEffect(measure);
+  useEffect(() => {
+    const box = strip.current;
+    if (!on || !box) return;
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(box);
+    document.fonts?.ready.then(measure);
+    return () => sizes.disconnect();
+  }, [on, measure]);
+  return { strip, ...state };
+}
+
+/** Phones: the filters in use, last in the row: a tap takes one off. (On a computer each filter shows it itself.) */
 export function ActiveFilters({ active }: { active: ActiveFilter[] }) {
   return (
     <>
@@ -198,6 +264,12 @@ export const FilterRow = ({ children }: { children: ReactNode }) => <div classNa
 
 /** One on / off filter, with what it means. */
 export function FilterToggle({ label, name, hint, on, onChange }: { label: string; /** For screen readers, when the label is short. */ name?: string; hint?: string; on: boolean; onChange: () => void }) {
+  if (useInStrip())
+    return (
+      <button type="button" className="chip" aria-pressed={on} aria-label={name ?? label} title={hint} onClick={onChange}>
+        {label}
+      </button>
+    );
   return (
     <button type="button" className="lt-toggle" aria-pressed={on} aria-label={name ?? label} title={hint} onClick={onChange}>
       <span className="lt-box" aria-hidden="true">

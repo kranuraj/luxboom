@@ -62,7 +62,7 @@ test("channel menu offers <4, 4, 3 and All, filters, and closes", async ({ page 
   await expect(page.getByRole("menu")).toBeVisible();
   await page.getByRole("heading", { level: 1 }).or(page.locator("body")).first().click({ position: { x: 5, y: 5 } });
   await expect(page.getByRole("menu")).toBeHidden();
-  await expect(page.getByRole("button", { name: "Remove filter: Channel 4" })).toBeVisible();
+  await expect(chip).toHaveText(/Channel 4/);
 
   await filters(page);
   await chip.click();
@@ -159,7 +159,8 @@ test("columns stay put when filters change the rows", async ({ page }) => {
     await page.getByRole("searchbox", { name: "Search stocks" }).fill("TA");
     await sameColumns(before);
     await page.getByRole("searchbox", { name: "Search stocks" }).fill("");
-    await page.getByRole("button", { name: "Remove filter: Channel 3" }).click();
+    await page.getByRole("button", { name: /^Channel/ }).click();
+    await page.getByRole("menuitemradio", { name: "All", exact: true }).click();
   }
 });
 
@@ -249,7 +250,7 @@ test("RT tab lists retests with status, trigger and inside candles; filters work
   // Tightest first; the Tight chip keeps scores of 60 or more.
   const scores = (await page.locator(".table-scroll .rt-tight").allInnerTexts()).map(Number);
   expect(scores).toEqual([...scores].sort((a, b) => b - a));
-  await page.locator(".lt-panel").getByRole("button", { name: "Tight", exact: true }).click();
+  await page.locator(".lt-strip").getByRole("button", { name: "Tight", exact: true }).click();
   for (const t of (await page.locator(".table-scroll .rt-tight").allInnerTexts()).map(Number)) expect(t).toBeGreaterThanOrEqual(60);
 });
 
