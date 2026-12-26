@@ -304,10 +304,10 @@
   font-size: 13px;
 }
 .ss-chg.up {
-  color: #089981;
+  color: var(--green);
 }
 .ss-chg.down {
-  color: #f23645;
+  color: var(--danger);
 }
 @media (max-width: 720px) {
   /* A sheet up from the bottom, the page dimmed above it. */

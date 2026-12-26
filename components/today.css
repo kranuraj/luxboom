@@ -198,3 +198,6 @@ body:has(.today) .topbar { background: var(--td-page); }
   .td-health > summary::before, .td-ring circle.on, .td-bar::before { animation: none; }
   .td-why svg, .td-new .td-row, .td-pick { transition: none; }
 }
+
+/* On a narrow phone the line breaks before "Last session", not inside its date. */
+.td-session { white-space: nowrap; }

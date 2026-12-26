@@ -3988,7 +3988,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               <span>Indicators</span>
             </button>
             {menu === "indicators" && !compact && (
-              <div className="ct-pop ct-ind" role="menu">
+              <div className="ct-pop ct-ind" role="group" aria-label="Indicators">
                 {indicatorItems}
               </div>
             )}

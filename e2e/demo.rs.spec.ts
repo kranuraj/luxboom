@@ -199,3 +199,27 @@ test("LuxRS / DVRS: DVRS opens on stocks whose background just started, with its
   await expect(filters.getByRole("button", { name: /^Avg ↑/ })).toHaveCount(0);
   await expect(filters.getByRole("button", { name: "FnO stocks only" })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("Scan tab: the pattern scans show their own columns, newest first, and 3 weeks tight the nearest to its high", async ({ page }) => {
+  await page.goto("/?tab=scan");
+  const pick = page.getByRole("group", { name: "Scans" });
+  const table = page.locator(".scr-table");
+  const column = (n: number) => table.locator(`tbody tr td:nth-child(${n})`).allTextContents();
+  for (const [name, heads] of [
+    ["Upside reversal", ["Day", "Under previous low", "Close in day's range", "Volume vs average"]],
+    ["Oops reversal", ["Day", "Under previous low", "Close in day's range", "Volume vs average"]],
+    ["10/20/50 reclaim", ["Day", "Close in day's range", "Volume vs average"]],
+  ] as const) {
+    await pick.getByRole("button", { name }).click();
+    await expect(table.locator("th").nth(3)).toHaveText("Day");
+    await expect(table.locator("th")).toHaveCount(3 + heads.length);
+    expect((await table.locator("th").allTextContents()).slice(3)).toEqual(heads);
+    const days = (await column(4)).map((d) => (d === "Today" ? 0 : parseInt(d)));
+    expect(days).toEqual([...days].sort((a, b) => a - b));
+  }
+  await pick.getByRole("button", { name: "3 weeks tight" }).click();
+  await expect(table.getByRole("columnheader", { name: "3-week high" })).toBeAttached();
+  const near = (await column(5)).map((v) => parseFloat(v));
+  expect(near.length).toBeGreaterThan(2);
+  expect(near).toEqual([...near].sort((a, b) => a - b));
+});

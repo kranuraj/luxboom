@@ -389,7 +389,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                 <tbody>
                   {visible.map((r) => {
                     return (
-                      <tr key={r.id} className="row" role="row">
+                      <tr key={r.id} className="row" role="row" onClick={(e) => pickChart(e, exchange, r.symbol, timeframe)}>
                         <td role="cell" className="c-mark">
                           <span className={`rt-mark ${r.status}`} title={r.status === "bounced" ? "Bounced" : "Retesting"} />
                         </td>

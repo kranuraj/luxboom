@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useKept, useKeptSearch } from "@/lib/kept";
 import { chartUrl } from "@/lib/chart/url";
 import { pickChart } from "@/components/ChartPicker";
+import { score } from "@/lib/figures";
 import { AdrPill } from "@/components/AdrPill";
 import { RsiPill } from "@/components/RsiPill";
 import { ArrowUpRight, Check, ChevronDown, Info, RotateCcw, Search, Share2 } from "lucide-react";
@@ -637,14 +638,14 @@ function RsRowView({ row, ltp, demo, tag, ratings, has, dv }: { dv: boolean; has
               <span className="rs-sym" aria-hidden="true">
                 {trendSymbol(row.ts)}
               </span>
-              {row.ts.toFixed(1)}
+              {score(row.ts)}
             </>
           )}
         </td>
       )}
       {has.has("ms") && (
         <td role="cell" className={`c-num rs-score ${scoreTone(row.ms)}`}>
-          {row.ms == null ? "—" : row.ms.toFixed(1)}
+          {row.ms == null ? "—" : score(row.ms)}
         </td>
       )}
       {has.has("m12") && (

@@ -875,3 +875,56 @@ test("a refresh keeps the place on every page, Themes too, even when its data co
     await page.evaluate(() => sessionStorage.clear());
   }
 });
+
+test("the Menu page: the card, the times, both tiles and every row, on any phone width", async ({ page }) => {
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto("/?tab=breakout");
+    await page.locator("tbody .watch-star[aria-pressed=false]").first().tap();
+    await page.getByRole("navigation", { name: "Sections" }).getByLabel("Menu", { exact: true }).tap();
+    const menu = page.getByRole("dialog", { name: "Menu" });
+    await expect(menu.getByText("Demo mode")).toBeVisible();
+    await expect(menu.getByText("Last update")).toBeVisible();
+    await expect(menu.getByRole("timer")).toHaveText(/\d/);
+    await expect(menu.getByRole("button", { name: "Watch list" })).toContainText(/\d stock/);
+    for (const [name, href] of [["Model Book", "/model-book"], ["Admin", "/admin"], ["Help", "/help"], ["Terms of use", "/terms"], ["Privacy", "/privacy"]])
+      await expect(menu.getByRole("link", { name })).toHaveAttribute("href", href);
+    await expect(menu.getByRole("button", { name: "Record a video" })).toBeVisible();
+    // Nothing is wider than the phone, and no label is cut.
+    expect(await menu.evaluate((m) => m.scrollWidth - m.clientWidth)).toBe(0);
+    expect(await menu.locator(".pmenu-label").evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent))).toEqual([]);
+    // The end clears the floating bar.
+    await menu.evaluate((m) => m.scrollTo(0, 9999));
+    const end = (await menu.locator(".pmenu-end").boundingBox())!;
+    const bar = (await page.locator(".pnav").boundingBox())!;
+    expect(end.y + end.height).toBeLessThanOrEqual(bar.y);
+    await menu.getByRole("radio", { name: "Dark" }).tap();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await menu.getByRole("radio", { name: "Light" }).tap();
+    // Closed before the next width: a reload rightly keeps an open Menu open.
+    await menu.getByRole("button", { name: /close/i }).tap();
+    await expect(menu).toBeHidden();
+  }
+});
+
+test("every stock list on a phone: a tap on the price opens the chart; the star, level with the name, only stars", async ({ page }) => {
+  for (const tab of ["dot", "breakout", "rt", "rs", "scan"]) {
+    await page.goto(`/?tab=${tab}`);
+    const row = page.locator("tbody tr").filter({ has: page.locator(".watch-star") }).first();
+    const off = await row.evaluate((r) => {
+      const name = document.createRange();
+      name.selectNodeContents([...r.querySelector("a.symbol, a.scr-stock")!.childNodes].at(-1)!);
+      const mid = (b: DOMRect) => b.top + b.height / 2;
+      return Math.abs(mid(name.getBoundingClientRect()) - mid(r.querySelector(".watch-star svg")!.getBoundingClientRect()));
+    });
+    expect(off, `${tab}: star level with the name`).toBeLessThan(1.5);
+    // A finger a little beside the star still finds it (a theme name right under it keeps its own taps).
+    const star = (await row.locator(".watch-star").boundingBox())!;
+    const was = await row.locator(".watch-star").getAttribute("aria-pressed");
+    await page.touchscreen.tap(star.x + star.width + 5, star.y + star.height / 2);
+    await expect(row.locator(".watch-star")).not.toHaveAttribute("aria-pressed", was!);
+    await expect(page).toHaveURL(new RegExp(`tab=${tab}`));
+    await row.locator("td", { hasText: /^₹?[\d,]+\.\d\d$/ }).first().tap();
+    await expect(page, tab).toHaveURL(/\/chart\//);
+  }
+});

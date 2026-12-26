@@ -16,8 +16,9 @@ import { DEFAULT_LOOKBACK_DAYS } from "@/lib/config";
 import { loadFno } from "@/lib/fno";
 import { LtpHead } from "@/components/LtpHead";
 import { useLiveOver } from "@/lib/live-prices";
+import { change, price } from "@/lib/figures";
 import { quoteOf } from "@/lib/live-shared";
-import { inManyScans, MANY, type Hit, type Level } from "@/lib/scans";
+import { inManyScans, inOrder, MANY, type Hit, type Level } from "@/lib/scans";
 import { useThemeTags } from "@/components/useThemeTags";
 import "./admin-screeners.css";
 
@@ -43,7 +44,7 @@ const daysAgo = (n?: number) => (!n ? "Today" : n === 1 ? "1 day ago" : `${n} da
 async function readHits(demo: boolean, pick: number, scans: Scan[]): Promise<Hit[]> {
   if (demo) {
     const { hits } = (await import("@/lib/sample-scans")).sampleScans();
-    return pick === MANY ? inManyScans(hits, scans) : hits.filter((h) => h.screener_id === pick);
+    return pick === MANY ? inManyScans(hits, scans) : hits.filter((h) => h.screener_id === pick).sort(inOrder);
   }
   const sb = createClient();
   if (pick === MANY) {
@@ -59,11 +60,11 @@ async function readHits(demo: boolean, pick: number, scans: Scan[]): Promise<Hit
   }
   const { data, error } = await sb.from("screener_hits").select("symbol,exchange,info").eq("screener_id", pick).limit(500);
   if (error) throw error;
-  // Highest volume + gap up: today's first. Every scan: the biggest move first.
-  return ((data ?? []) as Hit[]).sort((a, b) => (a.info.level ? (a.info.days ?? 0) - (b.info.days ?? 0) : 0) || (b.info.chg ?? -Infinity) - (a.info.chg ?? -Infinity));
+  return ((data ?? []) as Hit[]).sort(inOrder);
 }
 
 /** Admins only: the screeners made in Admin → Settings → Screeners, one chip each, their stocks below. */
+
 export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: boolean; isAdmin?: boolean; showThemes?: boolean }) {
   const [scans, setScans] = useState<Scan[] | null>(null);
   const [pick, setPick] = useState<number | null>(null);
@@ -140,6 +141,9 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
   const lead = scan?.builtin === "luxlead";
   const st2 = scan?.builtin === "stage2";
   const vol = scan?.builtin === "volgap";
+  const turned = scan?.builtin === "upside" || scan?.builtin === "oops";
+  const daily = turned || scan?.builtin === "reclaim";
+  const tight = scan?.builtin === "tight3";
   const query = q.trim().toUpperCase();
   const shown = useMemo(
     () =>
@@ -300,11 +304,27 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
                     <th scope="col" className="num">Volume vs average</th>
                   </>
                 )}
+                {daily && (
+                  <>
+                    <th scope="col">Day</th>
+                    {turned && <th scope="col" className="num" title="How far it went under the day before's low">Under previous low</th>}
+                    <th scope="col" className="num" title="100% is the day's high, 0% its low">Close in day&apos;s range</th>
+                    <th scope="col" className="num">Volume vs average</th>
+                  </>
+                )}
+                {tight && (
+                  <>
+                    <th scope="col" className="num" title="The highest price of the three tight weeks">3-week high</th>
+                    <th scope="col" className="num">To the high</th>
+                    <th scope="col" className="num" title="Between the highest and the lowest of the three weekly closes">Closes within</th>
+                    <th scope="col" className="num" title="From the low of the 12 weeks before">Rise before</th>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody>
               {shown.map((h) => (
-                <tr key={`${h.exchange}:${h.symbol}`}>
+                <tr key={`${h.exchange}:${h.symbol}`} className="scr-row" onClick={(e) => pickChart(e, h.exchange, h.symbol)}>
                   <td>
                     <Link className="scr-stock" href={`/chart/${h.exchange}/${encodeURIComponent(h.symbol)}`} prefetch={false} onClick={(e) => pickChart(e, h.exchange, h.symbol)}>
                       <StockLogo symbol={h.symbol} size={20} />
@@ -314,13 +334,13 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
                     {h.exchange === "NSE" && themes.tag(h.symbol)}
                   </td>
                   {many && <td className="num">{h.scans?.length}</td>}
-                  <td className="num">{(quote(h)?.[0] ?? h.info.close)?.toLocaleString("en-IN") ?? "—"}</td>
-                  <td className={`num ${(chg(h) ?? 0) > 0 ? "up" : (chg(h) ?? 0) < 0 ? "down" : ""}`}>{chg(h) == null ? "—" : `${chg(h)! > 0 ? "+" : ""}${chg(h)!.toFixed(2)}%`}</td>
+                  <td className="num">{price(quote(h)?.[0] ?? h.info.close)}</td>
+                  <td className={`num ${(chg(h) ?? 0) > 0 ? "up" : (chg(h) ?? 0) < 0 ? "down" : ""}`}>{change(chg(h))}</td>
                   {many && (
                     <td>
                       <span className="scan-in">
                         {h.scans?.map((s) => (
-                          <button key={s.id} type="button" title={`Open ${s.name}`} onClick={() => setPick(s.id)}>
+                          <button key={s.id} type="button" title={`Open ${s.name}`} onClick={(e) => { e.stopPropagation(); setPick(s.id); }}>
                             {s.name}
                           </button>
                         ))}
@@ -332,13 +352,13 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
                       <td>
                         {h.info.weeks}W {h.info.t}T {h.info.depths?.map((d) => `${Math.round(d)}%`).join(" → ")}
                       </td>
-                      <td className="num">{h.info.pivot?.toLocaleString("en-IN")}</td>
+                      <td className="num">{price(h.info.pivot)}</td>
                     </>
                   )}
                   {lead && (
                     <>
                       <td>{daysAgo(h.info.days)}</td>
-                      <td className="num">{h.info.pivot?.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                      <td className="num">{price(h.info.pivot)}</td>
                       <td className="num">{h.info.base?.toFixed(1)}%</td>
                       <td className="num">{h.info.vol?.toFixed(1)}×</td>
                       <td className="num">{h.info.high52?.toFixed(1)}%</td>
@@ -359,6 +379,22 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
                       <td>{LEVELS.find(([l]) => l === h.info.level)?.[1] ?? "—"}</td>
                       <td className="num">{h.info.gap == null ? "—" : `${h.info.gap.toFixed(1)}%`}</td>
                       <td className="num">{h.info.vol == null ? "—" : `${h.info.vol.toFixed(1)}×`}</td>
+                    </>
+                  )}
+                  {daily && (
+                    <>
+                      <td>{daysAgo(h.info.days)}</td>
+                      {turned && <td className="num">{h.info.under == null ? "—" : `${Math.abs(h.info.under).toFixed(1)}%`}</td>}
+                      <td className="num">{h.info.range == null ? "—" : `${h.info.range}%`}</td>
+                      <td className="num">{h.info.vol == null ? "—" : `${h.info.vol.toFixed(1)}×`}</td>
+                    </>
+                  )}
+                  {tight && (
+                    <>
+                      <td className="num">{price(h.info.pivot)}</td>
+                      <td className="num">{h.info.to == null ? "—" : h.info.to <= 0 ? "Above it" : `${h.info.to.toFixed(1)}%`}</td>
+                      <td className="num">{h.info.tight == null ? "—" : `${h.info.tight.toFixed(1)}%`}</td>
+                      <td className="num">{h.info.rise == null ? "—" : `+${h.info.rise}%`}</td>
                     </>
                   )}
                 </tr>
