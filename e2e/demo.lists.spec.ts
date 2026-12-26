@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { done, filters } from "./lists";
+import { done, filters, named } from "./lists";
 
 // The stock lists show less at first; nothing they had may go missing. Computer and phone.
 const phone = (page: import("@playwright/test").Page) => page.viewportSize()!.width < 760;
@@ -12,7 +12,7 @@ const LISTS = {
     columns: ["Retest", "Breakout", "LTP", "Trigger", "Stop", "From EMA", "Tight", "Setup", "EMA order", "ADR %", "RSI"],
   },
   rs: {
-    filters: [/ – Trend Score$/, / – Momentum Score$/, / – RS Rating$/, /^RS NH/, /^RS > P/, /^BG ↑/, /^BG –/, "FnO stocks only", "Stacked EMAs", "RSI 70+", "Themes"],
+    filters: [/Trend Score/, /Momentum Score/, /RS Rating/, /^RS NH/, /^RS > P/, /^BG ↑/, /^BG( –| Bullish)/, /^FnO/, "Stacked EMAs", "RSI 70+", "Themes"],
     columns: ["LTP", "Trend", "Mom.", "RS", "1M", "3M", "6M", "9M", "Days", "TT", "RS NH", "RS > P", "Background", "Day vs mkt", "52W High", "EMA order", "Vol", "ADR %", "RSI"],
   },
 } as const;
@@ -28,7 +28,7 @@ for (const [tab, want] of Object.entries(LISTS)) {
     expect(await page.locator(".table-scroll table").evaluate((t) => t.getBoundingClientRect().width - t.parentElement!.clientWidth)).toBeLessThanOrEqual(1);
 
     const panel = await filters(page);
-    for (const name of want.filters) await expect(panel.getByRole("button", { name, exact: typeof name === "string" })).toBeAttached();
+    for (const name of want.filters) await expect(panel.getByRole("button", { name: typeof name === "string" ? named(name) : name }).first()).toBeAttached();
     await done(page);
 
     const columns = page.getByRole("button", { name: "Columns", exact: true });
@@ -59,7 +59,7 @@ test("a filter in use shows beside the button and comes off with a tap", async (
   // The panel's own count: long lists draw a page of rows at a time.
   const found = async () => parseInt(await panel.locator(".lt-found").innerText());
   const all = await found();
-  await panel.getByRole("button", { name: "FnO", exact: true }).click();
+  await panel.getByRole("button", { name: named("FnO") }).click();
   await panel.getByRole("button", { name: "Stacked EMAs" }).click();
   await expect.poll(found).toBeLessThan(all);
   await done(page);
@@ -97,10 +97,10 @@ test("Scan: every filter is there, with the ones a scan adds", async ({ page }) 
   await page.goto("/?tab=scan");
   await expect(page.locator(".scr-table tbody tr").first()).toBeVisible();
   const panel = await filters(page);
-  for (const name of ["GD", "GD Breakout", "Stacked EMAs", "RSI 70+", "FnO", "Strong themes", "Themes"]) await expect(panel.getByRole("button", { name, exact: true })).toBeAttached();
+  for (const name of ["GD", "GD Breakout", "Stacked EMAs", "RSI 70+", "FnO", "Strong themes", "Themes"]) await expect(panel.getByRole("button", { name: named(name) }).first()).toBeAttached();
   await done(page);
   await page.getByRole("button", { name: "In many scans" }).click();
-  for (const name of ["3+ scans", "4+ scans"]) await expect((await filters(page)).getByRole("button", { name, exact: true })).toBeAttached();
+  for (const name of ["3+ scans", "4+ scans"]) await expect((await filters(page)).getByRole("button", { name: named(name) })).toBeAttached();
 });
 
 test("on a computer every list has its filters in the row, always on one line", async ({ page }) => {
@@ -155,4 +155,28 @@ test("on small phones no list is wider than the screen, with filters on and the 
       await done(page);
     }
   }
+});
+
+test("Strength on a phone: the table / charts switch shows whole beside the filters", async ({ page }) => {
+  test.skip(!phone(page), "phones");
+  for (const width of [360, 390, 412]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/?tab=rs");
+    const toggle = page.locator(".rs-filters .view-toggle");
+    await expect(toggle).toBeVisible();
+    expect(await toggle.evaluate((t) => t.getBoundingClientRect().right), `${width}`).toBeLessThanOrEqual(width);
+  }
+});
+
+test("an empty watch list offers the breakouts and the search; the status bar follows the theme", async ({ page, context, baseURL }) => {
+  test.skip(!phone(page), "phones");
+  await context.addCookies([{ name: "lb_theme", value: "dark", url: baseURL! }]);
+  await page.goto("/?tab=watch");
+  await expect(page.getByRole("heading", { name: "Your watch list is empty" })).toBeVisible();
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#0f1115");
+  await page.getByRole("button", { name: "Search a stock" }).tap();
+  await expect(page.getByRole("dialog", { name: "Search stocks" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "See today's breakouts" }).tap();
+  await expect(page).toHaveURL(/tab=breakout/);
 });

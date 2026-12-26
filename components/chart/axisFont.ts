@@ -8,7 +8,7 @@ type Internal = Chart & { getDrawPaneById(id: string): { getAxisComponent(): { g
 const HOOKED = Symbol("lbAxisFont");
 const INK = Symbol("lbAxisInk");
 
-export function boldEveryOtherPrice(chart: Chart, box: HTMLElement, panes: string[], ink: () => string) {
+export function boldEveryOtherPrice(chart: Chart, box: HTMLElement, panes: string[], ink: () => string, last?: () => number | undefined) {
   const c = chart as Internal;
   const rootBox = box.getBoundingClientRect();
   for (const id of panes) {
@@ -30,6 +30,13 @@ export function boldEveryOtherPrice(chart: Chart, box: HTMLElement, panes: strin
           const v = Number(String(text).replace(/,/g, ""));
           const ticks = c.getDrawPaneById?.(id)?.getAxisComponent().getTicks() ?? [];
           const step = ticks.length > 1 ? Math.abs(Number(ticks[1].value) - Number(ticks[0].value)) : 0;
+          // A label behind the last-price tag would stick out beside it, so the tag stands alone.
+          const now = id === "candle_pane" ? last?.() : undefined;
+          if (now != null && Number.isFinite(v)) {
+            const at = (value: number) => (c.convertToPixel({ value }, { paneId: id }) as { y?: number }).y;
+            const [a, b] = [at(v), at(now)];
+            if (a != null && b != null && Math.abs(a - b) < 11) return;
+          }
           if (Number.isFinite(v) && step > 0) {
             const bold = Math.round(v / step) % 2 === 0;
             const font = ctx.font;

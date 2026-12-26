@@ -15,19 +15,19 @@ export type SearchLists = Record<SearchTab, SearchItem[]>;
 
 export const SEARCH_TABS: { id: SearchTab; label: string }[] = [
   { id: "all", label: "All" },
-  { id: "gd", label: "GD" },
-  { id: "gdb", label: "GD Breakout" },
-  { id: "rt", label: "RT" },
-  { id: "rs", label: "RS" },
+  { id: "gd", label: "Green Dot" },
+  { id: "gdb", label: "Breakout" },
+  { id: "rt", label: "Retest" },
+  { id: "rs", label: "Strength" },
 ];
 
-/** The tab matching a remembered list's name ("GD Breakout" → gdb). */
+/** The tab matching a remembered list's name ("GD Breakout" → gdb), by its short name or the one on the Stocks page. */
 export function tabForList(name: string | null | undefined): SearchTab {
   const n = (name ?? "").trim().toLowerCase();
   if (n === "gd breakout" || n === "breakout") return "gdb";
-  if (n === "gd") return "gd";
-  if (n === "rt") return "rt";
-  if (n === "rs") return "rs";
+  if (n === "gd" || n === "green dot") return "gd";
+  if (n === "rt" || n === "retest") return "rt";
+  if (n === "rs" || n === "strength") return "rs";
   return "all";
 }
 

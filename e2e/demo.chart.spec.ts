@@ -97,7 +97,7 @@ test("top toolbar: daily, weekly and monthly candles, chart types, and coming-so
 test("indicators can be switched off and stay off", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
-  await page.getByRole("menuitemcheckbox", { name: /LuxVol/ }).click();
+  await page.getByRole("checkbox", { name: /LuxVol/ }).click();
   await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS");
   await page.reload();
   await expect(chart(page).locator("canvas").first()).toBeVisible();
@@ -265,7 +265,7 @@ test("info table rows can be picked", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
   // The menu lists only the three indicators; table rows are in LuxBoom's settings.
-  await expect(page.getByRole("menuitemcheckbox")).toHaveCount(12); // the demo is an admin: Stage analysis too
+  await expect(page.getByRole("checkbox")).toHaveCount(12); // the demo is an admin: Stage analysis too
   await page.getByRole("button", { name: "LuxBoom settings" }).click();
   await page.getByRole("dialog", { name: "LuxBoom V5.02" }).getByRole("checkbox", { name: "Distance from EMA 10" }).check();
   const rows = () => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").boom?.tableRows);
@@ -357,7 +357,7 @@ test("stock search: opens on the list the chart came from, searches names, sugge
   await expect(tab.getByTestId("chart").locator("canvas").first()).toBeVisible();
   await tab.getByRole("button", { name: `${symbol} NSE, change stock` }).click();
   const search = tab.getByRole("dialog", { name: "Search stocks" });
-  await expect(search.getByRole("tab", { name: /GD Breakout/ })).toHaveAttribute("aria-selected", "true");
+  await expect(search.getByRole("tab", { name: /^Breakout/ })).toHaveAttribute("aria-selected", "true");
   await expect(search.getByRole("option", { name: new RegExp(symbol) }).first()).toBeVisible();
 
   // All, empty: suggestions, with this stock recently viewed.
@@ -590,8 +590,8 @@ test("snapshot: copy the chart image to the clipboard, or download it", async ({
 
 test("right panel: ticker only, and the up / down keys step through its stocks", async ({ page }) => {
   await open(page);
-  await page.getByRole("navigation", { name: "Stock lists" }).getByRole("button", { name: "GD Breakout" }).click();
-  const panel = page.getByRole("complementary", { name: "GD Breakout" });
+  await page.getByRole("navigation", { name: "Stock lists" }).getByRole("button", { name: "Breakout" }).click();
+  const panel = page.getByRole("complementary", { name: "Breakout" });
   const first = panel.locator(".sp-row").first();
   await expect(first).toBeVisible();
   await expect(panel.locator(".sp-tag")).toHaveCount(0);
@@ -614,7 +614,7 @@ test("the chart reaches the window's right edge: no empty strip beside the icons
 test("price action: its own indicator, on from the Indicators menu, each part switchable in its settings", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Price action" }).click();
+  await page.getByRole("checkbox", { name: "Price action" }).click();
   // Its own indicator: on and off apart from LuxBoom.
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").panels?.pac)).toBe(true);
   await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, Price action, LuxRS, LuxVol");
@@ -633,9 +633,9 @@ test("price action: its own indicator, on from the Indicators menu, each part sw
 test("menus close on a click elsewhere; indicator switches on the right strip", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
-  await expect(page.getByRole("menuitemcheckbox", { name: /LuxVol/ })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /LuxVol/ })).toBeVisible();
   await page.mouse.click(400, 300);
-  await expect(page.getByRole("menuitemcheckbox", { name: /LuxVol/ })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: /LuxVol/ })).toHaveCount(0);
 
   // Only starred indicators sit in the right strip.
   const strip = page.getByRole("group", { name: "Indicators" });
@@ -756,7 +756,7 @@ test("bar replay: pick a bar, step forward, play, and back to today", async ({ p
 
 test("switching stocks in place survives the page refreshing itself (no jump back to the first chart)", async ({ page }) => {
   await open(page);
-  await page.locator(".sp-rail").getByRole("button", { name: "GD Breakout" }).click();
+  await page.locator(".sp-rail").getByRole("button", { name: "Breakout" }).click();
   const rows = page.locator(".sp-panel .sp-row .sp-go");
   await rows.nth(0).click();
   await expect(page).not.toHaveURL(/RELIANCE/);
@@ -866,7 +866,7 @@ test.describe("touch", () => {
 test("LuxSuper can be turned on and is remembered", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Indicators" }).click();
-  await page.getByRole("menuitemcheckbox", { name: /LuxSuper/ }).click();
+  await page.getByRole("checkbox", { name: /LuxSuper/ }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lb_chart_prefs") ?? "{}").panels?.aura)).toBe(true);
   await page.keyboard.press("Escape");
   await page.screenshot({ path: "test-results/luxaura.png" });
@@ -1094,7 +1094,7 @@ test("split view: the other side loads on hover and shows a spinner until its ch
   const otherChart = page.frameLocator(".ct-other iframe").getByTestId("chart");
   await expect(otherChart).toHaveAttribute("aria-label", /with LuxBoom, LuxRS, LuxVol$/);
   await page.getByRole("button", { name: "Indicators" }).click();
-  await page.getByRole("menuitemcheckbox", { name: /LuxVol/ }).click();
+  await page.getByRole("checkbox", { name: /LuxVol/ }).click();
   await page.keyboard.press("Escape");
   await expect(otherChart).toHaveAttribute("aria-label", /with LuxBoom, LuxRS$/);
     // Click the other side, then its timeframe at the top: it changes, this side stays daily.

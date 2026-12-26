@@ -64,8 +64,8 @@ test("admins can keep several watch lists", async ({ page }) => {
 test("the right strip shows today's GD Breakout list, with stars", async ({ page }) => {
   await page.goto("/chart/NSE/RELIANCE");
   await expect(chart(page).locator("canvas").first()).toBeVisible();
-  await page.getByRole("navigation", { name: "Stock lists" }).getByRole("button", { name: "GD Breakout" }).click();
-  const panel = page.getByRole("complementary", { name: "GD Breakout" });
+  await page.getByRole("navigation", { name: "Stock lists" }).getByRole("button", { name: "Breakout" }).click();
+  const panel = page.getByRole("complementary", { name: "Breakout" });
   await expect(panel.locator(".sp-row").first()).toBeVisible();
   await expect(panel.getByRole("button", { name: /to watch list$/ }).first()).toBeVisible();
 });

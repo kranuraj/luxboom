@@ -122,7 +122,7 @@ export function StockWheel({ items, at, symbol, listName, onGo, onPeek, onOpenLi
           // translate3d + will-change: the glide runs on the graphics chip (smooth on phones).
           transform: `translate3d(0, ${y}px, 0)`,
           willChange: "transform, opacity",
-          opacity: Math.max(0, 1 - 0.6 * t - (Math.abs(y) > ROW ? 0.4 * (Math.abs(y) / ROW - 1) : 0)),
+          opacity: Math.max(0, 1 - 0.4 * t - (Math.abs(y) > ROW ? 0.6 * (Math.abs(y) / ROW - 1) : 0)),
           transition: settling ? `transform ${SETTLE_MS}ms cubic-bezier(.2,.8,.2,1), opacity ${SETTLE_MS}ms` : "none",
         };
         if (k === 0) {

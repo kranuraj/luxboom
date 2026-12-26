@@ -4,6 +4,7 @@ button.stock-theme-tag { border: 0; font-family: inherit; line-height: 1.6; curs
 button.stock-theme-tag:hover { text-decoration: underline; text-underline-offset: 2px; }
 button.stock-theme-tag:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 .theme-more { font-weight: 700; }
+.theme-way { margin-right: 3px; vertical-align: 0; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 720px) {
   .theme-tags { display: flex; }
 }

@@ -148,7 +148,7 @@ export function FilterPanel({ active, found, onClear, children }: { active: Acti
       button={
         <>
           <ListFilter size={15} strokeWidth={2} aria-hidden="true" />
-          {all ? "Filters" : "More"}
+          <span className="lt-name">{all ? "Filters" : "More"}</span>
           {count > 0 && (
             <>
               <span className="sr-only">{count} on</span>
@@ -264,21 +264,21 @@ export function FilterGroup({ title, children }: { title: string; children: Reac
 export const FilterRow = ({ children }: { children: ReactNode }) => <div className="lt-row">{children}</div>;
 
 /** One on / off filter, with what it means. */
-export function FilterToggle({ label, name, hint, on, onChange }: { label: string; /** For screen readers, when the label is short. */ name?: string; hint?: string; on: boolean; onChange: () => void }) {
+export function FilterToggle({ label, name, hint, on, onChange }: { label: string; /** For screen readers in the row, where the label is all there is. */ name?: string; hint?: string; on: boolean; onChange: () => void }) {
   if (useInStrip())
     return (
       <button type="button" className="chip" aria-pressed={on} aria-label={name ?? label} title={hint} onClick={onChange}>
         {label}
       </button>
     );
+  // Read out as it is written: the label, then what it means.
   return (
-    <button type="button" className="lt-toggle" aria-pressed={on} aria-label={name ?? label} title={hint} onClick={onChange}>
+    <button type="button" className="lt-toggle" aria-pressed={on} onClick={onChange}>
       <span className="lt-box" aria-hidden="true">
         {on && <Check size={13} strokeWidth={3} />}
       </span>
       <span className="lt-text">
-        <strong>{label}</strong>
-        {hint && <small>{hint}</small>}
+        <strong>{label}</strong> {hint && <small>{hint}</small>}
       </span>
     </button>
   );

@@ -20,6 +20,9 @@ export async function done(page: Page) {
   await expect(page.locator(".lt-panel")).toHaveCount(0);
 }
 
+/** A filter by its name: in the phone's panel, what it means is read after it. */
+export const named = (name: string) => new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( |$)`);
+
 /** Every column of every list, computer and phone. */
 export const COLUMNS = {
   breakout: ["gd", "breakout", "ltp", "ema", "vol", "delta", "adr", "rsi", "high"],

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -41,4 +41,23 @@ export function useModalFocus(open: boolean, ref: RefObject<HTMLElement | null>,
       if (opener && document.contains(opener)) opener.focus();
     };
   }, [open, ref, initial]);
+}
+
+/**
+ * A side sheet: the focus rules above, and Escape closes it wherever the focus is (a click on plain
+ * text inside the sheet leaves the focus on the page). Something inside that takes Escape for itself
+ * (a colour picker) stops the key there.
+ */
+export function useSheet(open: boolean, ref: RefObject<HTMLElement | null>, onClose: () => void, initial?: RefObject<HTMLElement | null>) {
+  useModalFocus(open, ref, initial);
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && close.current();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 }
