@@ -4,7 +4,7 @@ import { filters } from "./lists";
 // Themes beside stocks, the Themes filter, a theme's stock list, and themes on the chart. Both sizes.
 const tags = (page: Page) => page.locator(".row .stock-theme-tag");
 const symbols = (page: Page) => page.locator("tbody .symbol");
-const chip = (page: Page) => page.locator(".lt-panel .chip-menu").filter({ hasText: /^Themes/ });
+const chip = (page: Page) => page.locator(".lt-panel .chip-menu, .lt-strip .chip-menu:not([inert])").filter({ hasText: /^Themes/ });
 const panel = (page: Page) => page.locator(".theme-panel [role='dialog']");
 const tagNames = async (page: Page) => (await tags(page).allInnerTexts()).map((t) => t.replace(/\s\+\d+$/, ""));
 
@@ -45,7 +45,7 @@ for (const tab of ["dot", "breakout", "rt", "rs"]) {
     await page.keyboard.press("Escape");
     await expect(pop).toHaveCount(0);
     await page.reload();
-    await expect(page.locator(".lt-active")).toContainText([`not ${name}`]);
+    await expect(page.locator(".lt-active, .lt-strip .chip-menu").filter({ hasText: `not ${name}`, visible: true })).toBeVisible();
     await expect.poll(() => tagNames(page)).not.toContain(name);
     await filters(page);
     await chip(page).click();

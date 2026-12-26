@@ -19,6 +19,32 @@
 .lt-active:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .filters .chips { align-items: center; }
 
+/* ── Computers: the filters in the row itself, always on one line ── */
+.lt-strip, .lt-wipe { display: none; }
+@media (min-width: 760px) {
+  .lt-open[data-wait], .lt-active { display: none; }
+  .filters:has(.lt-strip) { flex-wrap: nowrap; }
+  :root .filters:has(.lt-strip) .search { flex: 0 1 140px; width: auto; min-width: 120px; max-width: 140px; }
+  :root .filters .chips:has(> .lt-strip) { flex: 1 1 0; flex-wrap: nowrap; gap: 5px; min-width: 0; }
+  .chips:has(> .lt-strip) > * { flex: none; }
+  /* The ones that don't fit wrap below the edge, out of sight. The padding leaves room for a focus ring. */
+  .chips > .lt-strip { flex: 1 1 0; display: flex; flex-wrap: wrap; gap: 14px 5px; min-width: 0; height: 42px; margin: -3px; padding: 3px; overflow: hidden; }
+  .lt-strip .lt-group, .lt-strip .lt-row { display: contents; }
+  .lt-strip h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :root .filters .chips:has(> .lt-strip) .chip { height: 36px; padding: 0 9px; }
+  :root .filters .chips:has(> .lt-strip) .view-toggle { height: 36px; }
+  :root .filters .chips:has(> .lt-strip) .view-toggle button { width: 36px; }
+  /* A long theme name is cut short, so choosing one never pushes its own chip out of the row. */
+  .lt-strip .theme-pick-label { max-width: 84px; }
+  /* Columns and Share are icons there, their names as tooltips: the room is for the filters. */
+  .chips:has(> .lt-strip) .lt-word { display: none; }
+  .lt-wipe { display: inline-flex; justify-content: center; }
+  /* Strength has its own Reset, back to its usual filter: one button at a time. */
+  .chips:has(> .rs-clear) > .lt-wipe { display: none; }
+  :root .filters .lt-wipe { width: 34px; padding: 0; border-color: transparent; box-shadow: none; background: none; color: var(--ink-3); }
+  :root .filters .lt-wipe:hover { background: var(--bg-sub); color: var(--ink); }
+}
+
 /* ── The panel ── */
 .lt-panel {
   position: fixed; z-index: 80; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--rule); border-radius: 14px;

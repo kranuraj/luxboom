@@ -51,6 +51,7 @@ for (const [tab, want] of Object.entries(LISTS)) {
 }
 
 test("a filter in use shows beside the button and comes off with a tap", async ({ page }) => {
+  test.skip(!phone(page), "phones");
   await page.goto("/?tab=dot");
   const rows = page.locator("tbody .symbol");
   await expect(rows.first()).toBeVisible();
@@ -80,6 +81,8 @@ test("hiding the sorted column takes its sort off; Escape closes a menu first, t
   await expect(page.locator(".table-scroll [data-sort=adr]")).toHaveCount(0);
   await expect(page.locator(".table-scroll th[aria-sort=descending]")).toHaveCount(0);
   await done(page);
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await expect(page.getByRole("button", { name: "More", exact: true })).toBeVisible();
   const panel = await filters(page);
   await panel.getByRole("button", { name: /^Channel/ }).click();
   await expect(panel.getByRole("menu")).toBeVisible();
@@ -90,7 +93,7 @@ test("hiding the sorted column takes its sort off; Escape closes a menu first, t
   await expect(panel).toHaveCount(0);
 });
 
-test("Scan: every filter is in the panel, with the ones a scan adds", async ({ page }) => {
+test("Scan: every filter is there, with the ones a scan adds", async ({ page }) => {
   await page.goto("/?tab=scan");
   await expect(page.locator(".scr-table tbody tr").first()).toBeVisible();
   const panel = await filters(page);
@@ -98,6 +101,46 @@ test("Scan: every filter is in the panel, with the ones a scan adds", async ({ p
   await done(page);
   await page.getByRole("button", { name: "In many scans" }).click();
   for (const name of ["3+ scans", "4+ scans"]) await expect((await filters(page)).getByRole("button", { name, exact: true })).toBeAttached();
+});
+
+test("on a computer every list has its filters in the row, always on one line", async ({ page }) => {
+  test.skip(phone(page), "computer layout");
+  for (const tab of ["dot", "breakout", "rt", "rs", "scan"]) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/?tab=${tab}`);
+    await expect(page.locator("tbody tr").first()).toBeVisible();
+    const more = page.getByRole("button", { name: /^More/ });
+    for (const width of [1728, 1440, 1366, 1280, 1024, 800]) {
+      await page.setViewportSize({ width, height: 900 });
+      const row = () =>
+        page.locator(".filters").evaluate((f) => {
+          const chips = [...f.querySelectorAll<HTMLElement>(".lt-strip .chip")];
+          const seen = [...f.querySelectorAll<HTMLElement>(".search, .chips > *:not(.lt-strip)"), ...chips.filter((c) => !c.inert)].filter((e) => e.offsetWidth);
+          const mids = seen.map((e) => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; });
+          const more = [...f.querySelectorAll<HTMLElement>(".chips > .lt-open")].some((e) => e.offsetWidth && e.textContent!.startsWith("More"));
+          return { oneLine: Math.max(...mids) - Math.min(...mids) < 4, moreWhenNeeded: chips.some((c) => c.inert) === more, past: Math.max(...seen.map((e) => e.getBoundingClientRect().right)) - f.getBoundingClientRect().right > 1 };
+        });
+      await expect.poll(row, { message: `${tab} at ${width}` }).toEqual({ oneLine: true, moreWhenNeeded: true, past: false });
+      if (width >= 1360) await expect(more).toBeHidden();
+      if (width < 900) await expect(more).toBeVisible();
+    }
+  }
+});
+
+test("on a computer a filter shows it is on, and the cross clears them all", async ({ page }) => {
+  test.skip(phone(page), "computer layout");
+  await page.goto("/?tab=scan");
+  const rows = page.locator(".scr-table tbody tr");
+  await expect(rows.first()).toBeVisible();
+  const all = await rows.count();
+  const chip = page.locator(".lt-strip").getByRole("button", { name: "Stacked EMAs" });
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => rows.count()).toBeLessThan(all);
+  await page.setViewportSize({ width: 780, height: 800 });
+  await page.getByRole("button", { name: "Clear all filters" }).click();
+  await expect.poll(() => rows.count()).toBe(all);
+  await expect(page.getByRole("button", { name: "Clear all filters" })).toHaveCount(0);
 });
 
 test("on small phones no list is wider than the screen, with filters on and the panel open", async ({ page }) => {

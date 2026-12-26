@@ -1,15 +1,22 @@
 import { expect, type Page } from "@playwright/test";
 
-/** The Filters panel of a stock list, opened if it isn't. */
+/** A stock list's filters: on a computer the row itself, or the More panel when they don't all fit; on a phone the Filters panel, opened if it isn't. */
 export async function filters(page: Page) {
   const panel = page.getByRole("dialog", { name: "Filters", exact: true });
-  if (!(await panel.isVisible())) await page.getByRole("button", { name: /^Filters( \d+ on)?$/ }).click();
+  const button = page.getByRole("button", { name: /^(Filters|More)( \d+ on)?$/ });
+  if ((page.viewportSize()?.width ?? 0) >= 760) {
+    const strip = page.locator(".lt-strip");
+    await expect(strip.locator(".chip").first()).toBeVisible();
+    if (!(await panel.isVisible()) && !(await button.isVisible())) return strip;
+  }
+  if (!(await panel.isVisible())) await button.click();
   await expect(panel).toBeVisible();
   return panel;
 }
 
 export async function done(page: Page) {
-  await page.getByRole("button", { name: "Done", exact: true }).click();
+  const button = page.getByRole("button", { name: "Done", exact: true });
+  if ((page.viewportSize()?.width ?? 0) < 760 || (await button.isVisible())) await button.click();
   await expect(page.locator(".lt-panel")).toHaveCount(0);
 }
 

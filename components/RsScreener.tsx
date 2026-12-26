@@ -12,7 +12,7 @@ import { RsiPill } from "@/components/RsiPill";
 import { ArrowUpRight, Check, ChevronDown, Info, RotateCcw, Search, Share2 } from "lucide-react";
 import { Fragment, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { publishList } from "@/lib/chart/list";
-import { ActiveFilters, activeFilters, FilterGroup, FilterPanel, FilterRow, FilterToggle, type ListColumn, StockSub, useListColumns } from "@/components/ListTools";
+import { ActiveFilters, activeFilters, FilterGroup, FilterPanel, FilterRow, FilterToggle, type ListColumn, StockSub, useInStrip, useListColumns } from "@/components/ListTools";
 import { EmaOrder } from "@/components/EmaOrder";
 import { SortHead } from "@/components/SortHead";
 import { isStacked } from "@/lib/ema";
@@ -909,6 +909,7 @@ function ScoreMenu({
     else if (e.key === "Tab") setOpen(false);
   };
 
+  const brief = useInStrip();
   const marks = crosses.filter(([f]) => crossed.includes(f)).map(([, , mark]) => mark);
   const active = marks.length ? [scoreLabel(short, value) ?? short, ...marks].join(" ") : scoreLabel(short, value);
   const thresholds = options.filter(([, f]) => f.mode !== "between");
@@ -930,7 +931,7 @@ function ScoreMenu({
           setOpen((o) => !o);
         }}
       >
-        {active ?? label}
+        {active ?? (brief ? label.replace(" Score", "") : label)}
         <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />
       </button>
       {open && (

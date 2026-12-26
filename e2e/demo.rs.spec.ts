@@ -87,7 +87,6 @@ test("RS FnO chip narrows the results to F&O stocks", async ({ page }) => {
 });
 
 test("the filters stay on one line in the grid view, with a cross picked in the TS menu; Any clears it", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/?tab=rs");
   const group = page.getByRole("group", { name: "RS filters" });
   await (await openFilters(page)).getByRole("button", { name: /^TS – Trend Score$/ }).click();
@@ -160,10 +159,9 @@ test("Scan tab: In many scans lists stocks in two or more, and each scan opens f
 });
 
 test("LuxRS / DVRS: DVRS opens on stocks whose background just started, with its own conditions and the shared filters", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/?tab=rs");
   await expect(rows(page).first()).toBeVisible();
-  const filters = page.getByRole("dialog", { name: "Filters", exact: true });
+  const filters = page.locator(".lt-strip");
   const chip = page.getByRole("group", { name: "RS filters" }).getByRole("button", { name: /^RS indicator/ });
   const pick = async (name: string) => {
     await chip.click();
