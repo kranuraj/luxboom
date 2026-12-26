@@ -350,7 +350,7 @@
 
 /* The timeline: names pinned on the left, bars across, strength on the right. */
 .timeline-scroll {
-  overflow-x: auto;
+  overflow: auto hidden;
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   overscroll-behavior-x: contain;
@@ -677,7 +677,7 @@
 }
 
 /* The list: figures in columns on computers, two quiet lines on phones. */
-.theme-table { overflow-x: auto; }
+.theme-table { overflow: auto hidden; }
 .theme-head, .theme-row { display: grid; grid-template-columns: var(--cols); align-items: center; column-gap: 16px; min-width: var(--min, 0); }
 .theme-head { padding: 0 14px 10px; border-bottom: 1px solid var(--rule); font-size: 12px; font-weight: 550; color: var(--ink-3); }
 .theme-head .right, .theme-stocks .right { text-align: right; }
@@ -832,7 +832,7 @@
 .theme-stocks-scroll {
   /* Positioned, so screen-reader-only labels inside stay within the scroll area. */
   position: relative;
-  overflow-x: auto;
+  overflow: auto hidden;
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   background: var(--bg);

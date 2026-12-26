@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { backToPage } from "@/lib/back";
 import { playIcon } from "@/lib/motion";
+import "./glass.css";
 
 /** The phone's sections (bottom bar). "setups" is Stocks: the five lists, switched at the top. */
 export type PhoneSection = "today" | "setups" | "chart" | "themes" | "menu";
@@ -71,7 +72,8 @@ function backInstead(e: React.MouseEvent, id: PhoneSection) {
 }
 
 /**
- * Phones: the app's bottom bar, the open section's icon in a soft pill. Each item
+ * Phones: the app's bottom bar, a pane of glass with one highlight that slides to the open section and
+ * follows a finger drawn along the bar, opening the section it is let go on. Each item
  * is a button (`on`) or a link (`href`, from pages that aren't the screener, such as the chart).
  */
 export function PhoneNav({
@@ -148,6 +150,53 @@ export function PhoneNav({
     ...(showThemes ? [{ id: "themes" as const, label: "Themes", icon: (a: boolean) => <LayoutGrid size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> }] : []),
     { id: "menu", label: "Menu", icon: (a) => <Menu size={23} strokeWidth={a ? 2.2 : 1.8} aria-hidden="true" /> },
   ];
+  const bar = useRef<HTMLElement>(null);
+  const [under, setUnder] = useState<number | null>(null);
+  const drag = useRef<{ x: number; moving: boolean; over: number } | null>(null);
+  const dragged = useRef(false);
+  const at = items.findIndex((i) => i.id === (tapped ?? section));
+  const lift = () => {
+    drag.current = null;
+    setUnder(null);
+    bar.current?.removeAttribute("data-held");
+    bar.current?.style.removeProperty("--x");
+  };
+  const onDown = (e: React.PointerEvent) => {
+    bar.current?.setAttribute("data-live", "");
+    dragged.current = false;
+    if (e.pointerType !== "mouse" && e.isPrimary && !going) drag.current = { x: e.clientX, moving: false, over: -1 };
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    const nav = bar.current;
+    if (!d || !nav || !e.isPrimary) return;
+    if (!d.moving) {
+      if (Math.abs(e.clientX - d.x) < 10) return;
+      d.moving = true;
+      nav.setAttribute("data-held", "");
+      // A section that was only about to open waits for where the finger ends up.
+      clearTimeout(undo.current);
+      setTapped(null);
+    }
+    const r = nav.getBoundingClientRect();
+    const one = (r.width - 8) / items.length;
+    const x = Math.max(0, Math.min(r.width - 8 - one, e.clientX - r.left - 4 - one / 2));
+    nav.style.setProperty("--x", `${x}px`);
+    const over = Math.round(x / one);
+    if (over === d.over) return;
+    d.over = over;
+    setUnder(over);
+    playIcon(nav.querySelectorAll(".pnav-item > svg")[over], items[over].id);
+  };
+  const onUp = () => {
+    const d = drag.current;
+    lift();
+    if (!d?.moving) return;
+    dragged.current = true;
+    setTimeout(() => (dragged.current = false), 400);
+    // As a tap on that section; let go on the open one, nothing happens.
+    if (items[d.over] && items[d.over].id !== section) bar.current?.querySelectorAll<HTMLElement>(".pnav-item")[d.over]?.click();
+  };
   return (
     <>
     {going && (
@@ -155,14 +204,32 @@ export function PhoneNav({
         <span className="sr-only">Loading</span>
       </div>
     )}
-    <nav className="pnav" aria-label="Sections">
-      {items.map(({ id, label, icon }) => {
+    <nav
+      ref={bar}
+      className="pnav"
+      aria-label="Sections"
+      style={{ "--n": items.length, "--i": at } as React.CSSProperties}
+      onPointerDownCapture={onDown}
+      onPointerMove={onMove}
+      onPointerUp={onUp}
+      onPointerCancel={lift}
+      // The browser's own click after a drag belongs to where the finger landed, not where it was let go.
+      onClickCapture={(e) => {
+        bar.current?.setAttribute("data-live", "");
+        if (!dragged.current || !e.nativeEvent.isTrusted) return;
+        dragged.current = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    >
+      {at >= 0 && <span className="pnav-lens" aria-hidden="true" />}
+      {items.map(({ id, label, icon }, i) => {
         const active = (tapped ?? section) === id;
         const href = hrefs?.[id];
         const play = (e: React.SyntheticEvent) => {
           if (!active) playIcon(e.currentTarget.querySelector("svg"), id);
         };
-        const common = { className: "pnav-item", "aria-label": label, title: label, "aria-current": active ? ("page" as const) : undefined };
+        const common = { className: "pnav-item", "aria-label": label, title: label, "aria-current": active ? ("page" as const) : undefined, "data-under": under === i || undefined };
         return href ? (
           <Link
             key={id}

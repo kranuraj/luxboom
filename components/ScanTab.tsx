@@ -264,7 +264,7 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
       {hits === null && <div className="skeleton-row" />}
       {shown && shown.length > 0 && view === "grid" && <MiniChartGrid key={pick} tf="D" label={`${scan?.name ?? "Scan"} charts`} items={items} />}
       {shown && shown.length > 0 && view !== "grid" && (
-        <div className="scr-table-wrap">
+        <div key={pick} className="scr-table-wrap" onScroll={(e) => e.currentTarget.toggleAttribute("data-moved", e.currentTarget.scrollLeft > 2)}>
           <table className="scr-table">
             <thead>
               <tr>
