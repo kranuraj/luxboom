@@ -7,6 +7,7 @@ import { AllTools } from "./AllTools";
 import { openRecorder } from "@/components/Recorder";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
+import { applyTheme } from "@/lib/site-theme";
 import { useSheet } from "@/lib/use-modal-focus";
 import { ActionType, DomPosition, dispose, init, OverlayMode, type Chart, type KLineData, type OverlayCreate } from "klinecharts";
 import { CopyGuard } from "@/components/CopyGuard";
@@ -1653,7 +1654,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const ink = AXIS_INK[theme];
     raf = requestAnimationFrame(() => {
       if (!box) return;
-      boldEveryOtherPrice(chart, box, ["candle_pane", PANES.rs, PANES.dvrs, PANES.rsi, PANES.vol, PANES.sqz], () => ink);
+      boldEveryOtherPrice(chart, box, ["candle_pane", PANES.rs, PANES.dvrs, PANES.rsi, PANES.vol, PANES.sqz], () => ink, () => chart.getDataList().at(-1)?.close);
       chart.resize();
     });
     });
@@ -3336,8 +3337,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
   const flipTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    document.cookie = `lb_theme=${next}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+    applyTheme(next);
   };
 
   const boomOpt = (k: keyof Omit<BoomOptions, "emas" | "tableRows">) =>

@@ -3,8 +3,9 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useSlide } from "@/lib/motion";
+import { applyTheme, type SiteTheme } from "@/lib/site-theme";
 
-type Mode = "light" | "dark" | "system";
+type Mode = SiteTheme;
 
 const MODES: [Mode, string, typeof Sun][] = [
   ["light", "Light", Sun],
@@ -28,8 +29,7 @@ export function ThemeSwitch({ noSystem = false }: { noSystem?: boolean }) {
 
   const pick = (m: Mode) => {
     setMode(m);
-    document.documentElement.dataset.theme = m;
-    document.cookie = `lb_theme=${m}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+    applyTheme(m);
   };
 
   return (

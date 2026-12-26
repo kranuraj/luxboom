@@ -1,3 +1,4 @@
+import { BAR } from "@/lib/site-theme";
 import { Recorder } from "@/components/Recorder";
 import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
@@ -35,13 +36,25 @@ export const metadata: Metadata = {
   applicationName: "LuxBoom",
 };
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  themeColor: "#ffffff",
-  // Full screen on notched phones; the top bar and bottom tab bar pad themselves clear of the edges.
-  viewportFit: "cover",
-};
+export async function generateViewport(): Promise<Viewport> {
+  const saved = (await cookies()).get("lb_theme")?.value;
+  return {
+    width: "device-width",
+    initialScale: 1,
+    // The phone's status bar matches the page; a change of theme updates it in place (lib/site-theme.ts).
+    themeColor:
+      saved === "dark"
+        ? BAR.dark
+        : saved === "system"
+          ? [
+              { media: "(prefers-color-scheme: light)", color: BAR.light },
+              { media: "(prefers-color-scheme: dark)", color: BAR.dark },
+            ]
+          : BAR.light,
+    // Full screen on notched phones; the top bar and bottom tab bar pad themselves clear of the edges.
+    viewportFit: "cover",
+  };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // The browser reads the lists straight from the database: open that connection while the page loads.
