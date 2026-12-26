@@ -206,3 +206,34 @@ test("gainers: six on Today, all of them on their own page, and Back returns to 
   await page.getByRole("button", { name: "BSE", exact: true }).first().click();
   await expect(box).toHaveCount(0);
 });
+
+test("results and IPOs: the watch list's first, IPOs with their listing days, each opening the full list", async ({ page }) => {
+  const results = card(page, "Results this week");
+  await expect(results.getByRole("listitem").first()).toContainText("On your watch list");
+  const ipos = card(page, "IPO listings");
+  await expect(ipos.getByRole("listitem").first()).toContainText("Listing today");
+  await expect(ipos).toContainText("Expected");
+  await ipos.getByRole("button", { name: /All \d+/ }).click();
+  const full = page.getByRole("region", { name: "Results and IPOs" });
+  for (const h of ["IPOs", "Listing today", "Waiting to list", "Opening soon"]) await expect(full.getByRole("heading", { name: h, exact: true })).toBeVisible();
+  await full.getByRole("button", { name: "Results", exact: true }).click();
+  await expect(full.getByRole("link", { name: /RELIANCE/ })).toHaveAttribute("href", /^\/chart\/NSE\/RELIANCE/);
+  await expect(menu(page, "Today")).toHaveAttribute("aria-current", "page");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.goBack();
+  await expect(results).toBeVisible();
+});
+
+test("position size: shares for the risk set; capital stays on the device, and mistakes are named", async ({ page }) => {
+  const box = card(page, "Position size");
+  await box.getByLabel("Your capital").fill("500000");
+  await box.getByLabel("Buy price").fill("250");
+  await box.getByLabel("Stop loss").fill("240");
+  await expect(box.getByRole("status")).toContainText("500 shares");
+  await expect(box.getByRole("status")).toContainText("25% of your capital");
+  await expect(box.getByRole("status")).toContainText("lose about ₹5,000");
+  await box.getByLabel("Stop loss").fill("260");
+  await expect(box.getByRole("status")).toContainText("below the buy price");
+  await page.reload();
+  await expect(box.getByLabel("Your capital")).toHaveValue("5,00,000");
+});

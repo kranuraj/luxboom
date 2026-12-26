@@ -81,7 +81,7 @@ export default function HelpPage() {
           <h2 id="around">Finding your way</h2>
           <p>
             <strong>Today</strong> is the page you start on: how healthy the market is, what is new, the strongest themes, your watch list and the best
-            setups. At the end, Gainers are the day&apos;s biggest risers on NSE; stocks under ₹20, SME stocks and thinly traded ones are left out. Tap anything to open it in full. <strong>Stocks</strong> holds the five lists: Green Dot (GD), Breakout (GD Breakout), Retest (RT),
+            setups. Under them are companies about to report results (your watch list first), IPOs with their listing days (expected until NSE confirms them) and a position size helper, which works out how many shares keep a loss within your limit. At the end, Gainers are the day&apos;s biggest risers on NSE; stocks under ₹20, SME stocks and thinly traded ones are left out. Tap anything to open it in full. <strong>Stocks</strong> holds the five lists: Green Dot (GD), Breakout (GD Breakout), Retest (RT),
             Strength (RS) and Scans. <strong>Themes</strong> shows which groups of stocks lead, and <strong>Chart</strong> opens the chart you looked at last.
           </p>
           <p>
