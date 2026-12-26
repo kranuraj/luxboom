@@ -6,6 +6,7 @@ they confirm them.
 
 ## Needed now
 
+- [ ] **Tight leaders scan (built 26 Dec, on `next`):** run `supabase/tight-leaders.sql` in Supabase → SQL Editor (it ends with 1), then tell Claude ("tight leaders sql done"). Then it can be merged, and a scan by hand fills the list.
 - [x] (SQL ran and merged 26 Dec) **Four pattern scans (built 26 Dec):** run `supabase/pattern-scans.sql` in Supabase → SQL Editor (it ends with 4), then tell Claude ("pattern sql done"). Then it can be merged, and a scan by hand fills the lists.
 - [x] (live 25 Dec) **Model Book (built 25 Dec, on `next`):** run `supabase/model-book.sql` in Supabase → SQL Editor (it ends with 4), then tell Claude ("model book sql done"). It waits on `next` until then.
 - [x] (SQL ran and merged 25 Dec) **DVRS on the RS tab:** run `supabase/dvrs-screener.sql` in Supabase → SQL Editor (it ends with 18), then tell Claude ("dvrs sql done"). Then it can be merged, and a scan by hand fills in the numbers.
