@@ -177,3 +177,32 @@ test("a message at the top can be closed, and stays closed on every page", async
   await expect(page.locator("tbody .symbol").first()).toBeVisible();
   await expect(message).toHaveCount(0);
 });
+
+test("gainers: six on Today, all of them on their own page, and Back returns to Today", async ({ page }) => {
+  const box = card(page, /^(Today's gainers|Gainers on )/);
+  await expect(box.getByRole("link")).toHaveCount(6);
+  const first = (await box.locator(".td-name").first().innerText()).trim();
+  await box.getByRole("button", { name: /Top \d+/ }).click();
+  const list = page.getByRole("region", { name: "Top gainers" });
+  const rows = list.locator("tbody tr");
+  await expect(rows.first().locator(".gn-sym")).toHaveText(first);
+  const all = await rows.count();
+  expect(all).toBeGreaterThan(6);
+  // Biggest first, nothing falling.
+  const moves = (await list.locator("tbody .td-chg").allInnerTexts()).map((t) => parseFloat(t));
+  expect(moves).toEqual([...moves].sort((a, b) => b - a));
+  expect(moves.at(-1)).toBeGreaterThan(0);
+  await list.getByRole("button", { name: "Near 52-week high" }).click();
+  await expect.poll(() => rows.count()).toBeLessThan(all);
+  await expect(list.locator(".gn-near")).toHaveCount(await rows.count());
+  await expect(menu(page, "Today")).toHaveAttribute("aria-current", "page");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.goBack();
+  await expect(box).toBeVisible();
+  // Opened from its own address: the arrow leads to Today too.
+  await page.goto("/?tab=gainers");
+  await list.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(box).toBeVisible();
+  await page.getByRole("button", { name: "BSE", exact: true }).first().click();
+  await expect(box).toHaveCount(0);
+});

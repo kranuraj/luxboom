@@ -12,7 +12,9 @@ const cached = unstable_cache(
     const row = data as { day: string; as_of: string; prices: LiveQuotes["prices"] } | null;
     // Replaced between the two reads: thrown, so it isn't kept under the wrong time.
     if (!row || row.as_of !== asOf) throw new Error("live prices just changed");
-    return { day: row.day, asOf: row.as_of, prices: row.prices };
+    // Four figures a stock is all the lists use; the value traded stays here (lib/gainers-server.ts).
+    const prices = Object.fromEntries(Object.entries(row.prices).map(([s, q]) => [s, q.slice(0, 4) as LiveQuotes["prices"][string]]));
+    return { day: row.day, asOf: row.as_of, prices };
   },
   ["live-prices-v1"],
   { revalidate: 86_400 },

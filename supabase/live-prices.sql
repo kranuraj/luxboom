@@ -7,7 +7,7 @@ create table if not exists public.live_prices (
   day date not null,
   as_of timestamptz not null,
   stocks int not null,
-  -- {"RELIANCE": [last, change %, high, low], …}
+  -- {"RELIANCE": [last, change %, high, low, value traded in crore (main board only)], …}
   prices jsonb not null,
   updated_at timestamptz not null default now()
 );

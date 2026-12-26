@@ -1,4 +1,4 @@
-/* Phones: the Menu page. The member's card in their own waves, then quiet cards on the same page as Today. */
+/* Phones: the Menu page. Who is signed in, then quiet cards on the same page as Today. */
 .pmenu { display: none; }
 @media (max-width: 759px) {
   .pmenu {
@@ -18,22 +18,17 @@
   }
   .pmenu-close::after { content: ""; position: absolute; inset: -6px; }
 
-  .pmenu-pass {
-    position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template: auto 1fr / minmax(0, 1fr) auto; height: 188px;
-    padding: 18px 20px; border-radius: 26px; background: var(--deep); color: #fff; text-decoration: none;
-    box-shadow: 0 22px 40px -26px var(--deep); transition: transform 180ms var(--ease-out);
+  /* Who is signed in: one short row, with a plain grey circle as in the phone's own contacts. */
+  .pmenu-me { display: flex; align-items: center; gap: 14px; padding: 12px 16px 12px 14px; touch-action: manipulation; transition: transform 180ms var(--ease-out); }
+  .pmenu-face {
+    --bg: #7a808c; flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;
+    background: linear-gradient(#8f96a3, #646a76); color: #fff; font-size: 21px; font-weight: 600; letter-spacing: 0.01em;
   }
-  .pmenu-waves { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; }
-  .pmenu-waves path { animation: pmenu-swell 9s ease-in-out infinite alternate; }
-  .pmenu-waves g g:nth-child(even) path { animation-direction: alternate-reverse; animation-duration: 12s; }
-  @keyframes pmenu-swell { from { transform: translateX(-5px); } to { transform: translateX(5px); } }
-  .pmenu-brand { --ink: var(--deep); --bg: #fff; display: inline-flex; align-items: center; gap: 8px; align-self: start; color: var(--deep); font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
-  .pmenu-kind { align-self: start; padding: 4px 11px; border-radius: 999px; background: var(--deep); font-size: 12px; font-weight: 650; }
-  .pmenu-who { display: grid; gap: 1px; align-self: end; min-width: 0; }
+  .pmenu-face svg { --ink: #fff; }
+  .pmenu-who { flex: 1; display: grid; gap: 1px; min-width: 0; }
   .pmenu-who > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pmenu-who strong { font-size: 23px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
-  .pmenu-who span { font-size: 13.5px; opacity: 0.88; }
-  .pmenu-open { display: grid; place-items: center; align-self: end; justify-self: end; width: 34px; height: 34px; border-radius: 50%; background: rgb(255 255 255 / 0.18); }
+  .pmenu-who strong { font-size: 19px; font-weight: 650; letter-spacing: -0.018em; line-height: 1.3; }
+  .pmenu-kind { flex: none; margin-right: -6px; }
 
   .pmenu-card { position: relative; border: 0; border-radius: 22px; background: var(--td-card); box-shadow: var(--td-lift), inset 0 0 0 1px var(--td-line); color: var(--ink); font: inherit; text-align: left; text-decoration: none; }
   .pmenu-small { color: var(--ink-3); font-size: 13px; line-height: 1.35; }
@@ -71,7 +66,7 @@
   .pmenu-signout { color: var(--danger, #dc2626); }
   .pmenu-signout .pmenu-icon { background: color-mix(in srgb, currentColor 11%, transparent); color: inherit; }
 
-  .pmenu-pass:active, .pmenu-tile:active { transform: scale(0.98); }
+  a.pmenu-me:active, .pmenu-tile:active { transform: scale(0.98); }
   a.pmenu-row:active, button.pmenu-row:active { background: var(--td-well); }
   .pmenu :is(a, button):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .pmenu .pmenu-row:focus-visible { outline-offset: -3px; border-radius: 22px; }
@@ -83,7 +78,4 @@
   .pmenu-row .theme-switch svg { display: none; }
   .pmenu-row { gap: 11px; padding-inline: 13px; }
   .pmenu-row + .pmenu-row::before { left: 56px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pmenu-waves path { animation: none; }
 }

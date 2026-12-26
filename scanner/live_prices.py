@@ -89,7 +89,8 @@ def fetch(source) -> tuple[list[dict], int]:
 
 
 def compact(rows: list[dict], today: str) -> tuple[dict[str, list[float]], str]:
-    """{symbol: [last, change %, high, low]} for stocks traded today, and the newest price's time (IST)."""
+    """{symbol: [last, change %, high, low, value traded in crore]} for stocks traded today, and the newest
+    price's time (IST). The value is left out for SME stocks (sold in large lots) and when NSE gives none."""
     best: dict[str, tuple[int, list[float]]] = {}
     newest = ""
     for r in rows:
@@ -103,10 +104,14 @@ def compact(rows: list[dict], today: str) -> tuple[dict[str, list[float]], str]:
             continue
         if not (0 < low <= last <= high):  # not traded yet, or a broken row
             continue
+        quote = [last, chg, high, low]
+        value = r.get("value")
+        if rank < 3 and isinstance(value, (int, float)) and value > 0:
+            quote.append(round(value, 1))
         newest = max(newest, stamp)
         sym = r["symbol"]
         if sym not in best or rank < best[sym][0]:
-            best[sym] = (rank, [last, chg, high, low])
+            best[sym] = (rank, quote)
     return {s: v for s, (_, v) in sorted(best.items())}, newest
 
 
