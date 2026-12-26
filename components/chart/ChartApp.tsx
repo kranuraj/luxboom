@@ -61,7 +61,8 @@ import { attachFling, attachMousePan, attachPinch, attachTimeAxis, attachTouchPr
 import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
 import { AXIS_INK, chartStyles, cleanCandles, defaultCandles, palette, type CandleColors, TV_DOWN, TV_FONT, TV_UP, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
-import { ALL_TOOLS, bboxOf, circleHandles, smoothPath, rectHandles, emojiCorners, emojiSizeFor, cleanStyle, defaultStyle, DRAG_TOOLS, dropAxisMarks, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, textLineHeight, type DrawStyle, type SavedDrawing, type Tool, type ToolId } from "./tools";
+import { hasChip, measureBlock, MIN_WRAP, PAD_X, PAD_Y, fontOf, textBox, textLineHeight, WORDS, wordsAnchor, wordsLook } from "./words";
+import { ALL_TOOLS, bboxOf, circleHandles, smoothPath, rectHandles, emojiCorners, emojiSizeFor, cleanStyle, defaultStyle, DRAG_TOOLS, readyTools, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, textHandle, type DrawStyle, type SavedDrawing, type Tool, type ToolId } from "./tools";
 import "./chart.css";
 import { ThemeTagButton } from "@/components/ThemeTagButton";
 import { loadThemeNames, type ThemeIndex } from "@/lib/theme-tags";
@@ -597,10 +598,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   const [list, setList] = useState<ChartList | null>(null);
   const [textEdit, setTextEdit] = useState<{ id: string; value: string; fresh: boolean; original?: string } | null>(null);
   /** Where the in-place text editor sits (over the text's point) and how it looks. */
-  const [textAt, setTextAt] = useState<{ x: number; y: number; style: DrawStyle } | null>(null);
+  const [textAt, setTextAt] = useState<{ x: number; y: number; style: DrawStyle; /** Words on a drawing: which part of them sits at x, y, and how wide they may run. */ on?: { ax: number; ay: number; max: number } } | null>(null);
+  const editPad = textAt && hasChip(textAt.style) ? { x: PAD_X, y: PAD_Y } : { x: 2, y: 2 };
   const textRef = useRef<HTMLTextAreaElement>(null);
   /** The selected drawing's tool, look and lock, for the floating style bar. */
-  const [selInfo, setSelInfo] = useState<{ tool: ToolId; style: DrawStyle; locked: boolean } | null>(null);
+  const [selInfo, setSelInfo] = useState<{ tool: ToolId; style: DrawStyle; locked: boolean; words?: boolean } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [styleOf, setStyleOf] = useState<Panel | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -954,6 +956,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         if (e.overlay.name === "lbText") {
           const text = (e.overlay.extendData as { text?: string } | null)?.text ?? "";
           setTextEdit({ id: e.overlay.id, value: text, fresh: false, original: text });
+        } else if (WORDS.has(e.overlay.name) && !e.overlay.lock) {
+          // Lines, channels and shapes: double-click to write on them.
+          setSelected(e.overlay.id);
+          const text = (e.overlay.extendData as { text?: string } | null)?.text ?? "";
+          setTextEdit({ id: e.overlay.id, value: text, fresh: false, original: text });
         }
         return false;
       },
@@ -1157,7 +1164,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     if (!box) return;
     registerLuxIndicators();
     registerTextOverlay();
-    dropAxisMarks();
+    readyTools();
     const narrow = window.matchMedia("(max-width: 720px)").matches;
     const chart = init(box, {
       timezone: "UTC",
@@ -1929,7 +1936,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     } catch {
       // start again
     }
-    all[id] = st;
+    // How wide one text runs is its own, not the next one's.
+    const { wrap: _own, ...look } = st;
+    all[id] = look;
     writeLocal(TOOL_STYLES_KEY, JSON.stringify(all));
   };
   /** The Emoji tool asks which emoji first. */
@@ -2157,6 +2166,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       | { kind: "brush"; a: Pt; b: Pt; handles: Pt[]; pts: Pt[]; anchor: Pt }
       | { kind: "circle"; c: Pt; r: number; handles: Pt[] }
       | { kind: "emoji"; c: Pt; size: number; handles: Pt[] }
+      | { kind: "text"; left: number; pad: number; handles: Pt[] }
       | { kind: "points"; handles: Pt[] };
     let rs: { id: string; handle: number; g: Geo } | null = null;
     const main = () => chartRef.current?.getSize("candle_pane", DomPosition.Main) ?? null;
@@ -2218,18 +2228,27 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         const [a, b] = bboxOf(smoothPath(bp));
         return { kind: "brush", a, b, handles: rectHandles(a, b), pts: bp, anchor: P[0] };
       }
-      if (o.name === "lbText" || o.name === "lbAvwap" || o.name === "lbAvp") return null;
+      if (o.name === "lbText") {
+        const { text } = ext as { text?: string };
+        if (!text) return null;
+        const at = { x: P[0].x + (Number(ext.fx) || 0) * bar, y: P[0].y };
+        const st = ext.style ?? defaultStyle("lbText");
+        return { kind: "text", left: at.x + 2, pad: hasChip(st) ? PAD_X : 4, handles: [textHandle(at, text, st)] };
+      }
+      if (o.name === "lbAvwap" || o.name === "lbAvp") return null;
       // Lines and the rest: KLineCharts' own round handles at each point.
       return { kind: "points", handles: P };
     };
     const hit = (g: Geo, p: Pt) => {
       // Fingers get a wider invisible area around each handle than the mouse does.
       const touch = matchMedia("(pointer: coarse)").matches ? 22 : 7;
+      // A short text stays easy to drag: only its right end sets the width.
+      if (g.kind === "text") return p.x >= g.handles[0].x - 7 && p.x <= g.handles[0].x + touch && Math.abs(g.handles[0].y - p.y) <= touch ? 0 : -1;
       return g.handles.findIndex((h) => Math.abs(h.x - p.x) <= touch && Math.abs(h.y - p.y) <= touch);
     };
     // The mouse pointer over a handle: arrows that show which way it resizes.
     const BOX_CURSOR = ["nwse-resize", "nesw-resize", "nesw-resize", "nwse-resize", "ew-resize", "ew-resize", "ns-resize", "ns-resize"];
-    const cursorFor = (g: Geo, k: number) => (g.kind === "rect" || g.kind === "brush" ? BOX_CURSOR[k] : g.kind === "emoji" ? BOX_CURSOR[k] : g.kind === "circle" ? (k < 2 ? "ew-resize" : "ns-resize") : "move");
+    const cursorFor = (g: Geo, k: number) => (g.kind === "rect" || g.kind === "brush" ? BOX_CURSOR[k] : g.kind === "emoji" ? BOX_CURSOR[k] : g.kind === "circle" ? (k < 2 ? "ew-resize" : "ns-resize") : g.kind === "text" ? "ew-resize" : "move");
     const hover = (cx: number, cy: number) => {
       const id = selectedRef.current;
       const g = id && !toolRef.current ? geo(id) : null;
@@ -2298,6 +2317,13 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         const size = emojiSizeFor(Math.max(Math.abs(p.x - g.c.x), Math.abs(p.y - g.c.y)));
         const st = { ...(ext.style ?? defaultStyle("lbEmoji")), size };
         chart.overrideOverlay({ id: rs.id, styles: overlayStyles("lbEmoji", st), extendData: { ...ext, style: st } });
+        return;
+      }
+      if (g.kind === "text") {
+        // The lines break to fit the width it's dragged to.
+        const st = { ...(ext.style ?? defaultStyle("lbText")), wrap: Math.max(MIN_WRAP, Math.round(p.x - 2 - g.pad - g.left)) };
+        chart.overrideOverlay({ id: rs.id, extendData: { ...ext, style: st } });
+        setSelInfo((s) => (s ? { ...s, style: st } : s));
         return;
       }
       if (g.kind === "circle") {
@@ -2466,7 +2492,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       if (!o) continue;
       const ext = (o.extendData ?? {}) as { text?: string; emoji?: string; hidden?: boolean };
       const tool = ALL_TOOLS.find((t) => t.id === o.name);
-      const extra = o.name === "lbText" && ext.text ? `: ${ext.text.split("\n")[0].slice(0, 30)}` : o.name === "lbEmoji" && ext.emoji ? ` ${ext.emoji}` : "";
+      const extra = ext.text ? `: ${ext.text.split("\n")[0].slice(0, 30)}` : o.name === "lbEmoji" && ext.emoji ? ` ${ext.emoji}` : "";
       rows.push({ id, tool: o.name as ToolId, label: `${tool?.label ?? o.name}${extra}`, hidden: Boolean(ext.hidden), locked: Boolean(o.lock), selected: selected === id });
     }
     return rows.reverse();
@@ -2624,7 +2650,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const text = value.replace(/\s+$/, "").slice(0, 1000);
     const o = chart.getOverlayById(textEdit.id);
     const ext = { ...((o?.extendData as object | null) ?? {}), editing: false };
-    if (!text.trim()) {
+    if (o && o.name !== "lbText") {
+      // Words on a line or a shape: left empty, they go and the drawing stays.
+      chart.overrideOverlay({ id: textEdit.id, extendData: { ...ext, text: text.trim() ? text : undefined } });
+      if (text !== (textEdit.original ?? "")) scheduleSave();
+    } else if (!text.trim()) {
       if (textEdit.fresh) chart.removeOverlay(textEdit.id);
       else chart.overrideOverlay({ id: textEdit.id, extendData: ext });
     } else {
@@ -2645,8 +2675,26 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     if (!o || !main) return;
     const px = chart.convertToPixel(o.points[0], { paneId: "candle_pane" }) as { x?: number; y?: number };
     if (typeof px.x !== "number" || typeof px.y !== "number") return;
-    const ext = (o.extendData ?? {}) as { style?: DrawStyle };
+    const ext = (o.extendData ?? {}) as { style?: DrawStyle; fxs?: number[] };
     chart.overrideOverlay({ id: textEdit.id, extendData: { ...ext, editing: true } });
+    if (o.name !== "lbText") {
+      const st = ext.style ?? defaultStyle(o.name as ToolId);
+      const pts = o.points.map((q, k) => {
+        const c = chart.convertToPixel(q, { paneId: "candle_pane" }) as { x?: number; y?: number };
+        return { x: (c.x ?? 0) + (Number(ext.fxs?.[k]) || 0) * chart.getBarSpace(), y: c.y ?? 0 };
+      });
+      const at = wordsAnchor(o.name, pts, main, st);
+      if (!at) return;
+      const [cos, sin] = [Math.cos(at.angle), Math.sin(at.angle)];
+      const look = wordsLook(st, at);
+      setTextAt({
+        x: main.left + at.x + at.dx * cos - at.dy * sin,
+        y: main.top + at.y + at.dx * sin + at.dy * cos,
+        style: { ...st, color: look.color, fill: look.fill, fillOn: Boolean(look.fill), borderOn: false, wrap: undefined },
+        on: { ax: at.ax, ay: at.ay, max: Math.min(at.wrap ?? Infinity, main.width - 16) },
+      });
+      return;
+    }
     setTextAt({ x: main.left + px.x + (Number((ext as { fx?: number }).fx) || 0) * chart.getBarSpace(), y: main.top + px.y, style: ext.style ?? defaultStyle("lbText") });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [textEdit?.id]);
@@ -2657,6 +2705,17 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     el.focus();
     el.setSelectionRange(el.value.length, el.value.length);
   }, [textAt]);
+  // Words on a drawing are typed where they'll sit, but never past the chart's edge.
+  useLayoutEffect(() => {
+    const el = textRef.current;
+    const m = chartRef.current?.getSize("candle_pane", DomPosition.Main);
+    if (!el || !m || !textAt?.on) return;
+    const w = el.offsetWidth, h = el.offsetHeight;
+    const x = Math.max(m.left + 4, Math.min(textAt.x - textAt.on.ax * w, m.left + m.width - w - 4));
+    const y = Math.max(m.top + 4, Math.min(textAt.y - textAt.on.ay * h, m.top + m.height - h - 4));
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+  }, [textAt, textEdit?.value]);
 
   // The floating style bar follows the selection.
   useEffect(() => {
@@ -2664,9 +2723,25 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     if (!o || !ids.current.has(o.id)) return setSelInfo(null);
     const tool = o.name as ToolId;
     const st = cleanStyle((o.extendData as { style?: unknown } | null)?.style) ?? defaultStyle(tool);
-    setSelInfo({ tool, style: st, locked: Boolean(o.lock) });
+    setSelInfo({ tool, style: st, locked: Boolean(o.lock), words: Boolean((o.extendData as { text?: string } | null)?.text) });
     // Rechecked when the drawing in progress is finished (it's selected while being drawn).
-  }, [selected, tool]);
+  }, [selected, tool, textEdit?.id]);
+
+  /** Write on the selected drawing (or change what's written), or take the words off. */
+  const editWords = () => {
+    const o = selected ? chartRef.current?.getOverlayById(selected) : null;
+    if (!o) return;
+    const text = (o.extendData as { text?: string } | null)?.text ?? "";
+    setTextEdit({ id: o.id, value: text, fresh: false, original: text });
+  };
+  const removeWords = () => {
+    const chart = chartRef.current;
+    const o = selected ? chart?.getOverlayById(selected) : null;
+    if (!chart || !o) return;
+    chart.overrideOverlay({ id: o.id, extendData: { ...((o.extendData as object | null) ?? {}), text: undefined } });
+    setSelInfo((s) => (s ? { ...s, words: false } : s));
+    scheduleSave();
+  };
 
   const restyleSelected = (st: DrawStyle) => {
     const chart = chartRef.current;
@@ -2691,9 +2766,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     const extCopy = JSON.parse(JSON.stringify(o.extendData ?? {})) as { path?: number[] };
     if (xs.length === px.length && ys.length === px.length) {
       const ext = (o.extendData ?? {}) as { style?: DrawStyle; path?: number[] };
-      const sizePx = o.name === "lbEmoji" ? (ext.style?.size ?? 28) * 1.2 : o.name === "lbText" ? (ext.style?.size ?? 14) * 1.6 : 0;
-      const x0 = Math.min(...xs), x1 = Math.max(...xs) + sizePx;
-      let y0 = Math.min(...ys), y1 = Math.max(...ys) + sizePx;
+      const sizePx = o.name === "lbEmoji" ? (ext.style?.size ?? 28) * 1.2 : 0;
+      // A text runs right and down from its point.
+      const words = o.name === "lbText" ? textBox({ x: 0, y: 0 }, (o.extendData as { text?: string }).text ?? "Text", ext.style ?? defaultStyle("lbText")) : null;
+      const x0 = Math.min(...xs), x1 = Math.max(...xs) + (words?.x1 ?? sizePx);
+      let y0 = Math.min(...ys), y1 = Math.max(...ys) + (words?.y1 ?? sizePx);
       if (o.name === "circle" && px.length > 1) {
         const r = Math.hypot(xs[1] - xs[0], ys[1] - ys[0]);
         y0 = ys[0] - r;
@@ -4502,6 +4579,9 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               onChange={restyleSelected}
               onDelete={removeSelected}
               onClone={cloneSelected}
+              onWords={WORDS.has(selInfo.tool) && !selInfo.locked ? editWords : undefined}
+              words={selInfo.words}
+              onNoWords={removeWords}
               onAlert={selLevel ? () => newAlert(selLevel) : undefined}
               locked={selInfo.locked}
               onLock={lockSelected}
@@ -4512,20 +4592,21 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
               ref={textRef}
               className="ct-text-edit"
               aria-label="Text on the chart"
-              placeholder="Text"
+              placeholder={textAt.on ? "Add text" : "Text"}
               maxLength={1000}
-              rows={Math.max(1, textEdit.value.split("\n").length)}
+              rows={measureBlock(textEdit.value, textAt.style, textAt.style.wrap).lines.length}
               value={textEdit.value}
               style={{
-                // Border 1 + padding 2 puts the words where the chart draws them (its padding is 2).
-                left: textAt.x - 1,
-                top: textAt.y - 3,
-                fontFamily: TV_FONT,
+                // Border 1 + this padding puts the words where the chart draws them (2 px in from the point).
+                ...(textAt.on ? { maxWidth: textAt.on.max } : { left: textAt.x + 1 - editPad.x, top: textAt.y - 1 - editPad.y }),
+                ...(textAt.style.wrap ? { boxSizing: "content-box", width: textAt.style.wrap, minWidth: 0 } : {}),
+                padding: `${editPad.y}px ${editPad.x}px`,
+                borderRadius: hasChip(textAt.style) ? 6 : undefined,
                 color: textAt.style.color,
-                fontSize: textAt.style.size ?? 14,
-                fontWeight: textAt.style.weight ?? 400,
+                font: fontOf(textAt.style),
+                textAlign: textAt.style.align ?? (textAt.on ? "center" : "left"),
                 lineHeight: `${textLineHeight(textAt.style.size ?? 14)}px`,
-                background: textAt.style.fillOn ? textAt.style.fill : "transparent",
+                background: textAt.style.fillOn ? textAt.style.fill : textAt.on ? "color-mix(in srgb, var(--bg) 82%, transparent)" : "transparent",
               }}
               onChange={(e) => setTextEdit({ ...textEdit, value: e.target.value })}
               onKeyDown={(e) => {

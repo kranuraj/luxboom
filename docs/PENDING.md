@@ -163,14 +163,14 @@ they confirm them.
 
 - [ ] **Better drawing tools (owner, 26 Dec; remind them).** No new tools: more in each one we have, from a comparison
   with TradingView's. No SQL needed (drawings are saved as they are today). Order suggested; the owner picks:
-  1. [ ] **Words on drawings.** Type on a line (trend, horizontal, ray, arrow: left / middle / right, above / on / below),
+  1. [x] (Built 26 Dec, on `next`.) **Words on drawings.** Type on a line (trend, horizontal, ray, arrow: left / middle / right, above / on / below),
      inside a rectangle or circle (top / middle / bottom, left / centre / right) and on a channel; double-click to type.
      **Text as a chip:** background and border each with colour, rounded corners, padding, italic, alignment,
      wrap to a width.
   2. [ ] **Parallel channel, redone.** Shaded inside, dashed middle line on / off, ends stop at the points unless extended left /
      right, extra levels (25 / 75%, outside the channel), handles to change width or slope, words.
   3. [ ] **Lines.** Extend left / right, arrow ends, a small label with % change, bars, days and angle (always or only
-     when selected), middle point. Horizontal line: name beside the price, price tag on / off, distance from today's price.
+     when selected), middle point. Horizontal line: name and price tag on / off are built (26 Dec, on `next`); still open: distance from today's price.
   4. [ ] **Fib retracement.** Choose levels and their colours, shaded bands, lines only between the points (or extended),
      label left / right, price or % or both, reverse.
   5. [ ] **Shapes and measures.** Rectangle: middle line, extend right, rounded corners. Price / date ranges:
