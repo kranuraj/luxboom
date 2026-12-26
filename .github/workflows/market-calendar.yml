@@ -1,0 +1,40 @@
+name: Results and IPOs
+
+on:
+  workflow_dispatch:
+  # 8:03 am and 8:03 pm IST every day: companies announce dates at weekends too.
+  schedule:
+    - cron: "33 2,14 * * *"
+  # A change to the script on `next` is tried out there: it fetches and reports, and stores nothing.
+  push:
+    branches: [next]
+    paths: [scanner/market_calendar.py, .github/workflows/market-calendar.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: market-calendar
+  cancel-in-progress: false
+
+jobs:
+  calendar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: scanner
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      # Standard library only: nothing is installed.
+      - name: Try it out
+        if: ${{ github.event_name == 'push' }}
+        run: python3 -m unittest test_market_calendar && python3 market_calendar.py --dry-run
+      - name: Fetch and store
+        if: ${{ github.event_name != 'push' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python3 market_calendar.py
