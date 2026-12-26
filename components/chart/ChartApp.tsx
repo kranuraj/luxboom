@@ -61,7 +61,7 @@ import { attachFling, attachMousePan, attachPinch, attachTimeAxis, attachTouchPr
 import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
 import { AXIS_INK, chartStyles, cleanCandles, defaultCandles, palette, type CandleColors, TV_DOWN, TV_FONT, TV_UP, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
-import { ALL_TOOLS, bboxOf, circleHandles, smoothPath, rectHandles, emojiCorners, emojiSizeFor, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, textLineHeight, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
+import { ALL_TOOLS, bboxOf, circleHandles, smoothPath, rectHandles, emojiCorners, emojiSizeFor, cleanStyle, defaultStyle, DRAG_TOOLS, dropAxisMarks, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, textLineHeight, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
 import "./chart.css";
 import { ThemeTagButton } from "@/components/ThemeTagButton";
 import { loadThemeNames, type ThemeIndex } from "@/lib/theme-tags";
@@ -1157,6 +1157,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     if (!box) return;
     registerLuxIndicators();
     registerTextOverlay();
+    dropAxisMarks();
     const narrow = window.matchMedia("(max-width: 720px)").matches;
     const chart = init(box, {
       timezone: "UTC",

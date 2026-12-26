@@ -1,6 +1,6 @@
 // Drawing tools: KLineCharts' own overlays, KLineCharts Pro's extra ones (rectangle, arrow, Fibonacci
 // extension, triangle, circle) and a text label of our own.
-import { getFigureClass, registerFigure, registerOverlay, type OverlayCreate } from "klinecharts";
+import { getFigureClass, getOverlayClass, getSupportedOverlays, registerFigure, registerOverlay, type OverlayCreate, type OverlayTemplate } from "klinecharts";
 import { TV_FONT } from "./palette";
 import { registerVolumeTools } from "./volumeTools";
 
@@ -625,6 +625,20 @@ function priceTag({ overlay, coordinates, precision, bounding }: { overlay: { ex
   ];
 }
 
+/**
+ * KLineCharts paints a selected drawing's price and date range on both scales, as a boxed band. Its tools ask for
+ * that where they are defined, and nothing passed when a drawing is made can turn it off, so each is defined
+ * again without it. (A horizontal line's own price tag is separate and stays.)
+ */
+export function dropAxisMarks(): void {
+  for (const name of getSupportedOverlays()) {
+    const Made = getOverlayClass(name) as (new () => OverlayTemplate) | null;
+    if (!Made) continue;
+    const t = new Made();
+    if (t.needDefaultXAxisFigure || t.needDefaultYAxisFigure) registerOverlay({ ...t, name, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false });
+  }
+}
+
 let proLoaded: Promise<boolean> | null = null;
 
 /** KLineCharts Pro registers its overlays with KLineCharts when it loads. */
@@ -633,6 +647,7 @@ export function loadProOverlays(): Promise<boolean> {
     () => {
       registerRect();
       registerCircle();
+      dropAxisMarks();
       return true;
     },
     () => false,
