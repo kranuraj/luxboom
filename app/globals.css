@@ -3549,8 +3549,8 @@ th.right .sort-head { flex-direction: row; }
 
 /* Phones: the pinned label copy moves sideways with the table, driven by its scroll position. */
 .pinned-head button { pointer-events: auto; }
-.scroll-linked-scope { timeline-scope: --table-x; }
-.table-scroll.scroll-linked { scroll-timeline: --table-x inline; }
+[data-linked-scope] { timeline-scope: --table-x; }
+.table-scroll[data-linked] { scroll-timeline: --table-x inline; }
 .pinned-head.linked table {
   animation: pinned-slide linear both;
   animation-timeline: --table-x;

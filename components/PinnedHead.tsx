@@ -41,8 +41,9 @@ export function PinnedHead() {
       wrap.className = `pinned-head${LINKED ? " linked" : ""}${phone.matches ? "" : " wide"}`;
       wrap.setAttribute("aria-hidden", "true");
       if (LINKED) {
-        box.classList.add("scroll-linked");
-        parent.classList.add("scroll-linked-scope");
+        // Attributes, not classes: React writes the whole class again when the list reloads, which would cut the link.
+        box.toggleAttribute("data-linked", true);
+        parent.toggleAttribute("data-linked-scope", true);
       }
 
       const build = () => {
@@ -89,8 +90,8 @@ export function PinnedHead() {
         labels.disconnect();
         size.disconnect();
         wrap.remove();
-        box.classList.remove("scroll-linked");
-        parent.classList.remove("scroll-linked-scope");
+        box.removeAttribute("data-linked");
+        parent.removeAttribute("data-linked-scope");
       };
     };
 
