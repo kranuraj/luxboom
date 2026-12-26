@@ -209,10 +209,11 @@ function useStrip(on: boolean) {
     if (!box?.clientWidth) return;
     const items = [...box.querySelectorAll<HTMLElement>(".chip")];
     const gap = parseFloat(getComputedStyle(box).columnGap) || 0;
+    // Widths as laid out: a pressed button is drawn a little smaller.
     // The room with and without the More button is the same sum, so the button never flips on and off.
     const opener = box.parentElement?.querySelector<HTMLElement>(":scope > .lt-open:not([aria-label])");
     const room = box.getBoundingClientRect().width + (opener?.offsetWidth ? opener.offsetWidth + gap : 0);
-    const need = items.reduce((w, i) => w + i.getBoundingClientRect().width + gap, -gap);
+    const need = items.reduce((w, i) => w + parseFloat(getComputedStyle(i).width) + gap, -gap);
     const top = items[0]?.offsetTop ?? 0;
     let behind = 0;
     for (const i of items) {

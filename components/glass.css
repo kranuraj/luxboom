@@ -1,0 +1,92 @@
+/* Phones: the two bars are glass, so the page's colours show through them, blurred. Only the bars: menus, filters
+   and tables stay solid, as numbers behind them would make them hard to read. Then the give of a pressed button. */
+@media (max-width: 759px) {
+  :root {
+    --glass-tint: color-mix(in srgb, var(--bg) 96%, transparent);
+    --glass-rim: inset 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent);
+    --glass-drop: 0 14px 34px -10px rgb(20 20 50 / 0.3);
+    --lens: color-mix(in srgb, var(--ink) 8%, transparent);
+    --lens-rim: none;
+  }
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    @media not (prefers-reduced-transparency: reduce) {
+      :root {
+        --glass-tint: rgb(255 255 255 / 0.82);
+        --glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 0 0 1px rgb(255 255 255 / 0.55), 0 0 0 0.5px rgb(20 20 50 / 0.16);
+        --lens: rgb(20 20 50 / 0.05);
+        --lens-rim: inset 0 1px 1px rgb(255 255 255 / 0.5), inset 0 0 0 0.5px rgb(20 20 50 / 0.07);
+      }
+      :root[data-theme="dark"] {
+        --glass-tint: rgb(24 27 35 / 0.72);
+        --glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 0 0 1px rgb(255 255 255 / 0.09);
+        --glass-drop: 0 14px 34px -8px rgb(0 0 0 / 0.65);
+        --lens: rgb(255 255 255 / 0.11);
+        --lens-rim: inset 0 1px 0 rgb(255 255 255 / 0.14);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root[data-theme="system"] {
+          --glass-tint: rgb(24 27 35 / 0.72);
+          --glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 0 0 1px rgb(255 255 255 / 0.09);
+          --glass-drop: 0 14px 34px -8px rgb(0 0 0 / 0.65);
+          --lens: rgb(255 255 255 / 0.11);
+          --lens-rim: inset 0 1px 0 rgb(255 255 255 / 0.14);
+        }
+      }
+      /* The glass is a layer behind the top bar, not the bar itself: what opens from the bar is placed on the screen. */
+      :root body:has(.pnav) .topbar { background: none; }
+      body:has(.pnav) .topbar::before {
+        content: ""; position: absolute; inset: 0 0 -40px; clip-path: inset(0 0 40px); z-index: -1; pointer-events: none; background: color-mix(in srgb, var(--bar, var(--bg)) 78%, transparent);
+        -webkit-backdrop-filter: blur(16px) saturate(1.8); backdrop-filter: blur(16px) saturate(1.8);
+      }
+      body:has(.today) { --bar: var(--td-page); }
+    }
+  }
+
+  nav.pnav {
+    display: flex; position: fixed; left: var(--nav-side); right: var(--nav-side); bottom: var(--nav-gap); z-index: 60;
+    height: 58px; padding: 4px; border-radius: 29px; box-shadow: var(--glass-drop);
+    /* A finger along the bar moves the highlight; up and down still scrolls the page. */
+    touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  /* The pane is blurred 40px beyond the bar and cut to its shape: blurred only as far as the bar's own edge,
+     Chrome leaves a faint sharp copy of any text near that edge. */
+  .pnav::before {
+    content: ""; position: absolute; inset: -40px; z-index: -1; pointer-events: none; clip-path: inset(40px round 29px); background: var(--glass-tint);
+    -webkit-backdrop-filter: blur(12px) saturate(1.8); backdrop-filter: blur(12px) saturate(1.8);
+  }
+  .pnav::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--glass-rim); pointer-events: none; }
+  .pnav-item {
+    position: relative; flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 0; padding: 0;
+    border: 0; border-radius: 25px; background: none; color: var(--ink-2); text-decoration: none; cursor: pointer;
+    touch-action: pan-y; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  }
+  .pnav-item > svg { width: 24px; height: 24px; }
+  /* The icons' parts turn and grow about the icon's middle (lib/motion.ts, playIcon). */
+  .pnav-item > svg > * { transform-box: view-box; transform-origin: 50% 50%; }
+  .pnav-label { font-size: 11px; font-weight: 550; line-height: 1.3; }
+  .pnav-item[aria-current="page"], .pnav-item[data-under] { color: var(--brand-ink); }
+  .pnav[data-held] .pnav-item:not([data-under]) { color: var(--ink-2); }
+  .pnav-item[aria-current="page"] .pnav-label { font-weight: 650; }
+
+  /* One highlight for the whole bar: it slides to the next section, and follows a finger held on the bar. */
+  .pnav-lens {
+    position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc((100% - 8px) / var(--n)); border-radius: 25px;
+    background: var(--lens); box-shadow: var(--lens-rim); pointer-events: none; translate: var(--x, calc(var(--i) * 100%));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Only once the bar was touched: a page that opens on another section simply shows it there. */
+  .pnav[data-live] .pnav-lens { transition: translate 420ms cubic-bezier(0.3, 1.35, 0.5, 1), scale 260ms var(--ease-out); }
+  .pnav[data-held] .pnav-lens { scale: 1.05 1.08; transition: translate 60ms linear, scale 260ms var(--ease-out); }
+  .pnav-item > svg { transition: scale 260ms cubic-bezier(0.3, 1.5, 0.5, 1); }
+  .pnav-item[data-under] > svg { scale: 1.12; }
+
+  /* Pressed, a button gives a little, and springs back when let go. */
+  :root .button, :root .chip, :root .td-new .td-row, :root .td-pick, :root .watch-star > svg {
+    transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 220ms var(--ease-out), scale 320ms cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  .button:active:not(:disabled), .chip:active { scale: 0.96; }
+  .td-new .td-row:active, .td-pick:active { scale: 0.975; }
+  .watch-star:active > svg { scale: 0.85; }
+}

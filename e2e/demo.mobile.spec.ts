@@ -649,6 +649,87 @@ test("bottom bar: a tap reacts before the next page arrives, loads the chart onc
   expect(asked.filter((a) => a === "/")).toEqual([]);
 });
 
+test("bottom bar: the highlight follows a finger along the bar and opens the section it is let go on", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const bar = page.getByRole("navigation", { name: "Sections" });
+  const item = (name: string) => bar.getByLabel(name, { exact: true });
+  const mid = async (name: string) => {
+    const b = (await item(name).boundingBox())!;
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  const lens = async () => {
+    const b = (await bar.locator(".pnav-lens").boundingBox())!;
+    return b.x + b.width / 2;
+  };
+  const touch = await page.context().newCDPSession(page);
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", at?: { x: number; y: number }) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
+  const draw = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    for (let i = 1; i <= 8; i++) await send("touchMove", { x: from.x + ((to.x - from.x) * i) / 8, y: from.y + ((to.y - from.y) * i) / 8 });
+  };
+  await expect(item("Today")).toHaveAttribute("aria-current", "page");
+  const [today, chart, themes] = [await mid("Today"), await mid("Chart"), await mid("Themes")];
+
+  // Drawn away and back again: still on Today.
+  await send("touchStart", today);
+  await draw(today, chart);
+  await expect(item("Chart")).toHaveAttribute("data-under", "true");
+  await expect.poll(async () => Math.abs((await lens()) - chart.x)).toBeLessThan(3);
+  await draw(chart, today);
+  await send("touchEnd");
+  await expect(bar).not.toHaveAttribute("data-held", "");
+  await expect(item("Today")).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveURL(/\/$/);
+
+  // Let go on Themes: Themes opens, and the highlight rests there.
+  await send("touchStart", today);
+  await draw(today, themes);
+  await send("touchEnd");
+  await expect(page).toHaveURL(/tab=themes/);
+  await expect(item("Themes")).toHaveAttribute("aria-current", "page");
+  await expect.poll(async () => Math.abs((await lens()) - themes.x)).toBeLessThan(2);
+  // A tap straight after a drag still counts.
+  await item("Stocks").tap();
+  await expect(item("Stocks")).toHaveAttribute("aria-current", "page");
+});
+
+test("Scans: a wide scan slides sideways only, and the stock names stay put", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.goto("/?tab=scan");
+  const box = page.locator(".scr-table-wrap");
+  for (const scan of ["Tight leaders", "3 weeks tight"]) {
+    await page.getByRole("group", { name: "Scans" }).getByRole("button", { name: scan, exact: true }).click();
+    await expect(box).toBeVisible();
+    // Each scan starts at its first column.
+    await expect.poll(() => box.evaluate((e) => [e.scrollLeft, e.hasAttribute("data-moved")])).toEqual([0, false]);
+    const name = box.locator("tbody td").first();
+    const before = (await name.boundingBox())!;
+    const moved = await box.evaluate((e) => {
+      e.scrollTo(150, 50);
+      return [e.scrollLeft, getComputedStyle(e).overflowY];
+    });
+    expect(moved).toEqual([150, "hidden"]);
+    expect(Math.abs((await name.boundingBox())!.x - before.x)).toBeLessThan(1.5);
+    await expect(box).toHaveAttribute("data-moved", "");
+    // The numbers have room beside the name.
+    expect(before.width).toBeLessThan(230);
+  }
+});
+
+test("the bars are glass, and solid for people who ask for less transparency", async ({ page }) => {
+  await page.goto("/?tab=breakout");
+  const look = () => page.evaluate(() => {
+    const alpha = (c: string) => Number(/\/ ([\d.]+)\)|rgba\(.*, ([\d.]+)\)/.exec(c)?.slice(1).find(Boolean) ?? 1);
+    return [alpha(getComputedStyle(document.querySelector(".pnav")!, "::before").backgroundColor), alpha(getComputedStyle(document.querySelector(".topbar")!, "::before").backgroundColor)];
+  });
+  await expect(page.locator(".pnav")).toBeVisible();
+  for (const a of await look()) expect(a).toBeLessThan(0.85);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
+  expect((await look())[0]).toBeGreaterThan(0.95);
+  expect(await page.locator(".topbar").evaluate((e) => getComputedStyle(e).backgroundColor)).not.toMatch(/, 0\)|\/ 0\)/);
+});
+
 test("the bottom bar looks the same and sits in the same spot on every page", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const seen: Record<string, string> = {};
@@ -660,7 +741,7 @@ test("the bottom bar looks the same and sits in the same spot on every page", as
     seen[path] = await bar.evaluate((e) => {
       const r = e.getBoundingClientRect();
       const s = getComputedStyle(e);
-      return [r.left, r.top, r.width, r.height, s.borderRadius, s.backgroundColor, s.boxShadow].join(" ");
+      return [r.left, r.top, r.width, r.height, s.borderRadius, getComputedStyle(e, "::before").backgroundColor, s.boxShadow].join(" ");
     });
     // The disclaimer and links are in the Menu, not under every page.
     await expect(page.locator("footer.footer:visible")).toHaveCount(0);

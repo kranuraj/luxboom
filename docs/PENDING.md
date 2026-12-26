@@ -16,6 +16,7 @@ they confirm them.
 - [x] (switched on 25 Dec) **Before announcing theme tags to members:** Admin → Themes → "Show the Themes page to members" must be on; the tags, the filter and the names on the chart follow the same switch.
 - [x] **Scan "Highest volume + gap up":** SQL ran and first scan done 23 Dec (41 stocks).
 - [x] (SQL ran and merged 23 Dec.) **NSE prices every 15 minutes (built 23 Dec, on `next`):** run `supabase/live-prices.sql` in Supabase → SQL Editor, then tell Claude ("live prices sql done"). The site shows the scan's prices as before until it is run and merged. NSE's terms allow personal, non-commercial use and ask for permission to redistribute; the owner chose to go ahead as a non-commercial site.
+- [ ] After the glass bars go live, on your phone: scroll Today and a list (still smooth?), slide a finger along the bottom bar, and in Scans swipe "Tight leaders" sideways (stock names stay put, no up-and-down movement).
 - [ ] **Try the Scan tab once (live since 23 Dec):** set a filter, open a chart, come back; the filter should still be on.
 - [ ] **Crypto paper trading (live since 23 Dec):** open Admin → Lab once and check that the Bitcoin and Ethereum prices load.
 - [x] **Lab backtest after costs, against the market:** live and run on real data on 23 Dec (it runs again with each Friday evening scan).
