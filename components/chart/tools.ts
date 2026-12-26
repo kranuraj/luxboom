@@ -1,6 +1,6 @@
 // Drawing tools: KLineCharts' own overlays, KLineCharts Pro's extra ones (rectangle, arrow, Fibonacci
 // extension, triangle, circle) and a text label of our own.
-import { getFigureClass, registerFigure, registerOverlay, type OverlayCreate } from "klinecharts";
+import { getFigureClass, getOverlayClass, getSupportedOverlays, registerFigure, registerOverlay, type OverlayCreate, type OverlayTemplate } from "klinecharts";
 import { TV_FONT } from "./palette";
 import { registerVolumeTools } from "./volumeTools";
 
@@ -34,16 +34,18 @@ export type ToolId =
 export interface Tool {
   id: ToolId;
   label: string;
+  /** The key that picks it (computers). */
+  key?: string;
   /** Needs KLineCharts Pro's overlays (loaded after the chart). */
   pro?: boolean;
 }
 
 /** The sidebar, in TradingView's order (members can drag them into their own order). */
 export const MAIN_TOOLS: Tool[] = [
-  { id: "segment", label: "Trend line" },
-  { id: "horizontalStraightLine", label: "Horizontal line" },
-  { id: "rect", label: "Rectangle", pro: true },
-  { id: "circle", label: "Circle", pro: true },
+  { id: "segment", label: "Trend line", key: "L" },
+  { id: "horizontalStraightLine", label: "Horizontal line", key: "H" },
+  { id: "rect", label: "Rectangle", key: "R", pro: true },
+  { id: "circle", label: "Circle", key: "O", pro: true },
   { id: "lbPath", label: "Path" },
   { id: "lbText", label: "Text" },
   { id: "arrow", label: "Arrow", pro: true },
@@ -52,7 +54,7 @@ export const MAIN_TOOLS: Tool[] = [
   { id: "lbRange", label: "Price range" },
   { id: "lbDateRange", label: "Date and price range" },
   { id: "lbMove", label: "Price move" },
-  { id: "lbBrush", label: "Brush" },
+  { id: "lbBrush", label: "Brush", key: "B" },
   { id: "lbEmoji", label: "Emoji" },
   { id: "parallelStraightLine", label: "Parallel channel" },
   { id: "fibonacciLine", label: "Fib retracement" },
@@ -625,6 +627,20 @@ function priceTag({ overlay, coordinates, precision, bounding }: { overlay: { ex
   ];
 }
 
+/**
+ * KLineCharts paints a selected drawing's price and date range on both scales, as a boxed band. Its tools ask for
+ * that where they are defined, and nothing passed when a drawing is made can turn it off, so each is defined
+ * again without it. (A horizontal line's own price tag is separate and stays.)
+ */
+export function dropAxisMarks(): void {
+  for (const name of getSupportedOverlays()) {
+    const Made = getOverlayClass(name) as (new () => OverlayTemplate) | null;
+    if (!Made) continue;
+    const t = new Made();
+    if (t.needDefaultXAxisFigure || t.needDefaultYAxisFigure) registerOverlay({ ...t, name, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false });
+  }
+}
+
 let proLoaded: Promise<boolean> | null = null;
 
 /** KLineCharts Pro registers its overlays with KLineCharts when it loads. */
@@ -633,6 +649,7 @@ export function loadProOverlays(): Promise<boolean> {
     () => {
       registerRect();
       registerCircle();
+      dropAxisMarks();
       return true;
     },
     () => false,

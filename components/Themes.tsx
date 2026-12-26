@@ -39,16 +39,16 @@ const SORTS: [Sort, string, string][] = [
 const STATES: ThemeState[] = ["emerging", "leading", "fading", "lagging"];
 
 type Column = "state" | "trend" | "rank" | "move" | "return" | "breadth" | "signals" | "fit" | "score";
-const COLUMNS: (ListColumn<Column> & { align?: "right" | "center" })[] = [
-  { key: "state", label: "State", hint: "Emerging, Leading, Fading or Lagging, and for how many sessions", w: 128, pw: 0, usual: true, phone: true },
-  { key: "trend", label: "Trend", hint: "Strength over the last 20 sessions", w: 72, pw: 0, usual: true, phone: true },
-  { key: "rank", label: "Rank", hint: "The change in a week, and the rank over 12 weeks", w: 104, pw: 0, align: "right" },
-  { key: "move", label: "Move", hint: "The period's return as a bar", w: 140, pw: 0, align: "center" },
-  { key: "return", label: "Return", hint: "Over the chosen period, and against Nifty 50", w: 104, pw: 0, usual: true, phone: true, align: "right" },
-  { key: "breadth", label: "Breadth", hint: "Stocks above their 50-day EMA", w: 108, pw: 0, align: "right" },
-  { key: "signals", label: "Signals", hint: "Stocks with a GD or GD Breakout in 10 sessions", w: 84, pw: 0, align: "center" },
-  { key: "fit", label: "Fit", hint: "Stocks passing the LuxBoom checklist", w: 72, pw: 0, align: "center" },
-  { key: "score", label: "Strength", hint: "0 to 100 against the other themes, and the change in a week", w: 84, pw: 0, usual: true, phone: true, align: "right" },
+const COLUMNS: (ListColumn<Column> & { min: number; align?: "right" | "center" })[] = [
+  { key: "state", label: "State", hint: "Emerging, Leading, Fading or Lagging, and for how many sessions", w: 128, min: 116, pw: 0, usual: true, phone: true },
+  { key: "trend", label: "Trend", hint: "Strength over the last 20 sessions", w: 72, min: 60, pw: 0, usual: true, phone: true },
+  { key: "rank", label: "Rank", hint: "The change in a week, and the rank over 12 weeks", w: 104, min: 88, pw: 0, align: "right" },
+  { key: "move", label: "Move", hint: "The period's return as a bar", w: 140, min: 96, pw: 0, align: "center" },
+  { key: "return", label: "Return", hint: "Over the chosen period, and against Nifty 50", w: 104, min: 88, pw: 0, usual: true, phone: true, align: "right" },
+  { key: "breadth", label: "Breadth", hint: "Stocks above their 50-day EMA", w: 108, min: 84, pw: 0, align: "right" },
+  { key: "signals", label: "Signals", hint: "Stocks with a GD or GD Breakout in 10 sessions", w: 84, min: 64, pw: 0, align: "center" },
+  { key: "fit", label: "Fit", hint: "Stocks passing the LuxBoom checklist", w: 72, min: 52, pw: 0, align: "center" },
+  { key: "score", label: "Strength", hint: "0 to 100 against the other themes, and the change in a week", w: 84, min: 70, pw: 0, usual: true, phone: true, align: "right" },
 ];
 const SORTED_BY: Record<Sort, Column> = { score: "score", rising: "score", fit: "fit", move: "return" };
 
@@ -202,9 +202,10 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
   const mood = moodOf(feed);
   const verdict = feed.market?.health?.verdict;
   const shownColumns = COLUMNS.filter((c) => columns.on.has(c.key));
+  // Each column gives up its spare room before the table would need to scroll sideways.
   const cols = {
-    "--cols": `28px minmax(180px, 1.1fr) ${shownColumns.map((c) => (c.key === "trend" ? `minmax(${c.w}px, 1fr)` : `${c.w}px`)).join(" ")} 18px`,
-    "--min": `${28 + 180 + 18 + 28 + shownColumns.reduce((n, c) => n + c.w + 16, 0) + 32}px`,
+    "--cols": `28px minmax(150px, 1.1fr) ${shownColumns.map((c) => (c.key === "trend" ? `minmax(${c.min}px, 1fr)` : `minmax(${c.min}px, ${c.w}px)`)).join(" ")} 18px`,
+    "--min": `calc(${28 + 150 + 18 + 28 + shownColumns.reduce((n, c) => n + c.min, 0)}px + ${shownColumns.length + 2} * var(--gap))`,
   } as CSSProperties;
 
   const periodLabel = THEME_PERIODS.find(([p]) => p === period)?.[1] ?? "";

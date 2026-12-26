@@ -75,9 +75,10 @@ export function AllTools({
               const pinned = pins.includes(t.id);
               return (
                 <div key={t.id} className="ct-all-row" data-on={active === t.id ? "" : undefined}>
-                  <button type="button" className="ct-all-pick" data-menu-ok="" aria-pressed={active === t.id} disabled={t.pro && !ready} {...press(t.id)} onContextMenu={(e) => onMenu(e, t.id)} onClick={() => onPick(t.id)}>
+                  <button type="button" className="ct-all-pick" data-menu-ok="" aria-keyshortcuts={t.key} aria-pressed={active === t.id} disabled={t.pro && !ready} {...press(t.id)} onContextMenu={(e) => onMenu(e, t.id)} onClick={() => onPick(t.id)}>
                     <ToolIcon id={t.id} />
                     <span>{t.label}</span>
+                    {t.key && <kbd className="ct-key" aria-hidden="true">{t.key}</kbd>}
                   </button>
                   <button
                     type="button"

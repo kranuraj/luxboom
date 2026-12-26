@@ -3867,3 +3867,10 @@ label.sd-row.sd-check {
 /* Computers: the Indicators menu opens to the right of its button, clear of the stock's name. */
 @media (min-width: 1001px) { .ct-pop.ct-ind { left: 0; right: auto; } }
 .ct-all-search:focus-visible { outline: 2px solid #2962ff; outline-offset: -1px; border-color: transparent; }
+
+/* A tool's key, beside its name (computers). */
+.ct-key {
+  margin-left: auto; min-width: 20px; padding: 1px 5px; border: 1px solid var(--rule-strong); border-radius: 5px; background: var(--bg-sub);
+  font: 600 11px/1.4 inherit; font-family: inherit; text-align: center; color: var(--ink-3);
+}
+@media (pointer: coarse) { .ct-key { display: none; } }

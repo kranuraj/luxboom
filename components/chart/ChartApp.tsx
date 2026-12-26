@@ -61,7 +61,7 @@ import { attachFling, attachMousePan, attachPinch, attachTimeAxis, attachTouchPr
 import { DEFAULT_BOOM, MARK_SHAPES, onTableRoom, tableRoom, drawMarkShape, registerLuxIndicators, TABLE_ROWS, type TableRow, type BoomOptions, type Extend, type WatermarkPos } from "./indicators";
 import { AXIS_INK, chartStyles, cleanCandles, defaultCandles, palette, type CandleColors, TV_DOWN, TV_FONT, TV_UP, type ChartTheme } from "./palette";
 import { boldEveryOtherPrice } from "./axisFont";
-import { ALL_TOOLS, bboxOf, circleHandles, smoothPath, rectHandles, emojiCorners, emojiSizeFor, cleanStyle, defaultStyle, DRAG_TOOLS, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, textLineHeight, type DrawStyle, type SavedDrawing, type ToolId } from "./tools";
+import { ALL_TOOLS, bboxOf, circleHandles, smoothPath, rectHandles, emojiCorners, emojiSizeFor, cleanStyle, defaultStyle, DRAG_TOOLS, dropAxisMarks, loadProOverlays, MAIN_TOOLS, MAX_PATH, overlayStyles, registerTextOverlay, textLineHeight, type DrawStyle, type SavedDrawing, type Tool, type ToolId } from "./tools";
 import "./chart.css";
 import { ThemeTagButton } from "@/components/ThemeTagButton";
 import { loadThemeNames, type ThemeIndex } from "@/lib/theme-tags";
@@ -1157,6 +1157,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     if (!box) return;
     registerLuxIndicators();
     registerTextOverlay();
+    dropAxisMarks();
     const narrow = window.matchMedia("(max-width: 720px)").matches;
     const chart = init(box, {
       timezone: "UTC",
@@ -2550,7 +2551,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     return () => w.destroy();
   }, [menuOpen]);
 
-  // Keyboard: Delete removes the selected drawing, Escape drops the tool.
+  // Keyboard: a letter picks a drawing tool, Delete removes the selected drawing, Escape drops the tool.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
@@ -2593,6 +2594,15 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           const next = k < 0 ? 0 : Math.max(0, Math.min(src.items.length - 1, k + (e.key === "ArrowDown" ? 1 : -1)));
           if (next !== k) goFromList(src.items[next], src.name, src.items);
         }
+        return;
+      }
+      // One letter picks a drawing tool (L, H, R, O, B; see MAIN_TOOLS), and again puts it down. Not under an open window.
+      const wanted = !mod && !e.altKey && !e.shiftKey && !e.repeat ? MAIN_TOOLS.find((t) => t.key?.toLowerCase() === e.key.toLowerCase()) : undefined;
+      if (wanted) {
+        const covered = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')].some((d) => d.offsetParent !== null || d.getClientRects().length > 0);
+        if (covered || el?.closest("select") || (wanted.pro && !proReady)) return;
+        e.preventDefault();
+        chooseTool(tool === wanted.id ? null : wanted.id);
         return;
       }
       if ((e.key === "Delete" || e.key === "Backspace") && selected) {
@@ -3388,7 +3398,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     window.addEventListener("pointerup", up);
   };
 
-  const toolButton = (t: { id: ToolId; label: string; pro?: boolean }) => (
+  const toolButton = (t: Tool) => (
     <button
       onContextMenu={(e) => openToolMenu(e, t.id)}
       data-menu-ok=""
@@ -3398,7 +3408,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       className="ct-tool"
       aria-pressed={tool === t.id || (t.id === "lbEmoji" && emojiOpen)}
       aria-label={t.label}
-      data-tip={t.label}
+      data-tip={t.key ? `${t.label}  ·  ${t.key}` : t.label}
+      aria-keyshortcuts={t.key}
       {...(t.id === "lbEmoji" ? { "data-emoji-tool": "" } : {})}
       disabled={t.pro && !proReady}
       onClick={() => chooseTool(tool === t.id ? null : t.id)}
@@ -4383,7 +4394,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                     className="ct-tool"
                     aria-pressed={tool === id}
                     aria-label={t.label}
-                    title={`${t.label} (right-click or hold to remove)`}
+                    title={`${t.label}${t.key ? ` · ${t.key}` : ""} (right-click or hold to remove)`}
+                    aria-keyshortcuts={t.key}
                     disabled={"pro" in t && Boolean(t.pro) && !proReady}
                     onClick={() => {
                       // The end of a drag to reorder is not a click.
