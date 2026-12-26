@@ -132,9 +132,9 @@ test("text is typed right on the chart, with no dialog", async ({ page }) => {
   await clickAt(page, 0.5, 0.3);
   const editor = page.getByRole("textbox", { name: "Text on the chart" });
   await expect(editor).toBeFocused();
-  // Enter starts a new line; a click elsewhere finishes.
+  // Shift + Enter starts a new line; a click elsewhere finishes.
   await page.keyboard.type("Base");
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Shift+Enter");
   await page.keyboard.type("breakout");
   await expect(editor).toBeVisible();
   await clickAt(page, 0.8, 0.8);

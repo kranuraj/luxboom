@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AlarmClockPlus, Copy, Italic, Lock, LockOpen, Pencil, Tag, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2, Type } from "lucide-react";
+import { AlarmClockPlus, Copy, Italic, Lock, LockOpen, Pencil, SlidersHorizontal, Tag, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2, Type } from "lucide-react";
 import { ColorPicker } from "./ColorPicker";
 import { markSettingsChanged } from "@/lib/chart/settings-sync";
+import { channelFill } from "./channel";
 import { SHAPES, SIZED, type DrawStyle, type ToolId } from "./tools";
 import { inkOn, LINES, TAGGED, type Align, type VAlign } from "./words";
 
@@ -71,10 +72,11 @@ type Props = {
 
 export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked, onLock, onAlert, onWords, words, onNoWords }: Props) {
   const shape = SHAPES.has(tool);
+  const channel = tool === "parallelStraightLine";
   const text = tool === "lbText";
   const emoji = tool === "lbEmoji";
   const set = (patch: Partial<DrawStyle>) => onChange({ ...s, ...patch });
-  const [open, setOpen] = useState<"width" | "dash" | "weight" | "chip" | "align" | "words" | null>(null);
+  const [open, setOpen] = useState<"width" | "dash" | "chip" | "align" | "words" | "channel" | null>(null);
   const flip = (m: NonNullable<typeof open>) => setOpen(open === m ? null : m);
 
   // Dragged anywhere over the chart by its grip; the place is remembered (a share of the chart area).
@@ -116,7 +118,9 @@ export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked
     if (!open || !pop) return;
     const b = pop.getBoundingClientRect();
     const m = 8;
-    if (b.right > window.innerWidth - m) pop.style.left = `${window.innerWidth - m - b.right}px`;
+    // Its full size, not the slightly smaller one it opens from.
+    const right = (pop.offsetParent?.getBoundingClientRect().left ?? 0) + pop.offsetLeft + pop.offsetWidth;
+    if (right > window.innerWidth - m) pop.style.left = `${pop.offsetLeft + window.innerWidth - m - right}px`;
     if (b.bottom > window.innerHeight - m && ref.current!.getBoundingClientRect().top > b.height + m) {
       pop.style.top = "auto";
       pop.style.bottom = "calc(100% + 8px)";
@@ -204,7 +208,7 @@ export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked
         <div className="db-group db-menu">
           <button type="button" className="db-btn db-wide" aria-label="Line width" aria-haspopup="true" aria-expanded={open === "width"} title="Line width" onClick={() => setOpen(open === "width" ? null : "width")}>
             <span className="db-line" style={{ height: s.width }} aria-hidden="true" />
-            {s.width}px
+            <span className="db-px">{s.width}px</span>
           </button>
           {open === "width" && (
             <div className="db-pop" role="menu">
@@ -266,22 +270,6 @@ export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked
           )}
         </div>
       )}
-      {text && (
-        <div className="db-group db-menu">
-          <button type="button" className="db-btn db-wide" aria-label="Font weight" aria-haspopup="true" aria-expanded={open === "weight"} title="Font weight" onClick={() => setOpen(open === "weight" ? null : "weight")}>
-            <span style={{ fontWeight: s.weight ?? 400 }}>{WEIGHTS.find((w) => w.w === (s.weight ?? 400))?.label}</span>
-          </button>
-          {open === "weight" && (
-            <div className="db-pop" role="menu">
-              {WEIGHTS.map(({ w, label }) => (
-                <button key={w} type="button" role="menuitemradio" aria-checked={(s.weight ?? 400) === w} onClick={() => { set({ weight: w }); setOpen(null); }}>
-                  <span style={{ fontWeight: w }}>{label}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
       {SIZED.has(tool) && !emoji && (
         <label className="db-group db-size" title="Size">
           <select value={s.size ?? (emoji ? 28 : 14)} onChange={(e) => set({ size: Number(e.target.value) })} aria-label="Size">
@@ -295,11 +283,18 @@ export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked
       )}
       {text && (
         <div className="db-group db-menu">
-          <button type="button" className="db-btn" aria-label="Alignment" aria-haspopup="dialog" aria-expanded={open === "align"} title="Alignment, italic and wrapping" onClick={() => flip("align")}>
-            <AlignIcon align={s.align ?? "left"} />
+          <button type="button" className="db-btn" aria-label="Text options" aria-haspopup="dialog" aria-expanded={open === "align"} title="Weight, italic, alignment and wrapping" onClick={() => flip("align")}>
+            <Type size={16} strokeWidth={1.8} aria-hidden="true" />
           </button>
           {open === "align" && (
-            <div className="db-pop db-card" role="dialog" aria-label="Alignment">
+            <div className="db-pop db-card" role="dialog" aria-label="Text options">
+              <div className="db-seg db-weights" role="radiogroup" aria-label="Font weight">
+                {WEIGHTS.map(({ w, label }) => (
+                  <button key={w} type="button" role="radio" aria-checked={(s.weight ?? 400) === w} aria-label={label} title={label} style={{ fontWeight: w }} onClick={() => set({ weight: w })}>
+                    Aa
+                  </button>
+                ))}
+              </div>
               <div className="db-row">
                 <div className="db-seg" role="radiogroup" aria-label="Alignment">
                   {ALIGNS.map(({ a, label, Icon }) => (
@@ -321,6 +316,34 @@ export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked
           )}
         </div>
       )}
+      {channel && (
+        <div className="db-group db-menu">
+          <button type="button" className="db-btn" aria-label="Channel lines" aria-haspopup="dialog" aria-expanded={open === "channel"} title="Fill, middle line, extend and more lines" onClick={() => flip("channel")}>
+            <SlidersHorizontal size={16} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+          {open === "channel" && (
+            <div className="db-pop db-card" role="dialog" aria-label="Channel lines">
+              <div className="db-row">
+                <span>Fill</span>
+                <ColorPicker label="Fill" value={channelFill(s)} onChange={(fill) => set({ fill, fillOn: true })} />
+                <Toggle on={s.fillOn !== false} label="Fill" onClick={() => set({ fillOn: s.fillOn === false })} />
+              </div>
+              {([
+                ["Middle line", s.mid !== false, { mid: s.mid === false ? undefined : false }],
+                ["Extend left", Boolean(s.extL), { extL: s.extL ? undefined : true }],
+                ["Extend right", Boolean(s.extR), { extR: s.extR ? undefined : true }],
+                ["Quarter lines", Boolean(s.quarters), { quarters: s.quarters ? undefined : true }],
+                ["Outer lines", Boolean(s.outer), { outer: s.outer ? undefined : true }],
+              ] as [string, boolean, Partial<DrawStyle>][]).map(([label, on, patch]) => (
+                <div key={label} className="db-row">
+                  <span>{label}</span>
+                  <Toggle on={on} label={label} onClick={() => set(patch)} />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       {TAGGED.has(tool) && (
         <div className="db-group">
           <button type="button" className="db-btn" aria-label="Price tag on the scale" aria-pressed={s.tag !== false} title={s.tag === false ? "Show the price tag" : "Hide the price tag"} onClick={() => set({ tag: s.tag === false ? undefined : false })}>
@@ -328,7 +351,14 @@ export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked
           </button>
         </div>
       )}
-      {onWords && (
+      {onWords && text && (
+        <div className="db-group">
+          <button type="button" className="db-btn" aria-label="Edit text" title="Edit text" onClick={onWords}>
+            <Pencil size={16} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      {onWords && !text && (
         <div className="db-group db-menu">
           <button type="button" className="db-btn" aria-label={words ? "Text" : "Add text"} aria-pressed={Boolean(words)} aria-haspopup={words ? "dialog" : undefined} aria-expanded={words ? open === "words" : undefined} title={words ? "Text" : "Add text"} onClick={() => (words ? flip("words") : onWords())}>
             <Type size={16} strokeWidth={1.8} aria-hidden="true" />
@@ -386,11 +416,6 @@ function ChipSample({ s }: { s: DrawStyle }) {
       Aa
     </span>
   );
-}
-
-function AlignIcon({ align }: { align: Align }) {
-  const { Icon } = ALIGNS.find((x) => x.a === align)!;
-  return <Icon size={16} strokeWidth={1.8} aria-hidden="true" />;
 }
 
 /** Where the words sit: nine places on a small picture of the line or the shape. */

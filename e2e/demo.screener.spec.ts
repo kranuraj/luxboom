@@ -301,7 +301,7 @@ test("RT and RS columns sort within each day, and RS has a Stacked EMAs filter",
   await page.getByRole("tab", { name: "Retest", exact: true }).click();
   const rtHead = page.locator('table[data-tab="rt"] thead');
   for (const label of ["Tight", "Setup", "EMA order", "ADR %", "RSI"]) await expect(rtHead.getByRole("button", { name: label })).toBeVisible();
-  await rtHead.getByRole("button", { name: "RSI" }).click();
+  await rtHead.getByRole("button", { name: "RSI" }).click({ force: true }); // its pinned copy may lie over it, and sorts just the same
   await expect(rtHead.getByRole("columnheader", { name: "RSI" })).toHaveAttribute("aria-sort", "descending");
 
   await page.getByRole("tab", { name: "Strength", exact: true }).click();
@@ -333,7 +333,7 @@ test("every tab has an RSI 70+ filter that narrows the list and clears again", a
   await page.goto("/?tab=breakout");
   for (const tab of ["Breakout", "Green Dot", "Retest", "Strength"]) {
     await page.getByRole("tab", { name: tab, exact: true }).click();
-    const rows = page.locator("tbody tr");
+    const rows = page.getByRole("tabpanel", { name: tab }).locator("tbody tr"); // this tab's, not the one leaving
     await expect(rows.first()).toBeVisible();
     const before = await rows.count();
     const chip = (await filters(page)).getByRole("button", { name: "RSI 70+", exact: true });
