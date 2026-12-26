@@ -2,18 +2,18 @@
 :root {
   --td-page: #f4f5f7; --td-card: #ffffff; --td-well: #eeeff2; --td-line: rgb(14 17 22 / 0.06);
   --td-lift: 0 1px 2px rgb(14 17 22 / 0.04), 0 14px 34px -20px rgb(14 17 22 / 0.2);
-  --td-bar: linear-gradient(90deg, #ece2ff, #d3bcff); --td-bar-down: linear-gradient(90deg, #ffe9ea, #ffc9cd);
+  --td-bar: linear-gradient(90deg, #ece2ff, #d3bcff);
   --td-up: #15803d; --td-down: #c02a37; --td-violet: #7c3aed; --td-dot: #16a34a; --td-teal: #0d9488; --td-blue: #2563eb;
 }
 :root[data-theme="dark"] {
   --td-page: #08090c; --td-card: #14161c; --td-well: #1e2129; --td-line: rgb(255 255 255 / 0.08); --td-lift: none;
-  --td-bar: linear-gradient(90deg, #45297d, #663ab8); --td-bar-down: linear-gradient(90deg, #4a1f27, #7a2f3a);
+  --td-bar: linear-gradient(90deg, #45297d, #663ab8);
   --td-up: #5fd38a; --td-down: #ff7d88; --td-violet: #a97bff; --td-dot: #4ade80; --td-teal: #4fd1c5; --td-blue: #7aa7ff;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
     --td-page: #08090c; --td-card: #14161c; --td-well: #1e2129; --td-line: rgb(255 255 255 / 0.08); --td-lift: none;
-    --td-bar: linear-gradient(90deg, #45297d, #663ab8); --td-bar-down: linear-gradient(90deg, #4a1f27, #7a2f3a);
+    --td-bar: linear-gradient(90deg, #45297d, #663ab8);
     --td-up: #5fd38a; --td-down: #ff7d88; --td-violet: #a97bff; --td-dot: #4ade80; --td-teal: #4fd1c5; --td-blue: #7aa7ff;
   }
 }
@@ -118,11 +118,11 @@ body:has(.today) .topbar { background: var(--td-page); }
 .td-grid[data-cards="1"] { grid-template-columns: minmax(0, 1fr); }
 .td-themes .td-rows, .td-watch .td-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .td-bar { position: relative; isolation: isolate; overflow: hidden; gap: 9px; padding: 0 16px; border-radius: 15px; background: var(--td-well); }
-.td-bar::before { content: ""; position: absolute; inset: 0 auto 0 0; z-index: -1; width: var(--w); border-radius: 15px; background: var(--td-bar); transform-origin: 0 50%; animation: td-grow 700ms calc(var(--i) * 70ms) var(--ease-out) backwards; }
-.td-bar.down::before { background: var(--td-bar-down); }
+.td-bar::before { content: ""; position: absolute; inset: 0 auto 0 0; z-index: -1; width: calc((100% - 92px) * var(--w)); /* clear of the figure at the end */ border-radius: 15px; background: var(--td-bar); transform-origin: 0 50%; animation: td-grow 700ms calc(var(--i) * 70ms) var(--ease-out) backwards; }
 @keyframes td-grow { from { transform: scaleX(0); } }
 .td-bar .td-note { flex: none; color: var(--ink-2); }
 .td-bar .td-chg, .td-bar .td-chg.up, .td-bar .td-chg.down { margin-left: auto; color: var(--ink); }
+.today .td-key { margin: -8px 0 12px; font-size: 13px; color: var(--ink-3); }
 
 .td-line, .td-area { display: block; stroke-width: 2; }
 .td-line.up, .td-area.up { color: var(--td-dot); }
@@ -161,19 +161,22 @@ body:has(.today) .topbar { background: var(--td-page); }
   .td-hello { font-size: 27px; }
   .td-card, .td-health, .td-health > summary, .td-new .td-row, .td-pick { border-radius: 24px; }
   .td-lead { gap: 12px; }
-  .td-health > summary { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto; column-gap: 14px; min-height: 0 !important; padding: 22px 20px 18px; }
-  .td-verdict { grid-column: 1 / -1; font-size: 17px; }
-  .td-verdict strong { margin: 2px 0 10px -3px; font-size: clamp(54px, 19vw, 76px); }
-  .td-say { font-size: 16px; }
-  .td-ring { grid-row: 2; align-self: center; width: 108px; height: 108px; }
+  .td-health > summary { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto; column-gap: 14px; min-height: 0 !important; padding: 18px 20px 14px; }
+  .td-verdict { font-size: 15px; }
+  .td-verdict strong { margin: 1px 0 6px -2px; font-size: clamp(38px, 12vw, 48px); }
+  .td-say { font-size: 15px; line-height: 1.4; }
+  .td-ring { grid-row: 1 / 3; align-self: center; width: 96px; height: 96px; }
   .td-ring-n { font-size: 11.5px; }
   .td-ring-n strong { font-size: 30px; }
-  .td-chips { gap: 6px; margin-top: 18px; }
-  .td-chip { height: 30px; padding: 0 10px; font-size: 12.5px; }
-  .td-why { height: 30px; font-size: 13px; }
+  .td-chips { gap: 6px; margin-top: 10px; }
+  .td-chip { height: 28px; padding: 0 9px; gap: 4px; font-size: 12px; }
+  .td-why { height: 28px; padding: 0 0 0 4px; gap: 3px; font-size: 12.5px; }
   .td-new .td-rows, .td-lead[data-solo] .td-new .td-rows, .td-lead:has(> .td-health[open]) .td-new .td-rows { grid-template-columns: 1fr 1fr; gap: 12px; }
-  .td-new .td-row { min-height: 136px; padding: 18px; }
-  .td-new .td-n { font-size: 42px; }
+  /* The mark beside its number, the name under both: two short rows of tiles. */
+  .td-new .td-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: center; column-gap: 10px; min-height: 84px; padding: 13px 16px; border-radius: 20px; }
+  .td-new .td-mark { width: 22px; height: 22px; margin: 0; }
+  .td-new .td-n { margin: 0; font-size: 30px; }
+  .td-new .td-name { grid-column: 1 / -1; margin-top: 5px; }
   .td-grid { gap: 12px; }
   /* The state goes under the theme's name, which then fits in full. */
   .td-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 1px 12px; }

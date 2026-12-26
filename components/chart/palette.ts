@@ -186,14 +186,16 @@ export function cleanCandles(raw: unknown): CandleColors | undefined {
   return out;
 }
 
-export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: boolean, logScale = false, line = false, candles?: CandleColors): DeepPartial<Styles> {
+export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: boolean, logScale = false, kind: string = "candles", candles?: CandleColors): DeepPartial<Styles> {
   const p = palette(theme);
   const CLEAR = "rgba(0,0,0,0)";
   const c = candles ?? defaultCandles(theme);
   // LuxBoom on: it draws the candles itself, in its volume colours.
   const col = (part: CandlePart, up: boolean) => (volumeCandles || !part.on ? CLEAR : up ? part.up : part.down);
-  const up = col(c.body, true);
-  const down = col(c.body, false);
+  // Bars have no body: with bodies switched off they take the wicks' colours.
+  const main = kind === "bars" && !c.body.on ? { ...c.wick, on: true } : c.body;
+  const up = col(main, true);
+  const down = col(main, false);
   const font = TV_FONT;
   const axisText = { color: p.muted, size: compact ? 10 : 11, family: font };
   // The price scale the way TradingView draws it: its font, darker and a little larger
@@ -204,7 +206,7 @@ export function chartStyles(theme: ChartTheme, volumeCandles: boolean, compact: 
     // No grid: a plain background, as the owner prefers (LuxRS keeps its trend shading).
     grid: { show: false },
     candle: {
-      type: line ? "area" : "candle_solid",
+      type: kind === "line" ? "area" : kind === "bars" ? "ohlc" : "candle_solid",
       area: { lineSize: 2, lineColor: "#2962ff", value: "close", backgroundColor: [{ offset: 0, color: "rgba(41,98,255,0)" }, { offset: 1, color: "rgba(41,98,255,0)" }] },
       bar: {
         upColor: up, downColor: down, noChangeColor: up,

@@ -272,11 +272,14 @@ test("info table rows can be picked", async ({ page }) => {
   expect(await rows()).toMatchObject({ adr: true, rsi: true, from52: true, high52: false, ema10: true });
 });
 
-test("chart type: Candles, Volume candles, Heikin Ashi or Line, remembered", async ({ page }) => {
+test("chart type: Candles, Bars, Volume candles, Heikin Ashi or Line, remembered", async ({ page }) => {
   await open(page);
   await typeButton(page).click();
-  await expect(page.getByRole("menuitemradio")).toHaveCount(4);
+  await expect(page.getByRole("menuitemradio")).toHaveCount(5);
   await page.keyboard.press("Escape");
+  await pickType(page, "Bars");
+  await page.reload();
+  await expect(typeButton(page)).toHaveAccessibleName("Chart type: Bars");
   await pickType(page, "Heikin Ashi");
   await expect(typeButton(page)).toHaveAccessibleName("Chart type: Heikin Ashi");
   await page.reload();

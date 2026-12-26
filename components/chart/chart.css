@@ -3874,6 +3874,43 @@ label.sd-row.sd-check {
   font: 600 11px/1.4 inherit; font-family: inherit; text-align: center; color: var(--ink-3);
 }
 @media (pointer: coarse) { .ct-key { display: none; } }
+
+/* Drawing bar: the text's chip, its alignment, and where words sit on a drawing. */
+.db-card { width: 232px; gap: 6px; padding: 10px; }
+.db-sample {
+  display: inline-grid; place-items: center; height: 22px; padding: 0 7px; border: 1px solid transparent; border-radius: 6px;
+  font-size: 12px; font-weight: 600; line-height: 1;
+}
+.db-chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.db-pop .db-chip { display: grid; place-items: center; height: 36px; padding: 0; }
+.db-pop .db-chip[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px #2962ff; background: none; }
+.db-row { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; color: var(--ink); }
+.db-row > span:first-child { margin-right: auto; }
+.db-pop .db-row .db-btn { display: grid; width: 32px; height: 32px; padding: 0; }
+.db-pop .db-row .db-btn[aria-pressed="true"] { background: color-mix(in srgb, #2962ff 14%, transparent); color: #2962ff; }
+.db-pop .cp-swatch { display: grid; padding: 3px; border: 1px solid var(--rule-strong); }
+.db-pop .db-toggle { display: block; flex: none; height: 16px; padding: 0; border-radius: 999px; background: var(--rule-strong); }
+.db-pop .db-toggle[aria-checked="true"] { background: #2962ff; }
+.db-pop .db-b { font-weight: 700; }
+.db-note { margin: 0; font-size: 12px; line-height: 1.4; color: var(--ink-3); }
+.db-seg { display: flex; margin-right: auto; padding: 2px; border-radius: 8px; background: var(--chip); }
+.db-pop .db-seg button { display: grid; place-items: center; width: 40px; height: 30px; padding: 0; color: var(--ink-2); }
+.db-pop .db-seg button[aria-checked="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16); }
+.db-places { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: 2px; border: 1px solid var(--rule-strong); border-radius: 8px; }
+.db-places[data-line] { border-color: transparent; background: linear-gradient(var(--rule-strong), var(--rule-strong)) center / 100% 2px no-repeat; }
+.db-pop .db-places button { display: grid; place-items: center; height: 30px; padding: 0; background: none; }
+.db-places button span { width: 22px; height: 6px; border-radius: 3px; background: var(--rule-strong); box-shadow: 0 0 0 2px var(--bg); }
+.db-places button:hover span { background: var(--ink-3); }
+.db-places button[aria-checked="true"] span { background: #2962ff; }
+@media (pointer: coarse) {
+  .db-pop .db-row .db-btn, .db-pop .cp-swatch { width: 40px; height: 40px; }
+  .db-pop .db-seg button { width: 44px; height: 40px; }
+  .db-pop .db-places button { height: 40px; }
+  .db-pop .db-chip { height: 44px; }
+  .db-card { width: 256px; }
+}
+
+
 /* The frame shown while a chart's candles are on the way (ChartWaiting). */
 .ct-waiting .ct-head { padding-left: max(16px, env(safe-area-inset-left)); font-size: 16px; }
 .ct-waiting-body { position: relative; flex: 1; }

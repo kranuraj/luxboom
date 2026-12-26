@@ -31,6 +31,10 @@ test("the site opens on Today: health in a sentence, what is new, themes, the wa
   await health.locator("summary").click();
   for (const h of ["Five checks", "Breadth"]) await expect(health.getByRole("heading", { name: h })).toBeVisible();
   await expect(card(page, "Strongest themes").getByRole("listitem")).toHaveCount(4);
+  await expect(card(page, "Strongest themes")).not.toContainText(/Fading|Lagging/);
+  // Only the checks that pass are named, each with its tick.
+  const good = Number((await health.locator(".td-ring-n strong").innerText()).trim());
+  await expect(health.locator(".td-chip")).toHaveCount(good);
   await expect(card(page, "Your watch list").getByRole("listitem")).toHaveCount(4);
   await expect(card(page, "Best setups in strong themes").getByRole("link").first()).toHaveAttribute("href", /^\/chart\/NSE\//);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -67,6 +71,28 @@ test("a theme opens its stocks; All opens Themes, All setups its Setups list", a
   await menu(page, "Today").click();
   await card(page, "Best setups in strong themes").getByRole("button", { name: /All/ }).click();
   await expect(page.getByRole("dialog", { name: "Setups in strong themes" })).toBeVisible();
+});
+
+test("strongest themes are the Themes tab's own, in its order, with its 1-month return", async ({ page }) => {
+  const rows = await card(page, "Strongest themes").getByRole("listitem").evaluateAll((l) => l.map((e) => [e.querySelector(".td-name")!.textContent, e.querySelector(".td-chg")!.textContent]));
+  await card(page, "Strongest themes").getByRole("button", { name: /^Strongest themes: All/ }).click();
+  await page.getByRole("group", { name: "Period" }).getByRole("button", { name: "1M" }).click();
+  const tab = await page.locator(".theme-item").evaluateAll((l) => l.map((e) => [(e.querySelector(".theme-name-line")!.firstChild as Text).data, e.querySelector(".theme-ret")!.lastChild!.textContent, e.getAttribute("data-state")]));
+  const rising = tab.filter((t) => t[2] === "leading" || t[2] === "emerging").slice(0, 4).map((t) => t.slice(0, 2));
+  const plain = (all: (string | null)[][]) => all.map(([n, v]) => [n, Number((v ?? "").replace("−", "-").replace(/[+%]/g, "")).toFixed(1)]);
+  expect(plain(rows)).toEqual(plain(rising));
+});
+
+test("phone: the market, what is new and the first strong theme fit the first screen; the watch list says how to start", async ({ page }) => {
+  test.skip(!phone(page), "phone layout");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator(".notice button").first().click();
+  const first = (await card(page, "Strongest themes").getByRole("listitem").first().boundingBox())!;
+  const bar = (await page.locator(".pnav").boundingBox())!;
+  expect(first.y + first.height).toBeLessThan(bar.y);
+  await page.evaluate(() => localStorage.setItem("lb_watchlists", JSON.stringify([{ id: "a", name: "Mine", items: [] }])));
+  await page.reload();
+  await expect(card(page, "Your watch list")).toContainText("Add stocks to your watch list to see them here.");
 });
 
 test("the watch list shows today's signals first and opens in full", async ({ page }) => {

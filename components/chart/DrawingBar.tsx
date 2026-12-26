@@ -1,10 +1,11 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
-import { AlarmClockPlus, Copy, Lock, LockOpen, Trash2 } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { AlarmClockPlus, Copy, Italic, Lock, LockOpen, Pencil, Tag, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2, Type } from "lucide-react";
 import { ColorPicker } from "./ColorPicker";
 import { markSettingsChanged } from "@/lib/chart/settings-sync";
 import { SHAPES, SIZED, type DrawStyle, type ToolId } from "./tools";
+import { inkOn, LINES, TAGGED, type Align, type VAlign } from "./words";
 
 // The bar over a selected drawing, as on TradingView: colour, line width (1–4 px), line style, lock,
 // clone and delete. Shapes: outline on/off with its colour, inside fill on/off with its colour.
@@ -32,6 +33,24 @@ const WEIGHTS = [
   { w: 600, label: "Semi-bold" },
   { w: 700, label: "Bold" },
 ];
+/** One-tap looks for a text: its words, chip and border. */
+const CHIPS: { name: string; look: Pick<DrawStyle, "color" | "fill" | "fillOn" | "border" | "borderOn"> }[] = [
+  { name: "Plain", look: { color: "#2962ff", fillOn: false, borderOn: false } },
+  { name: "Outline", look: { color: "#2962ff", fillOn: false, border: "#2962ff", borderOn: true } },
+  { name: "Soft blue", look: { color: "#2962ff", fill: "#2962ff29", fillOn: true, borderOn: false } },
+  { name: "Soft green", look: { color: "#089981", fill: "#08998129", fillOn: true, borderOn: false } },
+  { name: "Soft red", look: { color: "#f23645", fill: "#f2364529", fillOn: true, borderOn: false } },
+  { name: "Dark", look: { color: "#ffffff", fill: "#2a2e39", fillOn: true, borderOn: false } },
+  { name: "Amber", look: { color: "#131722", fill: "#ffb74d", fillOn: true, borderOn: false } },
+  { name: "Blue", look: { color: "#ffffff", fill: "#2962ff", fillOn: true, borderOn: false } },
+  { name: "Green", look: { color: "#ffffff", fill: "#056656", fillOn: true, borderOn: false } },
+  { name: "Red", look: { color: "#ffffff", fill: "#b22833", fillOn: true, borderOn: false } },
+];
+const ALIGNS: { a: Align; label: string; Icon: typeof TextAlignStart }[] = [
+  { a: "left", label: "Left", Icon: TextAlignStart },
+  { a: "center", label: "Centre", Icon: TextAlignCenter },
+  { a: "right", label: "Right", Icon: TextAlignEnd },
+];
 const SIZES = [10, 12, 14, 16, 20, 24, 28, 32, 40, 48];
 
 type Props = {
@@ -44,14 +63,19 @@ type Props = {
   onLock: () => void;
   /** Lines and channels: make a price alert on this drawing. */
   onAlert?: () => void;
+  /** Lines, channels and shapes: write on the drawing. */
+  onWords?: () => void;
+  words?: boolean;
+  onNoWords?: () => void;
 };
 
-export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked, onLock, onAlert }: Props) {
+export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked, onLock, onAlert, onWords, words, onNoWords }: Props) {
   const shape = SHAPES.has(tool);
   const text = tool === "lbText";
   const emoji = tool === "lbEmoji";
   const set = (patch: Partial<DrawStyle>) => onChange({ ...s, ...patch });
-  const [open, setOpen] = useState<"width" | "dash" | "weight" | null>(null);
+  const [open, setOpen] = useState<"width" | "dash" | "weight" | "chip" | "align" | "words" | null>(null);
+  const flip = (m: NonNullable<typeof open>) => setOpen(open === m ? null : m);
 
   // Dragged anywhere over the chart by its grip; the place is remembered (a share of the chart area).
   const ref = useRef<HTMLDivElement>(null);
@@ -86,6 +110,36 @@ export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked
       window.removeEventListener("resize", fit);
     };
   });
+  // An open menu stays on the screen: slid in from the right edge, and above the bar when there's no room below.
+  useLayoutEffect(() => {
+    const pop = ref.current?.querySelector<HTMLElement>(".db-pop");
+    if (!open || !pop) return;
+    const b = pop.getBoundingClientRect();
+    const m = 8;
+    if (b.right > window.innerWidth - m) pop.style.left = `${window.innerWidth - m - b.right}px`;
+    if (b.bottom > window.innerHeight - m && ref.current!.getBoundingClientRect().top > b.height + m) {
+      pop.style.top = "auto";
+      pop.style.bottom = "calc(100% + 8px)";
+    }
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      const t = e.target as Element;
+      if (!t.closest?.(".cp-pop") && !(t.closest?.(".db-menu") && ref.current?.contains(t))) setOpen(null);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || document.querySelector(".cp-pop")) return;
+      e.stopPropagation();
+      setOpen(null);
+    };
+    window.addEventListener("pointerdown", away, true);
+    window.addEventListener("keydown", esc, true);
+    return () => {
+      window.removeEventListener("pointerdown", away, true);
+      window.removeEventListener("keydown", esc, true);
+    };
+  }, [open]);
   const drag = (e: React.PointerEvent) => {
     const bar = ref.current;
     const stage = bar?.offsetParent as HTMLElement | null;
@@ -183,6 +237,37 @@ export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked
       )}
       {text && (
         <div className="db-group db-menu">
+          <button type="button" className="db-btn db-wide" aria-label="Chip look" aria-haspopup="dialog" aria-expanded={open === "chip"} title="Background and border" onClick={() => flip("chip")}>
+            <ChipSample s={s} />
+          </button>
+          {open === "chip" && (
+            <div className="db-pop db-card" role="dialog" aria-label="Chip look">
+              <div className="db-chips">
+                {CHIPS.map(({ name, look }) => {
+                  const on = s.color === look.color && Boolean(s.fillOn) === look.fillOn && Boolean(s.borderOn) === look.borderOn && (!look.fillOn || s.fill === look.fill);
+                  return (
+                    <button key={name} type="button" className="db-chip" aria-label={name} aria-pressed={on} title={name} onClick={() => set(look)}>
+                      <ChipSample s={{ ...s, ...look }} />
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="db-row">
+                <span>Background</span>
+                <ColorPicker label="Background" value={s.fill ?? "#2962ff33"} onChange={(fill) => set({ fill, fillOn: true })} />
+                <Toggle on={Boolean(s.fillOn)} label="Background" onClick={() => set({ fillOn: !s.fillOn, fill: s.fill ?? "#2962ff33" })} />
+              </div>
+              <div className="db-row">
+                <span>Border</span>
+                <ColorPicker label="Border" value={s.border ?? s.color} onChange={(border) => set({ border, borderOn: true })} />
+                <Toggle on={Boolean(s.borderOn)} label="Border" onClick={() => set({ borderOn: !s.borderOn, border: s.border ?? s.color })} />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      {text && (
+        <div className="db-group db-menu">
           <button type="button" className="db-btn db-wide" aria-label="Font weight" aria-haspopup="true" aria-expanded={open === "weight"} title="Font weight" onClick={() => setOpen(open === "weight" ? null : "weight")}>
             <span style={{ fontWeight: s.weight ?? 400 }}>{WEIGHTS.find((w) => w.w === (s.weight ?? 400))?.label}</span>
           </button>
@@ -208,6 +293,73 @@ export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked
           </select>
         </label>
       )}
+      {text && (
+        <div className="db-group db-menu">
+          <button type="button" className="db-btn" aria-label="Alignment" aria-haspopup="dialog" aria-expanded={open === "align"} title="Alignment, italic and wrapping" onClick={() => flip("align")}>
+            <AlignIcon align={s.align ?? "left"} />
+          </button>
+          {open === "align" && (
+            <div className="db-pop db-card" role="dialog" aria-label="Alignment">
+              <div className="db-row">
+                <div className="db-seg" role="radiogroup" aria-label="Alignment">
+                  {ALIGNS.map(({ a, label, Icon }) => (
+                    <button key={a} type="button" role="radio" aria-checked={(s.align ?? "left") === a} aria-label={label} title={label} onClick={() => set({ align: a })}>
+                      <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+                <button type="button" className="db-btn" aria-label="Italic" aria-pressed={Boolean(s.italic)} title="Italic" onClick={() => set({ italic: !s.italic })}>
+                  <Italic size={16} strokeWidth={1.8} aria-hidden="true" />
+                </button>
+              </div>
+              <div className="db-row">
+                <span>Wrap long lines</span>
+                <Toggle on={Boolean(s.wrap)} label="Wrap long lines" onClick={() => set({ wrap: s.wrap ? undefined : 180 })} />
+              </div>
+              <p className="db-note">Or drag the round handle on its right edge.</p>
+            </div>
+          )}
+        </div>
+      )}
+      {TAGGED.has(tool) && (
+        <div className="db-group">
+          <button type="button" className="db-btn" aria-label="Price tag on the scale" aria-pressed={s.tag !== false} title={s.tag === false ? "Show the price tag" : "Hide the price tag"} onClick={() => set({ tag: s.tag === false ? undefined : false })}>
+            <Tag size={16} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      {onWords && (
+        <div className="db-group db-menu">
+          <button type="button" className="db-btn" aria-label={words ? "Text" : "Add text"} aria-pressed={Boolean(words)} aria-haspopup={words ? "dialog" : undefined} aria-expanded={words ? open === "words" : undefined} title={words ? "Text" : "Add text"} onClick={() => (words ? flip("words") : onWords())}>
+            <Type size={16} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+          {open === "words" && words && (
+            <div className="db-pop db-card" role="dialog" aria-label="Text">
+              <div className="db-row">
+                <ColorPicker label="Text" value={s.textColor ?? (LINES.has(tool) && s.valign === "middle" ? inkOn(s.color) : s.color.slice(0, 7))} onChange={(textColor) => set({ textColor })} />
+                <label className="db-size">
+                  <select value={s.size ?? 14} onChange={(e) => set({ size: Number(e.target.value) })} aria-label="Text size">
+                    {SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                </label>
+                <button type="button" className="db-btn db-b" aria-label="Bold" aria-pressed={(s.weight ?? 400) >= 600} title="Bold" onClick={() => set({ weight: (s.weight ?? 400) >= 600 ? 400 : 700 })}>B</button>
+                <button type="button" className="db-btn" aria-label="Italic" aria-pressed={Boolean(s.italic)} title="Italic" onClick={() => set({ italic: !s.italic })}>
+                  <Italic size={16} strokeWidth={1.8} aria-hidden="true" />
+                </button>
+              </div>
+              <Places line={LINES.has(tool)} align={s.align ?? "center"} valign={s.valign ?? (LINES.has(tool) ? "top" : "middle")} onPick={(align, valign) => set({ align, valign })} />
+              <button type="button" onClick={() => { setOpen(null); onWords(); }}>
+                <Pencil size={16} strokeWidth={1.8} aria-hidden="true" />
+                Edit text
+              </button>
+              <button type="button" onClick={() => { setOpen(null); onNoWords?.(); }}>
+                <Trash2 size={16} strokeWidth={1.8} aria-hidden="true" />
+                Remove text
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       <div className="db-group">
         {onAlert && (
           <button type="button" className="db-btn" aria-label="Add alert on drawing" title="Add alert" onClick={onAlert}>
@@ -224,6 +376,39 @@ export function DrawingBar({ tool, style: s, onChange, onDelete, onClone, locked
           <Trash2 size={16} strokeWidth={1.8} aria-hidden="true" />
         </button>
       </div>
+    </div>
+  );
+}
+
+function ChipSample({ s }: { s: DrawStyle }) {
+  return (
+    <span className="db-sample" aria-hidden="true" style={{ color: s.color, background: s.fillOn ? s.fill : undefined, borderColor: s.borderOn ? (s.border ?? s.color) : "transparent" }}>
+      Aa
+    </span>
+  );
+}
+
+function AlignIcon({ align }: { align: Align }) {
+  const { Icon } = ALIGNS.find((x) => x.a === align)!;
+  return <Icon size={16} strokeWidth={1.8} aria-hidden="true" />;
+}
+
+/** Where the words sit: nine places on a small picture of the line or the shape. */
+function Places({ line, align, valign, onPick }: { line: boolean; align: Align; valign: VAlign; onPick: (a: Align, v: VAlign) => void }) {
+  const rows: { v: VAlign; label: string }[] = [
+    { v: "top", label: line ? "Above" : "Top" },
+    { v: "middle", label: line ? "On the line" : "Middle" },
+    { v: "bottom", label: line ? "Below" : "Bottom" },
+  ];
+  return (
+    <div className="db-places" data-line={line ? "" : undefined} role="radiogroup" aria-label="Text position">
+      {rows.map(({ v, label }) =>
+        ALIGNS.map(({ a, label: side }) => (
+          <button key={v + a} type="button" role="radio" aria-checked={v === valign && a === align} aria-label={`${label}, ${side.toLowerCase()}`} title={`${label}, ${side.toLowerCase()}`} onClick={() => onPick(a, v)}>
+            <span aria-hidden="true" />
+          </button>
+        )),
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 // Drawing tools: KLineCharts' own overlays, KLineCharts Pro's extra ones (rectangle, arrow, Fibonacci
 // extension, triangle, circle) and a text label of our own.
 import { getFigureClass, getOverlayClass, getSupportedOverlays, registerFigure, registerOverlay, type OverlayCreate, type OverlayTemplate } from "klinecharts";
+import { MIN_WRAP, registerWords, textBox, textFigure, WORDS, wordsFigure, type Align, type VAlign } from "./words";
 import { TV_FONT } from "./palette";
 import { registerVolumeTools } from "./volumeTools";
 
@@ -98,6 +99,18 @@ export interface DrawStyle {
   size?: number;
   /** Text: 300 small, 400 regular (default), 600 semi-bold, 700 bold. */
   weight?: number;
+  italic?: boolean;
+  /** Text: a border round it. */
+  border?: string;
+  borderOn?: boolean;
+  /** Text: how its lines line up, and the width they break at. Words on a drawing: where they sit. */
+  align?: Align;
+  wrap?: number;
+  valign?: VAlign;
+  /** Words on a drawing (its line's colour when not set). */
+  textColor?: string;
+  /** Horizontal lines: the price on the scale (shown unless turned off). */
+  tag?: boolean;
 }
 
 /** Shapes with an outline and a fill. */
@@ -138,7 +151,7 @@ export function overlayStyles(tool: ToolId, s: DrawStyle): OverlayCreate["styles
       weight: s.weight ?? 400,
       // The same font as the text editor, so double-clicking to edit doesn't shift the words.
       family: TV_FONT,
-      backgroundColor: tool === "lbText" && s.fillOn ? (s.fill ?? CLEAR) : CLEAR,
+      backgroundColor: CLEAR,
       borderSize: 0,
       borderColor: CLEAR,
     },
@@ -158,43 +171,19 @@ export function cleanStyle(raw: unknown): DrawStyle | undefined {
   if (typeof o.lineOn === "boolean") out.lineOn = o.lineOn;
   if (Number.isFinite(o.size) && o.size! >= 8 && o.size! <= 160) out.size = Math.round(o.size!);
   if (o.weight === 300 || o.weight === 400 || o.weight === 600 || o.weight === 700) out.weight = o.weight;
+  if (o.italic === true) out.italic = true;
+  if (typeof o.border === "string" && COLOR.test(o.border)) out.border = o.border;
+  if (o.borderOn === true) out.borderOn = true;
+  if (o.align === "left" || o.align === "center" || o.align === "right") out.align = o.align;
+  if (o.valign === "top" || o.valign === "middle" || o.valign === "bottom") out.valign = o.valign;
+  if (Number.isFinite(o.wrap) && o.wrap! >= MIN_WRAP && o.wrap! <= 2000) out.wrap = Math.round(o.wrap!);
+  if (typeof o.textColor === "string" && COLOR.test(o.textColor)) out.textColor = o.textColor;
+  if (o.tag === false) out.tag = false;
   return out;
 }
 
 type Ext = { text?: string; emoji?: string; style?: DrawStyle; path?: number[]; editing?: boolean; fx?: number; fxs?: number[]; handles?: boolean };
 const extOf = (o: { extendData: unknown }) => (o.extendData ?? {}) as Ext;
-
-let measureCtx: CanvasRenderingContext2D | null = null;
-/** A line's width in pixels at the chart's text size (for the selection box). */
-function textWidth(text: string, size: number, weight = 400): number {
-  if (typeof document === "undefined") return text.length * size * 0.6;
-  measureCtx ??= document.createElement("canvas").getContext("2d");
-  if (!measureCtx) return text.length * size * 0.6;
-  measureCtx.font = `${weight} ${size}px ${TV_FONT}`;
-  return measureCtx.measureText(text).width;
-}
-
-/** Each line's height for text of this size (the editor uses the same). */
-export const textLineHeight = (size: number) => Math.round(size * 1.3);
-
-/**
- * How far below a line's top the chart must start the words so they sit exactly where the editor
- * (an HTML text box with the same line height) puts them: HTML centres the font's ascent + descent in
- * the line, the chart draws from the top of the em box. Without this, double-clicking a text to edit
- * it made the words jump a pixel or two.
- */
-export function textTopOffset(size: number, weight = 400): number {
-  if (typeof document === "undefined") return 2;
-  measureCtx ??= document.createElement("canvas").getContext("2d");
-  if (!measureCtx) return 2;
-  measureCtx.font = `${weight} ${size}px ${TV_FONT}`;
-  const m = measureCtx.measureText("Hg");
-  const a = m.fontBoundingBoxAscent;
-  const d = m.fontBoundingBoxDescent;
-  const em = m.emHeightAscent;
-  if (!Number.isFinite(a) || !Number.isFinite(d)) return 2;
-  return (textLineHeight(size) - (a + d)) / 2 + a - (Number.isFinite(em) ? em : size * 0.8);
-}
 
 /** A text label at one point; its words live in extendData.text. */
 /** How close (px) a click must come to a drawn line to pick it: KLineCharts allows 2, TradingView about 6. */
@@ -244,6 +233,7 @@ function widenHandleHits() {
 }
 
 export function registerTextOverlay() {
+  registerWords();
   widenLineHits();
   widenHandleHits();
   if (textRegistered) return;
@@ -260,29 +250,14 @@ export function registerTextOverlay() {
       const x0 = coordinates[0].x + (ext.fx ?? 0) * barSpace.bar;
       // While it's being typed, the editor on top shows the words instead.
       if (ext.editing) return [];
-      const lines = String(ext.text || "Text").split("\n");
-      const size = ext.style?.size ?? 14;
-      const weight = ext.style?.weight ?? 400;
-      const lineH = textLineHeight(size);
-      // Lines sit at the same places as in the editor: its words start 2 px in from the point.
-      const top = textTopOffset(size, weight);
-      const figures: object[] = lines.map((text, k) => ({
-        type: "text",
-        attrs: { x: x0, y: coordinates[0].y + k * lineH + top - 2, text, align: "left", baseline: "top" },
-        styles: { paddingLeft: 2, paddingRight: 2, paddingTop: 2, paddingBottom: 2 },
-      }));
-      // Selected (or being moved): TradingView's thin blue box around the words.
-      // Hovered: the same box in a lighter blue.
-      const box = (ext as { handles?: boolean }).handles ? "#2962ff" : (ext as { hover?: boolean }).hover ? "rgba(41,98,255,0.4)" : null;
-      if (box) {
-        const w = Math.max(...lines.map((l) => textWidth(l, size, weight))) + 4;
-        figures.unshift({
-          type: "rect",
-          ignoreEvent: true,
-          attrs: { x: x0 - 2, y: coordinates[0].y - 2, width: w + 4, height: lines.length * lineH + 4 },
-          styles: { style: "stroke", borderColor: box, borderSize: 1, borderRadius: 2, color: "rgba(0,0,0,0)" },
-        });
-      }
+      // Selected (or being moved): TradingView's thin blue box around the words, with a round handle on
+      // its right edge that sets how wide the lines may run. Hovered: the same box in a lighter blue.
+      const { handles, hover } = ext as { handles?: boolean; hover?: boolean };
+      const st = ext.style ?? defaultStyle("lbText");
+      const at = { x: x0, y: coordinates[0].y };
+      const words = String(ext.text || "Text");
+      const figures: object[] = [textFigure(at, words, st, handles ? "#2962ff" : hover ? "rgba(41,98,255,0.4)" : undefined)];
+      if (handles && ext.text) figures.push(handleFigure(textHandle(at, words, st)));
       return figures as never;
     },
   });
@@ -616,6 +591,7 @@ function priceTag({ overlay, coordinates, precision, bounding }: { overlay: { ex
   const v = Number(overlay.points[0]?.value);
   if (!coordinates[0] || !Number.isFinite(v)) return [];
   const color = extOf(overlay).style?.color ?? "#2962ff";
+  if (extOf(overlay).style?.tag === false) return [];
   const text = v.toLocaleString("en-US", { minimumFractionDigits: precision.price, maximumFractionDigits: precision.price });
   return [
     {
@@ -627,17 +603,35 @@ function priceTag({ overlay, coordinates, precision, bounding }: { overlay: { ex
   ];
 }
 
+type Figures = NonNullable<OverlayTemplate["createPointFigures"]>;
+const worded = new Set<string>();
+/** A tool's own picture, with the member's words on it (extendData.text). */
+function withWords(name: string, draw: OverlayTemplate["createPointFigures"]): Figures {
+  return (p) => {
+    const own = draw?.(p) ?? [];
+    const ext = extOf(p.overlay);
+    if (!ext.text || ext.editing) return own;
+    const c = p.coordinates.map((q, k) => ({ x: q.x + (Number(ext.fxs?.[k]) || 0) * p.barSpace.bar, y: q.y }));
+    const words = wordsFigure(name, c, p.bounding, ext.text, ext.style ?? defaultStyle(name as ToolId));
+    return words ? ([] as object[]).concat(own, words) as never : own;
+  };
+}
+
 /**
  * KLineCharts paints a selected drawing's price and date range on both scales, as a boxed band. Its tools ask for
  * that where they are defined, and nothing passed when a drawing is made can turn it off, so each is defined
- * again without it. (A horizontal line's own price tag is separate and stays.)
+ * again without it. (A horizontal line's own price tag is separate and stays.) The tools that can carry words
+ * get them in the same go.
  */
-export function dropAxisMarks(): void {
+export function readyTools(): void {
   for (const name of getSupportedOverlays()) {
     const Made = getOverlayClass(name) as (new () => OverlayTemplate) | null;
     if (!Made) continue;
     const t = new Made();
-    if (t.needDefaultXAxisFigure || t.needDefaultYAxisFigure) registerOverlay({ ...t, name, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false });
+    const words = WORDS.has(name) && !worded.has(name);
+    if (!words && !t.needDefaultXAxisFigure && !t.needDefaultYAxisFigure) continue;
+    if (words) worded.add(name);
+    registerOverlay({ ...t, name, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false, ...(words ? { createPointFigures: withWords(name, t.createPointFigures) } : {}) });
   }
 }
 
@@ -649,7 +643,7 @@ export function loadProOverlays(): Promise<boolean> {
     () => {
       registerRect();
       registerCircle();
-      dropAxisMarks();
+      readyTools();
       return true;
     },
     () => false,
@@ -682,6 +676,11 @@ export function rectHandles(a: Pt, b: Pt): Pt[] {
 export function bboxOf(pts: Pt[]): [Pt, Pt] {
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
   return [{ x: Math.min(...xs), y: Math.min(...ys) }, { x: Math.max(...xs), y: Math.max(...ys) }];
+}
+/** The Text tool's handle: the middle of its right edge (drag it to set the lines' width). */
+export function textHandle(at: Pt, text: string, s: DrawStyle): Pt {
+  const b = textBox(at, text, s);
+  return { x: b.x1 + 2, y: (b.y0 + b.y1) / 2 };
 }
 /** A round white handle with a blue ring (every drawing's resize handles look the same). */
 export const handleFigure = (p: Pt) => ({ type: "circle", ignoreEvent: true, attrs: { x: p.x, y: p.y, r: 4.5 }, styles: { style: "stroke_fill", color: "#ffffff", borderColor: "#2962ff", borderSize: 1.5 } });
