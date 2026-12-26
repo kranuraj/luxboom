@@ -6,9 +6,10 @@ const PATTERNS = [
   ["oops", "Oops reversal"],
   ["reclaim", "10/20/50 reclaim"],
   ["tight3", "3 weeks tight"],
+  ["tightlead", "Tight leaders"],
 ];
 
-/** Demo build only: three made-up scans over the sample stocks, and one of each pattern. */
+/** Demo build only: three made-up scans over the sample stocks, one of each pattern, and Tight leaders. */
 export function sampleScans() {
   const { rows, meta } = sampleRs("NSE");
   const today = rows.filter((r) => r.day === rows[0]?.day);
@@ -21,7 +22,7 @@ export function sampleScans() {
   patterns.forEach((s, k) =>
     rest.slice(0, 5).forEach((r, i) => {
       const close = r.close ?? 100;
-      const own = s.builtin === "tight3" ? { pivot: Math.round(close * (1.052 - i * 0.012) * 100) / 100, to: 5.2 - i * 1.2, tight: 0.6 + i * 0.3, rise: 24 + i * 7 } : { days: i % 3, range: 68 + i * 7, under: s.builtin === "reclaim" ? null : -0.4 - i * 0.5, vol: 1.1 + i * 0.6 + k };
+      const own = s.builtin === "tightlead" ? { now: 1.9 - i * 0.2, usual: 3 + (i % 3) * 0.4, width: 63 - i * 6, high52: -0.6 - i * 1.7 } : s.builtin === "tight3" ? { pivot: Math.round(close * (1.052 - i * 0.012) * 100) / 100, to: 5.2 - i * 1.2, tight: 0.6 + i * 0.3, rise: 24 + i * 7 } : { days: i % 3, range: 68 + i * 7, under: s.builtin === "reclaim" ? null : -0.4 - i * 0.5, vol: 1.1 + i * 0.6 + k };
       hits.push({ screener_id: s.id, symbol: r.symbol, exchange: r.exchange, info: { close, chg: r.dayChange, ...own } });
     }),
   );

@@ -144,6 +144,7 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
   const turned = scan?.builtin === "upside" || scan?.builtin === "oops";
   const daily = turned || scan?.builtin === "reclaim";
   const tight = scan?.builtin === "tight3";
+  const leaders = scan?.builtin === "tightlead";
   const query = q.trim().toUpperCase();
   const shown = useMemo(
     () =>
@@ -312,6 +313,14 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
                     <th scope="col" className="num">Volume vs average</th>
                   </>
                 )}
+                {leaders && (
+                  <>
+                    <th scope="col" className="num" title="The average daily high-to-low move of the last 5 sessions">Daily swing now</th>
+                    <th scope="col" className="num" title="The same average over the last 50 sessions">Usual swing</th>
+                    <th scope="col" className="num" title="Now against usual: the smaller, the tighter">Of usual</th>
+                    <th scope="col" className="num">From 52W high</th>
+                  </>
+                )}
                 {tight && (
                   <>
                     <th scope="col" className="num" title="The highest price of the three tight weeks">3-week high</th>
@@ -387,6 +396,14 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
                       {turned && <td className="num">{h.info.under == null ? "—" : `${Math.abs(h.info.under).toFixed(1)}%`}</td>}
                       <td className="num">{h.info.range == null ? "—" : `${h.info.range}%`}</td>
                       <td className="num">{h.info.vol == null ? "—" : `${h.info.vol.toFixed(1)}×`}</td>
+                    </>
+                  )}
+                  {leaders && (
+                    <>
+                      <td className="num">{h.info.now == null ? "—" : `${h.info.now.toFixed(1)}%`}</td>
+                      <td className="num">{h.info.usual == null ? "—" : `${h.info.usual.toFixed(1)}%`}</td>
+                      <td className="num">{h.info.width == null ? "—" : `${h.info.width}%`}</td>
+                      <td className="num">{h.info.high52 == null ? "—" : h.info.high52 >= 0 ? "At high" : `−${Math.abs(h.info.high52).toFixed(1)}%`}</td>
                     </>
                   )}
                   {tight && (

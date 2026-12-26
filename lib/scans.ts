@@ -2,17 +2,18 @@
 export type Hit = {
   symbol: string;
   exchange: string;
-  info: { close?: number; chg?: number | null; t?: number; depths?: number[]; pivot?: number; dry?: number; weeks?: number; vol?: number; base?: number; high52?: number; rs?: number; st?: boolean; rsi?: number; r70?: boolean; days?: number; volb?: boolean; dist?: number; level?: Level; gap?: number; range?: number; under?: number | null; to?: number; tight?: number; rise?: number };
+  info: { close?: number; chg?: number | null; t?: number; depths?: number[]; pivot?: number; dry?: number; weeks?: number; vol?: number; base?: number; high52?: number; rs?: number; st?: boolean; rsi?: number; r70?: boolean; days?: number; volb?: boolean; dist?: number; level?: Level; gap?: number; range?: number; under?: number | null; to?: number; tight?: number; rise?: number; now?: number; usual?: number; width?: number };
   /** "In many scans": the scans the stock is in, in the picker's order. */
   scans?: { id: number; name: string }[];
 };
 /** Highest volume + gap up: how far back the volume is the highest. */
 export type Level = "ever" | "year" | "quarter";
 
-/** A scan's stocks in order: 3 weeks tight, the nearest to its three-week high; gap ups and the daily patterns, today's
+/** A scan's stocks in order: Tight leaders, the tightest first; 3 weeks tight, the nearest to its three-week high; gap ups and the daily patterns, today's
  *  first; then, and in every other scan, the biggest move. */
 export function inOrder(a: Hit, b: Hit): number {
   if (a.info.to != null && b.info.to != null) return a.info.to - b.info.to || a.symbol.localeCompare(b.symbol);
+  if (a.info.width != null && b.info.width != null) return a.info.width - b.info.width || a.symbol.localeCompare(b.symbol);
   const dated = a.info.level || a.info.range != null;
   return (dated ? (a.info.days ?? 0) - (b.info.days ?? 0) : 0) || (b.info.chg ?? -Infinity) - (a.info.chg ?? -Infinity);
 }

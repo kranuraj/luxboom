@@ -18,6 +18,7 @@ import pandas as pd
 import requests
 
 import patterns
+import tight_leaders
 import screener_data
 import volume_gap
 
@@ -543,7 +544,9 @@ def run(screener: dict, data: dict[str, pd.DataFrame]) -> list[tuple[str, dict]]
         log("Stage 2: Nifty 50 is in Stage 4: no signals.")
         return []
     newest = max((df.index[-1] for s, df in data.items() if not s.startswith("^") and df is not None and len(df)), default=None)
-    for sym, df in data.items():
+    if builtin == "tightlead" and newest is not None:
+        hits = tight_leaders.hits(data, newest)
+    for sym, df in data.items() if builtin != "tightlead" else ():
         if sym.startswith("^"):
             continue
         if df is None or len(df) < 30:

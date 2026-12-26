@@ -20,5 +20,6 @@ test("a scan's order: patterns by day then move, 3 weeks tight by how near the h
   const names = (l: ReturnType<typeof one>[]) => l.sort(inOrder).map((h) => h.symbol);
   expect(names([one("OLD", { range: 80, days: 2, chg: 9 }), one("LOW", { range: 70, days: 0, chg: 1 }), one("TOP", { range: 60, days: 0, chg: 4 })])).toEqual(["TOP", "LOW", "OLD"]);
   expect(names([one("FAR", { to: 6, chg: 9 }), one("PAST", { to: -0.4, chg: 1 }), one("NEAR", { to: 1, chg: 2 })])).toEqual(["PAST", "NEAR", "FAR"]);
+  expect(names([one("LOOSE", { width: 66, chg: 9 }), one("TIGHT", { width: 40, chg: 1 })])).toEqual(["TIGHT", "LOOSE"]);
   expect(names([one("A", { chg: 1, days: 0 }), one("B", { chg: 3, days: 4 })])).toEqual(["B", "A"]);
 });
