@@ -34,16 +34,18 @@ export type ToolId =
 export interface Tool {
   id: ToolId;
   label: string;
+  /** The key that picks it (computers). */
+  key?: string;
   /** Needs KLineCharts Pro's overlays (loaded after the chart). */
   pro?: boolean;
 }
 
 /** The sidebar, in TradingView's order (members can drag them into their own order). */
 export const MAIN_TOOLS: Tool[] = [
-  { id: "segment", label: "Trend line" },
-  { id: "horizontalStraightLine", label: "Horizontal line" },
-  { id: "rect", label: "Rectangle", pro: true },
-  { id: "circle", label: "Circle", pro: true },
+  { id: "segment", label: "Trend line", key: "L" },
+  { id: "horizontalStraightLine", label: "Horizontal line", key: "H" },
+  { id: "rect", label: "Rectangle", key: "R", pro: true },
+  { id: "circle", label: "Circle", key: "O", pro: true },
   { id: "lbPath", label: "Path" },
   { id: "lbText", label: "Text" },
   { id: "arrow", label: "Arrow", pro: true },
@@ -52,7 +54,7 @@ export const MAIN_TOOLS: Tool[] = [
   { id: "lbRange", label: "Price range" },
   { id: "lbDateRange", label: "Date and price range" },
   { id: "lbMove", label: "Price move" },
-  { id: "lbBrush", label: "Brush" },
+  { id: "lbBrush", label: "Brush", key: "B" },
   { id: "lbEmoji", label: "Emoji" },
   { id: "parallelStraightLine", label: "Parallel channel" },
   { id: "fibonacciLine", label: "Fib retracement" },
