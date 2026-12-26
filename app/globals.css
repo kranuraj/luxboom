@@ -4400,4 +4400,8 @@ html.ct-going body::after {
   .setup-seg-item { flex: 1 1 auto; padding-inline: 4px; font-size: 12px; white-space: nowrap; }
 }
 /* An empty watch list keeps a clear step below the bar or message above it. */
-.watch-empty { margin-top: 16px; }
+.watch-empty { display: grid; justify-items: center; gap: 10px; max-width: 280px; margin: 16vh auto 0; text-align: center; }
+.watch-empty > svg { color: var(--brand); }
+.watch-empty h2 { margin: 2px 0 0; font-size: 18px; font-weight: 650; }
+.watch-empty p { margin: 0 0 8px; color: var(--ink-3); font-size: 14px; }
+.watch-empty .button { width: 100%; min-height: 44px; }

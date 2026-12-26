@@ -3701,7 +3701,7 @@ label.sd-row.sd-check {
 
 /* Alerts: dialog and panel */
 .al-dialog { width: min(440px, 100vw); }
-.al-form { display: grid; gap: 10px; }
+.al-form { display: grid; align-content: start; gap: 14px; }
 .al-field { display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 10px; font-size: 14px; }
 .al-field > span { color: var(--ink-2); }
 .al-field .sd-select { width: 100%; min-width: 0; }
@@ -3754,6 +3754,8 @@ label.sd-row.sd-check {
 .chart-page[data-full] .ct-dock { height: calc(60px + env(safe-area-inset-bottom)); }
 @media (orientation: landscape) and (max-height: 500px) {
   .chart-page .pnav { display: none; }
+  /* No bar here, so the way back is the arrow, as on computers. */
+  .chart-page .ct-back { display: grid; }
 }
 
 /* Circuit chip beside the last price: C and the NSE price band. */

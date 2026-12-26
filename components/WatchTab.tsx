@@ -1,8 +1,10 @@
 "use client";
 
+import { Star } from "lucide-react";
 import Link from "next/link";
 import { pickChart } from "@/components/ChartPicker";
 import { ScanPicker } from "@/components/ScanPicker";
+import { findStock } from "@/components/StockFinder";
 import { StockLogo } from "@/components/StockLogo";
 import { WatchFailed } from "@/components/WatchFailed";
 import { WatchStar } from "@/components/WatchStar";
@@ -24,7 +26,17 @@ export function WatchTab({ demo }: { demo: boolean }) {
     <div className="watch-tab">
       {s.lists.length > 1 && <ScanPicker label="Watch lists" items={s.lists} value={list?.id ?? null} onPick={setActiveList} />}
       {items.length === 0 ? (
-        <p className="admin-hint watch-empty">Your watch list is empty. Tap the star next to any stock to add it here.</p>
+        <div className="watch-empty">
+          <Star size={28} strokeWidth={1.6} aria-hidden="true" />
+          <h2>Your watch list is empty</h2>
+          <p>Tap the star next to any stock and it shows up here.</p>
+          <Link className="button primary" href="/?tab=breakout">
+            See today&apos;s breakouts
+          </Link>
+          <button type="button" className="button" onClick={findStock}>
+            Search a stock
+          </button>
+        </div>
       ) : (
         <ul className="watch-rows">
           {items.map((i) => (

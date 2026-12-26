@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChartApp } from "@/components/chart/ChartApp";
 import { demoChart, loadChart, loadChartDefaultStyles, loadChartSettings, chartAccess, startsCalmer, SYMBOL_RE } from "@/lib/chart/build";
+import { TryAgain } from "@/components/TryAgain";
 import { isDemo } from "@/lib/config";
 import { tradingViewUrl } from "@/lib/chart/url";
 
@@ -92,7 +93,8 @@ async function marketPage(symbol: string, tfParam?: string, pane?: string) {
       <div className="chart-empty">
         <h1>{symbol}</h1>
         <p>Couldn&apos;t reach the price feed just now. Please try again in a minute.</p>
-        <Link className="button primary" href="/" target={top}>
+        <TryAgain />
+        <Link className="button" href="/" target={top}>
           Back to the screener
         </Link>
       </div>
