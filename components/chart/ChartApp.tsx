@@ -7,6 +7,7 @@ import { AllTools } from "./AllTools";
 import { openRecorder } from "@/components/Recorder";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useSheet } from "@/lib/use-modal-focus";
 import { ActionType, DomPosition, dispose, init, OverlayMode, type Chart, type KLineData, type OverlayCreate } from "klinecharts";
 import { CopyGuard } from "@/components/CopyGuard";
 import { backToPage, replaceUrl, useBackCloses } from "@/lib/back";
@@ -697,7 +698,8 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     sharedMe(demo).then(setMe, () => {});
   }, [demo]);
 
-  useEffect(() => {
+  // Before the first paint, so the Object tree and the panels never show the usual order for a moment first.
+  useLayoutEffect(() => {
     const saved = readPrefs();
     setPrefs(saved);
     setKind(readKind());
@@ -725,6 +727,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       narrow.removeEventListener("change", onSize);
     };
   }, []);
+
+  const styleSheet = useRef<HTMLElement>(null);
+  const styleClose = useRef<HTMLButtonElement>(null);
+  const settingsSheet = useRef<HTMLElement>(null);
+  useSheet(Boolean(styleOf), styleSheet, () => setStyleOf(null), styleClose);
+  useSheet(settingsOpen, settingsSheet, () => setSettingsOpen(false));
 
   const openStyles = (p: Panel) => {
     setMenu(null);
@@ -3953,7 +3961,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         <span>Indicators</span>
         <small>Star one to keep it in the right strip</small>
       </div>
-      <div className="ct-ind-list">
+      <div className="ct-ind-list" role="group" aria-label="Indicators">
         {indicatorSwitches.map((i) => {
           const id = i.id as Panel;
           const starred = stars.includes(id);
@@ -5129,12 +5137,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         <div className="sd-back" onClick={() => setStyleOf(null)}>
           {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- only stops clicks reaching the backdrop, or a mouse shortcut with a keyboard control inside */}
           <aside
+            ref={styleSheet}
             className="sd"
             role="dialog"
             aria-modal="true"
             aria-labelledby="sd-title"
             onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => e.key === "Escape" && setStyleOf(null)}
           >
             <header className="sd-head">
               <h2 id="sd-title">{PANEL_TITLES[styleOf]}</h2>
@@ -5143,8 +5151,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                 <span aria-hidden="true" />
                 Show on chart
               </label>
-              {/* eslint-disable-next-line jsx-a11y/no-autofocus -- a dialog moves focus to its first control when it opens */}
-              <button type="button" className="sd-close" aria-label="Close settings" autoFocus onClick={() => setStyleOf(null)}>
+              <button type="button" className="sd-close" ref={styleClose} aria-label="Close settings" onClick={() => setStyleOf(null)}>
                 <X size={18} strokeWidth={2} aria-hidden="true" />
               </button>
             </header>
@@ -5453,12 +5460,11 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
         // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut
         <div className="sd-back cs-back" onClick={() => setSettingsOpen(false)}>
           {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- only stops clicks reaching the backdrop, or a mouse shortcut with a keyboard control inside */}
-          <aside className="sd cs-sheet" role="dialog" aria-modal="true" aria-labelledby="cs-title" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && setSettingsOpen(false)}>
+          <aside ref={settingsSheet} className="sd cs-sheet" role="dialog" aria-modal="true" aria-labelledby="cs-title" onClick={(e) => e.stopPropagation()}>
             <span className="mm-grab cs-grab" aria-hidden="true" />
             <header className="sd-head">
               <h2 id="cs-title">Chart settings</h2>
-              {/* eslint-disable-next-line jsx-a11y/no-autofocus -- a dialog moves focus to its first control when it opens */}
-              <button type="button" className="sd-close" aria-label="Close chart settings" autoFocus onClick={() => setSettingsOpen(false)}>
+              <button type="button" className="sd-close" aria-label="Close chart settings" onClick={() => setSettingsOpen(false)}>
                 <X size={18} strokeWidth={2} aria-hidden="true" />
               </button>
             </header>
@@ -5599,7 +5605,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
 
 function Check({ on, onClick, children, strong, disabled }: { on: boolean; onClick: () => void; children: React.ReactNode; strong?: boolean; disabled?: boolean }) {
   return (
-    <button type="button" role="menuitemcheckbox" aria-checked={on} className={strong ? "ct-check strong" : "ct-check"} onClick={onClick} disabled={disabled}>
+    <button type="button" role={strong ? "checkbox" : "menuitemcheckbox"} aria-checked={on} className={strong ? "ct-check strong" : "ct-check"} onClick={onClick} disabled={disabled}>
       <span className="ct-box" aria-hidden="true" />
       {children}
     </button>

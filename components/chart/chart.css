@@ -1499,6 +1499,7 @@
   color: var(--ink-2);
   cursor: pointer;
 }
+.sd-head > h2 + .sd-close { margin-left: auto; }
 .sd-close:hover {
   background: var(--chip);
   color: var(--ink);
@@ -2318,7 +2319,7 @@ label.sd-row.sd-check {
   background: color-mix(in srgb, #2962ff 12%, transparent);
 }
 .sp-row[aria-current="true"] .sp-sym {
-  color: #2962ff;
+  color: light-dark(#1d4ed8, #8ab0ff);
 }
 .sp-go {
   display: flex;

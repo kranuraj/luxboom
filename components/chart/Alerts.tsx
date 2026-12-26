@@ -1,7 +1,8 @@
 "use client";
 
 import { Bell, Pause, Pencil, Play, Trash2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSheet } from "@/lib/use-modal-focus";
 import { CONDITIONS, conditionKind, deleteAlert, describe, clearLog, MAX_ALERTS, saveAlert, setAlertActive, type Alert, type AlertCondition, type AlertInput, type AlertLog, type AlertTarget, type Level } from "@/lib/alerts";
 import { toast } from "@/lib/toast";
 import { disablePush, enablePush, pushState, type PushState } from "@/lib/push";
@@ -66,6 +67,9 @@ export function AlertDialog({ demo, seed, onClose, onSaved }: { demo: boolean; s
     return v !== null && v > 0 ? { type: "value", value: v } : null;
   };
 
+  const sheet = useRef<HTMLElement>(null);
+  useSheet(true, sheet, onClose);
+
   const save = async () => {
     const t = target();
     if (!t) return toast("Check the numbers in the alert.", { tone: "error" });
@@ -102,11 +106,10 @@ export function AlertDialog({ demo, seed, onClose, onSaved }: { demo: boolean; s
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape closes it; a click on the backdrop is a mouse shortcut
     <div className="sd-back" onClick={onClose}>
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- only stops clicks reaching the backdrop, or a mouse shortcut with a keyboard control inside */}
-      <aside className="sd al-dialog" role="dialog" aria-modal="true" aria-labelledby="al-title" onClick={(ev) => ev.stopPropagation()} onKeyDown={(ev) => ev.key === "Escape" && onClose()}>
+      <aside ref={sheet} className="sd al-dialog" role="dialog" aria-modal="true" aria-labelledby="al-title" onClick={(ev) => ev.stopPropagation()}>
         <header className="sd-head">
           <h2 id="al-title">{e ? "Edit alert" : "Create alert"} on {scope === "watchlist" ? "your watch list" : seed.symbol}</h2>
-          {/* eslint-disable-next-line jsx-a11y/no-autofocus -- a dialog moves focus to its first control when it opens */}
-          <button type="button" className="sd-close" aria-label="Close" autoFocus onClick={onClose}>
+          <button type="button" className="sd-close" aria-label="Close" onClick={onClose}>
             <X size={18} strokeWidth={2} aria-hidden="true" />
           </button>
         </header>

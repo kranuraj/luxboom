@@ -4157,6 +4157,8 @@ html:has(.chart-page) { scrollbar-gutter: auto; }
     padding: 6px 0; border-radius: 8px; cursor: pointer; touch-action: manipulation;
   }
   .setup-seg-item[aria-pressed="true"] { color: var(--ink); }
+  /* Taller to tap than it looks (44px). */
+  .setup-seg-item::after { content: ""; position: absolute; inset: -7px 0; }
 }
 @media (max-width: 759px) {
   .topbar .segmented { padding: 2px; }
