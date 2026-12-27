@@ -162,7 +162,7 @@ they confirm them.
 
 ## Next to build (owner's ideas)
 
-- [ ] **Ask a SEBI-registered adviser or a lawyer about the IPO demand score.** All members see it (owner's choice, 27 Dec).
+- [x] (Owner said to ignore this, 27 Dec; don't remind.) **Ask a SEBI-registered adviser or a lawyer about the IPO demand score.** All members see it (owner's choice, 27 Dec).
   SEBI registers people who publish research or recommendations; whether a free score on IPOs counts was not settled. If it
   does, ask for the score to be hidden: the rest of the page stays. It is tested for the first day only (`lib/ipo-score.ts`).
 - [x] (The job ran by itself on main on 27 Dec, 2:45 pm IST, and stored 9 IPOs.) **After the IPO page is merged:** run Actions → "Results and IPOs" once, so the details are there at once and not at the
