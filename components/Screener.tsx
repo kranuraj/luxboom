@@ -775,8 +775,9 @@ export function Screener({
             onTheme={themes.show}
             onWatch={() => go("watch")}
             onGainers={() => openInside("gainers")}
-            onCalendar={(part) => {
+            onCalendar={(part, ipo) => {
               calendarOpensWith.part = part;
+              calendarOpensWith.ipo = ipo ?? null;
               openInside("calendar");
             }}
           />
@@ -787,7 +788,7 @@ export function Screener({
         </div>
       ) : tab === "calendar" ? (
         <div id="results" role="region" aria-label="Results and IPOs">
-          <CalendarPage demo={demo} today={today} onBack={closeInside} />
+          <CalendarPage demo={demo} today={today} isAdmin={isAdmin || demo} onBack={closeInside} />
         </div>
       ) : tab === "watch" ? (
         <div id="results" role="region" aria-label="Watch list">

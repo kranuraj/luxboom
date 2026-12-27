@@ -1,0 +1,60 @@
+/* One IPO's page: Today's cards and colours. */
+body:has(.ip) { background: var(--td-page); }
+body:has(.ip) .topbar { background: var(--td-page); }
+.ip-top { display: flex; align-items: center; gap: 16px; margin: 6px 0 18px; }
+.ip-top > div { min-width: 0; }
+.ip-top h2 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.026em; line-height: 1.2; text-wrap: balance; outline: none; }
+.ip-top p { margin: 2px 0 0; color: var(--ink-3); font-size: 14.5px; }
+.ip-facts, .ip-card { border-radius: 26px; background: var(--td-card); box-shadow: var(--td-lift), inset 0 0 0 1px var(--td-line); }
+.ip-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0 0 16px; padding: 20px 24px; }
+.ip-facts dt { font-size: 13px; color: var(--ink-3); }
+.ip-facts dd { margin: 3px 0 0; font-size: 18px; font-weight: 650; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; }
+.ip small { display: block; font-size: 13px; font-weight: 400; letter-spacing: 0; line-height: 1.35; color: var(--ink-3); }
+.ip-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ip-card { min-width: 0; padding: 22px 24px; }
+.ip-card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 18px; font-weight: 650; letter-spacing: -0.018em; }
+.ip-tag { padding: 3px 9px; border-radius: 10px; background: var(--td-well); font-size: 12px; font-weight: 550; letter-spacing: 0; color: var(--ink-2); }
+.ip-note { margin: 14px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink-3); text-wrap: pretty; }
+.ip-say { margin: 0; font-size: 15px; line-height: 1.45; text-wrap: pretty; }
+.ip-big { display: flex; align-items: baseline; gap: 8px; margin: 0; color: var(--ink-3); font-size: 15px; }
+.ip-big strong { color: var(--ink); font-size: 56px; line-height: 1; font-weight: 700; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.ip-size strong { font-size: 34px; letter-spacing: -0.03em; }
+.ip-steps { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin: 14px 0 16px; }
+.ip-steps i { height: 8px; border-radius: 4px; background: var(--td-well); }
+.ip-steps i[data-on] { background: var(--td-violet); }
+.ip ul { margin: 0; padding: 0; list-style: none; }
+.ip-bids li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 6px 0; font-size: 15px; font-weight: 550; }
+.ip-bids li + li { border-top: 1px solid var(--td-line); }
+.ip-bids strong { flex: none; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.ip-split { display: flex; gap: 3px; margin: 18px 0 10px; }
+.ip-split i { flex-basis: 0; min-width: 6px; height: 12px; border-radius: 6px; background: var(--td-violet); }
+.ip-split i + i { background: var(--td-teal); }
+.ip-keys li { display: flex; align-items: center; min-height: 32px; font-size: 14.5px; }
+.ip-keys li::before { content: ""; width: 9px; height: 9px; margin-right: 9px; border-radius: 5px; background: var(--td-violet); }
+.ip-keys li + li::before { background: var(--td-teal); }
+.ip-keys strong { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ip-money, .ip-card:nth-child(odd):is(:last-child, :has(+ .ip-money)) { grid-column: 1 / -1; } /* a card without a neighbour takes the row */
+.ip-two { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+.ip-years h4 { margin: 0 0 10px; font-size: 14px; font-weight: 550; color: var(--ink-2); }
+.ip-years ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ip-years li { display: grid; align-content: end; justify-items: center; gap: 6px; min-height: 146px; }
+.ip-years i { width: 100%; max-width: 76px; border-radius: 9px; background: color-mix(in srgb, var(--td-violet) 42%, var(--td-card)); }
+.ip-years i.loss { background: var(--td-down); opacity: 0.75; }
+.ip-n { font-size: 14px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ip-n.down { color: var(--td-down); }
+.ip-more { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; margin: 18px 0 0; }
+.ip-more > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 6px 0; border-top: 1px solid var(--td-line); font-size: 14.5px; }
+.ip-more dd { flex: none; margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ip-doc { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 16px; }
+.cu-list button.td-row, .cu-card button.td-row { color: inherit; font: inherit; cursor: pointer; }
+@media (max-width: 759px) {
+  .ip-top { gap: 13px; margin: 2px 0 14px; }
+  .ip-top h2 { font-size: 23px; }
+  .ip-facts { grid-template-columns: 1fr 1fr; gap: 16px 14px; margin-bottom: 12px; padding: 18px 20px; border-radius: 24px; }
+  .ip-facts dd { font-size: 17px; }
+  .ip-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .ip-card { padding: 20px; border-radius: 24px; }
+  .ip-two { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .ip-more { grid-template-columns: minmax(0, 1fr); }
+  .ip-doc { display: flex; justify-content: center; }
+}

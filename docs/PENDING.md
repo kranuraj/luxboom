@@ -162,12 +162,12 @@ they confirm them.
 
 ## Next to build (owner's ideas)
 
-- [ ] **IPO page with a 1 to 10 score (owner, 27 Dec; researched, waits for the owner's go-ahead).** Tested on 445 main-board
-  and 390 SME IPOs since 2021 (`scanner/ipo_study.py` collects them). Institutional and big-investor bids sort listing-day gains
-  well (rank correlation 0.67 main board, 0.59 SME, on 2025-26 IPOs the score was not built on); nothing tested (bids, growth, margins,
-  RoNW, debt, P/E) says how a stock does in the months after. So: a demand score for listing day only, finances shown as
-  facts. Bids are only complete on the last day. No SQL needed (the extra fields fit in `market_calendar.ipos`). First check
-  with a SEBI-registered adviser or lawyer whether a public score on IPOs needs Research Analyst registration.
+- [ ] **IPO page: is the 1 to 10 demand score for members too? (owner to decide.)** The page (terms, bids, who is selling, three
+  years of figures) is for all members; the score is for admins only. First ask a SEBI-registered adviser or a lawyer whether
+  a public score on IPOs needs Research Analyst registration. The score is tested for the first day only
+  (`lib/ipo-score.ts` has the numbers); nothing tested said how a stock does in the months after.
+- [ ] **After the IPO page is merged:** run Actions → "Results and IPOs" once, so the details are there at once and not at the
+  next run. No SQL needed.
 - [ ] **Better drawing tools (owner, 26 Dec; remind them).** No new tools: more in each one we have, from a comparison
   with TradingView's. No SQL needed (drawings are saved as they are today). Order suggested; the owner picks:
   1. [x] (Live 26 Dec.) **Words on drawings.** Type on a line (trend, horizontal, ray, arrow: left / middle / right, above / on / below),

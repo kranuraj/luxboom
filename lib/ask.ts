@@ -24,5 +24,6 @@ export const rtFeed = ask("rtFeed");
 export const todayCounts = ask("todayCounts");
 export const topGainers = ask("topGainers");
 export const marketCalendar = ask("marketCalendar");
+export const ipoScore = ask("ipoScore");
 export const livePrices = ask("livePrices");
 export const reportGuard = ask("reportGuard");

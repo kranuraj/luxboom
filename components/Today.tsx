@@ -43,7 +43,7 @@ type Props = {
   onTheme: (id: number) => void;
   onWatch: () => void;
   onGainers: () => void;
-  onCalendar: (part: "results" | "ipos") => void;
+  onCalendar: (part: "results" | "ipos", ipo?: string) => void;
 };
 
 const SHOWN = 4;
@@ -397,7 +397,7 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
           {exchange === "NSE" && (
             <>
               <ResultsCard demo={demo} today={today} mine={list?.items ?? []} onAll={() => onCalendar("results")} />
-              <IpoCard demo={demo} today={today} onAll={() => onCalendar("ipos")} />
+              <IpoCard demo={demo} today={today} onAll={() => onCalendar("ipos")} onOpen={(symbol) => onCalendar("ipos", symbol)} />
             </>
           )}
           <PositionSize />
