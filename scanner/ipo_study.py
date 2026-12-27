@@ -44,7 +44,7 @@ def main() -> None:
         print("YEAR", year, len(rows), got.get("error", ""))
         for r in rows:
             print("T", json.dumps(r, separators=(",", ":")))
-    past = [r for r in get(web, "public-past-issues") if M.KINDS.get(r.get("securityType")) and (d := M.day(r.get("listingDate"))) and first <= d.year <= last]
+    past = [r for r in get(web, "public-past-issues") if M.KINDS.get(r.get("securityType")) is False and (d := M.day(r.get("listingDate"))) and first <= d.year <= last]
 
     def one(part: list[dict]) -> None:
         mine = opener()
@@ -53,7 +53,7 @@ def main() -> None:
             d = get(mine, f"ipo-detail?symbol={urllib.request.quote(r['symbol'])}&series={'SME' if sme else 'EQ'}")
             info = {i.get("title"): i.get("value") for i in ((d.get("issueInfo") or {}).get("dataList") or [])}
             bids = [[b.get("srNo"), b.get("category"), b.get("noOfSharesOffered"), b.get("noOfsharesBid"), b.get("noOfTime")] for b in d.get("bidDetails") or [] if "(" not in str(b.get("srNo"))]
-            more = get(mine, f"ipo-active-category?symbol={urllib.request.quote(r['symbol'])}&series=SME")
+            more = get(mine, f"ipo-active-category?symbol={urllib.request.quote(r['symbol'])}&series={'SME' if sme else 'EQ'}")
             bids = [[b.get("srNo"), b.get("category"), b.get("noOfShareOffered"), b.get("noOfSharesBid"), b.get("noOfTotalMeant")] for b in (more.get("dataList") or [])[1:] if "(" not in str(b.get("srNo"))]
             print("D " + json.dumps({"s": r["symbol"], "sme": sme, "close": r.get("ipoEndDate"), "list": r.get("listingDate"), "price": r.get("issuePrice"), "band": r.get("priceRange"), "type": r.get("issueType"),
                                           "industry": (d.get("metaInfo") or {}).get("industry"), "bids": bids, "info": {k: info.get(k) for k in KEEP}, "error": d.get("error")}, separators=(",", ":")), flush=True)
