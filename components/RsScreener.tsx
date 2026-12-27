@@ -50,6 +50,7 @@ import { ChipSelect, TimeframeSelect } from "@/components/TimeframeSelect";
 import type { Exchange, Timeframe } from "@/lib/types";
 import "./rs.css";
 import { useProgressive } from "@/lib/progressive";
+import { FlagTag } from "@/components/FlagTag";
 
 const PAGE = 100;
 
@@ -622,6 +623,7 @@ function RsRowView({ row, ltp, demo, tag, ratings, has, dv }: { dv: boolean; has
           {row.symbol}
         </Link>
         <WatchStar demo={demo} exchange={row.exchange} symbol={row.symbol} />
+        <FlagTag exchange={row.exchange} symbol={row.symbol} />
         <StockSub tag={tag} />
       </td>
       {has.has("ltp") && (

@@ -71,3 +71,25 @@ export function loadSurveillance(demo: boolean, exchange: string, symbol: string
   }
   return p;
 }
+
+/** Every flagged stock at once, for the lists: symbol → badge. Asked again after half an hour. */
+let all: { at: number; got: Promise<Map<string, Measure[]>> } | null = null;
+
+export function loadAllSurveillance(demo: boolean): Promise<Map<string, Measure[]>> {
+  if (demo) return Promise.resolve(new Map([["WIPRO", measures({ esm: 1, t2t: true })]]));
+  if (all && Date.now() - all.at < 30 * 60_000) return all.got;
+  const got = (async () => {
+    const out = new Map<string, Measure[]>();
+    const supabase = createClient();
+    // The database returns at most 1,000 rows at a time.
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase.from("surveillance").select("symbol, flags").order("symbol").range(from, from + 999);
+      if (error) throw error;
+      for (const r of data ?? []) out.set(r.symbol as string, measures(r.flags as Flags));
+      if ((data?.length ?? 0) < 1000) return out;
+    }
+  })();
+  all = { at: Date.now(), got };
+  got.catch(() => (all = null)); // tried again by the next list
+  return got;
+}

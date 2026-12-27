@@ -12,6 +12,7 @@ import { publishList } from "@/lib/chart/list";
 import { chartUrl } from "@/lib/chart/url";
 import { activeList, setActiveList, useWatchlists } from "@/lib/watchlist";
 import { useEffect } from "react";
+import { FlagTag } from "@/components/FlagTag";
 
 /** Phones: the Watch list section. Stocks are added with the star on any list or chart. */
 export function WatchTab({ demo }: { demo: boolean }) {
@@ -44,6 +45,7 @@ export function WatchTab({ demo }: { demo: boolean }) {
               <Link className="watch-go" href={chartUrl(i.exchange, i.symbol)} prefetch={false} onClick={(e) => pickChart(e, i.exchange, i.symbol)}>
                 <StockLogo symbol={i.symbol} size={26} />
                 <span className="watch-sym">{i.symbol}</span>
+                <FlagTag exchange={i.exchange} symbol={i.symbol} />
                 <span className="watch-ex">{i.exchange}</span>
               </Link>
               <WatchStar demo={demo} exchange={i.exchange} symbol={i.symbol} size={18} />

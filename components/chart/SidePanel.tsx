@@ -24,6 +24,7 @@ import {
   useWatchlists,
   type WatchItem,
 } from "@/lib/watchlist";
+import { FlagTag } from "@/components/FlagTag";
 
 // The chart's right side, as on TradingView: a strip of icons on the far right (the watch list, then
 // the screener's lists) and, beside it, the panel of the one picked. Click a stock to switch to it.
@@ -196,6 +197,7 @@ export function TabPanel({ demo, exchange, tab, current, onGo, onList }: { demo:
                 <span className="sp-sym" title={i.tag ? `${i.name} · ${i.tag}` : i.name}>
                   {i.symbol}
                 </span>
+                <FlagTag exchange={i.exchange} symbol={i.symbol} />
               </button>
               <WatchStar demo={demo} exchange={i.exchange} symbol={i.symbol} size={14} className="watch-star sp-star" />
             </li>
@@ -389,6 +391,7 @@ export function WatchPanel({ demo, exchange, current, onGo, onList }: { demo: bo
                 <span className="sp-sym" title={names.get(`${i.exchange}:${i.symbol}`)}>
                   {i.symbol}
                 </span>
+                <FlagTag exchange={i.exchange} symbol={i.symbol} />
               </button>
               <button type="button" className="sp-icon sp-remove" aria-label={`Remove ${i.symbol}`} title="Remove" onClick={() => void removeItem(i)}>
                 <X size={14} strokeWidth={2} aria-hidden="true" />

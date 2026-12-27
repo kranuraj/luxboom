@@ -41,6 +41,7 @@ import { DEFAULT_RS_BENCHMARK } from "@/lib/rs";
 import type { Exchange, SignalRow, SignalType, Timeframe, Viewer } from "@/lib/types";
 import { useProgressive } from "@/lib/progressive";
 import dynamic from "next/dynamic";
+import { FlagTag } from "@/components/FlagTag";
 
 // The other tabs load their code only when opened, so the first page carries just the GD tables.
 const tabLoading = () => <TableLoader label="Loading" />;
@@ -972,6 +973,7 @@ export function Screener({
                               {row.symbol}
                             </Link>
                             <WatchStar demo={demo} exchange={row.exchange} symbol={row.symbol} />
+                            <FlagTag exchange={row.exchange} symbol={row.symbol} />
                             <StockSub listed={row.listedOn && row.listedOn >= ipoSince ? row.listedOn : null} tag={themes.tag(row.symbol)} />
                           </td>
                           {has.has("gd") && (
