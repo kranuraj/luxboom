@@ -162,8 +162,8 @@ they confirm them.
 
 ## Next to build (owner's ideas)
 
-- [ ] **IPO page with a 1 to 10 score (owner, 27 Dec; researched, waits for the owner's go-ahead).** Tested on 460 main-board
-  and 599 SME IPOs since 2021 (`scanner/ipo_study.py` collects them). Institutional and big-investor bids sort listing-day gains
+- [ ] **IPO page with a 1 to 10 score (owner, 27 Dec; researched, waits for the owner's go-ahead).** Tested on 445 main-board
+  and 390 SME IPOs since 2021 (`scanner/ipo_study.py` collects them). Institutional and big-investor bids sort listing-day gains
   well (rank correlation 0.67 main board, 0.59 SME, on 2025-26 IPOs the score was not built on); nothing tested (bids, growth, margins,
   RoNW, debt, P/E) says how a stock does in the months after. So: a demand score for listing day only, finances shown as
   facts. Bids are only complete on the last day. No SQL needed (the extra fields fit in `market_calendar.ipos`). First check
