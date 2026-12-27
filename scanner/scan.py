@@ -1002,7 +1002,7 @@ def write_surveillance() -> None:
         except requests.RequestException as e:
             log(f"Surveillance file {url} failed: {e}")
             return None
-        return r.text if r.status_code == 200 and r.text.lstrip("\ufeff").startswith('"ScripCode"') else None
+        return r.text if r.status_code == 200 else None
 
     got = surveillance.latest(fetch, (datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).date())
     if not got or len(got[1]) < 100:

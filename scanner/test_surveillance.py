@@ -26,6 +26,10 @@ class Surveillance(unittest.TestCase):
             "BROKE": {"lt": 4, "ibc": True, "t2t": True, "bz": True},
         })
 
+    def test_the_header_may_be_bare_and_an_error_page_is_skipped(self):
+        bare = ",".join(HEAD) + "\nNA,X,BE,100,100,100,100,1"
+        self.assertEqual(S.latest(lambda url: bare if "241226" in url else "<html>Not found</html>", date(2026, 12, 27))[1], {"X": {"esm": 1, "t2t": True}})
+
     def test_a_changed_file_is_refused(self):
         with self.assertRaises(ValueError):
             S.parse("Symbol,Series\nA,EQ")

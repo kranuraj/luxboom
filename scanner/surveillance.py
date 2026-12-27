@@ -43,11 +43,16 @@ def parse(text: str) -> dict[str, dict]:
     return out
 
 
+def is_file(text: str) -> bool:
+    """The indicator file, not an error page. NSE has sent the header both bare and quoted."""
+    return text.lstrip("\ufeff").lstrip('"').startswith("ScripCode")
+
+
 def latest(fetch, today: date) -> tuple[date, dict[str, dict]] | None:
     """The newest file of the last 10 days. `fetch(url)` gives its text, or None."""
     for back in range(10):
         day = today - timedelta(days=back)
         text = fetch(URL.format(day))
-        if text:
+        if text and is_file(text):
             return day, parse(text)
     return None
