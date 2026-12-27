@@ -2,13 +2,15 @@ name: Results and IPOs
 
 on:
   workflow_dispatch:
-  # 8:03 am and 8:03 pm IST every day: companies announce dates at weekends too.
+  # 8:03 am and 8:03 pm IST every day: companies announce dates at weekends too. On weekdays also 12:33,
+  # 2:33 and 3:33 pm, for the bids on IPOs that close that day.
   schedule:
     - cron: "33 2,14 * * *"
+    - cron: "3 7,9,10 * * 1-5"
   # A change to the script on `next` is tried out there: it fetches and reports, and stores nothing.
   push:
     branches: [next]
-    paths: [scanner/market_calendar.py, .github/workflows/market-calendar.yml]
+    paths: [scanner/market_calendar.py, scanner/ipo_details.py, scanner/prospectus.py, .github/workflows/market-calendar.yml]
 
 permissions:
   contents: read
@@ -28,10 +30,11 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      # Standard library only: nothing is installed.
+      - name: The reader for prospectuses (PDF)
+        run: command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils)
       - name: Try it out
         if: ${{ github.event_name == 'push' }}
-        run: python3 -m unittest test_market_calendar && python3 market_calendar.py --dry-run
+        run: python3 -m unittest test_market_calendar test_ipo_details && python3 market_calendar.py --dry-run
       - name: Fetch and store
         if: ${{ github.event_name != 'push' }}
         env:

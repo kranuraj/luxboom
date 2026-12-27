@@ -41,7 +41,7 @@ class MarketCalendar(unittest.TestCase):
         got = {"results": [], "upcoming": [], "open": [], "past": [past()] * 500, "holidays": {"CM": [{"tradingDate": "25-Dec-2026"}]}}
         for code, ends in ((404, 0), (500, None)):
             err = urllib.error.HTTPError("", code, "", None, None)
-            with mock.patch.object(M, "fetch", return_value=got), mock.patch.object(M, "traded", return_value={}), mock.patch.object(M.L, "rest", side_effect=err), mock.patch.object(M.sys, "argv", ["x"]):
+            with mock.patch.object(M, "fetch", return_value=got), mock.patch.object(M, "visitor", side_effect=OSError), mock.patch.object(M, "traded", return_value={}), mock.patch.object(M.L, "rest", side_effect=err), mock.patch.object(M.sys, "argv", ["x"]):
                 if ends is None:
                     self.assertRaises(urllib.error.HTTPError, M.main)
                 else:
