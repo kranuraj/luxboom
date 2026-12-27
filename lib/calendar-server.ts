@@ -32,12 +32,10 @@ export async function marketCalendar(): Promise<Calendar | null> {
   }
 }
 
-/** An IPO's demand score, for admins only; null for everyone else, and when there is nothing to say. */
+/** An IPO's demand score, for members; null when there is nothing to say. */
 export async function ipoScore(symbol: unknown): Promise<IpoScore | null> {
   const { isDemo } = await import("@/lib/config");
-  if (isDemo || typeof symbol !== "string") return null;
-  const { chartAdmin } = await import("@/lib/chart/build");
-  if (!(await chartAdmin())) return null;
+  if (isDemo || typeof symbol !== "string" || !(await rtGate("NSE"))) return null;
   try {
     const row = await cached();
     const ipo = row?.ipos.find((i) => i.s === symbol);

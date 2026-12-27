@@ -10,11 +10,10 @@ import { crore, type IpoScore, leastOf, peOf, prospectusUrl, returnOf, rupees, t
 
 const SAMPLE_SCORE: IpoScore = { score: 9, final: true, of: 47, up: 47, move: 28.6, fell: 0 };
 
-/** The demand score: admins only. The server answers null to everyone else, and then nothing is said here. */
-function useScore(symbol: string, demo: boolean, isAdmin: boolean) {
+/** The demand score, worked out on the server; null when there is nothing to say. */
+function useScore(symbol: string, demo: boolean) {
   const [got, setGot] = useState<IpoScore | null>(null);
   useEffect(() => {
-    if (!isAdmin) return;
     let on = true;
     const read = demo ? Promise.resolve(symbol === "SAMPLEFOOD" ? SAMPLE_SCORE : symbol === "SAMPLEAERO" ? { waits: true as const } : null) : import("@/lib/ask").then((m) => m.ipoScore(symbol));
     read.then(
@@ -24,8 +23,8 @@ function useScore(symbol: string, demo: boolean, isAdmin: boolean) {
     return () => {
       on = false;
     };
-  }, [symbol, demo, isAdmin]);
-  return isAdmin ? got : null;
+  }, [symbol, demo]);
+  return got;
 }
 
 function Card({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
@@ -42,9 +41,7 @@ function Score({ s, sme }: { s: IpoScore; sme: boolean }) {
   const board = sme ? "SME" : "main-board";
   return (
     <section className="ip-card ip-score" aria-label="Demand score">
-      <h3>
-        Demand score <span className="ip-tag">Admins only</span>
-      </h3>
+      <h3>Demand score</h3>
       {s.waits ? (
         <p className="ip-say">Comes on the last day of bidding, when large investors place most of their bids.</p>
       ) : (
@@ -99,8 +96,8 @@ const WHO: ["q" | "n" | "r" | "t", string, string][] = [
 ];
 
 /** One IPO: its dates and terms, who is selling, the bids, and the company's figures. */
-export function IpoPage({ i, stage, today, demo, isAdmin, back, onBack }: { i: Ipo; stage: Stage; today: string; demo: boolean; isAdmin: boolean; back: string; onBack: () => void }) {
-  const score = useScore(i.symbol, demo, isAdmin);
+export function IpoPage({ i, stage, today, demo, back, onBack }: { i: Ipo; stage: Stage; today: string; demo: boolean; back: string; onBack: () => void }) {
+  const score = useScore(i.symbol, demo);
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     window.scrollTo(0, 0);

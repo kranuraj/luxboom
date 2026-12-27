@@ -788,7 +788,7 @@ export function Screener({
         </div>
       ) : tab === "calendar" ? (
         <div id="results" role="region" aria-label="Results and IPOs">
-          <CalendarPage demo={demo} today={today} isAdmin={isAdmin || demo} onBack={closeInside} />
+          <CalendarPage demo={demo} today={today} onBack={closeInside} />
         </div>
       ) : tab === "watch" ? (
         <div id="results" role="region" aria-label="Watch list">

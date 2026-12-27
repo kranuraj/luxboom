@@ -118,7 +118,7 @@ const STAGES: [Stage, string][] = [
 ];
 
 /** Everything ahead: two weeks of results day by day, and every IPO by where it stands. */
-export function CalendarPage({ demo, today, isAdmin, onBack }: { demo: boolean; today: string; isAdmin: boolean; onBack: () => void }) {
+export function CalendarPage({ demo, today, onBack }: { demo: boolean; today: string; onBack: () => void }) {
   const got = useCalendar(demo, today);
   // One IPO, opened from Today (Back leads there) or from the list here (Back leads to the list, where it was).
   const [ipo, setIpo] = useState(() => calendarOpensWith.ipo);
@@ -150,7 +150,7 @@ export function CalendarPage({ demo, today, isAdmin, onBack }: { demo: boolean; 
   }, [days, part]);
   const ipos = staged(got?.ipos ?? [], today);
   const one = ipo === null ? undefined : ipos.find((x) => x.i.symbol === ipo);
-  if (one) return <IpoPage {...one} today={today} demo={demo} isAdmin={isAdmin} back={direct ? "Today" : "IPOs"} onBack={direct ? onBack : () => setIpo(null)} />;
+  if (one) return <IpoPage {...one} today={today} demo={demo} back={direct ? "Today" : "IPOs"} onBack={direct ? onBack : () => setIpo(null)} />;
   return (
     <div className="gn">
       <button type="button" className="gn-back" onClick={onBack}>
