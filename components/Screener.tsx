@@ -775,8 +775,9 @@ export function Screener({
             onTheme={themes.show}
             onWatch={() => go("watch")}
             onGainers={() => openInside("gainers")}
-            onCalendar={(part) => {
+            onCalendar={(part, ipo) => {
               calendarOpensWith.part = part;
+              calendarOpensWith.ipo = ipo ?? null;
               openInside("calendar");
             }}
           />

@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 // Today (the start page) and the main menu, on a computer and on a phone.
@@ -222,6 +223,37 @@ test("results and IPOs: the watch list's first, IPOs with their listing days, ea
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.goBack();
   await expect(results).toBeVisible();
+});
+
+test("an IPO's page: terms, bids, who is selling and three years of figures; Back leads to where it was opened", async ({ page }) => {
+  const ipos = card(page, "IPO listings");
+  await ipos.getByRole("button", { name: /Sample Foods/ }).click();
+  const full = page.getByRole("region", { name: "Results and IPOs" });
+  await expect(full.getByRole("heading", { name: "Sample Foods" })).toBeFocused();
+  await expect(full).toContainText("₹14,740"); // 55 shares at 268
+  await expect(full.getByRole("region", { name: "Demand score" })).toContainText("47 of 47 main-board IPOs");
+  await expect(full.getByRole("region", { name: "Bids" })).toContainText("96.4×");
+  await expect(full.getByRole("region", { name: "Where the money goes" })).toContainText("To holders selling ₹180 Cr");
+  await expect(full.getByRole("region", { name: "Sales and profit" })).toContainText("28.5×"); // 268 / 9.42
+  await expect(full.getByRole("link", { name: /Prospectus/ })).toHaveAttribute("href", "https://nsearchives.nseindia.com/content/ipo/RHP_SAMPLEFOOD.zip");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  const { violations } = await new AxeBuilder({ page }).include("#results").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([]);
+  await full.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(ipos).toBeVisible();
+  // From the full list: Back returns to the list, and what is missing is said plainly.
+  await ipos.getByRole("button", { name: /All \d+/ }).click();
+  await full.getByRole("button", { name: /Sample Aerospace/ }).click();
+  await expect(full).toContainText("once NSE has the prospectus");
+  await expect(full.getByRole("region", { name: "Bids" })).toHaveCount(0);
+  await full.getByRole("button", { name: "IPOs", exact: true }).click();
+  await expect(full.getByRole("heading", { name: "Waiting to list" })).toBeVisible();
+  await full.getByRole("button", { name: /Sample Cables/ }).click();
+  await expect(full).toContainText("None of it reaches the company");
+  if ((page.viewportSize()?.width ?? 1280) < 760) {
+    await page.goBack();
+    await expect(full.getByRole("heading", { name: "Waiting to list" })).toBeVisible();
+  }
 });
 
 test("position size: shares for the risk set; capital stays on the device, and mistakes are named", async ({ page }) => {

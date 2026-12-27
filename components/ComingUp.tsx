@@ -3,14 +3,16 @@
 import "./today.css"; // the page and card colours
 import "./gainers.css"; // the page's heading, as the gainers page
 import "./coming-up.css";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { IpoPage } from "@/components/IpoPage";
 import { pickChart } from "@/components/ChartPicker";
 import { StockLogo } from "@/components/StockLogo";
 import { TodayCard } from "@/components/TodayCard";
 import { WatchStar } from "@/components/WatchStar";
 import { band, comingDay, type Ipo, type ResultDay, resultsAhead, type Stage, stageOf } from "@/lib/calendar";
+import { useBackCloses } from "@/lib/back";
 import { publishList } from "@/lib/chart/list";
 import { chartUrl } from "@/lib/chart/url";
 import { shortDate } from "@/lib/dates";
@@ -68,10 +70,10 @@ function dates(i: Ipo, stage: Stage, today: string): [string, string] {
   return [stage === "today" ? "Listing today" : i.lists ? comingDay(i.lists, today) : "Date awaited", i.sure || !i.lists ? "" : "Expected"];
 }
 
-function IpoRow({ i, stage, today }: { i: Ipo; stage: Stage; today: string }) {
+function IpoRow({ i, stage, today, onOpen }: { i: Ipo; stage: Stage; today: string; onOpen: (symbol: string) => void }) {
   const [next, more] = dates(i, stage, today);
   return (
-    <div className="td-row">
+    <button type="button" className="td-row" onClick={() => onOpen(i.symbol)}>
       <StockLogo symbol={i.symbol} size={36} />
       <span className="td-who">
         <span className="td-name">{i.name}</span>
@@ -81,14 +83,15 @@ function IpoRow({ i, stage, today }: { i: Ipo; stage: Stage; today: string }) {
         {next}
         {more && <small>{more}</small>}
       </span>
-    </div>
+      <ChevronRight className="cu-go" size={16} strokeWidth={2} aria-hidden="true" />
+    </button>
   );
 }
 
 const staged = (ipos: Ipo[], today: string) => ipos.flatMap((i) => { const stage = stageOf(i, today); return stage ? [{ i, stage }] : []; });
 
 /** IPOs listing today and next, with those still open or opening soon. */
-export function IpoCard({ demo, today, onAll }: { demo: boolean; today: string; onAll: () => void }) {
+export function IpoCard({ demo, today, onAll, onOpen }: { demo: boolean; today: string; onAll: () => void; onOpen: (symbol: string) => void }) {
   const got = useCalendar(demo, today);
   if (got === null) return null;
   const all = staged(got?.ipos ?? [], today);
@@ -97,7 +100,7 @@ export function IpoCard({ demo, today, onAll }: { demo: boolean; today: string; 
       {all.length ? (
         <ul className="td-rows">
           {all.slice(0, SHOWN).map((x) => (
-            <li key={x.i.symbol}><IpoRow {...x} today={today} /></li>
+            <li key={x.i.symbol}><IpoRow {...x} today={today} onOpen={onOpen} /></li>
           ))}
         </ul>
       ) : (
@@ -117,6 +120,23 @@ const STAGES: [Stage, string][] = [
 /** Everything ahead: two weeks of results day by day, and every IPO by where it stands. */
 export function CalendarPage({ demo, today, onBack }: { demo: boolean; today: string; onBack: () => void }) {
   const got = useCalendar(demo, today);
+  // One IPO, opened from Today (Back leads there) or from the list here (Back leads to the list, where it was).
+  const [ipo, setIpo] = useState(() => calendarOpensWith.ipo);
+  const [direct] = useState(() => calendarOpensWith.ipo !== null);
+  useEffect(() => {
+    calendarOpensWith.ipo = null;
+  }, []);
+  const place = useRef<number | null>(null);
+  const openIpo = (symbol: string) => {
+    place.current = window.scrollY;
+    setIpo(symbol);
+  };
+  useBackCloses("ipo", ipo !== null && !direct, () => setIpo(null));
+  useLayoutEffect(() => {
+    if (ipo !== null || place.current === null) return;
+    window.scrollTo(0, place.current);
+    place.current = null;
+  }, [ipo]);
   const [part, setPart] = useState(() => calendarOpensWith.part);
   const items = activeList(useWatchlists(demo))?.items;
   const days = useMemo(() => {
@@ -129,6 +149,8 @@ export function CalendarPage({ demo, today, onBack }: { demo: boolean; today: st
     if (part === "results") publishList("Results ahead", days.flatMap(([, rows]) => rows.map((r) => ({ exchange: "NSE", symbol: r.symbol }))));
   }, [days, part]);
   const ipos = staged(got?.ipos ?? [], today);
+  const one = ipo === null ? undefined : ipos.find((x) => x.i.symbol === ipo);
+  if (one) return <IpoPage {...one} today={today} demo={demo} back={direct ? "Today" : "IPOs"} onBack={direct ? onBack : () => setIpo(null)} />;
   return (
     <div className="gn">
       <button type="button" className="gn-back" onClick={onBack}>
@@ -184,7 +206,7 @@ export function CalendarPage({ demo, today, onBack }: { demo: boolean; today: st
                 <h3>{label}</h3>
                 <ul>
                   {here.map((x) => (
-                    <li key={x.i.symbol}><IpoRow {...x} today={today} /></li>
+                    <li key={x.i.symbol}><IpoRow {...x} today={today} onOpen={openIpo} /></li>
                   ))}
                 </ul>
               </Fragment>

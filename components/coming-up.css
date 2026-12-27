@@ -24,3 +24,5 @@
 .cu-item { display: flex; align-items: center; }
 .cu-item .td-row { flex: 1; min-width: 0; }
 @media (max-width: 759px) { .td-plan { gap: 12px; } }
+.cu-go { flex: none; margin-left: -4px; color: var(--ink-3); }
+.cu-card .cu-go { display: none; } /* the names need the room */

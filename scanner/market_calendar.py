@@ -3,7 +3,8 @@
 Results: companies whose board meets for financial results in the next two weeks, the most traded first.
 IPOs: open now, opening soon, and waiting to list. NSE names the listing day only once a stock lists, so
 until then it is worked out: the third trading day after the issue closes (SEBI's rule), marked as not
-sure. Standard library only. Nothing is stored unless every list came back.
+sure. Each IPO also gets its terms, bids and figures (ipo_details.py). Standard library only, and pdftotext
+for the prospectuses. Nothing is stored unless every list came back.
 
 Usage: python market_calendar.py [--dry-run]   (dry run: fetch, check and report, store nothing)
 """
@@ -17,8 +18,10 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 
+import ipo_details
 import live_prices as L
 
 SITE = "https://www.nseindia.in"
@@ -90,6 +93,7 @@ def ipos_from(ahead: list[dict], past: list[dict], today: date, closed: set[date
             "price": prices(r.get("priceRange") or r.get("issuePrice")),
             "lists": lists.isoformat() if lists else None,
             "sure": bool(given),
+            "type": r.get("issueType"),
         }
     return sorted(out.values(), key=lambda i: (i["lists"] or "9999", i["sme"], i["s"]))
 
@@ -99,6 +103,24 @@ def rule_check(past: list[dict], closed: set[date], year: int) -> tuple[int, int
     pairs = [(day(r.get("ipoEndDate")), day(r.get("listingDate"))) for r in past if r.get("securityType") in KINDS]
     pairs = [(c, d) for c, d in pairs if c and d and c.year == d.year == year]
     return sum(listing_day(c, closed) == d for c, d in pairs), len(pairs)
+
+
+def visitor():
+    """A visitor to NSE's site: its cookies, and a reader of its lists."""
+    web = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    web.open(urllib.request.Request(HOME, headers=HEADERS), timeout=30).read()
+
+    def get(path: str):
+        for attempt in range(3):
+            try:
+                with web.open(urllib.request.Request(f"{SITE}/api/{path}", headers=HEADERS), timeout=30) as r:
+                    return json.load(r)
+            except Exception:  # noqa: BLE001
+                if attempt == 2:
+                    raise
+                time.sleep(3 * (attempt + 1))
+
+    return get
 
 
 def fetch() -> dict[str, object]:
@@ -113,13 +135,8 @@ def fetch() -> dict[str, object]:
     }
     for attempt in range(4):
         try:
-            web = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-            web.open(urllib.request.Request(HOME, headers=HEADERS), timeout=30).read()
-            got = {}
-            for name, path in paths.items():
-                with web.open(urllib.request.Request(f"{SITE}/api/{path}", headers=HEADERS), timeout=30) as r:
-                    got[name] = json.load(r)
-            return got
+            get = visitor()
+            return {name: get(path) for name, path in paths.items()}
         except Exception as e:  # noqa: BLE001
             print(f"Attempt {attempt + 1} failed: {type(e).__name__}: {str(e)[:150]}")
             time.sleep(10 * (attempt + 1))
@@ -158,9 +175,18 @@ def main() -> int:
     closed = {d for h in got["holidays"]["CM"] if (d := day(h.get("tradingDate")))}
     results = results_from(got["results"], today, traded())
     ipos = ipos_from(got["upcoming"] + got["open"], got["past"], today, closed)
+    dry = "--dry-run" in sys.argv
+    before = {} if dry else ipo_details.stored(L.rest)
+    try:
+        get = visitor()
+        with ThreadPoolExecutor(3) as pool:
+            list(pool.map(lambda i: ipo_details.add(get, i, before.get(i["s"])), ipos))
+    except Exception as e:  # noqa: BLE001
+        print(f"No IPO details: {type(e).__name__}")
+        ipos = [{**before.get(i["s"], {}), **{k: v for k, v in i.items() if k != "type"}} for i in ipos]
     right, of = rule_check(got["past"], closed, today.year)
     summary = f"{len(results)} results in {AHEAD} days, {len(ipos)} IPOs ahead; the listing-day rule was right for {right} of {of} this year."
-    if "--dry-run" in sys.argv:
+    if dry:
         for r in results:
             print("R", r)
         for i in ipos:
