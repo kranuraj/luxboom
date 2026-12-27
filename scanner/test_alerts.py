@@ -22,6 +22,8 @@ class Alerts(unittest.TestCase):
     def setUp(self):
         self.log = []
 
+    profiles: list[dict] = []
+
     def scan(self, alerts, prices, broken=()):
         """One scan; returns the stocks that fired. `broken`: alert ids whose log entry can't be saved."""
         fired = []
@@ -29,6 +31,8 @@ class Alerts(unittest.TestCase):
         def get(path):
             if path.startswith("alerts?"):
                 return [dict(a) for a in alerts if a["active"]]
+            if path.startswith("profiles"):
+                return self.profiles
             if path.startswith("watchlist_items"):
                 return [{"exchange": "NSE", "symbol": s} for s in prices]
             return list(self.log) if path.startswith("alert_log") else []
@@ -49,6 +53,12 @@ class Alerts(unittest.TestCase):
         with mock.patch.multiple(A, get=get, send=send, candles=candles, log=lambda _m: None), mock.patch.multiple(A.push, keys=lambda _k: (None, ""), publish=lambda *_a: None):
             A.main()
         return fired
+
+    def test_no_alerts_after_access_ends(self):
+        for who, fires in (({"status": "approved", "expires_at": "2000-01-01"}, False), ({"status": "removed", "expires_at": None}, False),
+                           ({"status": "approved", "expires_at": "2999-01-01"}, True), ({"status": "approved", "expires_at": None}, True)):
+            self.log, self.profiles = [], [{"id": "u", **who}]
+            self.assertEqual(bool(self.scan([stock(condition="greater")], {"AAA": [100, 110]})), fires, who)
 
     def test_a_crossing_before_the_alert_was_made_does_not_fire(self):
         for made_at in (110, None):  # the price saved with it, or missing

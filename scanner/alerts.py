@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 import sys
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import requests
 
@@ -53,6 +53,16 @@ def get(path: str) -> list[dict]:
         if len(page) < 1000:
             return out
         start += 1000
+
+
+def shut_out() -> set[str]:
+    """Members without access now (ended, removed or waiting): their alerts wait, and fire again once renewed."""
+    today = (datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).date().isoformat()  # India's date
+    return {
+        p["id"]
+        for p in get("profiles?is_admin=eq.false&select=id,status,expires_at&order=id")
+        if p.get("status") != "approved" or (p.get("expires_at") and p["expires_at"] < today)
+    }
 
 
 def send(method: str, path: str, body=None, upsert: bool = False) -> None:
@@ -215,6 +225,8 @@ def main() -> int:
     if not alerts:
         log("No active alerts.")
         return 0
+    closed = shut_out()
+    alerts = [a for a in alerts if a["user_id"] not in closed]
     now = datetime.now(timezone.utc)
     today = date.today().isoformat()
     live: list[dict] = []

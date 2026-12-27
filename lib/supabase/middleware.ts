@@ -221,6 +221,9 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
   // Access period over: not kept signed in. Signed out here and sent to the sign-in page, which says
   // so in a pop-up (the owner's rule for expired members; waiting or removed members still see /pending).
   if (access.ended) {
+    // A background request (the sign-in's own device step, a data read, a prefetch) is only refused:
+    // signing out there used up the pop-up, leaving a bare sign-in page. The next page visit does it.
+    if (request.method !== "GET" || request.headers.has("next-router-prefetch")) return new NextResponse(null, { status: 401 });
     await supabase.auth.signOut({ scope: "local" });
     const url = request.nextUrl.clone();
     url.pathname = "/login";
