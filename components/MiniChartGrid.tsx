@@ -18,6 +18,7 @@ import { chartUrl } from "@/lib/chart/url";
 import type { MiniChart } from "@/lib/chart/mini";
 import { keyOf, request, results, type Result } from "@/lib/chart/mini-load";
 import type { RsLine } from "@/lib/rs";
+import { FlagTag } from "@/components/FlagTag";
 
 export type MiniItem = {
   exchange: string;
@@ -517,6 +518,7 @@ function MiniCard({
         >
           {item.symbol}
         </Link>
+        <FlagTag exchange={item.exchange} symbol={item.symbol} />
         <WatchStar demo={isDemo} exchange={item.exchange} symbol={item.symbol} />
         {item.note && <span className="mini-note">{item.note}</span>}
         {last && (

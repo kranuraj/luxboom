@@ -1,0 +1,15 @@
+/* Surveillance badge in lists: the same amber as the chart's. */
+.flag-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #f5a524 20%, transparent);
+  color: color-mix(in srgb, #b45309 70%, var(--ink));
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 15px;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  vertical-align: middle;
+}

@@ -21,6 +21,7 @@ import { quoteOf } from "@/lib/live-shared";
 import { inManyScans, inOrder, MANY, type Hit, type Level } from "@/lib/scans";
 import { useThemeTags } from "@/components/useThemeTags";
 import "./admin-screeners.css";
+import { FlagTag } from "@/components/FlagTag";
 
 type Scan = { id: number; name: string; note: string; builtin: string | null; last_run: string | null };
 const LEVELS: [Level, string][] = [
@@ -340,6 +341,7 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
                       {h.symbol}
                     </Link>
                     <WatchStar demo={demo} exchange={h.exchange} symbol={h.symbol} />
+                    <FlagTag exchange={h.exchange} symbol={h.symbol} />
                     {h.exchange === "NSE" && themes.tag(h.symbol)}
                   </td>
                   {many && <td className="num">{h.scans?.length}</td>}

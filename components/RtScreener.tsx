@@ -32,6 +32,7 @@ import { renderRtImage } from "@/lib/rt-share-image";
 import { useThemeTags } from "@/components/useThemeTags";
 import type { Exchange, Timeframe } from "@/lib/types";
 import { useProgressive } from "@/lib/progressive";
+import { FlagTag } from "@/components/FlagTag";
 
 const PAGE = 150;
 const price = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -398,6 +399,7 @@ export function RtScreener({ exchange, today, demo, showThemes, canShare = false
                             {r.symbol}
                           </Link>
                           <WatchStar demo={demo} exchange={exchange} symbol={r.symbol} />
+                          <FlagTag exchange={exchange} symbol={r.symbol} />
                           <StockSub tag={themes.tag(r.symbol)} />
                         </td>
                         {has.has("status") && (

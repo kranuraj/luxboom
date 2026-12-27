@@ -100,3 +100,12 @@ test("every stock has its star, whole and beside the name: all lists, the charts
   await expect(page.locator(".setups-table tbody tr").first()).toBeVisible();
   expect(await bad(".setups-table tbody td:first-child")).toEqual([]);
 });
+
+test("a stock under surveillance carries its badge in the screener and the watch list", async ({ page }) => {
+  await page.goto("/?tab=dot");
+  const row = page.locator("tr.row", { has: page.getByRole("link", { name: "WIPRO", exact: true }) }).first();
+  await expect(row.locator(".flag-tag")).toContainText("ESM 1");
+  await row.getByRole("button", { name: /watch/i }).click();
+  await page.goto("/?tab=watch");
+  await expect(page.locator(".flag-tag").first()).toContainText("ESM 1");
+});
