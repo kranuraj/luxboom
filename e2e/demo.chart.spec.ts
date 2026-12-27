@@ -48,6 +48,16 @@ test("shows the stock, its last close and the three indicators (the Deviation ch
   await expect(chart(page)).toHaveAttribute("aria-label", "RELIANCE daily chart with LuxBoom, LuxRS, LuxVol");
 });
 
+test("a surveillance badge sits by the price and explains itself", async ({ page }) => {
+  await open(page, "/chart/NSE/WIPRO");
+  const badge = page.getByRole("button", { name: /Enhanced surveillance, stage 1/ });
+  await expect(badge).toHaveText("ESM 1");
+  await badge.click();
+  await expect(page.getByRole("dialog", { name: "Surveillance on WIPRO" })).toContainText("no intraday trading");
+  await badge.click();
+  await expect(page.getByRole("dialog", { name: "Surveillance on WIPRO" })).toHaveCount(0);
+});
+
 test("indicator logic never reaches the browser", async ({ page }) => {
   const scripts: string[] = [];
   page.on("response", async (r) => {
