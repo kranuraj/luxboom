@@ -31,6 +31,7 @@ import lab
 import nse_prices
 import price_cache
 import screener_data
+import surveillance
 import retest
 import backtest
 import rs as luxrs
@@ -991,6 +992,31 @@ def write_backtest(trades: list[dict], events: Counter, run_at: str, index: pd.S
     sb("DELETE", f"backtest_trades?run_at=lt.{quote(run_at, safe='')}")
 
 
+def write_surveillance() -> None:
+    """ESM, ASM, GSM, insolvency and trade-to-trade per stock, for the chart's badge.
+    A failure here never fails the scan."""
+
+    def fetch(url: str) -> str | None:
+        try:
+            r = requests.get(url, headers=HEADERS, timeout=30)
+        except requests.RequestException as e:
+            log(f"Surveillance file {url} failed: {e}")
+            return None
+        return r.text if r.status_code == 200 and r.text.lstrip("\ufeff").startswith('"ScripCode"') else None
+
+    got = surveillance.latest(fetch, (datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).date())
+    if not got or len(got[1]) < 100:
+        annotate("warning", "Surveillance: couldn't read NSE's indicator file; keeping the stored flags.")
+        return
+    day, found = got
+    now = datetime.now(timezone.utc).isoformat()
+    rows = [{"symbol": s, "flags": f, "as_of": day.isoformat(), "updated_at": now} for s, f in sorted(found.items())]
+    for i in range(0, len(rows), 1000):
+        sb("POST", "surveillance", json=rows[i : i + 1000], headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+    sb("DELETE", f"surveillance?updated_at=lt.{quote(now, safe='')}")
+    annotate("notice", f"Surveillance: {len(rows)} stocks flagged (NSE file of {day}).")
+
+
 def write_price_bands(universe: set[str]) -> None:
     """Each stock's circuit band (%) for the chart's chip; F&O and "No Band" stocks are left out.
     A failure here never fails the scan."""
@@ -1285,6 +1311,10 @@ def main() -> int:
             write_price_bands(set(symbols))
         except Exception as e:  # noqa: BLE001
             annotate("warning", f"Circuit: price bands not updated ({type(e).__name__}: {str(e)[:200]}). Run supabase/price-bands.sql if you haven't.")
+        try:
+            write_surveillance()
+        except Exception as e:  # noqa: BLE001
+            annotate("warning", f"Surveillance: flags not updated ({type(e).__name__}: {str(e)[:200]}). Run supabase/surveillance.sql if you haven't.")
 
     if rs_closes is not None and rs_rows:
         try:

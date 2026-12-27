@@ -55,6 +55,7 @@ import { toast } from "@/lib/toast";
 import { CHART_RS_BENCHMARKS } from "@/lib/rs";
 import { WatchStar } from "@/components/WatchStar";
 import { loadBand } from "@/lib/price-band";
+import { loadSurveillance, measures, type Surveillance } from "@/lib/surveillance";
 import { StockSearch } from "./StockSearch";
 import { lastList } from "@/lib/section";
 import { preloadSearchLists } from "@/lib/chart/search-data";
@@ -668,7 +669,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, []);
-  const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | "watch" | "snap" | "tab" | "tree" | "alerts" | "tools" | "cursor" | null>(null);
+  const [menu, setMenu] = useState<"indicators" | "more" | "draw" | "dockMore" | "list" | "tf" | "pick" | "kind" | "watch" | "snap" | "tab" | "tree" | "alerts" | "tools" | "cursor" | "flags" | null>(null);
   /** Sheets opened from the phone ⋯ menu look like the menu itself (a full-width bottom sheet). */
   const mmSheet = menu === "watch" || menu === "tab" || menu === "tree" || menu === "alerts" || (menu === "indicators" && compact);
   /** Phones: which of the screener's lists the list sheet shows. */
@@ -751,6 +752,16 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
     let live = true;
     setBand(null);
     loadBand(demo, exchange, symbol).then((b) => live && setBand(b), () => {});
+    return () => {
+      live = false;
+    };
+  }, [demo, exchange, symbol]);
+  // Surveillance badge beside it (ESM, ASM, GSM, trade-to-trade): tap for what it means.
+  const [watched, setWatched] = useState<Surveillance | null>(null);
+  useEffect(() => {
+    let live = true;
+    setWatched(null);
+    loadSurveillance(demo, exchange, symbol).then((w) => live && setWatched(w), () => {});
     return () => {
       live = false;
     };
@@ -4112,6 +4123,20 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       C <b>{band}%</b>
     </span>
   ) : null;
+  const flagged = watched ? measures(watched.flags) : [];
+  const badge = flagged.length && !hover ? (
+    <button
+      type="button"
+      className="ct-flag"
+      aria-haspopup="dialog"
+      aria-expanded={menu === "flags"}
+      aria-label={`${flagged.map((m) => m.title).join(", ")}: what it means`}
+      onClick={() => setMenu(menu === "flags" ? null : "flags")}
+    >
+      {flagged[0].short}
+      {flagged.length > 1 && <span>+{flagged.length - 1}</span>}
+    </button>
+  ) : null;
   const legend = hover ? (
     <>
       {(["O", "H", "L", "C"] as const).map((k) => {
@@ -4130,6 +4155,7 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
       <span className={change > 0 ? "up" : change < 0 ? "down" : ""}>{price(candles.close[last])}</span>
       {move(candles.close[last], last > 0 ? candles.close[last - 1] : null)}
       {circuit}
+      {badge}
     </>
   );
 
@@ -4193,6 +4219,20 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
           </h1>
           {/* As on TradingView: the latest price and change, or the open / high / low / close of the candle under the crosshair. */}
           <p className="ct-legend" aria-live="off" aria-label={hover ? "Candle under the cursor" : "Last close"}>{legend}</p>
+          {menu === "flags" && flagged.length > 0 && watched && (
+            <div className="ct-pop ct-flags" role="dialog" aria-label={`Surveillance on ${symbol}`}>
+              {flagged.map((m) => (
+                <section key={m.short}>
+                  <h2>{m.title}</h2>
+                  <p>{m.text}</p>
+                </section>
+              ))}
+              <small>
+                From NSE&apos;s list of {new Date(`${watched.asOf}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}.
+                Your broker may ask for more margin. Check before you trade.
+              </small>
+            </div>
+          )}
           {menu === "pick" && (
             <StockSearch
               demo={demo}

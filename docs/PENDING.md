@@ -6,6 +6,8 @@ they confirm them.
 
 ## Needed now
 
+- [ ] **Surveillance badge (ESM / ASM / GSM / trade-to-trade):** run `supabase/surveillance.sql` in Supabase → SQL Editor
+  before it is merged; then run one NSE scan (or wait for the evening one) to fill it.
 - [x] Security check SQL before the free members (27 Dec, passed): every table has row security, strangers can read only the Terms,
   no public storage, expiry is enforced.
 - [x] Supabase → Authentication → Sign In / Providers: turn off **Allow new users to sign up** (Admin still adds members).
