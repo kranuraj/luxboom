@@ -6,6 +6,9 @@ they confirm them.
 
 ## Needed now
 
+- [ ] **Before inviting the free members (27 Dec):** run `docs/sql/security-check.sql` in Supabase → SQL Editor (read-only) and
+  paste the result to Claude. In Supabase → Authentication → Sign In / Providers, turn off **Allow new users to sign up**
+  (members are still added from Admin). Add each free member with an end date.
 - [x] (SQL ran 27 Dec, first run stored.) **Results and IPOs on Today:** the job "Results and IPOs" now runs by itself at about 8 am and 8 pm.
 - [x] (SQL ran and merged 26 Dec) **Tight leaders scan (built 26 Dec):** run `supabase/tight-leaders.sql` in Supabase → SQL Editor (it ends with 1), then tell Claude ("tight leaders sql done"). Then it can be merged, and a scan by hand fills the list.
 - [x] (SQL ran and merged 26 Dec) **Four pattern scans (built 26 Dec):** run `supabase/pattern-scans.sql` in Supabase → SQL Editor (it ends with 4), then tell Claude ("pattern sql done"). Then it can be merged, and a scan by hand fills the lists.
