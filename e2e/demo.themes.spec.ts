@@ -86,6 +86,9 @@ test("states, Fit and Ignition are explained behind a Guide button", async ({ pa
   await page.getByText("Guide", { exact: true }).click();
   await expect(legend).toBeVisible();
   await expect(legend.getByText("Behind Nifty over the month, but gaining strength this week")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Reading a row" })).toBeVisible();
+  await expect(legend.getByText("Emerging", { exact: true })).toBeVisible();
+  await expect(page.getByText("Rank by strength. 1 is the strongest theme", { exact: false })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(legend).toBeHidden();
 });

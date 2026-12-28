@@ -211,13 +211,17 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
   const periodLabel = THEME_PERIODS.find(([p]) => p === period)?.[1] ?? "";
   const nifty = feed.nifty?.ret?.[period];
 
-  // The four states, Fit and Ignition, tucked behind a small button. On phones it sits beside the
+  // What the list's numbers, marks and words mean, tucked behind a small button. On phones it sits beside the
   // tab's title in the top bar, so the buttons below fit on one line.
   const guide = (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- only stops clicks reaching the backdrop, or a mouse shortcut with a keyboard control inside
     <details
       ref={states}
       className="theme-states"
+      onToggle={(e) => {
+        // Opened low on the screen, the panel would be below it.
+        if (e.currentTarget.open) e.currentTarget.querySelector(".theme-guide")?.scrollIntoView({ block: "nearest" });
+      }}
       onKeyDown={(e) => {
         if (e.key === "Escape" && e.currentTarget.open) {
           e.currentTarget.open = false;
@@ -225,34 +229,74 @@ export function Themes({ demo, isAdmin, exchange }: Props) {
         }
       }}
     >
-      <summary title="What states, Fit and Ignition mean">
+      <summary title="How to read this list">
         <Info size={14} strokeWidth={1.75} aria-hidden="true" />
         <span>Guide</span>
       </summary>
       <div className="theme-guide">
-        <ul className="theme-legend" aria-label="Theme states">
-          {STATES.map((s) => (
-            <li key={s}>
-              <span className="theme-state" data-state={s}>
-                {STATE_LABEL[s]}
-              </span>
-              <span className="theme-legend-hint">{STATE_HINT[s]}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="theme-guide-item">
-          <span className="fit-pill">Fit</span>
-          <span>
-            Stocks passing at least {FIT_MIN} of the LuxBoom checks: EMAs stacked, RSI 55+, ADR above 4%, volume 2× average.
-          </span>
-        </div>
-        <div className="theme-guide-item">
-          <span className="ignition-badge">
-            <Flame size={12} strokeWidth={2.25} aria-hidden="true" />
-            Ignition
-          </span>
-          <span>3 or more GDs, or 2 or more GD Breakouts, across the theme in the last 5 sessions.</span>
-        </div>
+        <p>A theme is a group of related stocks, such as Defence or Railways.</p>
+        <section>
+          <h3>Reading a row</h3>
+          <dl className="theme-terms">
+            <dt>Number</dt>
+            <dd>Rank by strength. 1 is the strongest theme; 44 is much weaker than 4.</dd>
+            <dt>State</dt>
+            <dd>Where the theme stands (below). “20d” means it has been there for 20 trading days.</dd>
+            <dt>Trend</dt>
+            <dd>Its strength over the last 20 trading days.</dd>
+            <dt>Return</dt>
+            <dd>The average change of its stocks over the period chosen at the top. “vs Nifty” is how far that is ahead of or behind Nifty 50.</dd>
+            <dt>Strength</dt>
+            <dd>0 to 100, compared with the other themes. The small number is the change in a week.</dd>
+            <dt><Flame size={14} strokeWidth={2.25} aria-label="Flame" /></dt>
+            <dd>Ignition: 3 or more GDs, or 2 or more GD Breakouts, across the theme in the last 5 trading days. An orange dot in a shared picture. It is not a buy call.</dd>
+          </dl>
+        </section>
+        <section>
+          <h3>The four states</h3>
+          <ul className="theme-legend" aria-label="Theme states">
+            {STATES.map((s) => (
+              <li key={s}>
+                <span className="theme-state" data-state={s}>
+                  {STATE_LABEL[s]}
+                </span>
+                <span className="theme-legend-hint">{STATE_HINT[s]}</span>
+              </li>
+            ))}
+          </ul>
+          <p>Themes usually move Emerging → Leading → Fading → Lagging, but can skip or go back.</p>
+        </section>
+        <section>
+          <h3>More columns (add them under Columns)</h3>
+          <dl className="theme-terms">
+            <dt>Rank</dt>
+            <dd>▲3 means up 3 places in a week, ▼5 down 5. The line is the rank over 12 weeks; higher is better.</dd>
+            <dt>Move</dt>
+            <dd>The return as a bar: green to the right is a rise, red to the left a fall.</dd>
+            <dt>Breadth</dt>
+            <dd>The share of its stocks above their 50-day average (EMA).</dd>
+            <dt>Signals</dt>
+            <dd>Stocks with a GD (●) or GD Breakout (◆) in the last 10 trading days.</dd>
+            <dt>Fit</dt>
+            <dd>{`Stocks passing at least ${FIT_MIN} of 4 checks: EMAs stacked, RSI 55+, ADR above 4%, volume 2× average.`}</dd>
+          </dl>
+        </section>
+        <section>
+          <h3>Words under a theme’s name</h3>
+          <dl className="theme-terms">
+            <dt>Leader</dt>
+            <dd>In the top 5 in each of the last 3 weeks.</dd>
+            <dt>Thrust</dt>
+            <dd>Many of its stocks turned up at once, within 10 days.</dd>
+            <dt>Jumper</dt>
+            <dd>Up 8 or more places in 4 weeks from the bottom half.</dd>
+            <dt>Accumulating</dt>
+            <dd>More of its stocks are turning up while it still trails Nifty.</dd>
+            <dt>More highs</dt>
+            <dd>More of its stocks are at 52-week highs than a week ago.</dd>
+          </dl>
+        </section>
+        <p>For study only, not investment advice. LuxBoom is not registered with SEBI.</p>
       </div>
     </details>
   );
