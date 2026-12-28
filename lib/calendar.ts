@@ -92,7 +92,7 @@ export function sampleCalendar(today: string): Calendar {
     ipos: [
       ipo("SAMPLEFOOD", "Sample Foods", false, addDays(today, -7), addDays(today, -5), [255, 268], today, true, { kind: "Packaged Foods", lot: 55, size: [420, 180], bids: { q: 96.4, n: 71.2, r: 12.8, t: 48.6 }, fin: { y: years, sales: [612.4, 745.9, 903.2], profit: [38.1, 52.7, 81.4], worth: 402.6, debt: 118.3, eps: 9.42 }, doc: true }),
       ipo("SAMPLECAB", "Sample Cables", false, addDays(today, -5), addDays(today, -1), [512, 539], on(2), false, { kind: "Cables - Electricals", lot: 27, size: [0, 1240.5], bids: { q: 6.1, n: 2.4, r: 1.3, t: 2.9 }, fin: { y: years, sales: [1820.3, 1764.8, 1902.1], profit: [-24.6, 11.2, 63.9], worth: 588.2, debt: null, eps: 6.1 }, doc: true }),
-      ipo("SAMPLELAB", "Sample Labs", true, addDays(today, -1), on(1), [77, 81], on(4), false, { kind: "Pharmaceuticals", lot: 1600, size: [38.4, 0], bids: { q: 0.4, n: 1.1, r: 0.9, t: 2.4 }, doc: true }),
+      ipo("SAMPLELAB", "Sample Labs", true, addDays(today, -1), on(1), [77, 81], on(4), false, { kind: "Pharmaceuticals", lot: 1600, size: [38.4, 0], bids: { q: 0.4, n: 1.1, r: 0.9, t: 2.4 }, fin: { y: years, sales: [96.2, 118.4, 139.7], profit: [6.1, 9.8, 15.2], worth: 68.4, debt: 41.6, eps: 5.3 }, doc: true }),
       ipo("SAMPLEAERO", "Sample Aerospace", false, on(2), on(4), [100, 106], on(7)),
     ],
   };

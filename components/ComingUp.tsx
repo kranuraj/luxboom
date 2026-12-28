@@ -15,6 +15,7 @@ import { band, comingDay, type Ipo, type ResultDay, resultsAhead, type Stage, st
 import { useBackCloses } from "@/lib/back";
 import { publishList } from "@/lib/chart/list";
 import { chartUrl } from "@/lib/chart/url";
+import { healthOf } from "@/lib/ipo";
 import { shortDate } from "@/lib/dates";
 import { calendarOpensWith } from "@/lib/section";
 import { useCalendar } from "@/lib/use-calendar";
@@ -72,12 +73,15 @@ function dates(i: Ipo, stage: Stage, today: string): [string, string] {
 
 function IpoRow({ i, stage, today, onOpen }: { i: Ipo; stage: Stage; today: string; onOpen: (symbol: string) => void }) {
   const [next, more] = dates(i, stage, today);
+  // While it can still be applied for.
+  const health = (stage === "open" || stage === "soon") && i.fin ? healthOf(i).score : null;
   return (
     <button type="button" className="td-row" onClick={() => onOpen(i.symbol)}>
       <StockLogo symbol={i.symbol} size={36} />
       <span className="td-who">
         <span className="td-name">{i.name}</span>
         <span className="td-note">{[band(i.price), i.sme && "SME"].filter(Boolean).join(" · ")}</span>
+        {health != null && <span className="td-note">Health {health}/10</span>}
       </span>
       <span className={stage === "today" ? "cu-day cu-now" : "cu-day"}>
         {next}

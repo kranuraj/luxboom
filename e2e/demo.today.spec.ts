@@ -236,6 +236,9 @@ test("an IPO's page: terms, bids, who is selling and three years of figures; Bac
   await expect(full).toContainText("₹14,740"); // 55 shares at 268
   await expect(full.getByRole("region", { name: "Demand score" })).toContainText("47 of 47 main-board IPOs");
   await expect(full.getByRole("region", { name: "Bids" })).toContainText("96.4×");
+  const health = full.getByRole("region", { name: "Company health" });
+  await expect(health).toContainText("8out of 10");
+  await expect(health).toContainText("does not predict the price");
   await expect(full.getByRole("region", { name: "Where the money goes" })).toContainText("To holders selling ₹180 Cr");
   await expect(full.getByRole("region", { name: "Sales and profit" })).toContainText("28.5×"); // 268 / 9.42
   await expect(full.getByRole("link", { name: /Prospectus/ })).toHaveAttribute("href", "https://nsearchives.nseindia.com/content/ipo/RHP_SAMPLEFOOD.zip");

@@ -44,6 +44,14 @@ body:has(.ip) .topbar { background: var(--td-page); }
 .ip-more { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; margin: 18px 0 0; }
 .ip-more > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 6px 0; border-top: 1px solid var(--td-line); font-size: 14.5px; }
 .ip-more dd { flex: none; margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ip-health { margin-bottom: 16px; }
+.ip-checks { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; }
+.ip-checks li { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; border-top: 1px solid var(--td-line); font-size: 15px; font-weight: 550; }
+.ip-checks li > span { min-width: 0; }
+.ip-checks i { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 12px; background: var(--td-well); color: var(--ink-2); font-size: 13px; font-style: normal; font-weight: 700; }
+.ip-checks [data-mark="Pass"] i { background: color-mix(in srgb, var(--td-up) 16%, var(--td-card)); color: var(--ink); }
+.ip-checks [data-mark="Fail"] i { background: color-mix(in srgb, var(--td-down) 16%, var(--td-card)); color: var(--ink); }
+.ip-checks strong { flex: none; margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ip-doc { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 16px; }
 .cu-list button.td-row, .cu-card button.td-row { color: inherit; font: inherit; cursor: pointer; }
 @media (max-width: 759px) {
@@ -53,6 +61,8 @@ body:has(.ip) .topbar { background: var(--td-page); }
   .ip-facts dd { font-size: 17px; }
   .ip-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .ip-card { padding: 20px; border-radius: 24px; }
+  .ip-health { margin-bottom: 12px; }
+  .ip-checks { grid-template-columns: minmax(0, 1fr); }
   .ip-two { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .ip-more { grid-template-columns: minmax(0, 1fr); }
   .ip-doc { display: flex; justify-content: center; }
