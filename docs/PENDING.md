@@ -6,7 +6,7 @@ they confirm them.
 
 ## Needed now
 
-- [ ] **Cloud Squeeze and Super Cloud Squeeze scans (28 Dec):** run `supabase/cloud-squeeze.sql` in Supabase → SQL Editor. They
+- [x] (SQL ran 28 Dec.) **Cloud Squeeze and Super Cloud Squeeze scans:** run `supabase/cloud-squeeze.sql` in Supabase → SQL Editor. They
   appear in Admin → Screeners and fill at the next scan. The numbers (EMA 10 and 20) can be edited there.
 - [x] **Surveillance badge (ESM / ASM / GSM / trade-to-trade):** `supabase/surveillance.sql` run (owner, 27 Dec). Badges
   appear after it is merged and one NSE scan has run.
