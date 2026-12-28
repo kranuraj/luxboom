@@ -44,6 +44,8 @@ body:has(.ip) .topbar { background: var(--td-page); }
 .ip-more { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; margin: 18px 0 0; }
 .ip-more > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 6px 0; border-top: 1px solid var(--td-line); font-size: 14.5px; }
 .ip-more dd { flex: none; margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ip-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ip-bar .ip-copy { gap: 7px; margin: 0; padding: 0; }
 .ip-health { margin-bottom: 16px; }
 .ip-checks { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; }
 .ip-checks li { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; border-top: 1px solid var(--td-line); font-size: 15px; font-weight: 550; }
