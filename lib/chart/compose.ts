@@ -2,7 +2,7 @@ import "server-only";
 // Candles in, the chart's finished results out: pure functions, used only by the server (build.ts) and
 // the unit tests. The browser never receives this file.
 import { infoValues, luxboom } from "./luxboom";
-import { pac } from "./pac";
+import { atr, pac } from "./pac";
 import { avwap } from "./avwap";
 import { aura } from "./aura";
 import { stageAnalysis } from "./stage";
@@ -107,6 +107,8 @@ export function buildPayload(
     candles: chart,
     boom: {
       ema: [line(boom.ema10), line(boom.ema20), line(boom.ema50), line(boom.ema200)],
+      // Half the width of each average's cloud: half of the 14-bar average true range.
+      cloud: line(atr(chart, 14).map((v) => v / 2)),
       greenDots: at(boom.greenDot).map((i) => [i, boom.macd[i] < 0, low[i] - gap(i)]),
       redDots: at(boom.redDot).map((i) => [i, boom.macd[i] < 0, high[i] + gap(i)]),
       breakouts: at(boom.breakout).map((i) => [i, boom.breakoutFrom[i], low[i] - gap(i)]),

@@ -50,7 +50,7 @@ const WIDE = 2;
 const KEEP_EQ = 6;
 const KEEP_FVG = 10;
 
-function atr(c: Candles, len = 200): number[] {
+export function atr(c: Candles, len = 200): number[] {
   const out: number[] = [];
   let sum = 0;
   for (let i = 0; i < c.close.length; i++) {

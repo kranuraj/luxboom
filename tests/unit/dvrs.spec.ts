@@ -110,3 +110,12 @@ test("DVRS: its Trend and Momentum Scores come from its own line and average", (
   const side = (v: number) => (v > 10 ? 1 : v < -10 ? -1 : 0);
   console.log("same reading as LuxRS: TS", (seen.filter((s) => side(s.ts) === side(s.lt)).length / seen.length).toFixed(2), "MS", (seen.filter((s) => side(s.ms) === side(s.lm)).length / seen.length).toFixed(2), "n", seen.length);
 });
+
+test("each candle carries how far an EMA's cloud reaches: half the average true range", () => {
+  const n = 40;
+  const flat = (v: number) => Array.from({ length: n }, () => v);
+  const candles = { time: Array.from({ length: n }, (_, i) => Date.UTC(2026, 0, 1 + i)), open: flat(100), high: flat(104), low: flat(98), close: flat(100), volume: flat(1000) };
+  const p = buildPayload({ exchange: "NSE", symbol: "A", name: "A", updatedAt: null, benchmark: null }, candles, null, "D");
+  expect(p.boom.cloud).toHaveLength(n);
+  expect(p.boom.cloud!.at(-1)).toBe(3); // every day's range is 6
+});
