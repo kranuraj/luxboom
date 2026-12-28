@@ -80,6 +80,19 @@ test("indicator logic never reaches the browser", async ({ page }) => {
   await expect(panel).not.toContainText(/macd|signal sma|bars/i);
 });
 
+test("LuxBoom settings: EMA clouds are off until ticked, and the tick is kept", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("button", { name: "LuxBoom settings" }).click();
+  const clouds = page.getByRole("dialog", { name: "LuxBoom V5.02" }).getByRole("checkbox", { name: "Clouds around EMA 10, 20 and 50" });
+  await expect(clouds).not.toBeChecked();
+  await clouds.check();
+  await page.reload();
+  await page.getByRole("button", { name: "Indicators" }).click();
+  await page.getByRole("button", { name: "LuxBoom settings" }).click();
+  await expect(clouds).toBeChecked();
+});
+
 test("top toolbar: daily, weekly and monthly candles, chart types, and coming-soon buttons that do nothing", async ({ page }) => {
   await page.setViewportSize({ width: 1700, height: 900 });
   await open(page);

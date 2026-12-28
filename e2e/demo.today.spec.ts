@@ -62,7 +62,7 @@ test("Today counts daily signals even when the lists are on weekly", async ({ pa
   await expect(page.getByRole("button", { name: /^Timeframe:/ })).toHaveAccessibleName("Timeframe: Daily");
 });
 
-test("a theme opens its stocks; All opens Themes, All setups its Setups list", async ({ page }) => {
+test("a theme opens its stocks; All opens Themes, All setups its own page", async ({ page }) => {
   await card(page, "Strongest themes").getByRole("listitem").first().getByRole("button").click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -71,7 +71,10 @@ test("a theme opens its stocks; All opens Themes, All setups its Setups list", a
   await expect(page.getByRole("list", { name: /^Themes/ })).toBeVisible();
   await menu(page, "Today").click();
   await card(page, "Best setups in strong themes").getByRole("button", { name: /All/ }).click();
-  await expect(page.getByRole("dialog", { name: "Setups in strong themes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Best setups in strong themes" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Best setups" }).getByRole("row").nth(1)).toBeVisible();
+  await page.goBack();
+  await expect(card(page, "Best setups in strong themes")).toBeVisible();
 });
 
 test("strongest themes are the Themes tab's own, in its order, with its 1-month return", async ({ page }) => {
@@ -233,6 +236,9 @@ test("an IPO's page: terms, bids, who is selling and three years of figures; Bac
   await expect(full).toContainText("₹14,740"); // 55 shares at 268
   await expect(full.getByRole("region", { name: "Demand score" })).toContainText("47 of 47 main-board IPOs");
   await expect(full.getByRole("region", { name: "Bids" })).toContainText("96.4×");
+  const health = full.getByRole("region", { name: "Company health" });
+  await expect(health).toContainText("8out of 10");
+  await expect(health).toContainText("does not predict the price");
   await expect(full.getByRole("region", { name: "Where the money goes" })).toContainText("To holders selling ₹180 Cr");
   await expect(full.getByRole("region", { name: "Sales and profit" })).toContainText("28.5×"); // 268 / 9.42
   await expect(full.getByRole("link", { name: /Prospectus/ })).toHaveAttribute("href", "https://nsearchives.nseindia.com/content/ipo/RHP_SAMPLEFOOD.zip");

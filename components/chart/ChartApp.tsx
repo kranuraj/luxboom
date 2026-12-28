@@ -5390,6 +5390,12 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
                           </div>
                         </div>
                       )}
+                      {styleOf === "boom" && group === "Moving averages" && (
+                        <label className="sd-row sd-check sd-indent">
+                          <input type="checkbox" checked={prefs.boom.emaCloud === true} onChange={() => boomOpt("emaCloud")} />
+                          Clouds around EMA 10, 20 and 50
+                        </label>
+                      )}
                       {styleOf === "boom" && group === "Signals" && (
                         <>
                           <div className="sd-row cs-row">

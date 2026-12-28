@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { StockLogo } from "@/components/StockLogo";
 import { band, comingDay, type Ipo, type Stage } from "@/lib/calendar";
 import { shortDate } from "@/lib/dates";
-import { crore, type IpoScore, leastOf, peOf, prospectusUrl, returnOf, rupees, times } from "@/lib/ipo";
+import { crore, type Health, healthOf, type IpoScore, leastOf, peOf, prospectusUrl, returnOf, rupees, times } from "@/lib/ipo";
 
 const SAMPLE_SCORE: IpoScore = { score: 9, final: true, of: 47, up: 47, move: 28.6, fell: 0 };
 
@@ -69,6 +69,53 @@ function Score({ s, sme }: { s: IpoScore; sme: boolean }) {
   );
 }
 
+/** The company's own figures as checks, each with what was found. */
+function HealthCard({ h }: { h: Health }) {
+  const mark = (got: number, of: number) => (got === of ? "Pass" : got ? "Partly" : "Fail");
+  return (
+    <section className="ip-card ip-health" aria-label="Company health">
+      <h3>Company health</h3>
+      {h.score === null ? (
+        <p className="ip-say">Too few figures could be read to give a score.</p>
+      ) : (
+        <>
+          <p className="ip-big">
+            <strong>{h.score}</strong>
+            <span>out of 10</span>
+          </p>
+          <div className="ip-steps" aria-hidden="true">
+            {Array.from({ length: 10 }, (_, i) => (
+              <i key={i} data-on={i < h.score! || undefined} />
+            ))}
+          </div>
+        </>
+      )}
+      <ul className="ip-checks">
+        {h.checks.map((c) => {
+          const m = mark(c.got, c.of);
+          return (
+            <li key={c.name} data-mark={m}>
+              <i aria-hidden="true">{m === "Pass" ? "✓" : m === "Partly" ? "–" : "✕"}</i>
+              <span>
+                {c.name}
+                <small>{c.says}</small>
+              </span>
+              <strong>
+                <span className="sr-only">{m}: </span>
+                {c.got}/{c.of}
+              </strong>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="ip-note">
+        {h.skipped.length ? `Not counted, as no figure could be read: ${h.skipped.join(", ").toLowerCase()}. ` : ""}
+        This describes the company from its prospectus. It does not predict the price: on past main-board IPOs these figures did not tell which ones rose.
+      </p>
+    </section>
+  );
+}
+
 /** Three years side by side; a loss hangs in red with its sign. */
 function Years({ label, y, v }: { label: string; y: number[]; v: number[] }) {
   const most = Math.max(...v.map(Math.abs)) || 1;
@@ -108,6 +155,7 @@ export function IpoPage({ i, stage, today, demo, back, onBack }: { i: Ipo; stage
   const bids = i.bids && stage !== "soon" ? WHO.filter(([k]) => i.bids?.[k] != null && (!i.sme || k === "t")) : [];
   const f = i.fin;
   const pe = peOf(i);
+  const health = i.fin ? healthOf(i) : null;
   const ronw = returnOf(i);
   const facts: [string, string, string?][] = [
     ["Price", band(i.price) || "Not given yet"],
@@ -147,6 +195,7 @@ export function IpoPage({ i, stage, today, demo, back, onBack }: { i: Ipo; stage
           </div>
         ))}
       </dl>
+      {health && health.checks.length > 0 && <HealthCard h={health} />}
       <div className="ip-grid">
         {score && <Score s={score} sme={i.sme} />}
         {bids.length > 0 && (

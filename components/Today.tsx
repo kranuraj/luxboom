@@ -43,10 +43,13 @@ type Props = {
   onTheme: (id: number) => void;
   onWatch: () => void;
   onGainers: () => void;
+  onSetups: () => void;
   onCalendar: (part: "results" | "ipos", ipo?: string) => void;
 };
 
 const SHOWN = 4;
+/** Stock cards in a row on computers; two rows that slide on phones. */
+const SIX = 6;
 const money = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const DAY = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
@@ -201,7 +204,7 @@ function GainersCard({ demo, scannedAt, today, onAll }: { demo: boolean; scanned
 }
 
 /** The first page: how the market is, what is new, and where to look, each opening the full list. */
-export function Today({ rows, scannedAt, loading, today, exchange, demo, showThemes, showRs, onList, onThemes, onTheme, onWatch, onGainers, onCalendar }: Props) {
+export function Today({ rows, scannedAt, loading, today, exchange, demo, showThemes, showRs, onList, onThemes, onTheme, onWatch, onGainers, onSetups, onCalendar }: Props) {
   const [feed, setFeed] = useState<ThemeFeed | null | undefined>(undefined);
   const [counts, setCounts] = useState<TodayCounts | null>(null);
   const live = useLivePrices(demo);
@@ -265,8 +268,8 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
   const watched = (list?.items ?? []).map((i) => ({ ...i, signal: signal(i.exchange, i.symbol) }));
   const watchTop = [...watched.filter((i) => i.signal), ...watched.filter((i) => !i.signal)].slice(0, SHOWN);
 
-  const picks = setups.slice(0, SHOWN).map(({ stock, theme }) => ({ exchange: "NSE", symbol: stock.symbol, name: stock.name, note: theme.name }));
-  const latest = breakouts.slice(0, SHOWN).map((r) => ({ exchange: r.exchange as string, symbol: r.symbol, name: r.name, note: `Breakout ${dayLabel(r.date, today).toLowerCase()}` }));
+  const picks = setups.slice(0, SIX).map(({ stock, theme }) => ({ exchange: "NSE", symbol: stock.symbol, name: stock.name, note: theme.name }));
+  const latest = breakouts.slice(0, SIX).map((r) => ({ exchange: r.exchange as string, symbol: r.symbol, name: r.name, note: `Breakout ${dayLabel(r.date, today).toLowerCase()}` }));
   const cards = picks.length ? picks : latest;
   const waiting = showThemes && feed === undefined;
 
@@ -360,12 +363,12 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
 
       {cards.length > 0 && !waiting && (
         <Card
-          className="td-setups"
+          className="td-setups td-gain"
           title={picks.length ? "Best setups in strong themes" : "Latest breakouts"}
           more={picks.length ? `All ${setups.length}` : "All"}
-          onMore={() => (picks.length ? onThemes("setups") : onList("breakout"))}
+          onMore={() => (picks.length ? onSetups() : onList("breakout"))}
         >
-          <ul className="td-picks">
+          <ul className="td-gains">
             {cards.map((c) => {
               const q = quote(c.exchange, c.symbol);
               const row = fresh.find((r) => r.symbol === c.symbol && r.exchange === c.exchange);
@@ -374,14 +377,14 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
                 <li key={`${c.exchange}:${c.symbol}`}>
                   <Link className="td-pick" href={chartUrl(c.exchange, c.symbol)} prefetch={false} onClick={(e) => pickChart(e, c.exchange, c.symbol)}>
                     <span className="td-pick-top">
-                      <StockLogo symbol={c.symbol} size={36} />
-                      <span className="td-who">
-                        <span className="td-name">{c.symbol}</span>
-                        <span className="td-note">{c.note}</span>
-                      </span>
+                      <StockLogo symbol={c.symbol} size={28} />
+                      <span className="td-name">{c.symbol}</span>
                     </span>
                     {price != null && <span className="td-price">₹{money.format(price)}</span>}
-                    <Change v={q.change} />
+                    <span className="td-gain-by">
+                      <Change v={q.change} />
+                    </span>
+                    <span className="td-note td-why-in">{c.note}</span>
                     <Closes exchange={c.exchange} symbol={c.symbol} area />
                   </Link>
                 </li>

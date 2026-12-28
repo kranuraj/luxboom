@@ -72,19 +72,20 @@ const Themes = dynamic(() => import("@/components/Themes").then((m) => m.Themes)
 const ScanTab = dynamic(() => import("@/components/ScanTab").then((m) => m.ScanTab), { loading: tabLoading });
 const CalendarPage = dynamic(() => import("@/components/ComingUp").then((m) => m.CalendarPage), { loading: tabLoading });
 const Gainers = dynamic(() => import("@/components/Gainers").then((m) => m.Gainers), { loading: tabLoading });
+const Setups = dynamic(() => import("@/components/Setups").then((m) => m.Setups), { loading: tabLoading });
 const WatchTab = dynamic(() => import("@/components/WatchTab").then((m) => m.WatchTab), { loading: tabLoading });
 
 type Range = "all" | "session" | "week";
-type Tab = "today" | StockList | "themes" | "watch" | "gainers" | "calendar";
+type Tab = "today" | StockList | "themes" | "watch" | "gainers" | "setups" | "calendar";
 
 const PAGE = 150;
 /** The lists under Stocks: tabs on computers, the switch at the top on phones. */
 const LIST_LABEL: Record<StockList, string> = { dot: "Green Dot", breakout: "Breakout", rt: "Retest", rs: "Strength", scan: "Scans" };
 
 /** Phone page titles; the lists share one, and the switch under it names the one open. */
-const PAGE_TITLE = { today: "Today", themes: "Themes", watch: "Watch list", gainers: "Top gainers", calendar: "Results and IPOs" };
+const PAGE_TITLE = { today: "Today", themes: "Themes", watch: "Watch list", gainers: "Top gainers", setups: "Best setups", calendar: "Results and IPOs" };
 
-const insideToday = (t: Tab) => t === "gainers" || t === "calendar";
+const insideToday = (t: Tab) => t === "gainers" || t === "setups" || t === "calendar";
 
 /** The page named in the address (?tab=dot / themes / rs…), if it's one this person can see; else Today. */
 function tabFromUrl(showThemes: boolean, showRs: boolean): Tab {
@@ -92,7 +93,7 @@ function tabFromUrl(showThemes: boolean, showRs: boolean): Tab {
   const t = new URLSearchParams(window.location.search).get("tab");
   if (t === "themes") return showThemes ? t : "today";
   if (t === "rs") return showRs ? t : "today";
-  return t === "watch" || t === "gainers" || t === "calendar" || isStockList(t) ? t : "today";
+  return t === "watch" || t === "gainers" || t === "setups" || t === "calendar" || isStockList(t) ? t : "today";
 }
 // Stocks listed within this many days count as recent IPOs.
 const IPO_DAYS = 182;
@@ -501,7 +502,7 @@ export function Screener({
 
   // The pages inside Today: a step of its own, so Back (the phone's too) returns to Today.
   const fromToday = useRef(false);
-  const openInside = (page: "gainers" | "calendar") => {
+  const openInside = (page: "gainers" | "setups" | "calendar") => {
     fromToday.current = true;
     window.history.pushState(null, "", window.location.href);
     selectTab(page);
@@ -776,6 +777,7 @@ export function Screener({
             onTheme={themes.show}
             onWatch={() => go("watch")}
             onGainers={() => openInside("gainers")}
+            onSetups={() => openInside("setups")}
             onCalendar={(part, ipo) => {
               calendarOpensWith.part = part;
               calendarOpensWith.ipo = ipo ?? null;
@@ -786,6 +788,10 @@ export function Screener({
       ) : tab === "gainers" ? (
         <div id="results" role="region" aria-label="Top gainers">
           <Gainers demo={demo} scannedAt={daily.scannedAt} today={today} showThemes={showThemes} onBack={closeInside} />
+        </div>
+      ) : tab === "setups" ? (
+        <div id="results" role="region" aria-label="Best setups">
+          <Setups demo={demo} scannedAt={daily.scannedAt} onBack={closeInside} />
         </div>
       ) : tab === "calendar" ? (
         <div id="results" role="region" aria-label="Results and IPOs">

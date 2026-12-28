@@ -34,6 +34,8 @@ export interface ChartPayload {
     ayq: [number, "A" | "Y" | "Q", boolean][];
     /** Momentum ▲: bars where RSI (14) first goes above 70. */
     momentum: number[];
+    /** How far each EMA's cloud reaches above and below it. Optional: charts cached before it lack it. */
+    cloud?: Num[];
     channel: { from: number; to: number; start: number; end: number; sd: number } | null;
   };
   /** Price action: structure breaks, order blocks, equal highs / lows, swing range, fair value gaps. */

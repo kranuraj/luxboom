@@ -215,6 +215,8 @@ body:has(.today) .topbar { background: var(--td-page); }
 .td-gain-by .td-note { font-size: 12px; }
 .td-gains .td-area { width: calc(100% + 28px); height: 52px; margin: auto -14px 0; }
 .td-gone { opacity: 0.6; }
+/* A setup's theme (or a breakout's day), on one line. */
+.td-gains .td-why-in { overflow: hidden; margin-top: 2px; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 1099px) { .td-gains { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 759px) {
   .today .td-gains {

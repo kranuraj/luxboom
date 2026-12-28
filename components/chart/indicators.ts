@@ -11,6 +11,8 @@ import type { Palette } from "./palette";
 
 export interface BoomOptions {
   emas: [boolean, boolean, boolean, boolean];
+  /** A faint band around the shown EMAs (10, 20, 50), so their overlap is easy to see. */
+  emaCloud?: boolean;
   /** DVRS: which parts show, and the average of its line. */
   dvrsBg: boolean;
   dvrsAvgOn: boolean;
@@ -180,6 +182,7 @@ export const DEFAULT_BOOM: BoomOptions = {
   dvrsType: "ema",
   dvrsLength: 21,
   emas: [true, true, true, true],
+  emaCloud: false,
   volumeCandles: true,
   signals: true,
   breakout: true,
@@ -430,6 +433,21 @@ function needRoom(name: string, px: number) {
 }
 
 /** Draws a polyline through the visible bars of a series, breaking at gaps. */
+const CLOUD_ALPHA = 0.12;
+
+/** The band from `mid − half` to `mid + half`, filled. */
+function fillCloud(ctx: CanvasRenderingContext2D, mid: Num[], half: Num[], from: number, to: number, x: (i: number) => number, y: (v: number) => number, color: string) {
+  const at: number[] = [];
+  for (let i = Math.max(from - 1, 0); i < Math.min(to + 1, mid.length); i++) if (mid[i] !== null && half[i] != null) at.push(i);
+  if (at.length < 2) return;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  at.forEach((i, n) => (n ? ctx.lineTo(x(i), y(mid[i]! + half[i]!)) : ctx.moveTo(x(i), y(mid[i]! + half[i]!))));
+  for (let n = at.length - 1; n >= 0; n--) ctx.lineTo(x(at[n]), y(mid[at[n]]! - half[at[n]]!));
+  ctx.closePath();
+  ctx.fill();
+}
+
 function strokeSeries(
   ctx: CanvasRenderingContext2D,
   values: Num[],
@@ -863,6 +881,15 @@ function drawBoom({ ctx, kLineDataList, indicator, visibleRange, bounding, barSp
     fillColumns(ctx, Math.max(from - 1, 0), Math.min(to, c.close.length), (i) => (golden.has(i) ? pal.golden : null), x, barSpace.halfBar, bounding.height);
   }
 
+
+  // EMA clouds, under the candles: each shown average (10, 20, 50) with a faint band in its own colour.
+  // Where two bands cross, the colours add up and the overlap stands out.
+  if (o.emaCloud && b.cloud) {
+    ctx.save();
+    ctx.globalAlpha = CLOUD_ALPHA;
+    for (let k = 0; k < 3; k++) if (o.emas[k]) fillCloud(ctx, b.ema[k], b.cloud, from, to, x, y, pal.ema[k]);
+    ctx.restore();
+  }
 
   // The candles, in LuxBoom's volume colours (and the purple breakout candle) for every chart type, drawn
   // over the hidden stock candles. Prices come from the chart's own data, so Heikin Ashi draws its
