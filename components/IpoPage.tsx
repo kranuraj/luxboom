@@ -1,8 +1,9 @@
 "use client";
 
 import "./ipo-page.css";
-import { ChevronLeft, FileText } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronLeft, Copy, FileText } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ShareDialog, type ShareRequest } from "@/components/ShareDialog";
 import { StockLogo } from "@/components/StockLogo";
 import { band, comingDay, type Ipo, type Stage } from "@/lib/calendar";
 import { shortDate } from "@/lib/dates";
@@ -143,8 +144,10 @@ const WHO: ["q" | "n" | "r" | "t", string, string][] = [
 ];
 
 /** One IPO: its dates and terms, who is selling, the bids, and the company's figures. */
-export function IpoPage({ i, stage, today, demo, back, onBack }: { i: Ipo; stage: Stage; today: string; demo: boolean; back: string; onBack: () => void }) {
+export function IpoPage({ i, stage, today, demo, back, onBack, canShare }: { i: Ipo; stage: Stage; today: string; demo: boolean; back: string; onBack: () => void; canShare: boolean }) {
   const score = useScore(i.symbol, demo);
+  const [sharing, setSharing] = useState<ShareRequest | null>(null);
+  const closeShare = useCallback(() => setSharing(null), []);
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -171,12 +174,46 @@ export function IpoPage({ i, stage, today, demo, back, onBack }: { i: Ipo; stage
         ...(f.debt !== null ? [["Borrowings", crore(f.debt)] as [string, string]] : []),
       ]
     : [];
+  const share = () =>
+    setSharing({
+      type: "rs",
+      date: today,
+      exchange: "NSE",
+      stocks: [],
+      fileName: `luxboom-ipo-${i.symbol.toLowerCase()}-${today}.png`,
+      alt: `The ${i.name} IPO report`,
+      render: () =>
+        import("@/lib/ipo-share-image").then((m) =>
+          m.renderIpoImage({
+            name: i.name,
+            kind: [i.kind, i.sme ? "SME" : "Main board"].filter(Boolean).join(" · "),
+            today,
+            facts,
+            health,
+            score,
+            sme: i.sme,
+            bids: bids.map(([k, name]) => [name, i.bids![k]!]),
+            bidsTitle: i.close >= today && stage === "open" ? "Bids so far" : "Bids",
+            size: i.size ?? null,
+            fin: f ?? null,
+            more,
+          }),
+        ),
+    });
   return (
     <div className="gn ip">
-      <button type="button" className="gn-back" onClick={onBack}>
-        <ChevronLeft size={20} strokeWidth={2.2} aria-hidden="true" />
-        {back}
-      </button>
+      <div className="ip-bar">
+        <button type="button" className="gn-back" onClick={onBack}>
+          <ChevronLeft size={20} strokeWidth={2.2} aria-hidden="true" />
+          {back}
+        </button>
+        {canShare && (
+          <button type="button" className="gn-back ip-copy" onClick={share}>
+            <Copy size={17} strokeWidth={2} aria-hidden="true" />
+            Copy as image
+          </button>
+        )}
+      </div>
       <div className="ip-top">
         <StockLogo symbol={i.symbol} size={56} />
         <div>
@@ -275,6 +312,7 @@ export function IpoPage({ i, stage, today, demo, back, onBack }: { i: Ipo; stage
       )}
       {!f && <p className="gn-foot">{i.doc ? "The company's figures couldn't be read clearly, so they aren't shown. They are in the prospectus." : "The company's figures appear once NSE has the prospectus."}</p>}
       <p className="gn-foot">For information, not a recommendation to apply.</p>
+      {canShare && <ShareDialog request={sharing} onClose={closeShare} />}
     </div>
   );
 }

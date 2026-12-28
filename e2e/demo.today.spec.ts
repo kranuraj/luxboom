@@ -242,6 +242,11 @@ test("an IPO's page: terms, bids, who is selling and three years of figures; Bac
   await expect(full.getByRole("region", { name: "Where the money goes" })).toContainText("To holders selling ₹180 Cr");
   await expect(full.getByRole("region", { name: "Sales and profit" })).toContainText("28.5×"); // 268 / 9.42
   await expect(full.getByRole("link", { name: /Prospectus/ })).toHaveAttribute("href", "https://nsearchives.nseindia.com/content/ipo/RHP_SAMPLEFOOD.zip");
+  await full.getByRole("button", { name: "Copy as image" }).click();
+  const shared = page.getByRole("dialog", { name: "Share image" });
+  await expect(shared.getByRole("img", { name: "The Sample Foods IPO report" })).toBeVisible();
+  await expect(shared.getByRole("button", { name: "Copy image" })).toBeVisible();
+  await shared.getByRole("button", { name: "Close" }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const { violations } = await new AxeBuilder({ page }).include("#results").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([]);
