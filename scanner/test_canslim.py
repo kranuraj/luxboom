@@ -34,6 +34,14 @@ class CanSlim(unittest.TestCase):
     def test_no_names_in_a_falling_market(self):
         self.assertEqual(C.price_side(market(-0.004), DAYS[-1]), [])
 
+    def test_market_is_up_when_the_average_rises_though_most_days_most_stocks_slip(self):
+        day = np.arange(len(DAYS))
+        def jumpy(k: int) -> pd.DataFrame:
+            c = 100 * np.cumprod(np.where(day % 7 == k, 0.03, -0.001))
+            return pd.DataFrame({"Open": c, "High": c, "Low": c, "Close": c, "Volume": np.full(len(DAYS), 1e6)}, index=DAYS)
+        data = {"LEAD": stock(0.006), **{f"S{k}": jumpy(k) for k in range(7)}}
+        self.assertEqual([s for s, _ in C.price_side(data, DAYS[-1])], ["LEAD"])
+
     def test_thin_or_old_stocks_are_left_out(self):
         self.assertIsNone(C.reading(stock(0.003).iloc[-100:], DAYS[-1]))
         self.assertIsNone(C.reading(stock(0.003), DAYS[-1] + pd.Timedelta(days=30)))
