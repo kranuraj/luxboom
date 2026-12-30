@@ -48,7 +48,8 @@ def resample(df: pd.DataFrame, tf: str) -> pd.DataFrame:
     per = pd.DatetimeIndex(df.index).to_period("W-FRI" if tf == "W" else "M")
     g = df.groupby(per)
     out = g.agg({"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"})
-    out.index = pd.DatetimeIndex(g.apply(lambda x: x.index[-1]).to_numpy())
+    # Each period's last trading day. (Not g.apply: that runs Python once per week of every stock.)
+    out.index = pd.DatetimeIndex(pd.Series(df.index, index=df.index).groupby(per).last().to_numpy())
     return out.dropna(subset=["Open", "High", "Low", "Close"])
 
 
@@ -63,8 +64,9 @@ def rma(s: pd.Series, n: int) -> pd.Series:
         return pd.Series(out, index=s.index)
     prev = float(np.mean(a[start : start + n]))
     out[start + n - 1] = prev
-    for i in range(start + n, len(a)):
-        prev = (prev * (n - 1) + a[i]) / n
+    # Plain Python numbers: the same arithmetic, several times faster than numpy's one by one.
+    for i, x in enumerate(a[start + n :].tolist(), start + n):
+        prev = (prev * (n - 1) + x) / n
         out[i] = prev
     return pd.Series(out, index=s.index)
 
@@ -78,8 +80,8 @@ def ema(s: pd.Series, n: int) -> pd.Series:
     k = 2 / (n + 1)
     prev = float(np.mean(a[:n]))
     out[n - 1] = prev
-    for i in range(n, len(a)):
-        prev = a[i] * k + prev * (1 - k)
+    for i, x in enumerate(a[n:].tolist(), n):
+        prev = x * k + prev * (1 - k)
         out[i] = prev
     return pd.Series(out, index=s.index)
 
@@ -90,8 +92,10 @@ def wma(s: pd.Series, n: int) -> pd.Series:
 
 
 def true_range(df: pd.DataFrame) -> pd.Series:
-    pc = df["Close"].shift(1)
-    return pd.concat([df["High"] - df["Low"], (df["High"] - pc).abs(), (df["Low"] - pc).abs()], axis=1).max(axis=1)
+    h, l = df["High"].to_numpy(float), df["Low"].to_numpy(float)
+    pc = df["Close"].shift(1).to_numpy(float)
+    # fmax ignores a missing value, as a column-wise max does (the first day has no previous close).
+    return pd.Series(np.fmax(np.fmax(h - l, np.abs(h - pc)), np.abs(l - pc)), index=df.index)
 
 
 def rsi(close: pd.Series, n: int) -> pd.Series:
@@ -124,6 +128,12 @@ class Stock:
     def __init__(self, df: pd.DataFrame):
         self.tf = {"D": df}
         self.memo: dict[str, pd.Series] = {}
+        self.bases: list[dict] | None = None
+
+    def vcps(self) -> list[dict]:
+        if self.bases is None:
+            self.bases = vcps(self.tf["D"])
+        return self.bases
 
     def frame(self, tf: str) -> pd.DataFrame:
         if tf not in self.tf:
@@ -192,6 +202,18 @@ class Stock:
         if math.isnan(a) or math.isnan(b):
             return False
         return {">": a > b, ">=": a >= b, "<": a < b, "<=": a <= b, "=": abs(a - b) <= 1e-9 * max(1.0, abs(b))}[cond["o"]]
+
+
+_stocks: dict[str, Stock] = {}
+
+
+def stock_of(sym: str, df: pd.DataFrame) -> Stock:
+    """One Stock per symbol for the whole run, so every screener and line count shares its weekly and
+    monthly candles and indicators instead of working them out again."""
+    st = _stocks.get(sym)
+    if st is None or st.tf["D"] is not df:
+        st = _stocks[sym] = Stock(df)
+    return st
 
 
 def arith(o: str, a, b):
@@ -335,9 +357,9 @@ def vcps(df: pd.DataFrame) -> list[dict]:
     return out
 
 
-def vcp_hit(df: pd.DataFrame, kind: str) -> dict | None:
+def vcp_hit(df: pd.DataFrame, kind: str, found: list[dict] | None = None) -> dict | None:
     """The latest VCP, if it is forming now (vcp_forming) or broke out on the last bar (vcp_breakout)."""
-    found = vcps(df)
+    found = vcps(df) if found is None else found
     if not found:
         return None
     p = found[-1]
@@ -506,9 +528,9 @@ def stage_weekly(w: pd.DataFrame, bench: pd.Series | None = None) -> dict:
     return out
 
 
-def stage2_hit(df: pd.DataFrame, bench: pd.Series | None) -> dict | None:
+def stage2_hit(df: pd.DataFrame, bench: pd.Series | None, w: pd.DataFrame | None = None) -> dict | None:
     """A stock that entered Stage 2 in the last 8 weeks, stronger than the index and not stretched."""
-    w = resample(df, "W")
+    w = resample(df, "W") if w is None else w
     if len(w) < 40:
         return None
     b = resample(pd.DataFrame({"Open": bench, "High": bench, "Low": bench, "Close": bench, "Volume": 0}).reindex(df.index).ffill(), "W")["Close"].reindex(w.index) if bench is not None else None
@@ -557,7 +579,7 @@ def run(screener: dict, data: dict[str, pd.DataFrame]) -> list[tuple[str, dict]]
                 if info is not None:
                     hits.append((sym, info))
             elif builtin == "stage2":
-                info = stage2_hit(df, bench)
+                info = stage2_hit(df, bench, stock_of(sym, df).frame("W"))
                 if info is not None:
                     hits.append((sym, info))
             elif builtin == "volgap":
@@ -569,11 +591,11 @@ def run(screener: dict, data: dict[str, pd.DataFrame]) -> list[tuple[str, dict]]
                 if info is not None:
                     hits.append((sym, info))
             elif builtin in ("vcp_forming", "vcp_breakout"):
-                info = vcp_hit(df, builtin)
+                info = vcp_hit(df, builtin, stock_of(sym, df).vcps())
                 if info is not None:
                     hits.append((sym, info))
             elif screener.get("ast"):
-                if Stock(df).test(screener["ast"]):
+                if stock_of(sym, df).test(screener["ast"]):
                     hits.append((sym, {}))
         except Exception:  # noqa: BLE001  (one odd stock never stops the screener)
             continue
@@ -604,7 +626,7 @@ def line_counts(ast: dict, data: dict[str, pd.DataFrame]) -> list[int]:
     for sym, df in data.items():
         if df is None or len(df) < 30 or sym.startswith("^"):
             continue
-        st = Stock(df)
+        st = stock_of(sym, df)
         for i, p in enumerate(parts):
             try:
                 counts[i] += st.test(p)
