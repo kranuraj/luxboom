@@ -222,6 +222,10 @@ export default function HelpPage() {
             nothing after it, and Play moves it forward one candle at a time. Each card shows the best rise and worst fall over the next 60 sessions (26 weeks
             on weekly charts, 12 months on monthly ones). You can keep up to 100 charts, and only you can see them.
           </p>
+          <p>
+            <strong>Big movers</strong>, beside your own charts, shows stocks that rose 40% or more within 60 sessions, and others that started the same way
+            and didn&apos;t, with how each looked on the day. They are examples to study, not predictions.
+          </p>
 
           <h2 id="updates">When the data updates</h2>
           <p>

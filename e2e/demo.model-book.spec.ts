@@ -57,3 +57,20 @@ test("model book: save a chart from its page, find it in the book, study it as i
   await card.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(card).toHaveCount(0);
 });
+
+test("model book: big movers shows winners beside ones that didn't work, and studying one hides the ending", async ({ page }) => {
+  await page.goto("/model-book");
+  await page.getByRole("group", { name: "Model Book" }).getByRole("button", { name: "Big movers" }).click();
+  const cards = page.getByRole("list", { name: "Big movers" }).getByRole("listitem");
+  await expect(cards).toHaveCount(4);
+  await page.getByRole("group", { name: "Show" }).getByRole("button", { name: /^Didn't work/ }).click();
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toContainText("Didn't work");
+  await page.getByRole("group", { name: "Show" }).getByRole("button", { name: /^All/ }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await cards.filter({ hasText: "HAL" }).getByRole("link", { name: "Study" }).click();
+  await expect(page.getByRole("toolbar", { name: "Replay controls" }).locator(".rp-date")).toContainText(/11 May/);
+  const note = page.getByRole("complementary", { name: "Model Book note" });
+  await expect(note).toContainText("Big movers");
+  await expect(note).not.toContainText(/best|Rose|Top after/);
+});

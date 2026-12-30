@@ -134,7 +134,32 @@ export async function listBook(demo: boolean): Promise<BookEntry[]> {
   return (data ?? []).map(cleanEntry).filter((e) => e !== null);
 }
 
+/** Big movers (supabase/big-movers.sql): the scanner's shelf, the same for every member. Shaped like a saved chart,
+ *  with how it went and how it behaved kept apart so studying one doesn't give the ending away. */
+export type Mover = BookEntry & { won: boolean; after: string };
+export const MOVER = "mover:";
+const MOVER_COLUMNS = "id, exchange, symbol, day, won, note, after, best, worst, seen, pic";
+
+export function cleanMover(raw: unknown): Mover | null {
+  const r = raw as (Partial<Mover> & { id?: unknown }) | null;
+  const e = r && cleanEntry({ ...r, id: `${MOVER}${String(r.id)}`, folder: "Big movers", tf: "D", shared: true });
+  return e ? { ...e, won: r.won === true, after: String(r.after ?? "") } : null;
+}
+
+/** Newest first; empty until the table exists. */
+export async function listMovers(demo: boolean): Promise<Mover[]> {
+  if (demo) return SAMPLE_MOVERS;
+  const { data, error } = await createClient().from("big_movers").select(MOVER_COLUMNS).order("day", { ascending: false }).order("symbol").limit(400);
+  return error ? [] : (data ?? []).map(cleanMover).filter((m) => m !== null);
+}
+
 export async function readBook(demo: boolean, id: string): Promise<BookEntry | null> {
+  if (id.startsWith(MOVER)) {
+    if (demo) return SAMPLE_MOVERS.find((m) => m.id === id) ?? null;
+    const { data, error } = await createClient().from("big_movers").select(MOVER_COLUMNS).eq("id", id.slice(MOVER.length)).maybeSingle();
+    if (error) throw why(error.message);
+    return cleanMover(data);
+  }
   if (demo) return readLocal().find((e) => e.id === id) ?? null;
   const { data, error } = await createClient().from("model_book").select(COLUMNS).eq("id", id).maybeSingle();
   if (error) throw why(error.message);
@@ -155,6 +180,7 @@ export async function addToBook(demo: boolean, entry: NewEntry): Promise<void> {
 }
 
 export async function changeBook(demo: boolean, id: string, change: Partial<Pick<BookEntry, "folder" | "note" | "shared" | "best" | "worst" | "seen" | "pic">>): Promise<void> {
+  if (id.startsWith(MOVER)) return; // the scanner's, not a member's to change
   if (demo) return writeLocal(readLocal().map((e) => (e.id === id ? { ...e, ...change } : e)));
   const { error } = await createClient().from("model_book").update(change).eq("id", id);
   if (error) throw why(error.message);
@@ -186,3 +212,14 @@ const SAMPLE: BookEntry[] = [
   { id: "sample-2", folder: "VCP", exchange: "NSE", symbol: "HAL", tf: "D", day: "2026-05-11", note: "Three pullbacks, each smaller than the last. RS line at a new high before price.", shared: true, best: 52.7, worst: -1.8, seen: 60, pic: samplePic(4, 12) },
   { id: "sample-3", folder: "Mistakes", exchange: "NSE", symbol: "TITAN", tf: "D", day: "2026-07-20", note: "Bought far above the 10 EMA after four up days. Wait for the pullback.", shared: false, best: 2.2, worst: -14.6, seen: 60, pic: samplePic(7, -6) },
 ];
+const SAMPLE_MOVERS: Mover[] = ([
+  ["HAL", "2026-05-11", true, 62.4, -4.2, 11],
+  ["TITAN", "2026-05-06", false, 6.1, -12.8, -5],
+  ["ANGELONE", "2026-04-22", true, 47.9, -6.5, 8],
+  ["ABB", "2026-04-15", false, 3.4, -9.7, -3],
+] as const).map(([symbol, day, won, best, worst, drift], i) => ({
+  id: `${MOVER}sample-${i + 1}`, folder: "Big movers", exchange: "NSE", symbol, tf: "D", day, shared: true, won, best, worst, seen: 60,
+  note: "Candle: +6.2%, closed 88% up its range, volume 2.9× usual. Above the 10, 20, 50 EMA. Super channel rising, +1.1 bands from its middle. Strength 91 of 99, 4% under its 52-week high.",
+  after: won ? "Top after 41 sessions; deepest dip on the way 9%; first close under the 20 EMA on session 17." : "",
+  pic: samplePic(i + 2, drift),
+}));

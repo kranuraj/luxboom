@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 import requests
 
+import big_movers
 import canslim
 import patterns
 import tight_leaders
@@ -658,7 +659,6 @@ def main() -> int:
     screeners = r.json()
     if not screeners:
         log("No screeners switched on.")
-        return 0
     data = load_candles(exchange)
     if not data:
         return 0
@@ -685,6 +685,11 @@ def main() -> int:
         log(f"{s['name']}: {len(hits)} stocks" + (f" (error: {err})" if err else ""))
         if s.get("ast") and not err:
             log("  " + "; ".join(f"line {i + 1}: {n}" for i, n in enumerate(line_counts(s["ast"], data))))
+    if exchange == "NSE":
+        try:
+            big_movers.publish(data, exchange, url, head, log)
+        except Exception as e:  # noqa: BLE001  (never stops the screeners)
+            log(f"Big movers not updated: {str(e)[:200]}")
     return 0
 
 
