@@ -40,7 +40,7 @@
 .book-row .button { min-height: 34px; padding: 0 12px; font-size: 13px; }
 .book-empty { display: grid; justify-items: start; gap: 8px; padding: 28px 0 60px; color: var(--ink-2); }
 .book-empty p { margin: 0; max-width: 560px; }
-.admin .book-views { margin: 14px 0 0; padding: 0; }
+.admin .book-views { margin: 14px 0 12px; padding: 0; }
 .book-tag.won { color: var(--green-ink); }
 .book-tag.lost { color: var(--danger); }
 .book-note.full { display: block; -webkit-line-clamp: none; overflow: visible; }
