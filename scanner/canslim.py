@@ -6,12 +6,13 @@ N  within 15% of the 52-week high
 S  more shares traded on up days than on down days over the last 50 sessions
 L  stronger over the last year than 4 in 5 liquid stocks (the latest quarter counted twice)
 I  left out: there is no free, dependable record of fund buying
-M  no names while the middle liquid stock is below its own 50-day average
+M  no names while the average liquid stock is below its 50-day average
 
 The price tests run on every stock; profits are read (Yahoo, free) only for those that pass, and kept a week.
 A stock whose profit figures are missing is left out rather than guessed.
 Tested on NSE prices from June 2020 to December 2026 (price tests only, profits can't be replayed): bought at the next
-open, new names did 0.8% better than the average liquid stock over 20 sessions, but lagged it in 2024 and 2025.
+open, new names did 0.45% better than the average liquid stock over 20 sessions (1.6% on average, under half rose),
+and lagged it in 2023, 2024 and 2025.
 """
 
 from __future__ import annotations
@@ -82,7 +83,9 @@ def price_side(data: dict[str, pd.DataFrame], newest: pd.Timestamp) -> list[tupl
             moves[sym] = df["Close"].astype(float).pct_change(fill_method=None).iloc[-YEAR:]
     if not read:
         return []
-    market = (1 + pd.DataFrame(moves).median(axis=1).fillna(0)).cumprod()
+    # The average stock, each day's move capped at 20% against bad records. (Not the middle stock: its daily move
+    # is usually below zero, so compounding it falls even in a rising market.)
+    market = (1 + pd.DataFrame(moves).clip(-0.2, 0.2).mean(axis=1).fillna(0)).cumprod()
     if not market.iloc[-1] > market.ewm(span=50).mean().iloc[-1]:
         log("CAN SLIM: the market is below its 50-day average: no names.")
         return []
