@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 import requests
 
+import canslim
 import patterns
 import tight_leaders
 import screener_data
@@ -575,7 +576,9 @@ def run(screener: dict, data: dict[str, pd.DataFrame]) -> list[tuple[str, dict]]
     newest = max((df.index[-1] for s, df in data.items() if not s.startswith("^") and df is not None and len(df)), default=None)
     if builtin == "tightlead" and newest is not None:
         hits = tight_leaders.hits(data, newest)
-    for sym, df in data.items() if builtin != "tightlead" else ():
+    if builtin == "canslim" and newest is not None:
+        hits = canslim.hits(data, newest, screener.get("exchange") or "NSE")
+    for sym, df in data.items() if builtin not in ("tightlead", "canslim") else ():
         if sym.startswith("^"):
             continue
         if df is None or len(df) < 30:

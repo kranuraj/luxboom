@@ -6,6 +6,8 @@ they confirm them.
 
 ## Needed now
 
+- [x] (SQL ran 30 Dec; waiting to be merged) **CAN SLIM scan (built 30 Dec, on `next`):** run `supabase/canslim.sql` in Supabase → SQL Editor (it ends with 1), then tell Claude ("canslim sql done"). Then it can be merged; the list fills over the next few hourly scans.
+
 - [x] (SQL ran 28 Dec.) **Cloud Squeeze and Super Cloud Squeeze scans:** run `supabase/cloud-squeeze.sql` in Supabase → SQL Editor. They
   appear in Admin → Screeners and fill at the next scan. The numbers (EMA 10 and 20) can be edited there.
 - [x] **Surveillance badge (ESM / ASM / GSM / trade-to-trade):** `supabase/surveillance.sql` run (owner, 27 Dec). Badges

@@ -146,6 +146,7 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
   const daily = turned || scan?.builtin === "reclaim";
   const tight = scan?.builtin === "tight3";
   const leaders = scan?.builtin === "tightlead";
+  const slim = scan?.builtin === "canslim";
   const query = q.trim().toUpperCase();
   const shown = useMemo(
     () =>
@@ -322,6 +323,14 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
                     <th scope="col" className="num">From 52W high</th>
                   </>
                 )}
+                {slim && (
+                  <>
+                    <th scope="col" className="num" title="Latest quarter's profit against the same quarter a year before">Quarter profit</th>
+                    <th scope="col" className="num" title="Yearly profit growth a year, over the last 3 years">3-year growth</th>
+                    <th scope="col" className="num" title="Strength over the last year, 99 is the strongest">Strength</th>
+                    <th scope="col" className="num">From 52W high</th>
+                  </>
+                )}
                 {tight && (
                   <>
                     <th scope="col" className="num" title="The highest price of the three tight weeks">3-week high</th>
@@ -408,6 +417,14 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
                       <td className="num">{h.info.high52 == null ? "—" : h.info.high52 >= 0 ? "At high" : `−${Math.abs(h.info.high52).toFixed(1)}%`}</td>
                     </>
                   )}
+                  {slim && (
+                    <>
+                      <td className="num">{h.info.qg == null ? "—" : `+${h.info.qg}%`}</td>
+                      <td className="num">{h.info.yg == null ? "—" : `+${h.info.yg}%`}</td>
+                      <td className="num">{h.info.rank ?? "—"}</td>
+                      <td className="num">{h.info.high52 == null ? "—" : h.info.high52 >= 0 ? "At high" : `−${Math.abs(h.info.high52).toFixed(1)}%`}</td>
+                    </>
+                  )}
                   {tight && (
                     <>
                       <td className="num">{price(h.info.pivot)}</td>
@@ -422,7 +439,7 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
           </table>
         </div>
       )}
-      {hits && hits.length === 0 && <p className="admin-hint">{many ? "No stock is in two or more scans after the latest scan." : "No stocks in this scan after the latest scan."}</p>}
+      {hits && hits.length === 0 && <p className="admin-hint">{many ? "No stock is in two or more scans after the latest scan." : slim ? "No stocks after the latest scan. CAN SLIM names none while the market is below its 50-day average." : "No stocks in this scan after the latest scan."}</p>}
       {hits && hits.length > 0 && shown?.length === 0 && <p className="admin-hint">No stocks match these filters.</p>}
     </div>
   );

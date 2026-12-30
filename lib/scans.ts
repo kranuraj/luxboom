@@ -2,7 +2,7 @@
 export type Hit = {
   symbol: string;
   exchange: string;
-  info: { close?: number; chg?: number | null; t?: number; depths?: number[]; pivot?: number; dry?: number; weeks?: number; vol?: number; base?: number; high52?: number; rs?: number; st?: boolean; rsi?: number; r70?: boolean; days?: number; volb?: boolean; dist?: number; level?: Level; gap?: number; range?: number; under?: number | null; to?: number; tight?: number; rise?: number; now?: number; usual?: number; width?: number };
+  info: { close?: number; chg?: number | null; t?: number; depths?: number[]; pivot?: number; dry?: number; weeks?: number; vol?: number; base?: number; high52?: number; rs?: number; st?: boolean; rsi?: number; r70?: boolean; days?: number; volb?: boolean; dist?: number; level?: Level; gap?: number; range?: number; under?: number | null; to?: number; tight?: number; rise?: number; now?: number; usual?: number; width?: number; rank?: number; qg?: number; yg?: number };
   /** "In many scans": the scans the stock is in, in the picker's order. */
   scans?: { id: number; name: string }[];
 };
@@ -14,6 +14,7 @@ export type Level = "ever" | "year" | "quarter";
 export function inOrder(a: Hit, b: Hit): number {
   if (a.info.to != null && b.info.to != null) return a.info.to - b.info.to || a.symbol.localeCompare(b.symbol);
   if (a.info.width != null && b.info.width != null) return a.info.width - b.info.width || a.symbol.localeCompare(b.symbol);
+  if (a.info.rank != null && b.info.rank != null) return b.info.rank - a.info.rank || a.symbol.localeCompare(b.symbol);
   const dated = a.info.level || a.info.range != null;
   return (dated ? (a.info.days ?? 0) - (b.info.days ?? 0) : 0) || (b.info.chg ?? -Infinity) - (a.info.chg ?? -Infinity);
 }
