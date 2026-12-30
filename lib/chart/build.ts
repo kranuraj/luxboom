@@ -8,6 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { dayToTime, type Candles, type Timeframe } from "./types";
 import { buildPayload, miniFrom } from "./compose";
 import { toMini } from "./mini";
+import { isDemo } from "@/lib/config";
 export { buildPayload, miniFrom };
 
 // ── Loading ──────────────────────────────────────────────────────────────────
@@ -522,4 +523,49 @@ export async function startsCalmer(saved: Record<string, string> | null): Promis
   } catch {
     return false;
   }
+}
+
+/**
+ * A Big movers card: the small chart as it stood around its takeoff `day`, showing `after` candles past it. The
+ * Super Channel is the one fitted on the takeoff day itself, so its shape doesn't bend towards what came later.
+ * The caller has checked access.
+ */
+export async function loadMoverMini(exchange: Exchange, symbol: string, day: string): Promise<import("./mini").MiniChart | null> {
+  // Built once per scan and shared, like the other small charts.
+  const scan = isDemo ? null : await scanStamp(exchange);
+  if (scan) {
+    try {
+      return await cachedMover(exchange, symbol, day, scan);
+    } catch (e) {
+      console.error("chart cache:", e);
+    }
+  }
+  return buildMover(exchange, symbol, day);
+}
+
+const cachedMover = unstable_cache(
+  async (exchange: Exchange, symbol: string, day: string, _scan: string) => buildMover(exchange, symbol, day, await cacheClient()),
+  ["chart-mover-v1"],
+  { revalidate: 86_400 },
+);
+
+async function buildMover(exchange: Exchange, symbol: string, day: string, client?: SupabaseClient, after = 30): Promise<import("./mini").MiniChart | null> {
+  const i = isDemo ? null : await chartInputs(exchange, symbol, false, undefined, client);
+  if (!isDemo && !i) return null;
+  const whole = i ? i.daily.time : demoChart(exchange, symbol, "D").candles.time;
+  const next = whole.findIndex((t) => t >= dayToTime(day) + 86_400_000);
+  const at = (next < 0 ? whole.length : next) - 1;
+  if (at < 1) return null;
+  const through = (n: number) => whole[n + 1] ?? whole[n] + 86_400_000;
+  const upTo = (n: number) => {
+    if (!i) return demoChart(exchange, symbol, "D", false, through(n));
+    const cut = <T,>(a: T[]) => a.slice(0, n + 1);
+    const d = i.daily;
+    return miniFrom(exchange, i.info.symbol, { time: cut(d.time), open: cut(d.open), high: cut(d.high), low: cut(d.low), close: cut(d.close), volume: cut(d.volume) }, "D", i.bench);
+  };
+  const end = Math.min(whole.length - 1, at + after);
+  const shown = toMini(upTo(end), 60 + (end - at));
+  const then = toMini(upTo(at), 60);
+  const gap = Array<null>(end - at).fill(null);
+  return { ...shown, ...(then.sh && then.sl ? { sh: [...then.sh, ...gap], sl: [...then.sl, ...gap] } : { sh: undefined, sl: undefined }) };
 }

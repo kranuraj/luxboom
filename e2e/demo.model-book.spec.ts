@@ -63,6 +63,8 @@ test("model book: big movers shows winners beside ones that didn't work, and stu
   await page.getByRole("group", { name: "Model Book" }).getByRole("button", { name: "Big movers" }).click();
   const cards = page.getByRole("list", { name: "Big movers" }).getByRole("listitem");
   await expect(cards).toHaveCount(4);
+  // LuxBoom's own small chart takes over from the plain picture.
+  await expect(page.getByRole("img", { name: "HAL chart with LuxBoom" })).toBeVisible();
   await page.getByRole("group", { name: "Show" }).getByRole("button", { name: /^Didn't work/ }).click();
   await expect(cards).toHaveCount(2);
   await expect(cards.first()).toContainText("Didn't work");

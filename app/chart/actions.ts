@@ -1,6 +1,6 @@
 "use server";
 
-import { chartAccess, chartAdmin, demoChart, loadChart, loadMinis, loadReplay, replayAccess, SYMBOL_RE } from "@/lib/chart/build";
+import { chartAccess, chartAdmin, demoChart, loadChart, loadMinis, loadMoverMini, loadReplay, replayAccess, SYMBOL_RE } from "@/lib/chart/build";
 import type { ChartPayload } from "@/lib/chart/payload";
 import { isDemo } from "@/lib/config";
 import { cleanAverage, lineAverage, type LineAverage } from "@/lib/chart/dvrs";
@@ -113,6 +113,33 @@ export async function miniCharts(
   const charts = (loaded as (MiniChart | null)[]).filter((p): p is MiniChart => !!p);
   // Admin → Settings → Charts: LuxSuper's channel in the small charts, for everyone or no one.
   return { ok: true, charts: channel ? charts : charts.map((m) => ({ ...m, sh: undefined, sl: undefined })) };
+}
+
+/**
+ * Big movers cards (Model Book): each as LuxBoom's small chart looked around its own day. Only the days on the
+ * scanner's shelf can be asked for, and only by members (the same check as the other small charts).
+ */
+export async function moverCharts(idsIn: string[]): Promise<{ ok: true; charts: Record<string, MiniChart> } | { ok: false }> {
+  const ids = [...new Set((Array.isArray(idsIn) ? idsIn : []).map(String))].filter((s) => /^[a-z0-9-]{1,40}$/i.test(s)).slice(0, MINI_BATCH);
+  if (!ids.length) return { ok: true, charts: {} };
+  let shelf: { id: string; exchange: string; symbol: string; day: string }[];
+  if (isDemo) {
+    const { listMovers, MOVER } = await import("@/lib/model-book");
+    shelf = (await listMovers(true)).map((m) => ({ ...m, id: m.id.slice(MOVER.length) })).filter((m) => ids.includes(m.id));
+  } else {
+    if ((await chartAccess()) !== "ok") return { ok: false };
+    const { createClient } = await import("@/lib/supabase/server");
+    const { data } = await (await createClient()).from("big_movers").select("id,exchange,symbol,day").in("id", ids);
+    shelf = (data ?? []) as typeof shelf;
+  }
+  const channel = await miniLuxSuperOn();
+  const made = await Promise.all(
+    shelf.map(async (m) => {
+      const chart = await loadMoverMini(m.exchange === "BSE" ? "BSE" : "NSE", m.symbol, m.day).catch(() => null);
+      return chart ? ([m.id, channel ? chart : { ...chart, sh: undefined, sl: undefined }] as const) : null;
+    }),
+  );
+  return { ok: true, charts: Object.fromEntries(made.filter((x) => x !== null)) };
 }
 
 /** The admin's "LuxSuper channel in the small charts" switch (on unless switched off). */

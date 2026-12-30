@@ -261,7 +261,7 @@ export function ViewToggle({
 
 const EMA = ["#808080", "#5C9DF6", "#66BB6B", "#F77C80"];
 
-function draw(
+export function drawMini(
   cv: HTMLCanvasElement,
   m: MiniChart,
   rsBg?: RsLine,
@@ -480,7 +480,7 @@ function MiniCard({
   useEffect(() => {
     const c = cv.current;
     if (!c || !res || typeof res === "string") return;
-    const paint = () => draw(c, res, rsBg, prefs);
+    const paint = () => drawMini(c, res, rsBg, prefs);
     paint();
     const ro = new ResizeObserver(paint);
     ro.observe(c);

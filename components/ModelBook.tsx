@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { Pencil, Play, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { moverCharts } from "@/app/chart/actions";
+import { drawMini, useMiniPrefs } from "@/components/MiniChartGrid";
+import { MOVER } from "@/lib/model-book";
+import type { MiniChart } from "@/lib/chart/mini";
 import { BookDialog, type BookForm } from "@/components/BookDialog";
 import { StockLogo } from "@/components/StockLogo";
 import { bookDate, bookUrl, canEdit, changeBook, listBook, listMovers, removeFromBook, UNIT, type BookEntry, type BookPic, type Mover } from "@/lib/model-book";
@@ -199,6 +203,19 @@ function BigMovers({ list }: { list: Mover[] }) {
   const [most, setMost] = useState(PAGE);
   const wins = list.filter((m) => m.won).length;
   const shown = list.filter((m) => only === "all" || m.won === (only === "won"));
+  // LuxBoom's own small charts for the cards on screen, twelve at a time; a plain picture until then.
+  const [charts, setCharts] = useState<Record<string, MiniChart>>({});
+  const asked = useRef(new Set<string>());
+  const wanted = shown.slice(0, most).map((m) => m.id.slice(MOVER.length)).join(",");
+  useEffect(() => {
+    const ids = wanted.split(",").filter((id) => id && !asked.current.has(id));
+    ids.forEach((id) => asked.current.add(id));
+    for (let i = 0; i < ids.length; i += 12)
+      void fetch(`/chart/movers?${new URLSearchParams({ id: ids.slice(i, i + 12).join(",") })}`, { cache: "no-store" })
+        .then((r) => r.json() as Promise<Awaited<ReturnType<typeof moverCharts>>>)
+        .then((r) => r.ok && setCharts((c) => ({ ...c, ...r.charts })))
+        .catch(() => {}); // the plain picture stays
+  }, [wanted]);
   const pick = (next: string) => {
     setOnly(next);
     setMost(PAGE);
@@ -224,7 +241,7 @@ function BigMovers({ list }: { list: Mover[] }) {
         {shown.slice(0, most).map((m) => (
           <li key={m.id} className="book-card">
             <Link href={bookUrl(m)} prefetch={false} className="book-open" aria-label={`Open ${m.symbol} on ${bookDate(m.day)}`}>
-              <Pic pic={m.pic} />
+              {charts[m.id.slice(MOVER.length)] ? <LuxPic chart={charts[m.id.slice(MOVER.length)]} /> : <Pic pic={m.pic} />}
             </Link>
             <div className="book-body">
               <div className="book-head">
@@ -259,6 +276,38 @@ function BigMovers({ list }: { list: Mover[] }) {
         </button>
       )}
     </>
+  );
+}
+
+/** The card's chart as LuxBoom draws it; a dashed line marks the day, with what came after shaded. */
+function LuxPic({ chart }: { chart: MiniChart }) {
+  const cv = useRef<HTMLCanvasElement>(null);
+  const [prefs] = useMiniPrefs();
+  useEffect(() => {
+    const c = cv.current;
+    if (!c) return;
+    const paint = () => drawMini(c, chart, "luxrs", prefs);
+    paint();
+    const ro = new ResizeObserver(paint);
+    ro.observe(c);
+    const mo = new MutationObserver(paint);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    mq.addEventListener("change", paint);
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+      mq.removeEventListener("change", paint);
+    };
+  }, [chart, prefs]);
+  // The takeoff is the 60th candle from the left, unless the stock's history is shorter.
+  const n = chart.c.length;
+  const day = Math.min(60, n);
+  return (
+    <span className="book-lux">
+      <canvas ref={cv} role="img" aria-label={`${chart.symbol} chart with LuxBoom`} />
+      <span className="book-lux-after" style={{ left: `calc((100% - 4px) * ${day / n})` }} aria-hidden="true" />
+    </span>
   );
 }
 
