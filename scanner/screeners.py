@@ -88,7 +88,14 @@ def ema(s: pd.Series, n: int) -> pd.Series:
 
 def wma(s: pd.Series, n: int) -> pd.Series:
     w = np.arange(1, n + 1, dtype=float)
-    return s.rolling(n).apply(lambda x: float(np.dot(x, w) / w.sum()), raw=True)
+    total = w.sum()
+    a = s.to_numpy(dtype=float)
+    a = np.where(np.isinf(a), np.nan, a)  # as rolling() treats them
+    out = np.full(len(a), np.nan)
+    if len(a) >= n:
+        # Each window's dot product directly: rolling().apply was several times slower.
+        out[n - 1 :] = [np.dot(x, w) / total for x in np.lib.stride_tricks.sliding_window_view(a, n)]
+    return pd.Series(out, index=s.index)
 
 
 def true_range(df: pd.DataFrame) -> pd.Series:

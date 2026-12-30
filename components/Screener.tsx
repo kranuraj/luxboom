@@ -532,7 +532,7 @@ export function Screener({
   useEffect(() => {
     if (loading || !window.matchMedia("(max-width: 759px)").matches) return;
     const warm = () => !document.hidden && warmChart(router, lastChartUrl(exchange ?? "NSE", listFirst));
-    const t = setTimeout(warm, 400);
+    const t = setTimeout(warm, 3000);
     document.addEventListener("visibilitychange", warm); // back in the app after a while: warm again
     return () => {
       clearTimeout(t);
