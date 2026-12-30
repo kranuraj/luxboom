@@ -55,6 +55,20 @@ def main() -> int:
     if mode == "probe":
         for s in PROBE:
             log(f"{s}: {dates_for(s)}")
+        # Temporary: does NSE give each company's last five quarters? Prints only, stores nothing.
+        from market_calendar import visitor  # noqa: PLC0415
+
+        get = visitor()
+        for s in [*PROBE, "DIXON", "KAYNES", "SKYGOLD", "NEWGEN"]:
+            try:
+                got = get(f"results-comparision?symbol={s}")
+                rows = got.get("resCmpData") or []
+                log(f"NSE {s}: " + str([(r.get("re_to_dt"), r.get("re_net_profit") or r.get("re_con_pro_loss"), r.get("re_basic_eps_for_cont_dic_opr") or r.get("re_basic_eps")) for r in rows]))
+                if rows and s == "TCS":
+                    log(f"keys: {sorted(rows[0])}")
+            except Exception as e:  # noqa: BLE001
+                log(f"NSE {s}: {type(e).__name__}: {str(e)[:150]}")
+            time.sleep(1)
         return 0
     if mode != "all":
         print(__doc__)
