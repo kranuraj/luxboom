@@ -41,6 +41,11 @@ const FILTERS: [Filter, string, string][] = [
 
 const STATES = { new: "Buy at next open", open: "Still in", stopped: "Stopped out, −8%", below50: "Closed under 50-day" };
 
+// Monthly momentum: what to do, said as an instruction only on the day the month's list is made.
+const turnText = (turn: "buy" | "hold" | "sell", fresh?: boolean) =>
+  turn === "hold" ? "Hold" : turn === "buy" ? (fresh ? "Buy at next open" : "New this month") : fresh ? "Sell at next open" : "Dropped this month";
+const monthDay = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+
 const daysAgo = (n?: number) => (!n ? "Today" : n === 1 ? "1 day ago" : `${n} days ago`);
 
 /** One scan's stocks, or those in many scans at once. Members read only the scans shared with them (the database's rule). */
@@ -152,6 +157,7 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
   const leaders = scan?.builtin === "tightlead";
   const slim = scan?.builtin === "canslim";
   const double = scan?.builtin === "doublebottom";
+  const monthly = scan?.builtin === "momentum20";
   const query = q.trim().toUpperCase();
   const shown = useMemo(
     () =>
@@ -282,6 +288,11 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
           </p>
         </>
       )}
+      {monthly && (
+        <p className="admin-hint">
+          On trial. The 20 strongest stocks, changed only at each month’s end: buy equal amounts, hold those marked Hold, sell those marked Sell. In past tests it once fell 40%.
+        </p>
+      )}
       {hits === null && <div className="skeleton-row" />}
       {shown && shown.length > 0 && view === "grid" && <MiniChartGrid key={pick} tf="D" label={`${scan?.name ?? "Scan"} charts`} items={items} />}
       {shown && shown.length > 0 && view !== "grid" && (
@@ -359,6 +370,14 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
                     <th scope="col" className="num" title="The six-month rise against how jumpy the price was, 99 is the most. 80 or more did better in the test">Momentum</th>
                     <th scope="col" className="num" title="Bought at the next open">Result since</th>
                     <th scope="col" title="Sold 8% lower, or after a close under the 50-day average">Now</th>
+                  </>
+                )}
+                {monthly && (
+                  <>
+                    <th scope="col">Do</th>
+                    <th scope="col" className="num" title="Momentum place at the last month end, 1 is the strongest">Place</th>
+                    <th scope="col" title="The month end it came onto the list">Picked</th>
+                    <th scope="col" className="num" title="Bought at the next open">Result since</th>
                   </>
                 )}
                 {tight && (
@@ -464,6 +483,14 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
                       <td className="num">{h.info.mom == null ? "—" : h.info.mom >= 80 ? `High ${h.info.mom}` : h.info.mom}</td>
                       <td className={`num ${(h.info.since ?? 0) > 0 ? "up" : (h.info.since ?? 0) < 0 ? "down" : ""}`}>{h.info.since == null ? "—" : change(h.info.since)}</td>
                       <td>{h.info.state ? STATES[h.info.state] : "—"}</td>
+                    </>
+                  )}
+                  {monthly && (
+                    <>
+                      <td>{h.info.turn ? turnText(h.info.turn, h.info.fresh) : "—"}</td>
+                      <td className="num">{h.info.place ?? "—"}</td>
+                      <td>{h.info.picked ? monthDay(h.info.picked) : "—"}</td>
+                      <td className={`num ${(h.info.gain ?? 0) > 0 ? "up" : (h.info.gain ?? 0) < 0 ? "down" : ""}`}>{h.info.gain == null ? "—" : change(h.info.gain)}</td>
                     </>
                   )}
                   {tight && (

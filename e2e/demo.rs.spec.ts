@@ -241,6 +241,10 @@ test("Scan tab: the pattern scans show their own columns, newest first, 3 weeks 
   expect(new Set(await column(5))).toEqual(new Set(["Rising"]));
   await best.click();
   await expect(table.locator("tbody tr")).toHaveCount(5);
+  await pick.getByRole("button", { name: "Monthly momentum" }).click();
+  await expect(table.getByRole("columnheader", { name: "Picked" })).toBeAttached();
+  expect((await table.locator("th").allTextContents()).slice(3)).toEqual(["Do", "Place", "Picked", "Result since"]);
+  expect(await column(4)).toEqual(["New this month", "Hold", "Hold", "Hold", "Dropped this month"]);
 });
 
 test("stock lists on a computer: every name, star and theme is a target of at least 24px", async ({ page }) => {
