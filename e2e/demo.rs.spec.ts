@@ -230,10 +230,21 @@ test("Scan tab: the pattern scans show their own columns, newest first, 3 weeks 
   await pick.getByRole("button", { name: "Double bottom" }).click();
   await expect(table.getByRole("columnheader", { name: "Result since" })).toBeAttached();
   expect((await table.locator("th").allTextContents()).slice(3)).toEqual(["Broke out", "Market", "Buy point", "Strength", "Momentum", "Result since", "Now"]);
-  await expect(page.getByText("Only breakouts marked “Rising” passed the test")).toBeVisible();
+  await expect(page.getByText("Best setups are breakouts in a rising market")).toBeVisible();
   const broke = (await column(4)).map((d) => (d === "Today" ? 0 : parseInt(d)));
   expect(broke).toEqual([...broke].sort((a, b) => a - b));
   await expect(table.getByRole("cell", { name: "Buy at next open" })).toBeAttached();
+  const best = page.getByRole("button", { name: "Best setups" });
+  await best.click();
+  await expect(best).toHaveAttribute("aria-pressed", "true");
+  await expect(table.locator("tbody tr")).toHaveCount(2);
+  expect(new Set(await column(5))).toEqual(new Set(["Rising"]));
+  await best.click();
+  await expect(table.locator("tbody tr")).toHaveCount(5);
+  await pick.getByRole("button", { name: "Monthly momentum" }).click();
+  await expect(table.getByRole("columnheader", { name: "Picked" })).toBeAttached();
+  expect((await table.locator("th").allTextContents()).slice(3)).toEqual(["Do", "Place", "Picked", "Result since"]);
+  expect(await column(4)).toEqual(["New this month", "Hold", "Hold", "Hold", "Dropped this month"]);
 });
 
 test("stock lists on a computer: every name, star and theme is a target of at least 24px", async ({ page }) => {

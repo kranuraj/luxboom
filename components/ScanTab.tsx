@@ -41,6 +41,11 @@ const FILTERS: [Filter, string, string][] = [
 
 const STATES = { new: "Buy at next open", open: "Still in", stopped: "Stopped out, −8%", below50: "Closed under 50-day" };
 
+// Monthly momentum: what to do, said as an instruction only on the day the month's list is made.
+const turnText = (turn: "buy" | "hold" | "sell", fresh?: boolean) =>
+  turn === "hold" ? "Hold" : turn === "buy" ? (fresh ? "Buy at next open" : "New this month") : fresh ? "Sell at next open" : "Dropped this month";
+const monthDay = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+
 const daysAgo = (n?: number) => (!n ? "Today" : n === 1 ? "1 day ago" : `${n} days ago`);
 
 /** One scan's stocks, or those in many scans at once. Members read only the scans shared with them (the database's rule). */
@@ -83,6 +88,8 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
   const [least, setLeast] = useKept<number>("scan.least", 2, { ok: (n) => [2, 3, 4].includes(n) });
   const [signals, setSignals] = useState<{ gd: Set<string>; breakout: Set<string> } | null>(null);
   const [fno, setFno] = useState<Set<string> | null>(null);
+  // Double bottom only: the rows that did best in the test (a rising market that day, momentum 80 or more).
+  const [best, setBest] = useKept<boolean>("scan.best", false, { ok: (b) => typeof b === "boolean" });
   const themes = useThemeTags({ demo, on: showThemes, keep: "scan" });
   const { passes: inThemes, strong: strongTheme, ready: themesReady } = themes;
   const toggle = (f: Filter) =>
@@ -150,6 +157,7 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
   const leaders = scan?.builtin === "tightlead";
   const slim = scan?.builtin === "canslim";
   const double = scan?.builtin === "doublebottom";
+  const monthly = scan?.builtin === "momentum20";
   const query = q.trim().toUpperCase();
   const shown = useMemo(
     () =>
@@ -164,9 +172,10 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
         if (on.has("fno") && !fno?.has(h.symbol)) return false;
         if (on.has("strong") && themesReady && !strongTheme(h.symbol)) return false;
         if (!inThemes(h.symbol)) return false;
+        if (double && best && !(h.info.up && (h.info.mom ?? 0) >= 80)) return false;
         return true;
       }) ?? null,
-    [hits, query, on, signals, fno, themesReady, strongTheme, inThemes, vol, levels, many, least],
+    [hits, query, on, signals, fno, themesReady, strongTheme, inThemes, vol, levels, many, least, double, best],
   );
   const items = useMemo(() => (shown ?? []).map((h) => ({ exchange: h.exchange, symbol: h.symbol })), [shown]);
 
@@ -183,6 +192,7 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
     setLeast(2);
     setLevels([]);
     setOnList([]);
+    setBest(false);
     themes.clear();
   };
 
@@ -266,7 +276,23 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
           {scan?.last_run ? ` · updated ${new Date(scan.last_run).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}` : ""}
         </span>
       </div>
-      {double && <p className="admin-hint">On trial. Only breakouts marked “Rising” passed the test; “Falling” ones did clearly worse.</p>}
+      {double && (
+        <>
+          <div className="chips">
+            <button type="button" className="chip" aria-pressed={best} onClick={() => setBest(!best)}>
+              Best setups
+            </button>
+          </div>
+          <p className="admin-hint">
+            On trial. Best setups are breakouts in a rising market with momentum 80 or more. Only those marked “Today” are new; older ones show how they went.
+          </p>
+        </>
+      )}
+      {monthly && (
+        <p className="admin-hint">
+          On trial. The 20 strongest stocks, changed only at each month’s end: buy equal amounts, hold those marked Hold, sell those marked Sell. In past tests it once fell 40%.
+        </p>
+      )}
       {hits === null && <div className="skeleton-row" />}
       {shown && shown.length > 0 && view === "grid" && <MiniChartGrid key={pick} tf="D" label={`${scan?.name ?? "Scan"} charts`} items={items} />}
       {shown && shown.length > 0 && view !== "grid" && (
@@ -344,6 +370,14 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
                     <th scope="col" className="num" title="The six-month rise against how jumpy the price was, 99 is the most. 80 or more did better in the test">Momentum</th>
                     <th scope="col" className="num" title="Bought at the next open">Result since</th>
                     <th scope="col" title="Sold 8% lower, or after a close under the 50-day average">Now</th>
+                  </>
+                )}
+                {monthly && (
+                  <>
+                    <th scope="col">Do</th>
+                    <th scope="col" className="num" title="Momentum place at the last month end, 1 is the strongest">Place</th>
+                    <th scope="col" title="The month end it came onto the list">Picked</th>
+                    <th scope="col" className="num" title="Bought at the next open">Result since</th>
                   </>
                 )}
                 {tight && (
@@ -451,6 +485,14 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
                       <td>{h.info.state ? STATES[h.info.state] : "—"}</td>
                     </>
                   )}
+                  {monthly && (
+                    <>
+                      <td>{h.info.turn ? turnText(h.info.turn, h.info.fresh) : "—"}</td>
+                      <td className="num">{h.info.place ?? "—"}</td>
+                      <td>{h.info.picked ? monthDay(h.info.picked) : "—"}</td>
+                      <td className={`num ${(h.info.gain ?? 0) > 0 ? "up" : (h.info.gain ?? 0) < 0 ? "down" : ""}`}>{h.info.gain == null ? "—" : change(h.info.gain)}</td>
+                    </>
+                  )}
                   {tight && (
                     <>
                       <td className="num">{price(h.info.pivot)}</td>
@@ -466,7 +508,9 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
         </div>
       )}
       {hits && hits.length === 0 && <p className="admin-hint">{many ? "No stock is in two or more scans after the latest scan." : slim ? "No stocks after the latest scan. CAN SLIM names none while the market is below its 50-day average." : "No stocks in this scan after the latest scan."}</p>}
-      {hits && hits.length > 0 && shown?.length === 0 && <p className="admin-hint">No stocks match these filters.</p>}
+      {hits && hits.length > 0 && shown?.length === 0 && (
+        <p className="admin-hint">{double && best ? "No best setups in the last 60 sessions with these filters." : "No stocks match these filters."}</p>
+      )}
     </div>
   );
 }
