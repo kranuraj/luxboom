@@ -341,6 +341,7 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
                     <th scope="col" title="The market that day. Only breakouts in a rising market passed the test">Market</th>
                     <th scope="col" className="num" title="The middle of the W">Buy point</th>
                     <th scope="col" className="num" title="Strength over the last year on the day, 99 is the strongest">Strength</th>
+                    <th scope="col" className="num" title="The six-month rise against how jumpy the price was, 99 is the most. 80 or more did better in the test">Momentum</th>
                     <th scope="col" className="num" title="Bought at the next open">Result since</th>
                     <th scope="col" title="Sold 8% lower, or after a close under the 50-day average">Now</th>
                   </>
@@ -445,6 +446,7 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
                       <td>{h.info.up ? "Rising" : "Falling"}</td>
                       <td className="num">{price(h.info.pivot)}</td>
                       <td className="num">{h.info.rank ?? "—"}</td>
+                      <td className="num">{h.info.mom == null ? "—" : h.info.mom >= 80 ? `High ${h.info.mom}` : h.info.mom}</td>
                       <td className={`num ${(h.info.since ?? 0) > 0 ? "up" : (h.info.since ?? 0) < 0 ? "down" : ""}`}>{h.info.since == null ? "—" : change(h.info.since)}</td>
                       <td>{h.info.state ? STATES[h.info.state] : "—"}</td>
                     </>

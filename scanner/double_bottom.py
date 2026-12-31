@@ -11,6 +11,9 @@ sold 8% lower, or at the open after a close under the 50-day average.
 Tested with this code on NSE prices 2021 to 2026, costs included. Market up: 275 trades, 32% rose, 4.0% on
 average (2.8% in 2024–26), against 2.2% for any 10-day breakout with the same filters; 2022 and 2024 made
 nothing. Market down: 89 trades, 1.5% (−0.8% in 2024–26). Six patterns were tried, so it may be partly luck.
+
+Each also shows its momentum rank that day. Market up, 80 or more: 115 trades, 9.2% on average against -2.2% under
+70. Found by looking back, and mostly a few big winners (2.5% without the best 5), so it only informs.
 """
 
 from __future__ import annotations
@@ -110,6 +113,24 @@ def rising_market(data: dict[str, pd.DataFrame]) -> pd.Series:
     return market > market.rolling(50).mean()
 
 
+def momentum(data: dict[str, pd.DataFrame], days: set[str]) -> dict[str, pd.Series]:
+    """Each wanted day's momentum rank, 1 to 99, among liquid stocks: the rise over 126 sessions divided by how
+    much the price jumps about from day to day (its standard deviation over the same sessions)."""
+    stocks = {s: d for s, d in data.items() if not s.startswith("^") and d is not None and len(d) > 126}
+    close = pd.DataFrame({s: d["Close"].astype(float) for s, d in stocks.items()}).sort_index()
+    volume = pd.DataFrame({s: d["Volume"].astype(float) for s, d in stocks.items()}).reindex(close.index)
+    liquid = ((close * volume).rolling(50).mean() >= MIN_TURNOVER) & (close > MIN_PRICE)
+    held = close.ffill()
+    jumpy = close.pct_change(fill_method=None).rolling(126, min_periods=100).std()
+    score = (held / held.shift(126) - 1) / jumpy
+    out = {}
+    for day in days:
+        i = close.index.get_indexer([pd.Timestamp(day)], method="pad")[0]
+        if i >= 126:
+            out[day] = (score.iloc[i].where(liquid.iloc[i]).rank(pct=True) * 99).round()
+    return out
+
+
 def hits(data: dict[str, pd.DataFrame], newest: pd.Timestamp) -> list[tuple[str, dict]]:
     """The breakouts of the last 60 sessions, newest first."""
     found_at = []
@@ -129,12 +150,14 @@ def hits(data: dict[str, pd.DataFrame], newest: pd.Timestamp) -> list[tuple[str,
     if not found_at:
         return []
     market = rising_market(data)
-    ranks = big_movers._strength(data, {pd.Timestamp(df.index[i]).date().isoformat() for _, df, i, _ in found_at})
+    days = {pd.Timestamp(df.index[i]).date().isoformat() for _, df, i, _ in found_at}
+    ranks, speeds = big_movers._strength(data, days), momentum(data, days)
     out = []
     for sym, df, i, middle in found_at:
         day = pd.Timestamp(df.index[i])
         rank = ranks.get(day.date().isoformat(), {}).get(sym)
         if rank is None or not rank >= STRONG:
             continue
-        out.append((sym, {"days": len(df) - 1 - i, "pivot": round(middle, 2), "rank": int(rank), "up": bool(market.asof(day)), **since(df, i)}))
+        speed = speeds.get(day.date().isoformat(), {}).get(sym)
+        out.append((sym, {"mom": int(speed) if speed is not None and speed == speed else None, "days": len(df) - 1 - i, "pivot": round(middle, 2), "rank": int(rank), "up": bool(market.asof(day)), **since(df, i)}))
     return sorted(out, key=lambda x: (x[1]["days"], -x[1]["rank"], x[0]))
