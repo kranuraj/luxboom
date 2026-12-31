@@ -229,7 +229,7 @@ test("Scan tab: the pattern scans show their own columns, newest first, 3 weeks 
   expect(width).toEqual([...width].sort((a, b) => a - b));
   await pick.getByRole("button", { name: "Double bottom" }).click();
   await expect(table.getByRole("columnheader", { name: "Result since" })).toBeAttached();
-  expect((await table.locator("th").allTextContents()).slice(3)).toEqual(["Broke out", "Market", "Buy point", "Strength", "Result since", "Now"]);
+  expect((await table.locator("th").allTextContents()).slice(3)).toEqual(["Broke out", "Market", "Buy point", "Strength", "Momentum", "Result since", "Now"]);
   await expect(page.getByText("Only breakouts marked “Rising” passed the test")).toBeVisible();
   const broke = (await column(4)).map((d) => (d === "Today" ? 0 : parseInt(d)));
   expect(broke).toEqual([...broke].sort((a, b) => a - b));

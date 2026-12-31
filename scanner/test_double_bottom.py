@@ -46,6 +46,7 @@ class DoubleBottom(unittest.TestCase):
         data = {"WWW": pd.concat([early, long.set_axis(flat.index[-len(long):])]), **{f"F{i}": flat.copy() for i in range(5)}}
         got = db.hits(data, flat.index[-1])
         self.assertEqual([s for s, _ in got], ["WWW"])
+        self.assertEqual(got[0][1]["mom"], 99)  # the only one that rose
         self.assertEqual((got[0][1]["days"], got[0][1]["state"], got[0][1]["up"]), (0, "new", True))
 
 

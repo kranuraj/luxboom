@@ -2,7 +2,7 @@
 export type Hit = {
   symbol: string;
   exchange: string;
-  info: { close?: number; chg?: number | null; t?: number; depths?: number[]; pivot?: number; dry?: number; weeks?: number; vol?: number; base?: number; high52?: number; rs?: number; st?: boolean; rsi?: number; r70?: boolean; days?: number; volb?: boolean; dist?: number; level?: Level; gap?: number; range?: number; under?: number | null; to?: number; tight?: number; rise?: number; now?: number; usual?: number; width?: number; rank?: number; qg?: number; yg?: number; since?: number | null; state?: "new" | "open" | "stopped" | "below50"; up?: boolean };
+  info: { close?: number; chg?: number | null; t?: number; depths?: number[]; pivot?: number; dry?: number; weeks?: number; vol?: number; base?: number; high52?: number; rs?: number; st?: boolean; rsi?: number; r70?: boolean; days?: number; volb?: boolean; dist?: number; level?: Level; gap?: number; range?: number; under?: number | null; to?: number; tight?: number; rise?: number; now?: number; usual?: number; width?: number; rank?: number; qg?: number; yg?: number; since?: number | null; state?: "new" | "open" | "stopped" | "below50"; up?: boolean; mom?: number | null };
   /** "In many scans": the scans the stock is in, in the picker's order. */
   scans?: { id: number; name: string }[];
 };
