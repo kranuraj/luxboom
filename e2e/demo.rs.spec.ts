@@ -199,7 +199,7 @@ test("LuxRS / DVRS: DVRS opens on stocks whose background just started, with its
   await expect(filters.getByRole("button", { name: "FnO stocks only" })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("Scan tab: the pattern scans show their own columns, newest first, and 3 weeks tight the nearest to its high", async ({ page }) => {
+test("Scan tab: the pattern scans show their own columns, newest first, 3 weeks tight the nearest to its high, and Double bottom its results", async ({ page }) => {
   await page.goto("/?tab=scan");
   const pick = page.getByRole("group", { name: "Scans" });
   const table = page.locator(".scr-table");
@@ -227,6 +227,13 @@ test("Scan tab: the pattern scans show their own columns, newest first, and 3 we
   const width = (await column(6)).map((v) => parseFloat(v));
   expect(width.length).toBeGreaterThan(2);
   expect(width).toEqual([...width].sort((a, b) => a - b));
+  await pick.getByRole("button", { name: "Double bottom" }).click();
+  await expect(table.getByRole("columnheader", { name: "Result since" })).toBeAttached();
+  expect((await table.locator("th").allTextContents()).slice(3)).toEqual(["Broke out", "Market", "Buy point", "Strength", "Result since", "Now"]);
+  await expect(page.getByText("Only breakouts marked “Rising” passed the test")).toBeVisible();
+  const broke = (await column(4)).map((d) => (d === "Today" ? 0 : parseInt(d)));
+  expect(broke).toEqual([...broke].sort((a, b) => a - b));
+  await expect(table.getByRole("cell", { name: "Buy at next open" })).toBeAttached();
 });
 
 test("stock lists on a computer: every name, star and theme is a target of at least 24px", async ({ page }) => {

@@ -39,6 +39,8 @@ const FILTERS: [Filter, string, string][] = [
   ["strong", "Strong themes", "Its strongest theme is Emerging or Leading"],
 ];
 
+const STATES = { new: "Buy at next open", open: "Still in", stopped: "Stopped out, −8%", below50: "Closed under 50-day" };
+
 const daysAgo = (n?: number) => (!n ? "Today" : n === 1 ? "1 day ago" : `${n} days ago`);
 
 /** One scan's stocks, or those in many scans at once. Members read only the scans shared with them (the database's rule). */
@@ -147,6 +149,7 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
   const tight = scan?.builtin === "tight3";
   const leaders = scan?.builtin === "tightlead";
   const slim = scan?.builtin === "canslim";
+  const double = scan?.builtin === "doublebottom";
   const query = q.trim().toUpperCase();
   const shown = useMemo(
     () =>
@@ -263,6 +266,7 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
           {scan?.last_run ? ` · updated ${new Date(scan.last_run).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}` : ""}
         </span>
       </div>
+      {double && <p className="admin-hint">On trial. Only breakouts marked “Rising” passed the test; “Falling” ones did clearly worse.</p>}
       {hits === null && <div className="skeleton-row" />}
       {shown && shown.length > 0 && view === "grid" && <MiniChartGrid key={pick} tf="D" label={`${scan?.name ?? "Scan"} charts`} items={items} />}
       {shown && shown.length > 0 && view !== "grid" && (
@@ -329,6 +333,16 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
                     <th scope="col" className="num" title="Yearly profit growth a year, over the last 3 years">3-year growth</th>
                     <th scope="col" className="num" title="Strength over the last year, 99 is the strongest">Strength</th>
                     <th scope="col" className="num">From 52W high</th>
+                  </>
+                )}
+                {double && (
+                  <>
+                    <th scope="col" title="Sessions since it broke out">Broke out</th>
+                    <th scope="col" title="The market that day. Only breakouts in a rising market passed the test">Market</th>
+                    <th scope="col" className="num" title="The middle of the W">Buy point</th>
+                    <th scope="col" className="num" title="Strength over the last year on the day, 99 is the strongest">Strength</th>
+                    <th scope="col" className="num" title="Bought at the next open">Result since</th>
+                    <th scope="col" title="Sold 8% lower, or after a close under the 50-day average">Now</th>
                   </>
                 )}
                 {tight && (
@@ -423,6 +437,16 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
                       <td className="num">{h.info.yg == null ? "—" : `+${h.info.yg}%`}</td>
                       <td className="num">{h.info.rank ?? "—"}</td>
                       <td className="num">{h.info.high52 == null ? "—" : h.info.high52 >= 0 ? "At high" : `−${Math.abs(h.info.high52).toFixed(1)}%`}</td>
+                    </>
+                  )}
+                  {double && (
+                    <>
+                      <td>{daysAgo(h.info.days)}</td>
+                      <td>{h.info.up ? "Rising" : "Falling"}</td>
+                      <td className="num">{price(h.info.pivot)}</td>
+                      <td className="num">{h.info.rank ?? "—"}</td>
+                      <td className={`num ${(h.info.since ?? 0) > 0 ? "up" : (h.info.since ?? 0) < 0 ? "down" : ""}`}>{h.info.since == null ? "—" : change(h.info.since)}</td>
+                      <td>{h.info.state ? STATES[h.info.state] : "—"}</td>
                     </>
                   )}
                   {tight && (
