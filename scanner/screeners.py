@@ -19,6 +19,7 @@ import requests
 
 import big_movers
 import canslim
+import double_bottom
 import patterns
 import tight_leaders
 import screener_data
@@ -579,7 +580,9 @@ def run(screener: dict, data: dict[str, pd.DataFrame]) -> list[tuple[str, dict]]
         hits = tight_leaders.hits(data, newest)
     if builtin == "canslim" and newest is not None:
         hits = canslim.hits(data, newest, screener.get("exchange") or "NSE")
-    for sym, df in data.items() if builtin not in ("tightlead", "canslim") else ():
+    if builtin == "doublebottom" and newest is not None:
+        hits = double_bottom.hits(data, newest)
+    for sym, df in data.items() if builtin not in ("tightlead", "canslim", "doublebottom") else ():
         if sym.startswith("^"):
             continue
         if df is None or len(df) < 30:

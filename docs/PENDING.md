@@ -6,7 +6,9 @@ they confirm them.
 
 ## Needed now
 
-- [x] (SQL ran 30 Dec; waiting to be merged) **Model Book → Big movers (built 30 Dec, on `next`):** run `supabase/big-movers.sql` in Supabase → SQL Editor (it ends with 1), then tell Claude ("big movers sql done"). Then it can be merged; the next scan fills the shelf.
+- [x] (SQL ran; waiting to be merged) **Double bottom scan (on trial, only you see it; built on `next`):** run `supabase/double-bottom.sql` in Supabase → SQL Editor (it ends with 1), then tell Claude ("double bottom sql done"). Then it can be merged.
+
+- [x] (SQL ran and live 30 Dec; the next scan fills the shelf) **Model Book → Big movers:** nothing more to do.
 
 - [x] (SQL ran 30 Dec; waiting to be merged) **CAN SLIM scan (built 30 Dec, on `next`):** run `supabase/canslim.sql` in Supabase → SQL Editor (it ends with 1), then tell Claude ("canslim sql done"). Then it can be merged; the list fills over the next few hourly scans.
 
