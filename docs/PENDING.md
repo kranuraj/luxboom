@@ -6,7 +6,7 @@ they confirm them.
 
 ## Needed now
 
-- [ ] **Monthly momentum scan (built 31 Dec, on `next`, only you see it):** run `supabase/momentum-monthly.sql` in Supabase → SQL Editor (it ends with 1), then tell Claude ("momentum sql done"). Then it can be merged; the list fills at the next scan.
+- [x] (SQL ran 31 Dec; waiting to be merged) **Monthly momentum scan (on trial, only you see it):** tell Claude "merge"; the list fills at the next scan.
 
 - [x] (SQL ran and live 31 Dec; the next scan fills the list) **Double bottom scan (on trial, only you see it):** nothing more to do.
 
