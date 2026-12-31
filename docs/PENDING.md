@@ -6,7 +6,7 @@ they confirm them.
 
 ## Needed now
 
-- [ ] **Double bottom scan (on trial, only you see it; built on `next`):** run `supabase/double-bottom.sql` in Supabase → SQL Editor (it ends with 1), then tell Claude ("double bottom sql done"). Then it can be merged.
+- [x] (SQL ran; waiting to be merged) **Double bottom scan (on trial, only you see it; built on `next`):** run `supabase/double-bottom.sql` in Supabase → SQL Editor (it ends with 1), then tell Claude ("double bottom sql done"). Then it can be merged.
 
 - [x] (SQL ran and live 30 Dec; the next scan fills the shelf) **Model Book → Big movers:** nothing more to do.
 
