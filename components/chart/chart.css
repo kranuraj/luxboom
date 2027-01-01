@@ -20,7 +20,9 @@
   border-bottom: 1px solid var(--rule);
   background: var(--bg);
   position: relative;
-  z-index: 10;
+  /* Above the floating toolbars (20 to 30), so a menu opened from the header is never under one; below
+     sheets, dialogs and the tool menus (40 up). */
+  z-index: 36;
   flex: none;
 }
 .ct-back {
@@ -3113,6 +3115,8 @@ label.sd-row.sd-check {
 }
 .ct-favgrip { display: grid; place-items: center; width: 18px; height: 36px; color: var(--ink-3); cursor: grab; touch-action: none; }
 .ct-favgrip:active { cursor: grabbing; }
+/* The floating bar last touched is in front: the favourites bar over the drawing bar (30) once touched. */
+.ct-favbar[data-front] { z-index: 31; }
 .ct-favbar .ct-tool[aria-pressed="true"] { color: var(--accent, #2962ff); }
 .ct-toolmenu { min-width: 0; white-space: nowrap; z-index: 60; }
 

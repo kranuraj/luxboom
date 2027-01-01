@@ -3639,6 +3639,16 @@ export function ChartApp({ payload: fromPage, demo, savedSettings, defaultStyles
   }, [toolMenu]);
   /** Drag the bar by its grip, kept inside the chart area. */
   const favRef = useRef<HTMLDivElement>(null);
+  // Whichever floating bar was touched last is on top. A touch anywhere else (a drawing, say, which opens
+  // its style bar) puts the favourites bar back underneath.
+  useEffect(() => {
+    const touched = (e: PointerEvent) => {
+      const bar = favRef.current;
+      if (bar) bar.toggleAttribute("data-front", e.target instanceof Node && bar.contains(e.target));
+    };
+    window.addEventListener("pointerdown", touched, true);
+    return () => window.removeEventListener("pointerdown", touched, true);
+  }, []);
   const dragFav = (e: React.PointerEvent) => {
     const bar = favRef.current;
     const stage = bar?.parentElement;
