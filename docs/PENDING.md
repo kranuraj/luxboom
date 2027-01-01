@@ -6,6 +6,7 @@ they confirm them.
 
 ## Needed now
 
+- [ ] **Tidy the GitHub branches (once, after the next merge):** Actions → Tidy branches → Run workflow. Only main and next stay.
 - [x] (SQL ran; live 1 Jan) **Monthly momentum scan (on trial, only you see it):** nothing more to do.
 
 - [x] (SQL ran and live 31 Dec; the next scan fills the list) **Double bottom scan (on trial, only you see it):** nothing more to do.
