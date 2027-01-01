@@ -18,6 +18,7 @@ import { chartUrl } from "@/lib/chart/url";
 import { dayLabel, shortDate } from "@/lib/dates";
 import { NEAR_HIGH } from "@/lib/gainers";
 import { useLivePrices } from "@/lib/live-prices";
+import { doingWell, useListed } from "@/lib/listed";
 import { laterThan, quoteOf } from "@/lib/live-shared";
 import { moodOf } from "@/lib/mood";
 import { todayOpensWith, type StockList } from "@/lib/section";
@@ -43,6 +44,7 @@ type Props = {
   onTheme: (id: number) => void;
   onWatch: () => void;
   onGainers: () => void;
+  onListed: () => void;
   onSetups: () => void;
   onCalendar: (part: "results" | "ipos", ipo?: string) => void;
 };
@@ -203,8 +205,39 @@ function GainersCard({ demo, scannedAt, today, onAll }: { demo: boolean; scanned
   );
 }
 
+/** New listings holding up: above their averages and near their high. */
+function ListedCard({ demo, onAll }: { demo: boolean; onAll: () => void }) {
+  const got = useListed(demo);
+  if (got === null || got?.length === 0) return null;
+  const top = got ? doingWell(got).slice(0, 6) : [];
+  return (
+    <Card title="New listings doing well" className="td-setups td-gain" more="View all" onMore={got ? onAll : undefined}>
+      {got && !top.length && <p className="td-note">None is doing well just now.</p>}
+      <ul className="td-gains" aria-busy={!got}>
+        {!got && Array.from({ length: 6 }, (_, i) => <li key={i} className="td-pick td-gone" aria-hidden="true" />)}
+        {top.map((l) => (
+          <li key={l.symbol}>
+            <Link className="td-pick" href={chartUrl("NSE", l.symbol)} prefetch={false} title={l.name} onClick={(e) => pickChart(e, "NSE", l.symbol)}>
+              <span className="td-pick-top">
+                <StockLogo symbol={l.symbol} size={28} />
+                <span className="td-name">{l.symbol}</span>
+              </span>
+              <span className="td-price">₹{money.format(l.price)}</span>
+              <span className="td-gain-by">
+                <Change v={l.change} />
+              </span>
+              <span className="td-note td-why-in">Listed {shortDate(l.date)}</span>
+              <Closes exchange="NSE" symbol={l.symbol} area />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 /** The first page: how the market is, what is new, and where to look, each opening the full list. */
-export function Today({ rows, scannedAt, loading, today, exchange, demo, showThemes, showRs, onList, onThemes, onTheme, onWatch, onGainers, onSetups, onCalendar }: Props) {
+export function Today({ rows, scannedAt, loading, today, exchange, demo, showThemes, showRs, onList, onThemes, onTheme, onWatch, onGainers, onListed, onSetups, onCalendar }: Props) {
   const [feed, setFeed] = useState<ThemeFeed | null | undefined>(undefined);
   const [counts, setCounts] = useState<TodayCounts | null>(null);
   const live = useLivePrices(demo);
@@ -406,6 +439,8 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
           <PositionSize />
         </div>
       )}
+
+      {!waiting && exchange === "NSE" && <ListedCard demo={demo} onAll={onListed} />}
 
       {exchange === "NSE" && <GainersCard demo={demo} scannedAt={scannedAt} today={today} onAll={onGainers} />}
     </div>
