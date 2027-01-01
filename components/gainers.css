@@ -37,3 +37,14 @@
   .gn-table td:nth-child(3) { grid-column: 2; align-self: start; }
   .gn-table td:nth-child(n + 4) { display: none; }
 }
+
+/* Recently listed: the switch and the list / charts buttons together; the date sits under the name on phones. */
+.gn-tools { display: flex; align-items: center; gap: 10px; }
+.gn-name { min-width: 0; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 450; }
+.gn-on-phone { display: none; }
+@media (max-width: 759px) {
+  .gn-top .gn-tools { width: 100%; }
+  .gn-tools .segmented { flex: 1; width: auto; }
+  .gn-on-phone { display: inline; }
+  .gn-name { display: none; }
+}

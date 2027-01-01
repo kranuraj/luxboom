@@ -207,11 +207,17 @@ def nse_universe() -> list[tuple[str, str, str | None]]:
     raise RuntimeError("Could not download the NSE equity list, and there is no earlier list to fall back on.")
 
 
+# The SME (Emerge) stocks of the last list read, so they can be marked as such.
+SME_SYMBOLS: set[str] = set()
+
+
 def _nse_list() -> list[tuple[str, str, str | None]]:
     """Main-board stocks, plus NSE SME (Emerge) stocks when their list can be read."""
     main = _nse_main_list()
     seen = {s for s, _, _ in main}
-    return main + [x for x in _nse_sme_list() if x[0] not in seen]
+    sme = [x for x in _nse_sme_list() if x[0] not in seen]
+    SME_SYMBOLS.update(s for s, _, _ in sme)
+    return main + sme
 
 
 def _nse_sme_list() -> list[tuple[str, str, str | None]]:
@@ -372,9 +378,22 @@ def add_today(have: dict[str, pd.DataFrame], today) -> dict[str, pd.DataFrame]:
     return have
 
 
-def save_new_listings(exchange: str, rows: list[list]) -> None:
+def listing_days(exchange: str, listed: dict[str, str | None]) -> dict[str, str | None]:
+    """The listing dates; when NSE refused its list (no dates), those in the last saved file."""
+    if any(listed.values()):
+        return listed
+    r = requests.get(
+        f"{SUPABASE_URL}/storage/v1/object/{new_listings.BOARD_PATH.format(exchange=exchange)}",
+        headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"},
+        timeout=60,
+    )
+    r.raise_for_status()  # without it, keep the saved file as it is
+    return {**listed, **{row["s"]: row["d"] for row in r.json()}}
+
+
+def save_listing_file(path: str, exchange: str, rows: list) -> None:
     r = requests.post(
-        f"{SUPABASE_URL}/storage/v1/object/{new_listings.PATH.format(exchange=exchange)}",
+        f"{SUPABASE_URL}/storage/v1/object/{path.format(exchange=exchange)}",
         headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}", "Content-Type": "application/json", "x-upsert": "true", "cache-control": "max-age=300"},
         data=json.dumps(rows),
         timeout=60,
@@ -1383,10 +1402,16 @@ def main() -> int:
                         young[s] = df
                 keep = {**keep, **young}
                 try:
-                    save_new_listings(exchange, new_listings.rows(young, names))
+                    save_listing_file(new_listings.PATH, exchange, new_listings.rows(young, names))
                     log(f"New listings: {len(young)} stocks too new for the scan, charted and searchable")
                 except Exception as e:  # noqa: BLE001
                     annotate("warning", f"New listings: search list not saved ({type(e).__name__}: {str(e)[:150]}).")
+                try:
+                    board = new_listings.board({**chart_data, **young}, listing_days(exchange, listed), names, SME_SYMBOLS, now.date())
+                    save_listing_file(new_listings.BOARD_PATH, exchange, board)
+                    log(f"Recently listed: {len(board)} stocks, {sum(r['good'] for r in board)} doing well")
+                except Exception as e:  # noqa: BLE001
+                    annotate("warning", f"Recently listed: list not saved ({type(e).__name__}: {str(e)[:150]}).")
             chart_store.write(sb, sb_get, in_list, exchange, keep, pd.Timestamp(window_start).date(), bench, chart_universe, log=log, indexes=extra)
         except Exception as e:  # noqa: BLE001
             annotate("warning", f"Charts: candles not stored ({type(e).__name__}: {str(e)[:200]}). Run supabase/charts.sql if you haven't.")
