@@ -1,0 +1,40 @@
+# Tidy branches: run by hand (Actions → Tidy branches → Run workflow). Deletes every branch whose work is
+# already in main, and those bookmarked with an "archive/" tag (so nothing is lost). main and next are never
+# touched, nor is any other branch that still holds work of its own.
+name: Tidy branches
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tidy-branches
+  cancel-in-progress: false
+
+jobs:
+  tidy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Delete finished branches
+        run: |
+          git fetch -q --prune origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
+          gone=0
+          kept=""
+          for b in $(git for-each-ref refs/remotes/origin --format='%(refname:lstrip=3)'); do
+            case "$b" in HEAD | main | next) continue ;; esac
+            if git merge-base --is-ancestor "origin/$b" origin/main || [ -n "$(git tag --points-at "origin/$b" 'archive/*')" ]; then
+              git push -q origin --delete "$b"
+              echo "Deleted $b"
+              gone=$((gone + 1))
+            else
+              kept="$kept $b"
+            fi
+          done
+          echo "### $gone branches deleted" >> "$GITHUB_STEP_SUMMARY"
+          echo "Kept, as they hold work that is not in main:${kept:- none}" >> "$GITHUB_STEP_SUMMARY"

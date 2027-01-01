@@ -4,12 +4,6 @@ name: LuxLead backtest
 
 on:
   workflow_dispatch:
-  # Also on the luxlead branch when the backtest changes (a manual run needs the file on main).
-  push:
-    branches: [luxlead]
-    paths:
-      - scanner/backtest_lead.py
-      - .github/workflows/backtest-lead.yml
 
 permissions:
   contents: read

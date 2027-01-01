@@ -1,14 +1,9 @@
 # Reference outputs for the chart page's indicator tests: runs the sealed signal engine and LuxRS on a
-# few NSE stocks and commits the results to tests/fixtures/charts on the same branch. Runs only on the
-# charts branch when this workflow or its script changes, or by hand. No database secrets are passed.
+# few NSE stocks and commits the results to tests/fixtures/charts on the branch it is run on. Run by hand
+# (Actions → Chart fixtures → Run workflow, branch next). No database secrets are passed.
 name: Chart fixtures
 
 on:
-  push:
-    branches: [charts]
-    paths:
-      - scanner/chart_fixtures.py
-      - .github/workflows/chart-fixtures.yml
   workflow_dispatch:
 
 permissions:

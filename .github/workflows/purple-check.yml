@@ -1,10 +1,7 @@
-# Compares our GD Breakouts with TradingView Pine Screener results. Runs only on the purple-check
-# branch and writes nothing to the database (no database secrets are passed).
+# Compares our GD Breakouts with TradingView Pine Screener results. Run by hand; it writes nothing to the database (no database secrets are passed).
 name: Purple check
 
 on:
-  push:
-    branches: [purple-check]
   workflow_dispatch:
 
 permissions:
