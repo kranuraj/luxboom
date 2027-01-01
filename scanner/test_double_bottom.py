@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 
 import numpy as np
 import pandas as pd
@@ -32,6 +33,13 @@ class DoubleBottom(unittest.TestCase):
         df = candles()
         df.loc[df.index[-1], "Volume"] = 1_000_000.0
         self.assertEqual(db.found(df), [])
+
+    def test_a_stock_that_broke_out_twice_is_listed_once(self):
+        df = candles([94.0] * 20)
+        with mock.patch.object(db, "found", return_value=[(len(df) - 18, 90.0), (len(df) - 2, 92.0)]), \
+             mock.patch.object(db.big_movers, "_strength", side_effect=lambda data, days: {d: {"A": 95} for d in days}):
+            got = db.hits({"A": df}, df.index[-1])
+        self.assertEqual([(s, i["days"]) for s, i in got], [("A", 1)])
 
     def test_how_it_did_since(self):
         t = len(candles()) - 1

@@ -160,4 +160,9 @@ def hits(data: dict[str, pd.DataFrame], newest: pd.Timestamp) -> list[tuple[str,
             continue
         speed = speeds.get(day.date().isoformat(), {}).get(sym)
         out.append((sym, {"mom": int(speed) if speed is not None and speed == speed else None, "days": len(df) - 1 - i, "pivot": round(middle, 2), "rank": int(rank), "up": bool(market.asof(day)), **since(df, i)}))
-    return sorted(out, key=lambda x: (x[1]["days"], -x[1]["rank"], x[0]))
+    # One row a stock, its newest breakout: the database keeps one, and refuses the whole list otherwise.
+    newest_of: dict[str, dict] = {}
+    for sym, info in out:
+        if sym not in newest_of or info["days"] < newest_of[sym]["days"]:
+            newest_of[sym] = info
+    return sorted(newest_of.items(), key=lambda x: (x[1]["days"], -x[1]["rank"], x[0]))
