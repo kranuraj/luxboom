@@ -27,6 +27,12 @@ def pick(hist: dict[str, pd.DataFrame], symbols: list[str], scanned: set[str], t
     return out
 
 
+def just_listed(listed: dict[str, str | None], have: set[str], today: date) -> list[str]:
+    """Stocks listed in the last few days with no candle yet: NSE's file for a listing day is only out in
+    the evening, so the scan asks Yahoo for these."""
+    return sorted(s for s, d in listed.items() if s not in have and d and 0 <= (today - date.fromisoformat(d)).days <= RECENT_DAYS)
+
+
 def rows(young: dict[str, pd.DataFrame], names: dict[str, str]) -> list[list]:
     """[[symbol, name, last price, the day's change in % or null], …]"""
     out = []

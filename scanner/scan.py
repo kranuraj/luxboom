@@ -1374,9 +1374,16 @@ def main() -> int:
             # NSE: new listings, too new for the scan, still get their chart and a place in its search.
             if exchange == "NSE" and nse_hist is not None:
                 young = new_listings.pick(nse_hist, symbols, scanned, now.date(), MIN_CANDLES)
-                keep = {**keep, **add_today(young, now.date())}
+                young = add_today(young, now.date())
+                # Listed today (or NSE's file isn't out yet): Yahoo's candles, from the first day.
+                fresh = new_listings.just_listed(listed, scanned | set(young), now.date())
+                if fresh:
+                    for s, df in download(fresh, ".NS", period="1mo", min_candles=1).items():
+                        df.index = pd.to_datetime(df.index).tz_localize(None)
+                        young[s] = df
+                keep = {**keep, **young}
                 try:
-                    save_new_listings(exchange, new_listings.rows({s: keep[s] for s in young}, names))
+                    save_new_listings(exchange, new_listings.rows(young, names))
                     log(f"New listings: {len(young)} stocks too new for the scan, charted and searchable")
                 except Exception as e:  # noqa: BLE001
                     annotate("warning", f"New listings: search list not saved ({type(e).__name__}: {str(e)[:150]}).")
