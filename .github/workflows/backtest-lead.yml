@@ -1,0 +1,49 @@
+# LuxLead backtest (scanner/backtest_lead.py): run by hand. The report is the run's summary and an
+# artifact. Reads only the list of NSE stocks from Supabase; prices come from Yahoo Finance.
+name: LuxLead backtest
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backtest-lead
+  cancel-in-progress: true
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: scanner
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Restore Python packages
+        id: venv
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: scanner/.venv
+          key: venv-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('scanner/requirements.txt') }}
+      - name: Install packages
+        if: ${{ steps.venv.outputs.cache-hit != 'true' }}
+        run: python -m venv .venv && .venv/bin/pip install --disable-pip-version-check -q -r requirements.txt
+      - name: Backtest
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: .venv/bin/python backtest_lead.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: luxlead-backtest
+          path: scanner/backtest-lead.md
+          if-no-files-found: ignore

@@ -1,0 +1,51 @@
+# Tidy branches: run by hand (Actions → Tidy branches → Run workflow). Deletes every branch whose work is
+# already in main, and the unwanted ones named below, first bookmarking each of those with an "archive/" tag
+# so nothing is lost. main and next are never touched, nor is any other branch that holds work of its own.
+name: Tidy branches
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tidy-branches
+  cancel-in-progress: false
+
+jobs:
+  tidy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Delete finished branches
+        env:
+          # Not wanted, though never merged: "branch=commit". A branch that has moved on since is kept.
+          LET_GO: >-
+            diag-login=09a66740ce615cd6e1069b877867d3d8bd257b06
+            theme-search-phone=265c22ea6799261b16734cb5ae6af676cca96f96
+            dependabot/npm_and_yarn/all-09d9d84e1f=c4bc45b3cb62f5f2c23c3aaf50e017f4e668b823
+        run: |
+          git fetch -q --prune origin '+refs/heads/*:refs/remotes/origin/*'
+          gone=0
+          kept=""
+          for b in $(git for-each-ref refs/remotes/origin --format='%(refname:lstrip=3)'); do
+            case "$b" in HEAD | main | next) continue ;; esac
+            head=$(git rev-parse "origin/$b")
+            let_go=""
+            case " $LET_GO " in *" $b=$head "*) let_go=1 ;; esac
+            if [ -n "$let_go" ] || git merge-base --is-ancestor "$head" origin/main; then
+              # No bookmark, no delete.
+              if [ -n "$let_go" ] && ! git push -q origin "$head:refs/tags/archive/$b"; then kept="$kept $b"; continue; fi
+              git push -q origin --delete "$b"
+              echo "Deleted $b"
+              gone=$((gone + 1))
+            else
+              kept="$kept $b"
+            fi
+          done
+          echo "### $gone branches deleted" >> "$GITHUB_STEP_SUMMARY"
+          echo "Kept, as they hold work that is not in main:${kept:- none}" >> "$GITHUB_STEP_SUMMARY"

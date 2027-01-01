@@ -15,7 +15,7 @@
   "dependencies": {
     "@klinecharts/pro": "0.1.1",
     "@supabase/ssr": "0.12.7",
-    "@supabase/supabase-js": "2.120.1",
+    "@supabase/supabase-js": "2.121.0",
     "@tesseract.js-data/eng": "1.0.0",
     "klinecharts": "9.8.12",
     "lucide-react": "0.545.0",

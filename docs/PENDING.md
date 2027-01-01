@@ -6,6 +6,7 @@ they confirm them.
 
 ## Needed now
 
+- [ ] **Tidy the GitHub branches (once, after the next merge):** Actions → Tidy branches → Run workflow. Only main and next stay.
 - [x] (SQL ran; live 1 Jan) **Monthly momentum scan (on trial, only you see it):** nothing more to do.
 
 - [x] (SQL ran and live 31 Dec; the next scan fills the list) **Double bottom scan (on trial, only you see it):** nothing more to do.
@@ -59,7 +60,7 @@ they confirm them.
 - [x] (Done 29 Nov.) **Run `supabase/settings-keys.sql`** in the Supabase SQL editor (Admin → Settings → Charts and the default chart styles couldn't be saved: the database didn't allow those settings).
 - [ ] **Oracle Cloud (reminder 3 Dec):** an Always Free server as a GitHub self-hosted runner (unlimited scan minutes) and, later, the live 15-minute-delayed data service for members. First check with NSE or a licensed data vendor whether showing delayed NSE prices to members needs a licence.
 - [x] **Scan backup in Supabase (done 26 Nov, jobs up to 14):** run `supabase/scan-backup.sql` in the Supabase SQL editor **before** merging the change that removes GitHub's own scan timer. Supabase then re-starts a slot about 30 minutes later only if it was missed.
-- [x] **(Resolved: scans running again since 27 Nov after the owner added credit.) GitHub Actions stopped (26 Nov, from about 4:15 pm IST):** scans and every other workflow are refused with "recent account payments have failed or your spending limit needs to be increased". Check github.com → Settings → Billing and plans: the month's included minutes used up (they reset at the start of the next billing cycle) or a failed payment. Then re-run "Scan NSE and BSE" and the "Stock logos" workflow (push to the logos branch).
+- [x] **(Resolved: scans running again since 27 Nov after the owner added credit.) GitHub Actions stopped (26 Nov, from about 4:15 pm IST):** scans and every other workflow are refused with "recent account payments have failed or your spending limit needs to be increased". Check github.com → Settings → Billing and plans: the month's included minutes used up (they reset at the start of the next billing cycle) or a failed payment. Then re-run "Scan NSE and BSE" and the "Stock logos" workflow (now: Actions → Stock logos → Run workflow).
 - [x] **Sign-in never refused (critical, done 26 Nov):** run `supabase/device-newest-wins.sql` in the Supabase SQL editor. Up to 3 devices stay signed in; a sign-in on a new device always works and signs out the least recently used one, so no member is locked out as a "third device" again.
 - [x] **Sign-in lockouts (urgent, done 26 Nov):** run `supabase/device-heal.sql` in the Supabase SQL editor. Members whose device cookie was lost (cleared browsing data, cleaner apps, new browser profile) were being refused as a "third device" on their own computer. After it runs, the same browser on the same system takes its old slot back, and a device unused for 30 days frees its slot. The last query in the file lists the members refused in the past week and their devices.
 - [x] Chart history for INDEX re-run (5 Dec). BSE waits until BSE scans are switched on in Admin → Exchanges (no BSE charts until then).
