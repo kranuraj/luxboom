@@ -346,7 +346,7 @@ async function chartInputs(exchange: Exchange, symbol: string, full = false, com
     ? [{ days: older.days.slice(0, cut), open: older.open.slice(0, cut), high: older.high.slice(0, cut), low: older.low.slice(0, cut), close: older.close.slice(0, cut), volume: older.volume.slice(0, cut) }]
     : [];
   const daily = joinRows([...head, ...(rows as Row[])], from);
-  if (daily.close.length < 2) return null;
+  if (!daily.close.length) return null; // a stock on its listing day has one candle
 
   // LuxRS compares against the benchmark the NSE scan used (BSE stocks too).
   let benchmark = meta?.benchmark ?? null;
