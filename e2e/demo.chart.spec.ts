@@ -1067,6 +1067,29 @@ test("favourites bar: drag a tool sideways to change its place", async ({ page }
   await expect(bar.locator('[data-fav="segment"]')).toHaveAttribute("aria-pressed", "false");
 });
 
+test("header menus open above the favourites bar, and the floating bar last touched is in front", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("lb_fav_tools", JSON.stringify(["segment", "rect", "lbBrush"]));
+    localStorage.setItem("lb_fav_pos", JSON.stringify({ x: 0.95, y: 0 }));
+  });
+  await open(page);
+  const bar = page.getByRole("toolbar", { name: "Favourite tools" });
+  const at = (await bar.boundingBox())!;
+  await page.getByRole("button", { name: "Indicators" }).click();
+  const menu = page.locator(".ct-ind");
+  const m = (await menu.boundingBox())!;
+  // A point both cover: it belongs to the menu.
+  const x = (Math.max(at.x, m.x) + Math.min(at.x + at.width, m.x + m.width)) / 2;
+  const y = (Math.max(at.y, m.y) + Math.min(at.y + at.height, m.y + m.height)) / 2;
+  expect(x > at.x && x < at.x + at.width && y > at.y && y < at.y + at.height).toBe(true);
+  expect(await page.evaluate(([px, py]) => !!document.elementFromPoint(px, py)?.closest(".ct-ind"), [x, y])).toBe(true);
+  await page.keyboard.press("Escape");
+  await bar.locator(".ct-favgrip").click();
+  await expect(bar).toHaveAttribute("data-front", "");
+  await page.locator(".ct-chart").first().click({ position: { x: 100, y: 300 } });
+  await expect(bar).not.toHaveAttribute("data-front");
+});
+
 test("candle colours: body, borders and wick in Chart settings; LuxBoom's colours while it is on", async ({ page }) => {
   await open(page);
   await more(page, "Chart settings");
