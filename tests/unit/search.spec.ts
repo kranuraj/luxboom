@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { searchItems, type SearchItem } from "../../lib/chart/search-data";
+import { newListingItems, searchItems, type SearchItem } from "../../lib/chart/search-data";
 
 const item = (symbol: string, name: string): SearchItem => ({ exchange: "NSE", symbol, name });
 const ALL = [
@@ -35,4 +35,9 @@ test("no page calls the chart's or lists' server functions as actions", () => {
     /(import (?!type)[^;]*from|import\()\s*"@\/app\/(chart\/actions|feeds-actions)"/.test(readFileSync(f, "utf8")),
   );
   expect(bad).toEqual([]);
+});
+
+test("stock search: a new listing is found by name, tagged, with its price", () => {
+  const got = searchItems([...ALL, ...newListingItems("NSE", [["ATOMBERG", "Atomberg Technologies Limited", 173.52, 0.36]])], "atom");
+  expect(got).toEqual([{ exchange: "NSE", symbol: "ATOMBERG", name: "Atomberg Technologies Limited", tag: "New listing", price: 173.52, pct: 0.36 }]);
 });

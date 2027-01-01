@@ -10,6 +10,7 @@ Runs in GitHub Actions. Needs two secrets:
 from __future__ import annotations
 
 import io
+import json
 import math
 import os
 import sys
@@ -28,6 +29,7 @@ import yfinance as yf
 import charts as chart_store
 import health
 import lab
+import new_listings
 import nse_prices
 import price_cache
 import screener_data
@@ -165,8 +167,15 @@ def last_known_nse() -> list[tuple[str, str, str | None]]:
         if len(page) < 1000:
             break
         offset += 1000
-    # Plus every stock that has signals now (e.g. a new listing too young for RS), so none is taken for delisted.
+    # Plus every stock with a chart (new listings, and stocks with no RS reading), so none is taken for
+    # delisted and loses its chart.
     have = {sym for sym, _, _ in out}
+    since = chart_store.period_of(datetime.now(IST).date() - timedelta(days=90))
+    for r in sb_get(f"chart_candles?exchange=eq.NSE&period=gte.{since}&select=symbol&order=symbol,period") or []:
+        if r["symbol"] not in have:
+            have.add(r["symbol"])
+            out.append((r["symbol"], r["symbol"], None))
+    # Plus every stock that has signals now.
     offset = 0
     while True:
         page = sb("GET", f"signals?exchange=eq.NSE&select=symbol,name&order=symbol&offset={offset}&limit=1000").json()
@@ -345,23 +354,42 @@ def download_with_cache(symbols: list[str], suffix: str, cache: dict, window_sta
 # ── Scan ────────────────────────────────────────────────────────────────────
 
 
+def add_today(have: dict[str, pd.DataFrame], today) -> dict[str, pd.DataFrame]:
+    """NSE's files end yesterday until about 7 pm: today's candle comes from Yahoo."""
+    have = dict(have)
+    stale = [s for s, df in have.items() if pd.Timestamp(df.index[-1]).date() < today]
+    if not stale or today.weekday() >= 5:
+        return have
+    recent = download(stale, ".NS", period="5d", min_candles=1)
+    for s in stale:
+        r = recent.get(s)
+        if r is None:
+            continue
+        r = r[pd.to_datetime(r.index).tz_localize(None) > pd.Timestamp(have[s].index[-1])] if len(r) else r
+        if len(r):
+            r.index = pd.to_datetime(r.index).tz_localize(None)
+            have[s] = pd.concat([have[s], r[["Open", "High", "Low", "Close", "Volume"]].astype(float)])
+    return have
+
+
+def save_new_listings(exchange: str, rows: list[list]) -> None:
+    r = requests.post(
+        f"{SUPABASE_URL}/storage/v1/object/{new_listings.PATH.format(exchange=exchange)}",
+        headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}", "Content-Type": "application/json", "x-upsert": "true", "cache-control": "max-age=300"},
+        data=json.dumps(rows),
+        timeout=60,
+    )
+    r.raise_for_status()
+
+
 def nse_batch(batch: list[str], hist: dict, today, cache: dict, window_start, stats: dict) -> dict[str, pd.DataFrame]:
     """Candles for one batch: NSE's files for past days, Yahoo for today's candle and for any stock NSE lacks."""
     have = {s: hist[s] for s in batch if s in hist and len(hist[s]) >= MIN_CANDLES}
     rest = [s for s in batch if s not in have]
     out = download_with_cache(rest, ".NS", cache, window_start, today, stats) if rest else {}
-    stale = [s for s, df in have.items() if pd.Timestamp(df.index[-1]).date() < today]
-    if stale and today.weekday() < 5:
-        recent = download(stale, ".NS", period="5d", min_candles=1)
-        for s in stale:
-            r = recent.get(s)
-            if r is None:
-                continue
-            r = r[pd.to_datetime(r.index).tz_localize(None) > pd.Timestamp(have[s].index[-1])] if len(r) else r
-            if len(r):
-                r.index = pd.to_datetime(r.index).tz_localize(None)
-                have[s] = pd.concat([have[s], r[["Open", "High", "Low", "Close", "Volume"]].astype(float)])
-                stats["today"] += 1
+    before = {s: len(df) for s, df in have.items()}
+    have = add_today(have, today)
+    stats["today"] += sum(len(df) > before[s] for s, df in have.items())
     stats["nse"] += len(have)
     out.update(have)
     return out
@@ -1343,6 +1371,15 @@ def main() -> int:
                 keep, chart_universe = {s: d for s, d in chart_data.items() if s in tappable}, tappable
             bench = (rs_bench["symbol"], rs_closes) if rs_closes is not None and rs_bench else None
             extra = chart_indexes(rs_bench["symbol"] if rs_bench else None) if exchange == "NSE" else []
+            # NSE: new listings, too new for the scan, still get their chart and a place in its search.
+            if exchange == "NSE" and nse_hist is not None:
+                young = new_listings.pick(nse_hist, symbols, scanned, now.date(), MIN_CANDLES)
+                keep = {**keep, **add_today(young, now.date())}
+                try:
+                    save_new_listings(exchange, new_listings.rows({s: keep[s] for s in young}, names))
+                    log(f"New listings: {len(young)} stocks too new for the scan, charted and searchable")
+                except Exception as e:  # noqa: BLE001
+                    annotate("warning", f"New listings: search list not saved ({type(e).__name__}: {str(e)[:150]}).")
             chart_store.write(sb, sb_get, in_list, exchange, keep, pd.Timestamp(window_start).date(), bench, chart_universe, log=log, indexes=extra)
         except Exception as e:  # noqa: BLE001
             annotate("warning", f"Charts: candles not stored ({type(e).__name__}: {str(e)[:200]}). Run supabase/charts.sql if you haven't.")

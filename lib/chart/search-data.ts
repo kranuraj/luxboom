@@ -73,12 +73,13 @@ export function readyLists(exchange: Exchange): SearchLists | null {
 async function build(demo: boolean, exchange: Exchange): Promise<SearchLists> {
   const me = await sharedMe(demo).catch(() => null);
   const lookback = me?.lookbackDays ?? 90;
-  const [feed, rt, rs, everyone] = await Promise.allSettled([
+  const [feed, rt, rs, everyone, young] = await Promise.allSettled([
     loadFeed(demo, exchange, lookback),
     fetchRetests(exchange, "D", demo),
     fetchRs(exchange, DEFAULT_RS_FILTERS, demo),
     // Every ranked stock (no filter): the names for free search.
     fetchRs(exchange, { ...DEFAULT_RS_FILTERS, flags: [] }, demo),
+    newListings(exchange, demo),
   ]);
   const signals = feed.status === "fulfilled" ? [...feed.value.rows].sort((a, b) => b.date.localeCompare(a.date)) : [];
   const gd = uniq(signals.filter((r) => r.type === "dot").map((r) => ({ exchange: r.exchange, symbol: r.symbol, name: r.name, tag: `GD ${shortDate(r.date)}` })));
@@ -97,6 +98,7 @@ async function build(demo: boolean, exchange: Exchange): Promise<SearchLists> {
     ...rtItems,
     ...rsItems,
     ...(everyone.status === "fulfilled" ? everyone.value.rows : []).map((r) => ({ exchange: r.exchange, symbol: r.symbol, name: r.name })),
+    ...(young.status === "fulfilled" ? young.value : []),
   ]);
   // Latest price and the day's change for every ranked stock, shown on the right of each row.
   const quotes = new Map<string, { price: number; pct: number | undefined }>();
@@ -108,6 +110,20 @@ async function build(demo: boolean, exchange: Exchange): Promise<SearchLists> {
   const out: SearchLists = { all: priced(all), gd: priced(gd), gdb: priced(gdb), rt: priced(rtItems), rs: priced(rsItems) };
   ready.set(exchange, out);
   return out;
+}
+
+/** Stocks too new for the scan (no signals or ratings yet), from the scan's file beside the chart history. */
+async function newListings(exchange: Exchange, demo: boolean): Promise<SearchItem[]> {
+  if (demo || exchange !== "NSE") return [];
+  const { createClient } = await import("@/lib/supabase/client");
+  const { data, error } = await createClient().storage.from("chart-history").download(`${exchange}/_new.json`);
+  if (error || !data) return [];
+  return newListingItems(exchange, JSON.parse(await data.text()));
+}
+
+/** The file's rows, [[symbol, name, price, change % or null], …], as search results. */
+export function newListingItems(exchange: Exchange, rows: [string, string, number, number | null][]): SearchItem[] {
+  return rows.map(([symbol, name, price, pct]) => ({ exchange, symbol, name, tag: "New listing", price, pct: pct ?? undefined }));
 }
 
 function uniq(items: SearchItem[]): SearchItem[] {
