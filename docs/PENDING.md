@@ -6,7 +6,7 @@ they confirm them.
 
 ## Needed now
 
-- [x] (SQL ran 31 Dec; waiting to be merged) **Monthly momentum scan (on trial, only you see it):** tell Claude "merge"; the list fills at the next scan.
+- [x] (SQL ran; live 1 Jan) **Monthly momentum scan (on trial, only you see it):** nothing more to do.
 
 - [x] (SQL ran and live 31 Dec; the next scan fills the list) **Double bottom scan (on trial, only you see it):** nothing more to do.
 
