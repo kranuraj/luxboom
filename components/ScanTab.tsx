@@ -39,7 +39,9 @@ const FILTERS: [Filter, string, string][] = [
   ["strong", "Strong themes", "Its strongest theme is Emerging or Leading"],
 ];
 
-const STATES = { new: "Buy at next open", open: "Still in", stopped: "Stopped out, −8%", below50: "Closed under 50-day" };
+const STATES = { new: "Buy at next open", open: "Still in", stopped: "Stopped out, −8%", below50: "Closed under 50-day", below21: "Closed under 21-day" };
+// Gap-up follow-through sells 5% lower, not 8%.
+const stateText = (state: keyof typeof STATES, follow: boolean) => (follow && state === "stopped" ? "Stopped out, −5%" : STATES[state]);
 
 // Monthly momentum: what to do, said as an instruction only on the day the month's list is made.
 const turnText = (turn: "buy" | "hold" | "sell", fresh?: boolean) =>
@@ -158,6 +160,7 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
   const slim = scan?.builtin === "canslim";
   const double = scan?.builtin === "doublebottom";
   const monthly = scan?.builtin === "momentum20";
+  const follow = scan?.builtin === "gapfollow";
   const query = q.trim().toUpperCase();
   const shown = useMemo(
     () =>
@@ -288,6 +291,11 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
           </p>
         </>
       )}
+      {follow && (
+        <p className="admin-hint">
+          On trial. A big gap-up, a short rest, then a new breakout. Only those marked “Today” are new; older ones show how they went. In past tests only 3 in 10 made money, with a few big winners.
+        </p>
+      )}
       {monthly && (
         <p className="admin-hint">
           On trial. The 20 strongest stocks, changed only at each month’s end: buy equal amounts, hold those marked Hold, sell those marked Sell. In past tests it once fell 40%.
@@ -370,6 +378,16 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
                     <th scope="col" className="num" title="The six-month rise against how jumpy the price was, 99 is the most. 80 or more did better in the test">Momentum</th>
                     <th scope="col" className="num" title="Bought at the next open">Result since</th>
                     <th scope="col" title="Sold 8% lower, or after a close under the 50-day average">Now</th>
+                  </>
+                )}
+                {follow && (
+                  <>
+                    <th scope="col" title="Sessions since it broke out">Broke out</th>
+                    <th scope="col" className="num" title="How far above the day before’s close it opened">Gap up</th>
+                    <th scope="col" className="num" title="Sessions from the gap-up to the breakout">Waited</th>
+                    <th scope="col" className="num" title="The breakout day’s volume against its 50-day average">Volume vs average</th>
+                    <th scope="col" className="num" title="Bought at the next open">Result since</th>
+                    <th scope="col" title="Sold 5% lower, or on a close under the 21-day average">Now</th>
                   </>
                 )}
                 {monthly && (
@@ -482,7 +500,17 @@ export function ScanTab({ demo, isAdmin = false, showThemes = false }: { demo: b
                       <td className="num">{h.info.rank ?? "—"}</td>
                       <td className="num">{h.info.mom == null ? "—" : h.info.mom >= 80 ? `High ${h.info.mom}` : h.info.mom}</td>
                       <td className={`num ${(h.info.since ?? 0) > 0 ? "up" : (h.info.since ?? 0) < 0 ? "down" : ""}`}>{h.info.since == null ? "—" : change(h.info.since)}</td>
-                      <td>{h.info.state ? STATES[h.info.state] : "—"}</td>
+                      <td>{h.info.state ? stateText(h.info.state, false) : "—"}</td>
+                    </>
+                  )}
+                  {follow && (
+                    <>
+                      <td>{daysAgo(h.info.days)}</td>
+                      <td className="num">{h.info.gap == null ? "—" : `${h.info.gap.toFixed(1)}%`}</td>
+                      <td className="num">{h.info.wait == null ? "—" : `${h.info.wait} days`}</td>
+                      <td className="num">{h.info.vol == null ? "—" : `${h.info.vol.toFixed(1)}×`}</td>
+                      <td className={`num ${(h.info.since ?? 0) > 0 ? "up" : (h.info.since ?? 0) < 0 ? "down" : ""}`}>{h.info.since == null ? "—" : change(h.info.since)}</td>
+                      <td>{h.info.state ? stateText(h.info.state, true) : "—"}</td>
                     </>
                   )}
                   {monthly && (
