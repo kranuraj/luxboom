@@ -6,6 +6,7 @@ they confirm them.
 
 ## Needed now
 
+- [ ] **Gap-up follow-through scan (on trial, only you see it; built 2 Jan, on `next`):** run `supabase/gap-follow.sql` in Supabase → SQL Editor (it ends with 1), then tell Claude ("gap sql done"). Then it can be merged, and a scan by hand fills the list.
 - [ ] **Tidy the GitHub branches (once, after the next merge):** Actions → Tidy branches → Run workflow. Only main and next stay.
 - [x] (SQL ran; live 1 Jan) **Monthly momentum scan (on trial, only you see it):** nothing more to do.
 

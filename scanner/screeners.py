@@ -20,6 +20,7 @@ import requests
 import big_movers
 import canslim
 import double_bottom
+import gap_follow
 import momentum_monthly
 import patterns
 import tight_leaders
@@ -583,9 +584,11 @@ def run(screener: dict, data: dict[str, pd.DataFrame]) -> list[tuple[str, dict]]
         hits = canslim.hits(data, newest, screener.get("exchange") or "NSE")
     if builtin == "doublebottom" and newest is not None:
         hits = double_bottom.hits(data, newest)
+    if builtin == "gapfollow" and newest is not None:
+        hits = gap_follow.hits(data, newest)
     if builtin == "momentum20":
         hits = momentum_monthly.hits(data)
-    for sym, df in data.items() if builtin not in ("tightlead", "canslim", "doublebottom", "momentum20") else ():
+    for sym, df in data.items() if builtin not in ("tightlead", "canslim", "doublebottom", "gapfollow", "momentum20") else ():
         if sym.startswith("^"):
             continue
         if df is None or len(df) < 30:
