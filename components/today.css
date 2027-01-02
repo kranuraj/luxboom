@@ -147,6 +147,8 @@ body:has(.today) .topbar { background: var(--td-page); }
 
 @media (max-width: 1099px) { .td-ring { width: 140px; height: 140px; } .td-ring-n strong { font-size: 38px; } .td-ring-n { font-size: 13px; } }
 @media (max-width: 1023px) {
+  /* The placeholder is as tall as the market card it stands in for, so nothing below jumps. */
+  .td-wait { min-height: 320px; }
   .td-lead, .td-grid, .td-grid[data-cards="1"] { grid-template-columns: minmax(0, 1fr); }
   .td-health > summary { min-height: 320px; }
   .td-new .td-rows { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
@@ -161,6 +163,7 @@ body:has(.today) .topbar { background: var(--td-page); }
   .td-hello { font-size: 27px; }
   .td-card, .td-health, .td-health > summary, .td-new .td-row, .td-pick { border-radius: 24px; }
   .td-lead { gap: 12px; }
+  .td-wait { min-height: 250px; }
   .td-health > summary { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto; column-gap: 14px; min-height: 0 !important; padding: 18px 20px 14px; }
   .td-verdict { font-size: 15px; }
   .td-verdict strong { margin: 1px 0 6px -2px; font-size: clamp(38px, 12vw, 48px); }
@@ -231,3 +234,4 @@ body:has(.today) .topbar { background: var(--td-page); }
   .td-gains .td-name { font-size: 13px; }
   .td-gains .td-area { width: calc(100% + 24px); margin-inline: -12px; }
 }
+@media (max-width: 389px) { .td-wait { min-height: 310px; } }

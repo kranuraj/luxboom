@@ -442,7 +442,8 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
 
       {!waiting && exchange === "NSE" && <ListedCard demo={demo} onAll={onListed} />}
 
-      {exchange === "NSE" && <GainersCard demo={demo} scannedAt={scannedAt} today={today} onAll={onGainers} />}
+      {/* Last, and only once the cards above it are there, so it isn't pushed down as they arrive. */}
+      {!waiting && exchange === "NSE" && <GainersCard demo={demo} scannedAt={scannedAt} today={today} onAll={onGainers} />}
     </div>
   );
 }

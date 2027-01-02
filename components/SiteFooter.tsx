@@ -20,7 +20,8 @@ export function SiteFooter({ className }: { className?: string }) {
       <span className="footer-links">
         {LINKS.filter(([href]) => href !== path).map(([href, label]) => (
           <Fragment key={href}>
-            <Link href={href}>{label}</Link>
+            {/* Rarely opened: not fetched ahead. */}
+            <Link href={href} prefetch={false}>{label}</Link>
             <span aria-hidden="true">·</span>
           </Fragment>
         ))}
