@@ -360,8 +360,23 @@ export function Today({ rows, scannedAt, loading, today, exchange, demo, showThe
                 ))}
               </ul>
               </>
+            ) : waiting ? (
+              // Blank rows the size of the real ones, so the watch list below isn't pushed down when they arrive.
+              <>
+                <p className="td-key">Gaining strength now, with their 1-month move</p>
+                <ul className="td-rows" aria-label="Loading">
+                  {Array.from({ length: SHOWN }, (_, i) => (
+                    <li key={i} aria-hidden="true">
+                      <span className="td-row td-bar" style={{ "--w": 0 } as CSSProperties}>
+                        <span className="td-name">&nbsp;</span>
+                        <span className="td-note">&nbsp;</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
             ) : (
-              <p className="td-empty">{waiting ? "Loading…" : themes.length ? "No theme is gaining strength right now." : "Themes show after the next scan."}</p>
+              <p className="td-empty">{themes.length ? "No theme is gaining strength right now." : "Themes show after the next scan."}</p>
             )}
           </Card>
         )}
